@@ -71,6 +71,17 @@ DRIVERS = {
 }
 
 
+def whitened(emblem: Image.Image) -> Image.Image:
+    """An emblem brightened so its disc, the commonest opaque grey, is white: the rip's are dimmed."""
+    pixels = np.asarray(emblem).astype(float)
+    opaque = pixels[..., :3][pixels[..., 3] > 250].astype(int)
+    opaque = opaque[np.ptp(opaque, axis=1) < 12]
+    colours, counts = np.unique(opaque, axis=0, return_counts=True)
+    disc = colours[counts.argmax()]
+    pixels[..., :3] *= 255 / np.maximum(disc, 1)
+    return Image.fromarray(np.clip(pixels, 0, 255).round().astype(np.uint8), "RGBA")
+
+
 def read_obj(path: Path) -> dict[str, tuple[np.ndarray, np.ndarray]]:
     """An OBJ's triangles by material: each one's corners' positions and texture coordinates (v
     down the image), three a triangle."""
@@ -303,7 +314,7 @@ def main(kart_id: str, body_dir: Path, tire_dir: Path) -> None:
     emblems = CLIENT / "public" / "assets" / "textures" / "emblems"
     emblems.mkdir(parents=True, exist_ok=True)
     for driver, (_, name) in DRIVERS.items():
-        emblem = Image.open(body_dir / "Emblems" / f"{name}.png").convert("RGBA")
+        emblem = whitened(Image.open(body_dir / "Emblems" / f"{name}.png").convert("RGBA"))
         emblem.resize((EMBLEM_TEXTURE,) * 2, Image.Resampling.LANCZOS).save(emblems / f"{driver}.png", optimize=True)
     Image.open(tire_dir / f"Tire_{tire_set}_Alb.png").convert("RGB").save(out / "tire.png", optimize=True)
 

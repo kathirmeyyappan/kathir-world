@@ -29,6 +29,8 @@ import {
   TOWER_LEVELS,
   defaultBotsFor,
   botArguments,
+  CORPSE_DROP,
+  type Appearance,
   type AvatarId,
   type BotId,
   type KartId,
@@ -38,6 +40,7 @@ import {
 } from '@world/shared';
 import { MODE_FACTS } from '../modes';
 import { BodyView, type Shown, type Thing } from '../render/BodyView';
+import { emblemBadge, named } from '../ui/emblem';
 import { Elevation } from '../ui/Elevation';
 import { MapCanvas } from '../ui/MapCanvas';
 import { MapControls } from '../ui/mapControls';
@@ -85,16 +88,26 @@ import {
 const COLOR = '#ff7043'; // the standard body's paint in the views
 const SEATS_IN: KartId = 'standard'; // the kart a character is shown sat in, in their own paint
 
-// One thing a catalog lists: its words, its numbers, and what its view shows: a body (with the
-// kart it can be shown sat in, if it can sit), a thing on its own, or nothing.
+// One way a pick's view shows it, picked from a toggle where there's more than one (a character on
+// foot or sat in its kart, a big heart as each look leaves it): a body or a thing on its own, its
+// button the label or, with a badge, that appearance's emblem.
+interface Variant {
+  label: string;
+  badge?: Appearance;
+  view: { body: Shown } | { thing: Thing };
+}
+
+// One thing a catalog lists: its words, its numbers, and the ways its view shows it (none for a
+// thing with nothing to show).
 interface Pick {
   id: string;
   entry: Entry;
+  badge?: Appearance; // whose emblem stands before its name
   stats: () => Stat[];
   // More of its numbers, each table under a heading: a character's special abilities, a kart's moves.
   more?: () => { title: string; stats: Stat[] }[];
   lines?: Line[]; // its sounds (voice lines and its moves' own), each a button that plays it
-  view: { body: Shown; kart?: KartId } | { thing: Thing } | null;
+  views: Variant[];
 }
 
 interface Section {
@@ -122,10 +135,16 @@ function characters(): Section[] {
   const pick = (id: AvatarId): Pick => ({
     id,
     entry: CHARACTERS[id],
+    badge: { avatar: id, color: COLOR },
     stats: () => characterStats(id),
     more: () =>
       abilityStats(id).map((a) => ({ title: `Special ability: ${ABILITIES[a.id]} (${a.use})`, stats: a.stats })),
-    view: { body: shown(id), kart: AVATARS[id].class === 'walker' ? SEATS_IN : undefined },
+    views: [
+      { label: 'ON FOOT', view: { body: shown(id) } },
+      ...(AVATARS[id].class === 'walker'
+        ? [{ label: 'IN KART', view: { body: { ...shown(id), kart: SEATS_IN } } }]
+        : []),
+    ],
     lines: linesOf(id),
   });
   return [
@@ -144,13 +163,13 @@ function items(): Section[] {
     id,
     entry: ITEM_TEXT[id],
     stats: () => itemStats(id),
-    view: ITEMS[id].own ? null : { thing: itemThing(id) },
+    views: ITEMS[id].own ? [] : [thing(itemThing(id))],
   });
   const cube: Pick = {
     id: 'resume-cube',
     entry: RESUME_CUBE,
     stats: () => [{ label: 'Count', value: `${CUBES.length}` }],
-    view: { thing: cubeThing(CUBES[0]) },
+    views: [thing(cubeThing(CUBES[0]))],
   };
   return [
     {
@@ -161,7 +180,7 @@ function items(): Section[] {
           id,
           entry: GEAR_TEXT[id],
           stats: () => gearStats(id),
-          view: { thing: gearThing(id) },
+          views: [thing(gearThing(id))],
         })),
       ],
     },
@@ -172,7 +191,7 @@ function items(): Section[] {
         entry: KART_TEXT[id],
         stats: () => kartStats(id),
         more: () => kartMoves(id),
-        view: { thing: kartThing(id) },
+        views: [thing(kartThing(id))],
       })),
     },
     { title: 'Dragon breath', picks: own.map(item) },
@@ -183,13 +202,26 @@ function items(): Section[] {
           id: kind,
           entry: PICKUP_TEXT[kind],
           stats: () => pickupStats(kind),
-          view: { thing: pickupThing(kind) },
+          views: kind === CORPSE_DROP ? dropped() : [thing(pickupThing(kind))],
         })),
         cube,
       ],
     },
-    { title: 'Other', picks: [{ id: 'speedy', entry: SPEEDY, stats: speedyStats, view: null }] },
+    { title: 'Other', picks: [{ id: 'speedy', entry: SPEEDY, stats: speedyStats, views: [] }] },
   ];
+}
+
+function thing(t: Thing): Variant {
+  return { label: '', view: { thing: t } };
+}
+
+// The heart a dead body leaves, in each look's livery, the standard body's last.
+function dropped(): Variant[] {
+  const looks = [...AVATAR_IDS.filter((id) => id !== 'standard'), 'standard' as const];
+  return looks.map((avatar) => {
+    const from: Appearance = { avatar, color: COLOR };
+    return { label: CHARACTERS[avatar].title, badge: from, view: { thing: pickupThing(CORPSE_DROP, from) } };
+  });
 }
 
 // A name as the game shouts it ("ANIME BUILDING") in the guide's case ("Anime Building").
@@ -207,6 +239,12 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text 
   if (className) e.className = className;
   if (text) e.textContent = text;
   return e;
+}
+
+function heading(title: string, badge?: Appearance): HTMLElement {
+  const h = el('h2');
+  h.append(...named(title, badge ?? null));
+  return h;
 }
 
 function statTable(stats: Stat[]): HTMLTableElement {
@@ -267,14 +305,16 @@ function soundboard(lines: Line[]): HTMLElement[] {
 }
 
 // A list to pick from beside one thing shown in full, its 3D view (where it has one) kept across
-// picks; with a toggle over the view, for a body that can sit, between standing and sat in its kart,
-// kept across picks too.
+// picks; with a toggle between the pick's variants where it has more than one (over the view, or a
+// row of emblems over it), the one picked kept across picks that have one of the same label.
 class Catalog {
   readonly el = el('div', 'catalog');
   private readonly view = new BodyView(1 / devicePixelRatio);
   private readonly viewBox = el('div', 'view');
-  private readonly seats = el('div', 'toggle');
-  private seated = false;
+  private readonly toggle = el('div', 'toggle');
+  private readonly badges = el('div', 'badges');
+  private readonly variantName = el('span', 'variant');
+  private chosen = '';
   private readonly text = el('div', 'text');
   private readonly list = el('nav', 'picker');
   private readonly buttons = new Map<string, HTMLButtonElement>();
@@ -290,7 +330,8 @@ class Catalog {
     for (const section of sections) {
       list.append(el('h3', '', section.title));
       for (const pick of section.picks) {
-        const b = el('button', '', pick.entry.title);
+        const b = el('button');
+        b.append(...named(pick.entry.title, pick.badge ?? null));
         b.addEventListener('click', () => this.go(this.tab, pick.id));
         list.append(b);
         this.buttons.set(pick.id, b);
@@ -298,15 +339,14 @@ class Catalog {
       }
     }
     const zoom = matchMedia('(pointer: coarse)').matches ? 'pinch' : 'scroll';
-    for (const seated of [false, true]) {
-      const button = el('button', '', seated ? 'IN KART' : 'ON FOOT');
-      button.addEventListener('click', () => this.seat(seated));
-      this.seats.append(button);
-    }
-    this.seat(false);
-    this.viewBox.append(this.view.canvas, this.seats, el('span', 'hint', `drag to turn · ${zoom} to zoom`));
+    this.viewBox.append(
+      this.view.canvas,
+      this.toggle,
+      this.variantName,
+      el('span', 'hint', `drag to turn · ${zoom} to zoom`),
+    );
     const detail = el('article', 'detail');
-    detail.append(this.viewBox, this.text);
+    detail.append(this.badges, this.viewBox, this.text);
     this.el.append(list, detail);
     this.current = sections[0].picks[0];
     this.show(this.current.id);
@@ -328,13 +368,18 @@ class Catalog {
       if (b.offsetLeft < scrollLeft || b.offsetLeft + b.offsetWidth > scrollLeft + clientWidth)
         this.list.scrollLeft = b.offsetLeft - 8;
     });
-    this.viewBox.classList.toggle('none', !pick.view);
-    this.seats.classList.toggle('hidden', !(pick.view && 'body' in pick.view && pick.view.kart));
+    this.viewBox.classList.toggle('none', pick.views.length === 0);
+    const buttons = pick.views.length < 2 ? [] : pick.views.map((v) => this.variantButton(v));
+    const badged = pick.views.some((v) => v.badge);
+    this.toggle.replaceChildren(...(badged ? [] : buttons));
+    this.badges.replaceChildren(...(badged ? buttons : []));
+    this.badges.classList.toggle('hidden', !badged);
+    this.markVariant();
     const { entry } = pick;
     const more = pick.more?.() ?? [];
     audition(null);
     this.text.replaceChildren(
-      el('h2', '', entry.title),
+      heading(entry.title, pick.badge),
       ...(entry.summary ? [el('p', 'summary', entry.summary)] : []),
       statTable(pick.stats()),
       ...soundboard(pick.lines ?? []),
@@ -346,15 +391,35 @@ class Catalog {
   }
 
   frame(visible: boolean): void {
-    const v = this.current.view;
+    const v = this.variant()?.view;
     if (v && 'thing' in v) this.view.syncThing(v.thing, visible);
-    else if (v) this.view.sync({ ...v.body, kart: (this.seated && v.kart) || null }, visible);
+    else if (v) this.view.sync(v.body, visible);
     else this.view.sync(shown('standard'), false);
   }
 
-  private seat(seated: boolean): void {
-    this.seated = seated;
-    [...this.seats.children].forEach((b, i) => b.classList.toggle('on', i === Number(seated)));
+  private variant(): Variant | undefined {
+    const { views } = this.current;
+    return views.find((v) => v.label === this.chosen) ?? views[0];
+  }
+
+  private variantButton(v: Variant): HTMLButtonElement {
+    const b = el('button', '', v.badge ? '' : v.label);
+    if (v.badge) {
+      b.title = v.label;
+      b.append(emblemBadge(v.badge));
+    }
+    b.addEventListener('click', () => {
+      this.chosen = v.label;
+      this.markVariant();
+    });
+    return b;
+  }
+
+  private markVariant(): void {
+    const at = this.variant();
+    const buttons = [...this.toggle.children, ...this.badges.children];
+    this.current.views.forEach((v, i) => buttons[i]?.classList.toggle('on', v === at));
+    this.variantName.textContent = at?.badge ? at.label : '';
   }
 }
 
