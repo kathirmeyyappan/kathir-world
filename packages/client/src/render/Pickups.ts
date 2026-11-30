@@ -124,7 +124,7 @@ export function buildHeart(engine: Engine, colour = RED): Mesh {
 
 // A livery's badges for a heart: its emblem on a disc a hair off each of the heart's faces, each
 // facing out. Unlit like the heart, and not drawn itself: its instances are, each under a heart's.
-async function buildBadge(engine: Engine, livery: Livery): Promise<Mesh> {
+export async function buildBadge(engine: Engine, livery: Livery): Promise<Mesh> {
   const scene = engine.scene;
   const key = emblemKey(livery);
   const picture = pixelTexture(scene, await emblemPixels(livery));

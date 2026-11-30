@@ -21,7 +21,8 @@ import {
 import type { Thing } from '../render/BodyView';
 import { CubeMesh } from '../render/CubeMesh';
 import { buildGear } from '../render/Gear';
-import { buildHeart, PICKUP_SCALE } from '../render/Pickups';
+import { liveryOf } from '../render/liveries';
+import { buildBadge, buildHeart, PICKUP_SCALE } from '../render/Pickups';
 import { buildTank, buildWeapon, weaponPalette } from '../render/Weapons';
 import { KartMesh, parkedKart } from '../render/vehicles/KartMesh';
 
@@ -82,15 +83,27 @@ export function gearThing(id: GearId): Thing {
   };
 }
 
-export function pickupThing(kind: PickupKind): Thing {
+// A pickup floating as in the world: red, or left by a body that appeared as `from`, in its livery
+// with its emblem on both faces once that's here.
+export function pickupThing(kind: PickupKind, from?: Appearance): Thing {
   const height = PICKUPS[kind].height;
+  const livery = from && liveryOf(from);
   return {
-    key: `pickup-${kind}`,
+    key: `pickup-${kind}-${from?.avatar ?? ''}`,
     build(engine, parent) {
-      const heart = buildHeart(engine);
+      const heart = buildHeart(engine, livery?.primary);
       heart.setEnabled(true); // the shape the world draws copies of, drawn itself here
       heart.parent = parent;
       heart.scaling.setAll(PICKUP_SCALE[kind]);
+      if (livery)
+        buildBadge(engine, livery).then(
+          (badge) => {
+            if (heart.isDisposed()) return badge.dispose();
+            badge.setEnabled(true);
+            badge.parent = heart;
+          },
+          () => {}, // left bare, as in the world
+        );
       return (t) => float(heart, height, t);
     },
   };

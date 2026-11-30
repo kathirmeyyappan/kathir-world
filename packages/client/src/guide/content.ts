@@ -144,7 +144,7 @@ export const KART_TEXT: Record<KartId, Entry> = {
 
 export const PICKUP_TEXT: Record<PickupKind, Entry> = {
   heart: plain('Heart', 'A heart.'),
-  'big-heart': plain('Big heart', 'A big heart.'),
+  'big-heart': plain('Big heart', 'Worth 10 hearts. Typically drops when a player dies.'),
 };
 
 export const SPEEDY: Entry = plain('Speed boost', 'A speed boost.');

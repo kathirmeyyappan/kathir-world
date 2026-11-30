@@ -566,6 +566,42 @@ h2.command .args {
   color: var(--panel);
 }
 
+/* A toggle of emblems (a big heart as each look leaves it), wrapping along the view's top. */
+.view .toggle.badges {
+  left: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.view .toggle.badges button {
+  padding: 4px;
+  border-left: 2px solid var(--line);
+}
+
+.view .toggle.badges button.on,
+.view .toggle.badges button:hover {
+  border-color: var(--accent);
+}
+
+.view .toggle .emblem {
+  display: block;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: center / contain no-repeat;
+}
+
+/* The name of the variant the badges have picked. */
+.detail .view .variant {
+  position: absolute;
+  left: 10px;
+  bottom: 6px;
+  color: var(--accent-soft);
+  font: 10px/1 var(--pixel);
+  pointer-events: none;
+}
+
 /* The scale the heights are coloured by, low to high, under the toggle while they show. */
 .world-map .elevation-scale {
   position: absolute;
@@ -716,5 +752,20 @@ h2.command .args {
 
   .lightbox .next {
     right: 30%;
+  }
+}
+
+@media (max-width: 720px) {
+  .view .toggle.badges {
+    gap: 2px;
+  }
+
+  .view .toggle.badges button {
+    padding: 2px;
+  }
+
+  .view .toggle .emblem {
+    width: 16px;
+    height: 16px;
   }
 }
