@@ -223,10 +223,7 @@ export function itemStats(id: ItemId): Stat[] {
   const spec = ITEMS[id];
   const perSecond = TICK_RATE / spec.cooldownTicks;
   const rows: Stat[] = [];
-  // A dragon's breath comes with its look, and that look's command is how to get it.
-  const owner = (Object.keys(AVATARS) as AvatarId[]).find((a) => AVATARS[a].item === id);
-  const command = spec.own && owner ? AVATARS[owner].command : id;
-  if (command) rows.push({ label: 'Equip', value: `/${command}`, shortcuts: shortcutsOf(command) });
+  rows.push({ label: 'Equip', value: `/${id}`, shortcuts: shortcutsOf(id) });
   if (spec.actions.scope?.key)
     rows.push(
       { label: 'Scope key', value: keyName(spec.actions.scope.key) },

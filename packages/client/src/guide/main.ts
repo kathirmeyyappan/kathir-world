@@ -168,17 +168,16 @@ function characters(): Section[] {
   ];
 }
 
-// The items as the commands card groups them: what you equip, each floating on its own; the karts
-// you drop, each standing empty in its dropper's livery; a dragon's breath, which is its dragon's
-// mouth and so has nothing to show alone; the pickups (hearts, and the résumé cubes); and the speed
-// boost, which is just a command.
+// The items as the commands card groups them: what you equip, each floating on its own (a dragon's
+// breath, which comes with its look, left out); the karts you drop, each standing empty in its
+// dropper's livery; the pickups (hearts, and the résumé cubes); and the speed boost, which is just
+// a command.
 function items(): Section[] {
-  const own = ITEM_IDS.filter((id) => ITEMS[id].own);
   const item = (id: (typeof ITEM_IDS)[number]): Pick => ({
     id,
     entry: ITEM_TEXT[id],
     stats: () => itemStats(id),
-    views: ITEMS[id].own ? [] : [thing(itemThing(id))],
+    views: [thing(itemThing(id))],
   });
   const cube: Pick = {
     id: 'resume-cube',
@@ -190,7 +189,7 @@ function items(): Section[] {
     {
       title: 'Equip',
       picks: [
-        ...ITEM_IDS.filter((id) => !own.includes(id)).map(item),
+        ...ITEM_IDS.filter((id) => !ITEMS[id].own).map(item),
         ...GEAR_IDS.map((id): Pick => ({
           id,
           entry: GEAR_TEXT[id],
@@ -210,7 +209,6 @@ function items(): Section[] {
         looks: everyLook(),
       })),
     },
-    { title: 'Dragon breath', picks: own.map(item) },
     {
       title: 'Pickups',
       picks: [
