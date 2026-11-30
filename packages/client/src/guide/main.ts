@@ -168,17 +168,16 @@ function characters(): Section[] {
   ];
 }
 
-// The items as the commands card groups them: what you equip, each floating on its own; the karts
-// you drop, each standing empty; a dragon's breath, which is its dragon's mouth and so has nothing to
-// show alone; what floats about the world (hearts, and the résumé cubes); and the speed boost, which
-// is just a command.
+// The items as the commands card groups them: what you equip, each floating on its own (a dragon's
+// breath, which comes with its look, left out); the karts you drop, each standing empty in its
+// dropper's livery; the pickups (hearts, and the résumé cubes); and the speed boost, which is just
+// a command.
 function items(): Section[] {
-  const own = ITEM_IDS.filter((id) => ITEMS[id].own);
   const item = (id: (typeof ITEM_IDS)[number]): Pick => ({
     id,
     entry: ITEM_TEXT[id],
     stats: () => itemStats(id),
-    views: ITEMS[id].own ? [] : [thing(itemThing(id))],
+    views: [thing(itemThing(id))],
   });
   const cube: Pick = {
     id: 'resume-cube',
@@ -190,7 +189,7 @@ function items(): Section[] {
     {
       title: 'Equip',
       picks: [
-        ...ITEM_IDS.filter((id) => !own.includes(id)).map(item),
+        ...ITEM_IDS.filter((id) => !ITEMS[id].own).map(item),
         ...GEAR_IDS.map((id): Pick => ({
           id,
           entry: GEAR_TEXT[id],
@@ -200,25 +199,25 @@ function items(): Section[] {
       ],
     },
     {
-      title: 'Karts',
+      title: 'Vehicles',
       picks: KART_IDS.map((id): Pick => ({
         id: `${id}-kart`,
         entry: KART_TEXT[id],
         stats: () => kartStats(id),
         more: () => kartMoves(id),
-        views: [thing(kartThing(id))],
+        views: [{ label: '', show: (who) => ({ thing: kartThing(id, who) }) }],
+        looks: everyLook(),
       })),
     },
-    { title: 'Dragon breath', picks: own.map(item) },
     {
-      title: 'Floating about',
+      title: 'Pickups',
       picks: [
         ...(['heart', 'big-heart'] as const).map((kind): Pick => ({
           id: kind,
           entry: PICKUP_TEXT[kind],
           stats: () => pickupStats(kind),
           views: [{ label: '', show: (who) => ({ thing: pickupThing(kind, kind === CORPSE_DROP ? who : undefined) }) }],
-          looks: kind === CORPSE_DROP ? dropped() : undefined,
+          looks: kind === CORPSE_DROP ? everyLook() : undefined,
         })),
         cube,
       ],
@@ -231,8 +230,8 @@ function thing(t: Thing): View {
   return { label: '', show: () => ({ thing: t }) };
 }
 
-// Everyone who leaves a big heart, as each look, the standard body last.
-function dropped(): Look[] {
+// Every look, as whoever drops a kart or leaves a big heart, the standard body last.
+function everyLook(): Look[] {
   const looks = [...AVATAR_IDS.filter((id) => id !== 'standard'), 'standard' as const];
   return looks.map((avatar) => ({ label: CHARACTERS[avatar].title, who: { avatar, color: COLOR } }));
 }
