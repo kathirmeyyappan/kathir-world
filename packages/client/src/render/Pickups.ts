@@ -5,8 +5,8 @@
 // its emblem on both faces. Every heart of a colour is an instance of one mesh and every badge of
 // an emblem of another, so any number of them cost a draw call a colour and one an emblem. An
 // emblem is sent for as its look's body is seen dead, ahead of the heart it leaves; a heart whose
-// emblem isn't here yet is drawn without it, and gets it as it comes. A drop blinks through its
-// last BLINK_SECONDS, quicker as it goes, and goes in a poof.
+// emblem isn't here yet is drawn without it, and gets it as it comes. A drop that runs out goes in
+// a poof.
 import { Color3, Color4, Mesh, MeshBuilder, StandardMaterial, type InstancedMesh } from '@babylonjs/core';
 import type { Appearance, PickupKind, PickupSnapshot } from '@world/shared';
 import { HEART } from '../ui/pixelIcons';
@@ -29,8 +29,6 @@ export const PICKUP_SCALE: Record<PickupKind, number> = { heart: 1, 'big-heart':
 // heart's middle its own is (under the notch between its lobes, with heart to spare either side),
 // and how far off the face it stands.
 const BADGE = { radius: 2.1 * VOXEL, drop: 0.2 * VOXEL, off: 0.08 * VOXEL };
-const BLINK_SECONDS = 3;
-const BLINKS = 12; // how quick the blinking is: it turns on and off at sqrt(seconds left) × this
 const GONE = 0.2; // seconds left under which a drop last seen was let go, not taken
 
 // A pickup as it's drawn: its heart, and the livery whose badge it's still to get, if any.
@@ -63,9 +61,6 @@ export class Pickups {
       d.heart.position.set(p.x, p.y, p.z);
       d.heart.rotation.y = p.ry;
       d.left = p.left;
-      d.heart.setEnabled(
-        p.left === undefined || p.left > BLINK_SECONDS || Math.floor(Math.sqrt(p.left) * BLINKS) % 2 === 0,
-      );
     }
     for (const [id, d] of this.drawn) {
       if (seen.has(id)) continue;
