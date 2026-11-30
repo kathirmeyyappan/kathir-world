@@ -30,6 +30,7 @@ import {
   defaultBotsFor,
   botArguments,
   CORPSE_DROP,
+  NAMED_COLORS,
   type Appearance,
   type AvatarId,
   type BotId,
@@ -88,17 +89,26 @@ import {
 const COLOR = '#ff7043'; // the standard body's paint in the views
 const SEATS_IN: KartId = 'standard'; // the kart a character is shown sat in, in their own paint
 
-// One way a pick's view shows it, picked from a toggle where there's more than one (a character on
-// foot or sat in its kart, a big heart as each look leaves it): a body or a thing on its own, its
-// button the label or, with a badge, that appearance's emblem.
-interface Variant {
+// What a pick's view draws: a body, or a thing on its own.
+type Showing = { body: Shown } | { thing: Thing };
+
+// One way a pick's view shows it (a character on foot or sat in its kart), as whoever it's shown as.
+interface View {
   label: string;
-  badge?: Appearance;
-  view: { body: Shown } | { thing: Thing };
+  show: (who: Appearance) => Showing;
 }
 
-// One thing a catalog lists: its words, its numbers, and the ways its view shows it (none for a
-// thing with nothing to show).
+// Whoever a pick can be shown as (the standard body in each colour, a big heart as each look
+// leaves it), picked from a row of their emblems.
+interface Look {
+  label: string;
+  who: Appearance;
+}
+
+const PLAIN: Appearance = { avatar: 'standard', color: COLOR };
+
+// One thing a catalog lists: its words, its numbers, the ways its view shows it (none for a thing
+// with nothing to show) and whoever it can be shown as.
 interface Pick {
   id: string;
   entry: Entry;
@@ -107,7 +117,8 @@ interface Pick {
   // More of its numbers, each table under a heading: a character's special abilities, a kart's moves.
   more?: () => { title: string; stats: Stat[] }[];
   lines?: Line[]; // its sounds (voice lines and its moves' own), each a button that plays it
-  views: Variant[];
+  views: View[];
+  looks?: Look[];
 }
 
 interface Section {
@@ -115,11 +126,11 @@ interface Section {
   picks: Pick[];
 }
 
-function shown(avatar: AvatarId): Shown {
+function shown({ avatar, color }: Appearance): Shown {
   return {
     name: '',
     avatar,
-    color: COLOR,
+    color,
     item: null,
     gear: null,
     chilled: false,
@@ -140,11 +151,15 @@ function characters(): Section[] {
     more: () =>
       abilityStats(id).map((a) => ({ title: `Special ability: ${ABILITIES[a.id]} (${a.use})`, stats: a.stats })),
     views: [
-      { label: 'ON FOOT', view: { body: shown(id) } },
+      { label: 'ON FOOT', show: (who) => ({ body: shown(who) }) },
       ...(AVATARS[id].class === 'walker'
-        ? [{ label: 'IN KART', view: { body: { ...shown(id), kart: SEATS_IN } } }]
+        ? [{ label: 'IN KART', show: (who: Appearance) => ({ body: { ...shown(who), kart: SEATS_IN } }) }]
         : []),
     ],
+    looks:
+      id === 'standard'
+        ? Object.entries(NAMED_COLORS).map(([name, color]) => ({ label: titleCase(name), who: { avatar: id, color } }))
+        : undefined,
     lines: linesOf(id),
   });
   return [
@@ -202,7 +217,8 @@ function items(): Section[] {
           id: kind,
           entry: PICKUP_TEXT[kind],
           stats: () => pickupStats(kind),
-          views: kind === CORPSE_DROP ? dropped() : [thing(pickupThing(kind))],
+          views: [{ label: '', show: (who) => ({ thing: pickupThing(kind, kind === CORPSE_DROP ? who : undefined) }) }],
+          looks: kind === CORPSE_DROP ? dropped() : undefined,
         })),
         cube,
       ],
@@ -211,17 +227,14 @@ function items(): Section[] {
   ];
 }
 
-function thing(t: Thing): Variant {
-  return { label: '', view: { thing: t } };
+function thing(t: Thing): View {
+  return { label: '', show: () => ({ thing: t }) };
 }
 
-// The heart a dead body leaves, in each look's livery, the standard body's last.
-function dropped(): Variant[] {
+// Everyone who leaves a big heart, as each look, the standard body last.
+function dropped(): Look[] {
   const looks = [...AVATAR_IDS.filter((id) => id !== 'standard'), 'standard' as const];
-  return looks.map((avatar) => {
-    const from: Appearance = { avatar, color: COLOR };
-    return { label: CHARACTERS[avatar].title, badge: from, view: { thing: pickupThing(CORPSE_DROP, from) } };
-  });
+  return looks.map((avatar) => ({ label: CHARACTERS[avatar].title, who: { avatar, color: COLOR } }));
 }
 
 // A name as the game shouts it ("ANIME BUILDING") in the guide's case ("Anime Building").
@@ -305,8 +318,8 @@ function soundboard(lines: Line[]): HTMLElement[] {
 }
 
 // A list to pick from beside one thing shown in full, its 3D view (where it has one) kept across
-// picks; with a toggle between the pick's variants where it has more than one (over the view, or a
-// row of emblems over it), the one picked kept across picks that have one of the same label.
+// picks; with a toggle over the view between the pick's views and a row of emblems over it between
+// its looks, where it has more than one, each kept across picks that have one of the same label.
 class Catalog {
   readonly el = el('div', 'catalog');
   private readonly view = new BodyView(1 / devicePixelRatio);
@@ -314,7 +327,9 @@ class Catalog {
   private readonly toggle = el('div', 'toggle');
   private readonly badges = el('div', 'badges');
   private readonly variantName = el('span', 'variant');
-  private chosen = '';
+  private chosenView = '';
+  private chosenLook = '';
+  private showing: Showing | null = null;
   private readonly text = el('div', 'text');
   private readonly list = el('nav', 'picker');
   private readonly buttons = new Map<string, HTMLButtonElement>();
@@ -369,12 +384,13 @@ class Catalog {
         this.list.scrollLeft = b.offsetLeft - 8;
     });
     this.viewBox.classList.toggle('none', pick.views.length === 0);
-    const buttons = pick.views.length < 2 ? [] : pick.views.map((v) => this.variantButton(v));
-    const badged = pick.views.some((v) => v.badge);
-    this.toggle.replaceChildren(...(badged ? [] : buttons));
-    this.badges.replaceChildren(...(badged ? buttons : []));
-    this.badges.classList.toggle('hidden', !badged);
-    this.markVariant();
+    const looks = pick.looks ?? [];
+    this.toggle.replaceChildren(
+      ...(pick.views.length < 2 ? [] : pick.views.map((v) => this.button(v.label, () => (this.chosenView = v.label)))),
+    );
+    this.badges.replaceChildren(...looks.map((l) => this.button(l.label, () => (this.chosenLook = l.label), l.who)));
+    this.badges.classList.toggle('hidden', looks.length < 2);
+    this.select();
     const { entry } = pick;
     const more = pick.more?.() ?? [];
     audition(null);
@@ -391,35 +407,35 @@ class Catalog {
   }
 
   frame(visible: boolean): void {
-    const v = this.variant()?.view;
+    const v = this.showing;
     if (v && 'thing' in v) this.view.syncThing(v.thing, visible);
     else if (v) this.view.sync(v.body, visible);
-    else this.view.sync(shown('standard'), false);
+    else this.view.sync(shown(PLAIN), false);
   }
 
-  private variant(): Variant | undefined {
-    const { views } = this.current;
-    return views.find((v) => v.label === this.chosen) ?? views[0];
-  }
-
-  private variantButton(v: Variant): HTMLButtonElement {
-    const b = el('button', '', v.badge ? '' : v.label);
-    if (v.badge) {
-      b.title = v.label;
-      b.append(emblemBadge(v.badge));
+  // A button that picks a view, or with `who` a look by its emblem.
+  private button(label: string, choose: () => void, who?: Appearance): HTMLButtonElement {
+    const b = el('button', '', who ? '' : label);
+    if (who) {
+      b.title = label;
+      b.append(emblemBadge(who));
     }
     b.addEventListener('click', () => {
-      this.chosen = v.label;
-      this.markVariant();
+      choose();
+      this.select();
     });
     return b;
   }
 
-  private markVariant(): void {
-    const at = this.variant();
-    const buttons = [...this.toggle.children, ...this.badges.children];
-    this.current.views.forEach((v, i) => buttons[i]?.classList.toggle('on', v === at));
-    this.variantName.textContent = at?.badge ? at.label : '';
+  // What the view shows of the current pick, by the view and the look chosen, each marked lit.
+  private select(): void {
+    const { views, looks = [], badge } = this.current;
+    const view = views.find((v) => v.label === this.chosenView) ?? views[0];
+    const look = looks.find((l) => l.label === this.chosenLook) ?? looks[0];
+    [...this.toggle.children].forEach((b, i) => b.classList.toggle('on', views[i] === view));
+    [...this.badges.children].forEach((b, i) => b.classList.toggle('on', looks[i] === look));
+    this.variantName.textContent = look?.label ?? '';
+    this.showing = view?.show(look?.who ?? badge ?? PLAIN) ?? null;
   }
 }
 
