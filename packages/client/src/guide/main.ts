@@ -157,14 +157,7 @@ function characters(): Section[] {
         ? [{ label: 'IN KART', show: (who: Appearance) => ({ body: { ...shown(who), kart: SEATS_IN } }) }]
         : []),
     ],
-    looks:
-      id === 'standard'
-        ? Object.entries(NAMED_COLORS).map(([name, color]) => ({
-            label: titleCase(name),
-            who: { avatar: id, color },
-            command: name,
-          }))
-        : undefined,
+    looks: id === 'standard' ? standardColours((name) => titleCase(name)) : undefined,
     lines: linesOf(id),
   });
   return [
@@ -211,7 +204,7 @@ function items(): Section[] {
         stats: () => kartStats(id),
         more: () => kartMoves(id),
         views: [{ label: '', show: (who) => ({ thing: kartThing(id, who) }) }],
-        looks: everyLook(),
+        looks: everyLook((avatar) => AVATARS[avatar].class === 'walker'),
       })),
     },
     {
@@ -222,7 +215,7 @@ function items(): Section[] {
           entry: PICKUP_TEXT[kind],
           stats: () => pickupStats(kind),
           views: [{ label: '', show: (who) => ({ thing: pickupThing(kind, kind === CORPSE_DROP ? who : undefined) }) }],
-          looks: kind === CORPSE_DROP ? everyLook() : undefined,
+          looks: kind === CORPSE_DROP ? everyLook(() => true) : undefined,
         })),
         cube,
       ],
@@ -235,10 +228,23 @@ function thing(t: Thing): View {
   return { label: '', show: () => ({ thing: t }) };
 }
 
-// Every look, as whoever drops a kart or leaves a big heart, the standard body last.
-function everyLook(): Look[] {
-  const looks = [...AVATAR_IDS.filter((id) => id !== 'standard'), 'standard' as const];
-  return looks.map((avatar) => ({ label: CHARACTERS[avatar].title, who: { avatar, color: COLOR } }));
+// Every look `takes` (whoever can drop a kart, or leave a big heart), the standard body last in each
+// of its colours.
+function everyLook(takes: (avatar: AvatarId) => boolean): Look[] {
+  const looks = AVATAR_IDS.filter((id) => id !== 'standard' && takes(id));
+  return [
+    ...looks.map((avatar) => ({ label: CHARACTERS[avatar].title, who: { avatar, color: COLOR } })),
+    ...standardColours((name) => `${CHARACTERS.standard.title} (${name})`),
+  ];
+}
+
+// The standard body in each colour anyone can switch to, each labelled by its name.
+function standardColours(label: (name: string) => string): Look[] {
+  return Object.entries(NAMED_COLORS).map(([name, color]) => ({
+    label: label(name),
+    who: { avatar: 'standard', color },
+    command: name,
+  }));
 }
 
 // A name as the game shouts it ("ANIME BUILDING") in the guide's case ("Anime Building").
