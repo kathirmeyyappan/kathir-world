@@ -70,6 +70,7 @@ export function buildStandard(engine: Engine, id: string, base: TransformNode, c
     airLegs: 0.35,
     armSwing: 0.56,
     bob: 0.04,
+    idle: { breath: 0.015, arms: 0.06, shift: 0.025, glance: 0.6 },
     lie: { onto: 'left', height: 0.3, shift: 0.3 }, // tipped onto its side, limbs as they are
   };
 }
