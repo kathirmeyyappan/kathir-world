@@ -52,3 +52,20 @@ def test_keeps_off_the_road_side_tightening_its_ring_turning_back_or_sliding_alo
     circler = Circler(load_solids(), load_bodies())
     assert not circler.step(0, me, Vec3(-255, 1.7, -60), controls)
     assert abs(controls.forward) < 0.5 < abs(controls.right)
+
+
+def test_jumps_off_a_ladder_and_strafes_till_it_lands() -> None:
+    me = dataclasses.replace(FakeConnection().welcome.players[0], pos=Vec3(0, 2.7, -20), climbing=True)
+    controls = Controls(FakeConnection())  # type: ignore[arg-type]
+    circler = Circler(load_solids(), load_bodies())
+    center = Vec3(0, 1.7, 0)
+
+    # On the ladder, and coming down off it: no forward or back, which would take hold again.
+    circler.step(0, me, center, controls)
+    assert controls._jump and controls.forward == 0 and controls.right == circler.way
+    circler.step(1, dataclasses.replace(me, climbing=False, vy=-3), center, controls)
+    assert controls.forward == 0
+
+    # Landed, it walks in toward its ring again.
+    circler.step(2, dataclasses.replace(me, climbing=False, vy=0, pos=Vec3(0, 1.7, -20)), center, controls)
+    assert controls.forward > 0
