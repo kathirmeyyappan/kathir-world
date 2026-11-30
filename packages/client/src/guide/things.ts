@@ -129,21 +129,18 @@ export function cubeThing(content: CubeContent): Thing {
   };
 }
 
-// Who the guide's karts stand as dropped by: Mario. His colour shows nowhere.
-const DROPPER: Appearance = { avatar: 'mario', color: '#ffffff' };
-
-// A kart in Mario's livery, standing on the floor where it drops.
-export function kartThing(id: KartId): Thing {
+// A kart in the livery of whoever dropped it, standing on the floor where it drops.
+export function kartThing(id: KartId, dropper: Appearance): Thing {
   const { width, length, height } = KARTS[id].body;
   return {
-    key: `kart-${id}`,
+    key: `kart-${id}-${dropper.avatar}-${dropper.color}`,
     shared: true,
     bounds: { min: new Vector3(-width / 2, 0, -length / 2), max: new Vector3(width / 2, height, length / 2) },
     build(engine, parent) {
-      const mesh = new KartMesh(engine, `guide-${id}`, id, DROPPER);
+      const mesh = new KartMesh(engine, `guide-${id}`, id, dropper);
       mesh.root.parent = parent;
       parent.onDisposeObservable.add(() => mesh.dispose());
-      const kart = parkedKart(`guide-${id}`, id, DROPPER);
+      const kart = parkedKart(`guide-${id}`, id, dropper);
       let last = 0;
       return (t) => {
         mesh.update(kart, t - last);
