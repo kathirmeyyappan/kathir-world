@@ -103,7 +103,7 @@ interface View {
 interface Look {
   label: string;
   who: Appearance;
-  command?: string; // what's typed, after the look's own, to be shown so
+  command?: string; // what's typed to be shown so, in the look's own command's place
 }
 
 const PLAIN: Appearance = { avatar: 'standard', color: COLOR };
