@@ -20,6 +20,8 @@ import {
   KARTS,
   PICKUPS,
   PICKUP_AREAS,
+  CORPSE_DROP,
+  DROP_SECONDS,
   REGEN_RATE,
   RUN_MULTIPLIER,
   SCOPED_SPEED_MULTIPLIER,
@@ -309,6 +311,7 @@ export function pickupStats(kind: PickupKind): Stat[] {
   // A full life's worth, on foot, where a pickup heals everything.
   const hearts = heals === Infinity ? lifeOf('standard').hearts : heals;
   const rows: Stat[] = [{ label: 'Heals', value: num(hearts) }];
+  if (kind === CORPSE_DROP) rows.push({ label: 'Expires', value: `${num(DROP_SECONDS)} s` });
   const areas = PICKUP_AREAS.filter((a) => a.kind === kind);
   if (areas.length > 0)
     rows.push(
