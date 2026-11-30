@@ -65,11 +65,17 @@ function keyName(code: string): string {
   return code.startsWith('Key') ? code.slice(3) : code;
 }
 
-export function characterStats(id: AvatarId): Stat[] {
+// With `then`, a command typed after the look's own (a colour of the standard body's).
+export function characterStats(id: AvatarId, then?: string): Stat[] {
   const look = AVATARS[id];
   const life = lifeOf(id);
   const rows: Stat[] = [];
-  if (look.command) rows.push({ label: 'Equip', value: `/${look.command}`, shortcuts: shortcutsOf(look.command) });
+  if (look.command)
+    rows.push({
+      label: 'Equip',
+      value: `/${look.command}${then ? ` + /${then}` : ''}`,
+      shortcuts: shortcutsOf(look.command),
+    });
   rows.push({ label: life.sprite === 'crystal' ? 'Crystals' : 'Hearts', value: num(life.hearts) });
   if (look.regen) rows.push({ label: 'Regen', value: `${num(REGEN_RATE)} hearts/s` });
   if (look.class === 'walker') {

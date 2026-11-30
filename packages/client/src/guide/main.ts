@@ -103,6 +103,7 @@ interface View {
 interface Look {
   label: string;
   who: Appearance;
+  command?: string; // what's typed, after the look's own, to be shown so
 }
 
 const PLAIN: Appearance = { avatar: 'standard', color: COLOR };
@@ -113,7 +114,7 @@ interface Pick {
   id: string;
   entry: Entry;
   badge?: Appearance; // whose emblem stands before its name
-  stats: () => Stat[];
+  stats: (look?: Look) => Stat[];
   // More of its numbers, each table under a heading: a character's special abilities, a kart's moves.
   more?: () => { title: string; stats: Stat[] }[];
   lines?: Line[]; // its sounds (voice lines and its moves' own), each a button that plays it
@@ -147,7 +148,7 @@ function characters(): Section[] {
     id,
     entry: CHARACTERS[id],
     badge: { avatar: id, color: COLOR },
-    stats: () => characterStats(id),
+    stats: (look) => characterStats(id, look?.command),
     more: () =>
       abilityStats(id).map((a) => ({ title: `Special ability: ${ABILITIES[a.id]} (${a.use})`, stats: a.stats })),
     views: [
@@ -156,10 +157,7 @@ function characters(): Section[] {
         ? [{ label: 'IN KART', show: (who: Appearance) => ({ body: { ...shown(who), kart: SEATS_IN } }) }]
         : []),
     ],
-    looks:
-      id === 'standard'
-        ? Object.entries(NAMED_COLORS).map(([name, color]) => ({ label: titleCase(name), who: { avatar: id, color } }))
-        : undefined,
+    looks: id === 'standard' ? standardColours((name) => titleCase(name)) : undefined,
     lines: linesOf(id),
   });
   return [
@@ -206,7 +204,7 @@ function items(): Section[] {
         stats: () => kartStats(id),
         more: () => kartMoves(id),
         views: [{ label: '', show: (who) => ({ thing: kartThing(id, who) }) }],
-        looks: everyLook(),
+        looks: everyLook((avatar) => AVATARS[avatar].class === 'walker'),
       })),
     },
     {
@@ -217,7 +215,7 @@ function items(): Section[] {
           entry: PICKUP_TEXT[kind],
           stats: () => pickupStats(kind),
           views: [{ label: '', show: (who) => ({ thing: pickupThing(kind, kind === CORPSE_DROP ? who : undefined) }) }],
-          looks: kind === CORPSE_DROP ? everyLook() : undefined,
+          looks: kind === CORPSE_DROP ? everyLook(() => true) : undefined,
         })),
         cube,
       ],
@@ -230,10 +228,23 @@ function thing(t: Thing): View {
   return { label: '', show: () => ({ thing: t }) };
 }
 
-// Every look, as whoever drops a kart or leaves a big heart, the standard body last.
-function everyLook(): Look[] {
-  const looks = [...AVATAR_IDS.filter((id) => id !== 'standard'), 'standard' as const];
-  return looks.map((avatar) => ({ label: CHARACTERS[avatar].title, who: { avatar, color: COLOR } }));
+// Every look `takes` (whoever can drop a kart, or leave a big heart), the standard body last in each
+// of its colours.
+function everyLook(takes: (avatar: AvatarId) => boolean): Look[] {
+  const looks = AVATAR_IDS.filter((id) => id !== 'standard' && takes(id));
+  return [
+    ...looks.map((avatar) => ({ label: CHARACTERS[avatar].title, who: { avatar, color: COLOR } })),
+    ...standardColours((name) => `${CHARACTERS.standard.title} (${name})`),
+  ];
+}
+
+// The standard body in each colour anyone can switch to, each labelled by its name.
+function standardColours(label: (name: string) => string): Look[] {
+  return Object.entries(NAMED_COLORS).map(([name, color]) => ({
+    label: label(name),
+    who: { avatar: 'standard', color },
+    command: name,
+  }));
 }
 
 // A name as the game shouts it ("ANIME BUILDING") in the guide's case ("Anime Building").
@@ -329,6 +340,7 @@ class Catalog {
   private chosenView = '';
   private chosenLook = '';
   private showing: Showing | null = null;
+  private table = el('table');
   private readonly text = el('div', 'text');
   private readonly list = el('nav', 'picker');
   private readonly buttons = new Map<string, HTMLButtonElement>();
@@ -389,19 +401,19 @@ class Catalog {
     );
     this.badges.replaceChildren(...looks.map((l) => this.button(l.label, () => (this.chosenLook = l.label), l.who)));
     this.badges.classList.toggle('hidden', looks.length < 2);
-    this.select();
     const { entry } = pick;
     const more = pick.more?.() ?? [];
     audition(null);
     this.text.replaceChildren(
       heading(entry.title, pick.badge),
       ...(entry.summary ? [el('p', 'summary', entry.summary)] : []),
-      statTable(pick.stats()),
+      this.table,
       ...soundboard(pick.lines ?? []),
       ...(more.length ? [el('hr', 'rule')] : []),
       ...more.flatMap((m) => [el('h3', 'ability', m.title), statTable(m.stats)]),
       ...facts(entry.facts),
     );
+    this.select();
     this.view.resize();
   }
 
@@ -435,6 +447,9 @@ class Catalog {
     [...this.badges.children].forEach((b, i) => b.classList.toggle('on', looks[i] === look));
     this.variantName.textContent = look?.label ?? '';
     this.showing = view?.show(look?.who ?? badge ?? PLAIN) ?? null;
+    const table = statTable(this.current.stats(look));
+    this.table.replaceWith(table);
+    this.table = table;
   }
 }
 
