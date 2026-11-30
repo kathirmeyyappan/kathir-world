@@ -4,8 +4,9 @@ once there's room, so it keeps circling someone on a bridge or a road narrower t
 far off it walks straight at them. Where no ring has ground ahead it turns back the other way, and
 where neither way has it slides along the edge; held at the tightest ring by a wall, it turns back.
 A turn back lasts a few seconds at the least, and then it goes clockwise again once that way has
-ground ahead, so two circling each other find their orbit again. It reads the solids and the
-bodies, not the ground map, which is most of the memory a bot's maps take."""
+ground ahead, so two circling each other find their orbit again. A ladder it walks into it jumps
+off. It reads the solids and the bodies, not the ground map, which is most of the memory a bot's
+maps take."""
 
 from __future__ import annotations
 
@@ -177,12 +178,23 @@ class Circler:
         self.turns = 0
         self._tick: int | None = None  # the snapshot it last stepped on
         self._turned = 0  # the snapshot it last turned back on
+        self._unhooking = False  # jumped off a ladder and not yet landed
 
     def step(self, tick: int, me: Player, center: Vec3, controls: Controls) -> bool:
         """Set the controls for this snapshot; True when it turned back."""
         dt = 0.0 if self._tick is None else (tick - self._tick) / TICK_RATE
         self._tick = tick
         controls.look_at(me.pos, center)
+        # Walking toward or away from whoever it circles takes hold of a ladder in the way, which
+        # its maps don't have: it jumps off and only strafes till it lands, which a ladder never
+        # takes hold of, so it comes down clear of the rails.
+        if me.climbing or (self._unhooking and me.vy != 0):
+            self._unhooking = True
+            controls.move(forward=0, right=self.way)
+            if me.climbing:
+                controls.jump()
+            return False
+        self._unhooking = False
         distance = math.hypot(me.pos.x - center.x, me.pos.z - center.z)
         turned = False
         if self.stall.blocked(tick, me.pos, controls, self.bodies.walk_speed(me.avatar)):
