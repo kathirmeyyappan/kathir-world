@@ -165,6 +165,16 @@ button {
   text-align: left;
 }
 
+/* A name with an emblem wraps beside it, not under it. */
+.picker button:has(.emblem) {
+  display: flex;
+  align-items: center;
+}
+
+.picker button .emblem {
+  flex-shrink: 0;
+}
+
 .picker button:hover {
   color: var(--accent-soft);
 }
@@ -566,30 +576,47 @@ h2.command .args {
   color: var(--panel);
 }
 
-/* A toggle of emblems (a big heart as each look leaves it), wrapping along the view's top. */
-.view .toggle.badges {
-  left: 8px;
+/* A player's emblem before their name, as in the game's lists (ui/emblem.ts). */
+.emblem {
+  display: inline-block;
+  width: 1.1em;
+  height: 1.1em;
+  margin-right: 0.45em;
+  vertical-align: -0.15em;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08) center / contain no-repeat;
+}
+
+/* A toggle of emblems (a big heart as each look leaves it), a row over the view. */
+.detail .badges {
+  display: flex;
   flex-wrap: wrap;
-  justify-content: flex-end;
   gap: 4px;
+  padding: 8px;
+  border-bottom: 2px solid var(--line);
 }
 
-.view .toggle.badges button {
-  padding: 4px;
-  border-left: 2px solid var(--line);
+.detail .badges.hidden {
+  display: none;
 }
 
-.view .toggle.badges button.on,
-.view .toggle.badges button:hover {
+.detail .badges button {
+  padding: 3px;
+  border: 2px solid var(--line);
+  background: var(--panel);
+}
+
+.detail .badges button.on,
+.detail .badges button:hover {
   border-color: var(--accent);
+  background: var(--accent);
 }
 
-.view .toggle .emblem {
+.detail .badges .emblem {
   display: block;
   width: 20px;
   height: 20px;
-  border-radius: 50%;
-  background: center / contain no-repeat;
+  margin: 0;
 }
 
 /* The name of the variant the badges have picked. */
@@ -756,15 +783,16 @@ h2.command .args {
 }
 
 @media (max-width: 720px) {
-  .view .toggle.badges {
+  .detail .badges {
     gap: 2px;
+    padding: 6px;
   }
 
-  .view .toggle.badges button {
+  .detail .badges button {
     padding: 2px;
   }
 
-  .view .toggle .emblem {
+  .detail .badges .emblem {
     width: 16px;
     height: 16px;
   }

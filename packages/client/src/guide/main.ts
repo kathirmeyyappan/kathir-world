@@ -40,7 +40,7 @@ import {
 } from '@world/shared';
 import { MODE_FACTS } from '../modes';
 import { BodyView, type Shown, type Thing } from '../render/BodyView';
-import { emblemBadge } from '../ui/emblem';
+import { emblemBadge, named } from '../ui/emblem';
 import { Elevation } from '../ui/Elevation';
 import { MapCanvas } from '../ui/MapCanvas';
 import { MapControls } from '../ui/mapControls';
@@ -88,9 +88,9 @@ import {
 const COLOR = '#ff7043'; // the standard body's paint in the views
 const SEATS_IN: KartId = 'standard'; // the kart a character is shown sat in, in their own paint
 
-// One way a pick's view shows it, picked from a toggle over the view where there's more than one
-// (a character on foot or sat in its kart, a big heart as each look leaves it): a body or a thing
-// on its own, its button the label or, with a badge, that appearance's emblem.
+// One way a pick's view shows it, picked from a toggle where there's more than one (a character on
+// foot or sat in its kart, a big heart as each look leaves it): a body or a thing on its own, its
+// button the label or, with a badge, that appearance's emblem.
 interface Variant {
   label: string;
   badge?: Appearance;
@@ -102,6 +102,7 @@ interface Variant {
 interface Pick {
   id: string;
   entry: Entry;
+  badge?: Appearance; // whose emblem stands before its name
   stats: () => Stat[];
   // More of its numbers, each table under a heading: a character's special abilities, a kart's moves.
   more?: () => { title: string; stats: Stat[] }[];
@@ -134,6 +135,7 @@ function characters(): Section[] {
   const pick = (id: AvatarId): Pick => ({
     id,
     entry: CHARACTERS[id],
+    badge: { avatar: id, color: COLOR },
     stats: () => characterStats(id),
     more: () =>
       abilityStats(id).map((a) => ({ title: `Special ability: ${ABILITIES[a.id]} (${a.use})`, stats: a.stats })),
@@ -239,6 +241,12 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text 
   return e;
 }
 
+function heading(title: string, badge?: Appearance): HTMLElement {
+  const h = el('h2');
+  h.append(...named(title, badge ?? null));
+  return h;
+}
+
 function statTable(stats: Stat[]): HTMLTableElement {
   const table = el('table', 'stats');
   for (const s of stats) {
@@ -297,13 +305,14 @@ function soundboard(lines: Line[]): HTMLElement[] {
 }
 
 // A list to pick from beside one thing shown in full, its 3D view (where it has one) kept across
-// picks; with a toggle over the view between the pick's variants where it has more than one, the
-// one picked kept across picks that have one of the same label.
+// picks; with a toggle between the pick's variants where it has more than one (over the view, or a
+// row of emblems over it), the one picked kept across picks that have one of the same label.
 class Catalog {
   readonly el = el('div', 'catalog');
   private readonly view = new BodyView(1 / devicePixelRatio);
   private readonly viewBox = el('div', 'view');
-  private readonly variants = el('div', 'toggle');
+  private readonly toggle = el('div', 'toggle');
+  private readonly badges = el('div', 'badges');
   private readonly variantName = el('span', 'variant');
   private chosen = '';
   private readonly text = el('div', 'text');
@@ -321,7 +330,8 @@ class Catalog {
     for (const section of sections) {
       list.append(el('h3', '', section.title));
       for (const pick of section.picks) {
-        const b = el('button', '', pick.entry.title);
+        const b = el('button');
+        b.append(...named(pick.entry.title, pick.badge ?? null));
         b.addEventListener('click', () => this.go(this.tab, pick.id));
         list.append(b);
         this.buttons.set(pick.id, b);
@@ -331,12 +341,12 @@ class Catalog {
     const zoom = matchMedia('(pointer: coarse)').matches ? 'pinch' : 'scroll';
     this.viewBox.append(
       this.view.canvas,
-      this.variants,
+      this.toggle,
       this.variantName,
       el('span', 'hint', `drag to turn · ${zoom} to zoom`),
     );
     const detail = el('article', 'detail');
-    detail.append(this.viewBox, this.text);
+    detail.append(this.badges, this.viewBox, this.text);
     this.el.append(list, detail);
     this.current = sections[0].picks[0];
     this.show(this.current.id);
@@ -359,17 +369,17 @@ class Catalog {
         this.list.scrollLeft = b.offsetLeft - 8;
     });
     this.viewBox.classList.toggle('none', pick.views.length === 0);
-    this.variants.replaceChildren(...(pick.views.length < 2 ? [] : pick.views.map((v) => this.variantButton(v))));
-    this.variants.classList.toggle(
-      'badges',
-      pick.views.some((v) => v.badge),
-    );
+    const buttons = pick.views.length < 2 ? [] : pick.views.map((v) => this.variantButton(v));
+    const badged = pick.views.some((v) => v.badge);
+    this.toggle.replaceChildren(...(badged ? [] : buttons));
+    this.badges.replaceChildren(...(badged ? buttons : []));
+    this.badges.classList.toggle('hidden', !badged);
     this.markVariant();
     const { entry } = pick;
     const more = pick.more?.() ?? [];
     audition(null);
     this.text.replaceChildren(
-      el('h2', '', entry.title),
+      heading(entry.title, pick.badge),
       ...(entry.summary ? [el('p', 'summary', entry.summary)] : []),
       statTable(pick.stats()),
       ...soundboard(pick.lines ?? []),
@@ -407,7 +417,7 @@ class Catalog {
 
   private markVariant(): void {
     const at = this.variant();
-    const buttons = [...this.variants.children];
+    const buttons = [...this.toggle.children, ...this.badges.children];
     this.current.views.forEach((v, i) => buttons[i]?.classList.toggle('on', v === at));
     this.variantName.textContent = at?.badge ? at.label : '';
   }
