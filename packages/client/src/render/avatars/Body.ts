@@ -19,7 +19,7 @@ const PARENTS: Record<BodyBone, BodyBone | null> = {
 // What tells one such avatar from another.
 export interface BodySpec extends Pick<
   Figure,
-  'shadow' | 'legSwing' | 'armSwing' | 'armsDown' | 'bob' | 'sway' | 'itemScale'
+  'shadow' | 'legSwing' | 'armSwing' | 'armsDown' | 'bob' | 'sway' | 'itemScale' | 'idle'
 > {
   kind: AvatarId;
   model: SkinnedModel<BodyBone>;

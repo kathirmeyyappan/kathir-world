@@ -76,13 +76,15 @@ export interface Arm {
 }
 
 // How a figure stands idle, on its feet and still: the numbers its breathing, its weight shift and
-// its glances take.
+// its glances take. Every figure stands as STANDING unless it gives its own; a 0 is a facet it
+// doesn't have.
 export interface Idle {
-  breath: number; // metres the body rises at the top of a breath
+  breath: number; // the share of its height the body rises at the top of a breath
   arms: number; // radians the arms swing out from its sides at the top of a breath
-  shift: number; // radians the body rocks over onto one foot, then the other
-  glance: number; // radians the head looks aside on a glance, over the look
+  shift: number; // radians the body (its `rock`) rocks over onto one foot, then the other
+  glance: number; // radians the head looks aside on a glance, over the look: only a figure with a `head`
 }
+const STANDING: Idle = { breath: 0.0075, arms: 0.06, shift: 0.025, glance: 0.6 };
 
 // How a dead body lies.
 export interface Lie {
@@ -122,7 +124,7 @@ export interface Figure {
   sway?: number; // radians the body rocks to each side with the stride
   bend?: number; // radians the weapon arm stays below the look holding an item: an elbow bent, the item still along the look
   lie: Lie;
-  idle?: Idle;
+  idle?: Partial<Idle>; // how it stands idle where it isn't as STANDING
   extra?: (p: RemotePlayer, pose: Pose) => void; // the avatar's own touches, after the rest of the frame's pose
   dispose?: () => void; // anything of its own to let go of with its nodes
 }
@@ -171,6 +173,7 @@ export class WalkerAvatar implements Avatar {
   private readonly leap: number; // metres its dying leap rises
   private readonly height: number; // metres it stands
   private readonly joints: Joints;
+  private readonly stands: Idle; // its idle, with its breath in metres
   protected lean = 0; // radians it leans back, sat in a kart
   readonly color?: string;
 
@@ -198,6 +201,8 @@ export class WalkerAvatar implements Avatar {
     this.shadow.parent = this.root;
     this.shadow.position.y = 0.02;
     this.joints = jointsOf(this.root, this.figure);
+    const idle = { ...STANDING, ...this.figure.idle };
+    this.stands = { ...idle, breath: idle.breath * this.height };
   }
 
   update(p: RemotePlayer, step: number, seat: Seat | null): void {
@@ -265,7 +270,7 @@ export class WalkerAvatar implements Avatar {
       f.armL.node.rotation.x = -arms;
       f.armL.node.rotation.z = armsDown;
     }
-    const idle = f.idle && !airborne && !p.dead ? this.idle(f.idle, 1 - effort) : NO_IDLE;
+    const idle = airborne || p.dead ? NO_IDLE : this.idle(1 - effort);
     if (f.armL) f.armL.node.rotation.z -= idle.arms;
     this.base.rotation.set(0, 0, 0);
     this.base.position.set(0, airborne ? 0 : Math.abs(Math.sin(phase)) * f.bob * effort + idle.rise, 0);
@@ -285,7 +290,8 @@ export class WalkerAvatar implements Avatar {
   // Where its idle has got to, `still` of the way into it (0 striding, 1 stood still): breathing on
   // a slow sine, rocking from foot to foot over a few breaths, and on one breath in GLANCE_EVERY the
   // head looking aside and back, as a jointed body's idle does over the look.
-  private idle(idle: Idle, still: number): IdlePose {
+  private idle(still: number): IdlePose {
+    const idle = this.stands;
     const breaths = this.stood / BREATH;
     const breath = 0.5 - 0.5 * Math.cos(2 * Math.PI * breaths);
     const glancing = Math.floor(breaths) % GLANCE_EVERY === GLANCE_EVERY - 1;

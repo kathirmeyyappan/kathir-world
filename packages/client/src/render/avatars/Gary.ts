@@ -48,6 +48,7 @@ export function buildGary(engine: Engine, id: string, base: TransformNode): Figu
     airLegs: 0,
     armSwing: 0,
     bob: 0,
+    idle: { shift: 0 }, // no feet to shift onto
     // Rolled onto his right side about his length, lifted so that side rests on the ground, the
     // item lying level along his body rather than through the ground.
     lie: { onto: 'right', height: side, arms: -Math.PI / 2 },
