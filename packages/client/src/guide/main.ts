@@ -199,7 +199,7 @@ function items(): Section[] {
       ],
     },
     {
-      title: 'Karts',
+      title: 'Vehicles',
       picks: KART_IDS.map((id): Pick => ({
         id: `${id}-kart`,
         entry: KART_TEXT[id],
