@@ -1,7 +1,8 @@
 // Pickups: things floating in the world that a player takes by walking into them. Each pickup
 // area keeps up to `count` of one kind drifting about its region, all there from the start, and
 // brings one back every `respawnSeconds` while it's short. A drop (dropPickup) is one left at a
-// spot, belonging to no area: it bobs and spins where it was left and never comes back once taken;
+// spot, belonging to no area: it bobs and spins where it was left for DROP_SECONDS, unless taken
+// first, and never comes back;
 // one a dead player's body left keeps how they appeared (`from`), for the client to draw it theirs.
 // Simulated on the server only, like the cubes; clients draw the broadcast positions.
 //
@@ -45,6 +46,7 @@ export interface PickupState {
   target: { x: number; z: number };
   time: number;
   speed: number; // metres per second at full drift
+  left: number | null; // seconds until a drop goes; null for an area's own
 }
 
 // Every pickup in a room, its areas, and each area's countdown to its next one.
@@ -60,6 +62,7 @@ const MARGIN = 1.5; // metres a pickup keeps from its region's edge
 export const PICKUP_BOB = 0.15;
 export const PICKUP_BOB_HZ = 1.5;
 export const PICKUP_SPIN = 1.4;
+export const DROP_SECONDS = 60; // how long a drop is left before it goes
 
 export function createPickups(areas: readonly PickupArea[], rng: Rng): PickupField {
   const field: PickupField = {
@@ -79,6 +82,7 @@ export function stepPickups(field: PickupField, dt: number, rng: Rng): void {
     p.time += dt;
     p.ry += PICKUP_SPIN * dt;
     p.pos.y = p.floor + PICKUPS[p.kind].height + Math.sin(p.time * PICKUP_BOB_HZ * 2 * Math.PI) * PICKUP_BOB;
+    if (p.left !== null) p.left -= dt;
     if (!p.area) continue; // a drop stays where it was left
     const { region } = p.area;
     const dx = p.target.x - p.pos.x;
@@ -91,6 +95,7 @@ export function stepPickups(field: PickupField, dt: number, rng: Rng): void {
       p.pos.z += (dz / dist) * step;
     }
   }
+  field.items = field.items.filter((p) => p.left === null || p.left > 0);
   for (const area of field.areas) {
     if (field.items.filter((p) => p.area === area).length >= area.count) {
       field.cooldowns.set(area, area.respawnSeconds);
@@ -139,8 +144,8 @@ function heal(p: PlayerState, hearts: number): boolean {
   return true;
 }
 
-// A pickup of `kind` left floating over `feet` until someone takes it: by the body of someone who
-// appeared as `from`, where a player died.
+// A pickup of `kind` left floating over `feet` until someone takes it or DROP_SECONDS pass: by the
+// body of someone who appeared as `from`, where a player died.
 export function dropPickup(
   field: PickupField,
   kind: PickupKind,
@@ -181,5 +186,6 @@ function add(
     target: area ? nextPointInRegion(area.region, MARGIN, at, rng) : { x: at.x, z: at.z },
     time: rng() * 10,
     speed: area ? 0.4 + rng() * 0.4 : 0,
+    left: area ? null : DROP_SECONDS,
   });
 }

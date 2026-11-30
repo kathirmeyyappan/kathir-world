@@ -793,7 +793,8 @@ the canvas can't become the frame's texture from afar.
   reshape a place where it's defined, never at the spawner.
 - Pickups (`sim/pickups.ts`) float in the pickup areas listed in `content/pickups.ts`: a region, a
   kind, how many, and how often one comes back. What's where is that list alone, plus drops:
-  `dropPickup` leaves one at a spot, in no area, where it stays until taken and never comes back. A
+  `dropPickup` leaves one at a spot, in no area, where it stays until taken or for `DROP_SECONDS` (a
+  minute), blinking through its last three on the client and going in a poof, and never comes back. A
   dead player's body leaves `CORPSE_DROP` (a big heart, two and a half times the size, back to full health) on
   whatever it was lying on as it goes (its player brought back, or its seat dropped), each kept as theirs (`from`, how they
   appeared), which the client draws in their livery (see Liveries).

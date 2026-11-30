@@ -16,8 +16,8 @@ export interface CubeSnapshot {
   ry: number;
 }
 
-// A pickup where it floats this tick (sim/pickups.ts); `ry` is its spin, and `from` whose body
-// left it, on one a body did.
+// A pickup where it floats this tick (sim/pickups.ts); `ry` is its spin, `from` whose body left it,
+// on one a body did, and `left` the seconds until a drop goes.
 export interface PickupSnapshot {
   id: string;
   kind: PickupKind;
@@ -26,6 +26,7 @@ export interface PickupSnapshot {
   y: number;
   z: number;
   ry: number;
+  left?: number;
 }
 
 // What a kill was done with: an item, or a move, or a kart.
