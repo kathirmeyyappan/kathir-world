@@ -29,6 +29,7 @@ import {
   Structures,
   TICK_DT,
   TICK_RATE,
+  DROP_SECONDS,
   WORLD_GROUND,
   WORLD_STRUCTURES,
   CIRCLE_LOOKS,
@@ -1019,7 +1020,7 @@ test('hearts: walking into one heals 3 up to full, a full player leaves it, and 
   assert.equal(hearts().length, 1, 'another 30 s later');
 });
 
-test("a dead player's body leaves a big heart that stays where it lay, heals 10, and goes for good", () => {
+test("a dead player's body leaves a big heart that stays where it lay, heals 10, and goes for good, or after a minute", () => {
   const room = new Room('corpse', { seed: 4, structures: new Structures([]), pickupAreas: [] });
   const a = link();
   const ida = room.join('alice', a)!;
@@ -1043,6 +1044,13 @@ test("a dead player's body leaves a big heart that stays where it lay, heals 10,
   assert.equal(alice.hearts, MAX_HEARTS, 'back to full');
   for (let i = 0; i < TICK_RATE * 60; i++) room.step();
   assert.equal(pickups().length, 0, 'and it never comes back');
+  const idc = room.join('carol', link())!;
+  room.players.find((p) => p.id === idc)!.dead = true;
+  room.leave(idc);
+  room.step();
+  assert.ok(Math.abs((pickups()[0]?.left ?? 0) - DROP_SECONDS) < 0.1, 'one left untaken counts down');
+  for (let i = 0; i < TICK_RATE * DROP_SECONDS; i++) room.step();
+  assert.equal(pickups().length, 0, 'and goes when it runs out');
 });
 
 test('a hard landing hurts like a shot with no shooter, a fatal one is announced as a fall, and the ground past the edge bleeds a heart a half second', () => {

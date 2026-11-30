@@ -5,7 +5,8 @@
 // its emblem on both faces. Every heart of a colour is an instance of one mesh and every badge of
 // an emblem of another, so any number of them cost a draw call a colour and one an emblem. An
 // emblem is sent for as its look's body is seen dead, ahead of the heart it leaves; a heart whose
-// emblem isn't here yet is drawn without it, and gets it as it comes.
+// emblem isn't here yet is drawn without it, and gets it as it comes. A drop that runs out goes in
+// a poof.
 import { Color3, Color4, Mesh, MeshBuilder, StandardMaterial, type InstancedMesh } from '@babylonjs/core';
 import type { Appearance, PickupKind, PickupSnapshot } from '@world/shared';
 import { HEART } from '../ui/pixelIcons';
@@ -13,6 +14,7 @@ import type { Engine } from './Engine';
 import { begin, type Fetch } from './fetchOnce';
 import { emblemKey, emblemPixels, liveryOf, type Livery } from './liveries';
 import { pixelTexture } from './pictures';
+import { poof } from './Poof';
 
 const VOXEL = 0.075; // metres per pixel of the heart: 9 pixels make it about 0.7 m across
 const DEPTH = 2; // voxels deep
@@ -27,11 +29,13 @@ export const PICKUP_SCALE: Record<PickupKind, number> = { heart: 1, 'big-heart':
 // heart's middle its own is (under the notch between its lobes, with heart to spare either side),
 // and how far off the face it stands.
 const BADGE = { radius: 2.1 * VOXEL, drop: 0.2 * VOXEL, off: 0.08 * VOXEL };
+const GONE = 0.2; // seconds left under which a drop last seen was let go, not taken
 
 // A pickup as it's drawn: its heart, and the livery whose badge it's still to get, if any.
 interface Drawn {
   heart: InstancedMesh;
   wants: Livery | null;
+  left?: number; // a drop's seconds left as last seen
 }
 
 export class Pickups {
@@ -56,9 +60,11 @@ export class Pickups {
       }
       d.heart.position.set(p.x, p.y, p.z);
       d.heart.rotation.y = p.ry;
+      d.left = p.left;
     }
     for (const [id, d] of this.drawn) {
       if (seen.has(id)) continue;
+      if (d.left !== undefined && d.left < GONE) poof(this.engine, d.heart.position.clone());
       d.heart.dispose();
       this.drawn.delete(id);
     }

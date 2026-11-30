@@ -791,6 +791,7 @@ export class Room {
       y: r(p.pos.y),
       z: r(p.pos.z),
       ry: r(p.ry),
+      ...(p.left !== null && { left: r(p.left) }),
     }));
   }
 
