@@ -39,6 +39,7 @@ STROKE = 2.8  # grid squares (32 to the disc): how thick a drawn letter's stroke
 class Emblem:
     disc: tuple[int, int, int]
     mark: Callable[[], Image.Image]  # the mark's picture, clear round it, to centre on the disc
+    middle: float = 0.5  # how far down the mark its point centred on the disc is (a triangle's centroid, 2/3)
 
 
 def picture(path: Path, share: float) -> Callable[[], Image.Image]:
@@ -93,7 +94,7 @@ EMBLEMS: dict[str, Emblem] = {
     "sahur": Emblem(WHITE, picture(MARKS / "sahur.png", 0.92)),  # himself with his bat, out of a picture of him
     "gary": Emblem(WHITE, picture(MARKS / "shell.png", 0.66)),  # his shell, as the show draws it
     "monsters": Emblem(WHITE, picture(MARKS / "monsters-m.png", 0.74)),  # the M of the Monsters, Inc. logo
-    "triforce": Emblem(WHITE, picture(MARKS / "triforce.png", 0.7)),  # the Triforce, out of a render of it
+    "triforce": Emblem(WHITE, picture(MARKS / "triforce.png", 0.76), 2 / 3),  # the Triforce, out of a render of it
 }
 
 
@@ -102,7 +103,7 @@ def draw(emblem: Emblem) -> Image.Image:
     badge = Image.new("RGBA", (side, side), (0, 0, 0, 0))
     ImageDraw.Draw(badge).ellipse([0, 0, side - 1, side - 1], fill=emblem.disc)
     mark = emblem.mark()
-    badge.alpha_composite(mark, ((side - mark.width) // 2, (side - mark.height) // 2))
+    badge.alpha_composite(mark, ((side - mark.width) // 2, int(side / 2 - mark.height * emblem.middle)))
     return badge.resize((SIZE, SIZE), Image.Resampling.LANCZOS)
 
 

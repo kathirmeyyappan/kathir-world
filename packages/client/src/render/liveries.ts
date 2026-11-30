@@ -49,7 +49,7 @@ const LIVERIES: Partial<Record<AvatarId, Partial<Livery>>> = {
   mike: { primary: '#8cc832', secondary: '#2f9c8f', emblem: 'monsters' },
   sulley: { primary: '#19a9b4', secondary: '#7a4fb0', emblem: 'monsters' },
   'light-dragon': { primary: '#ead9bd', secondary: '#e4b43c', emblem: 'triforce' },
-  colgera: { primary: '#9fdcf5', secondary: '#24243c' },
+  colgera: { primary: '#9fdcf5', secondary: '#24243c', emblem: 'triforce' },
 };
 
 // The livery of someone who appears as `who`.
