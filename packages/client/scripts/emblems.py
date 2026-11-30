@@ -93,6 +93,7 @@ EMBLEMS: dict[str, Emblem] = {
     "sahur": Emblem(WHITE, picture(MARKS / "sahur.png", 0.92)),  # himself with his bat, out of a picture of him
     "gary": Emblem(WHITE, picture(MARKS / "shell.png", 0.66)),  # his shell, as the show draws it
     "monsters": Emblem(WHITE, picture(MARKS / "monsters-m.png", 0.74)),  # the M of the Monsters, Inc. logo
+    "triforce": Emblem(WHITE, picture(MARKS / "triforce.png", 0.7)),  # the Triforce, out of a render of it
 }
 
 
