@@ -215,10 +215,10 @@ function thing(t: Thing): Variant {
   return { label: '', view: { thing: t } };
 }
 
-// The heart a dead body leaves, as each look leaves it: in its livery, the standard body's in the
-// views' colour.
+// The heart a dead body leaves, in each look's livery, the standard body's last.
 function dropped(): Variant[] {
-  return AVATAR_IDS.map((avatar) => {
+  const looks = [...AVATAR_IDS.filter((id) => id !== 'standard'), 'standard' as const];
+  return looks.map((avatar) => {
     const from: Appearance = { avatar, color: COLOR };
     return { label: CHARACTERS[avatar].title, badge: from, view: { thing: pickupThing(CORPSE_DROP, from) } };
   });
