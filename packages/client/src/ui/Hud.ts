@@ -15,6 +15,7 @@ import {
 import { lifeIcon } from './Hearts';
 import { CROWN, GHOST, KNIFE, ROBOT, SKULL, pixelSvg } from './pixelIcons';
 
+import { isKey } from '../input/controls';
 import { IS_TOUCH } from '../input/touch';
 import { roomLink } from '../net/lobby';
 import { commandGroups, completionsOf, type Row } from './commands';
@@ -153,7 +154,7 @@ export class Hud {
 
     this.chatInput.classList.add('hidden');
     window.addEventListener('keydown', (e) => {
-      if (e.code === 'Enter' && !this.isChatOpen() && !(e.target instanceof HTMLInputElement)) {
+      if (isKey(e, 'chat') && !this.isChatOpen() && !(e.target instanceof HTMLInputElement)) {
         e.preventDefault();
         this.openChat();
       }

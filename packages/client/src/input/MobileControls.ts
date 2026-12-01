@@ -3,7 +3,8 @@
 // speed and left where it's put, and no jump; and a kart's driver steers with the pad and has its
 // pedals in the jump button's place: DRIFT, a bar over BRAKE and GAS. All plain DOM styled like the
 // rest of the HUD. Only mounted on touch devices.
-import { WORLD_STRUCTURES, canTrick, type KartState, type PlayerClass } from '@world/shared';
+import { WORLD_STRUCTURES, canTrick, type Control, type KartState, type PlayerClass } from '@world/shared';
+import { buttonOf } from './controls';
 import type { InputManager } from './InputManager';
 import { IS_TOUCH } from './touch';
 
@@ -62,26 +63,10 @@ export class MobileControls {
       pad.addEventListener('touchend', end);
       pad.addEventListener('touchcancel', end);
     }
-    const jump = this.jump;
-    jump?.addEventListener(
-      'touchstart',
-      (e) => {
-        e.preventDefault();
-        jump.classList.add('active');
-        input.requestJump();
-        input.hold('Space', true);
-      },
-      { passive: false },
-    );
-    const release = () => {
-      jump?.classList.remove('active');
-      input.hold('Space', false);
-    };
-    jump?.addEventListener('touchend', release);
-    jump?.addEventListener('touchcancel', release);
-    holding(document.getElementById('gas-button'), input, 'KeyW');
-    holding(document.getElementById('brake-button'), input, 'KeyS');
-    holding(document.getElementById('drift-button'), input, 'Space');
+    holding(this.jump, input, 'jump');
+    holding(document.getElementById('gas-button'), input, 'forward');
+    holding(document.getElementById('brake-button'), input, 'back');
+    holding(this.drift, input, 'drift');
     const throttle = this.throttle;
     if (throttle) {
       throttle.addEventListener(
@@ -128,7 +113,7 @@ export class MobileControls {
   // JUMP's place, DRIFT reading TRICK while a press of it would be one.
   setKart(kart: KartState | null): void {
     if (!IS_TOUCH) return;
-    const label = kart && canTrick(kart, WORLD_STRUCTURES) ? 'TRICK' : 'DRIFT';
+    const label = kart && canTrick(kart, WORLD_STRUCTURES) ? 'TRICK' : buttonOf('drift');
     if (this.drift && this.drift.textContent !== label) this.drift.textContent = label;
     if (!!kart === this.driving) return;
     this.driving = !!kart;
@@ -187,20 +172,20 @@ export class MobileControls {
   }
 }
 
-// A button holding `code` down while a finger's on it.
-function holding(button: HTMLElement | null, input: InputManager, code: string): void {
+// The touch button `control` is on, held down while a finger's on it.
+function holding(button: HTMLElement | null, input: InputManager, control: Control): void {
   button?.addEventListener(
     'touchstart',
     (e) => {
       e.preventDefault();
       button.classList.add('active');
-      input.hold(code, true);
+      input.hold(control, true);
     },
     { passive: false },
   );
   const up = () => {
     button?.classList.remove('active');
-    input.hold(code, false);
+    input.hold(control, false);
   };
   button?.addEventListener('touchend', up);
   button?.addEventListener('touchcancel', up);

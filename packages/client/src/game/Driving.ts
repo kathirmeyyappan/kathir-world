@@ -96,13 +96,12 @@ export class Driving {
     this.left = { yaw: look.yaw, pitch: look.pitch };
   }
 
-  // The actions a driver's keys hold this frame (KART_ACTIONS): one that's held while its key is
-  // down, one that's a tap on a press of its key.
+  // The driver's actions this frame (KART_ACTIONS): one that's held while it's down, one that's a
+  // tap as it's pressed.
   actions(input: InputManager): ItemAction[] {
-    return (Object.keys(KART_ACTIONS) as (keyof typeof KART_ACTIONS)[]).filter((action) => {
-      const { key, mode } = KART_ACTIONS[action];
-      return mode === 'hold' ? input.isDown(key) : input.wasPressed(key);
-    });
+    return (Object.keys(KART_ACTIONS) as (keyof typeof KART_ACTIONS)[]).filter((action) =>
+      KART_ACTIONS[action] === 'hold' ? input.isDown(action) : input.wasPressed(action),
+    );
   }
 }
 

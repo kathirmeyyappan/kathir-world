@@ -50,6 +50,7 @@ import {
   type PickupKind,
 } from '@world/shared';
 import { shortcutsOf } from '../ui/commands';
+import { keyOf } from '../ui/legend';
 
 export interface Stat {
   label: string;
@@ -60,11 +61,6 @@ export interface Stat {
 // A number as the guide shows it: at most two decimals, none when it's whole.
 export function num(v: number): string {
   return Number.isInteger(v) ? String(v) : v.toFixed(2).replace(/0+$/, '').replace(/\.$/, '');
-}
-
-// A key as a person reads it: KeyF is F.
-function keyName(code: string): string {
-  return code.startsWith('Key') ? code.slice(3) : code;
 }
 
 // With `colour`, the standard body in that colour, whose own command is how to get it.
@@ -228,12 +224,12 @@ export function itemStats(id: ItemId): Stat[] {
   const perSecond = TICK_RATE / spec.cooldownTicks;
   const rows: Stat[] = [];
   rows.push({ label: 'Equip', value: `/${id}`, shortcuts: shortcutsOf(id) });
-  if (spec.actions.scope?.key)
+  if (spec.actions.scope)
     rows.push(
-      { label: 'Scope key', value: keyName(spec.actions.scope.key) },
+      { label: 'Scope key', value: keyOf('scope') },
       { label: 'Scoped walk', value: `${num(SCOPED_SPEED_MULTIPLIER * 100)}%` },
     );
-  if (spec.actions.shoot?.mode === 'hold') {
+  if (spec.actions.shoot === 'hold') {
     rows.push({ label: 'DPS', value: num(spec.damage * perSecond) });
   } else {
     rows.push(
@@ -261,10 +257,9 @@ export function itemStats(id: ItemId): Stat[] {
 
 export function gearStats(id: GearId): Stat[] {
   const spec = GEAR[id];
-  const thrust = spec.actions.thrust?.key;
   return [
     { label: 'Equip', value: `/${id}` },
-    ...(thrust ? [{ label: 'Thrust key', value: keyName(thrust) }] : []),
+    ...(spec.actions.thrust ? [{ label: 'Thrust key', value: keyOf('thrust') }] : []),
     { label: 'Duration', value: `${num(spec.seconds)} s` },
     { label: 'Fuel', value: `${num(spec.fuelSeconds)} s` },
     { label: 'Lift', value: `${num(spec.lift - GRAVITY)} m/s²` },

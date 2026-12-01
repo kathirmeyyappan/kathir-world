@@ -3,14 +3,15 @@
 // timed and fuelled on its own. Adding gear means a row here, its effect in stepGear, and a shape
 // in the client's render/Gear.ts. Like weapons, nothing extra goes on the wire: its action rides
 // in the input frame and its state in the player's.
-import { actionHelp, nextFuel, type ActionSpec, type ItemAction } from './items';
+import { actionHelp, naming, type Naming } from './controls';
+import { nextFuel, type ActionModes, type ItemAction } from './items';
 
 export type GearId = 'jetpack';
 
 export interface GearSpec {
   id: GearId;
   seconds: number; // how long a chat-command equip lasts
-  actions: Partial<Record<ItemAction, ActionSpec>>; // hold actions, reported in InputFrame.actions
+  actions: ActionModes; // hold actions, reported in InputFrame.actions
   fuelSeconds: number; // seconds of use from full; refills only on the ground
   lift: number; // upward acceleration while in use and not falling, m/s², against GRAVITY
   brake: number; // m/s², against GRAVITY, while falling: catches a fall fast but never pushes up
@@ -22,7 +23,7 @@ export const GEAR: Record<GearId, GearSpec> = {
   jetpack: {
     id: 'jetpack',
     seconds: 45,
-    actions: { thrust: { key: 'Space', mode: 'hold' } }, // the jump key: jump, then keep holding
+    actions: { thrust: 'hold' },
     fuelSeconds: 8,
     lift: 34,
     brake: 90,
@@ -89,7 +90,7 @@ export function thrust(vy: number, push: Push, dt: number): number {
   return Math.max(vy, Math.min(push.maxRise, vy + push.lift * climb));
 }
 
-// "hold SPACE to fly", for hints and chat notices; `keyName` words a key code another way.
-export function gearHelp(id: GearId, keyName?: (code: string) => string): string {
-  return actionHelp(GEAR[id].actions, ', ', keyName);
+// "hold Space to fly", for hints and chat notices.
+export function gearHelp(id: GearId, n: Naming = naming('keyboard')): string {
+  return actionHelp(GEAR[id].actions, n);
 }

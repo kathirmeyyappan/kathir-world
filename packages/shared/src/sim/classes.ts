@@ -6,7 +6,7 @@ import { AVATARS, type AvatarId, type Hitbox } from './avatars';
 import type { Structures } from './collision';
 import type { Shooter, Target } from './combat';
 import { DRAGON } from './dragon';
-import type { ActionSpec, ItemAction, ItemSpec } from './items';
+import type { ActionModes, ItemSpec } from './items';
 import type { InputFrame, PlayerState, Vec3 } from './types';
 import { WALKER } from './walker';
 
@@ -41,10 +41,10 @@ export interface ClassSpec {
   life: LifeSpec; // for a look of the class with none of its own
   kit: boolean; // may draw weapons, wear gear and take /speedy; false: its look's own item is all it has
   bots: boolean; // whether a bot may wear one of its looks
-  // Taps a body of this class can do beside its item (a dragon's roars), on keys of their own and
-  // reported in InputFrame.actions like an item's. The Room announces each as it's pressed, one at a
+  // Taps a body of this class can do beside its item (a dragon's roars), on controls of their own
+  // and reported in InputFrame.actions like an item's. The Room announces each as it's pressed, one at a
   // time: none for `actionTicks` after the last.
-  actions: Partial<Record<ItemAction, ActionSpec>>;
+  actions: ActionModes;
   actionTicks: number;
   // Whether its movement keys are each a control of its own (a dragon's W its throttle, A and D
   // roars) rather than together one direction, so one held beside another isn't cut short.

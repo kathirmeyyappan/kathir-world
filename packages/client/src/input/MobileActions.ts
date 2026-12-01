@@ -1,11 +1,11 @@
-// Touch replacements for the keyboard and mouse actions: one context button that reads SELECT
-// when the crosshair is on a cube and FIRE when holding a weapon, a SCOPE button that only
-// exists for items that can scope, a SWAP button on a ladder (A and D's job there), a button for a look's own moves (X's job: CROUCH on the
-// ground, POUND in the air), and a CHAT
-// button since there is no Enter key. Plain DOM,
-// only mounted on touch devices. The Game tells it what's true each frame; it never reads
-// game state itself.
-import { ITEMS, type ItemId } from '@world/shared';
+// Touch replacements for the keyboard and mouse actions: one context button that selects when the
+// crosshair is on a cube and fires when holding a weapon, a scope button that only exists for items
+// that can scope, a swap button on a ladder, a button for a look's own move where it stands (a
+// crouch on the ground, a pound in the air, a strike), and buttons for the chat and the commands.
+// Each is named by its control (the shared package's `CONTROLS`). Plain DOM, only mounted on touch
+// devices. The Game tells it what's true each frame; it never reads game state itself.
+import { ITEMS, type Control, type ItemId } from '@world/shared';
+import { buttonOf } from './controls';
 import { IS_TOUCH } from './touch';
 
 export interface MobileActionState {
@@ -16,16 +16,14 @@ export interface MobileActionState {
   climbing: boolean; // on a ladder: SWAP goes round to its other face
   driving: boolean; // in a kart: OUT gets out of it, and there's no SELECT, its corner being the pedals' (a tap on the view opens a cube)
   kept: boolean; // the room's game keeps a driver in their kart: no OUT
-  move: { label: 'CROUCH' | 'POUND' | 'BAT'; on: boolean } | null; // what a look's own move is where it stands, and whether it's on
+  move: { control: 'crouch' | 'pound' | 'strike'; on: boolean } | null; // a look's own move where it stands, and whether it's on
 }
 
 export interface MobileActionHandlers {
   onActionDown: () => void; // SELECT / FIRE pressed; FIRE stays down until onActionUp
   onActionUp: () => void;
   onScope: () => void;
-  onSwap: () => void;
-  onOut: () => void;
-  onPound: () => void;
+  onPress: (control: Control) => void; // a button that's a control's alone
   onChat: () => void;
   onCommands: () => void;
 }
@@ -39,27 +37,34 @@ export class MobileActions {
   private readonly chat = document.getElementById('chat-button') as HTMLButtonElement | null;
   private readonly commands = document.getElementById('commands-button') as HTMLButtonElement | null;
   private label = '';
+  private move: Control | null = null;
 
   constructor(handlers: MobileActionHandlers) {
     if (!IS_TOUCH) return;
     tap(this.action, handlers.onActionDown, handlers.onActionUp);
     tap(this.scope, handlers.onScope);
-    tap(this.swap, handlers.onSwap);
-    tap(this.out, handlers.onOut);
-    tap(this.pound, handlers.onPound);
+    tap(this.swap, () => handlers.onPress('swap-left'));
+    tap(this.out, () => handlers.onPress('exit'));
+    tap(this.pound, () => this.move && handlers.onPress(this.move));
     tap(this.chat, handlers.onChat);
     tap(this.commands, handlers.onCommands);
   }
 
   update(state: MobileActionState): void {
     if (!IS_TOUCH || !this.action || !this.scope) return;
-    const label = state.item ? (state.canFire ? 'FIRE' : 'SCOPE TO FIRE') : state.hot && !state.driving ? 'SELECT' : '';
+    const label = state.item
+      ? state.canFire
+        ? buttonOf('shoot')
+        : `${buttonOf('scope')} TO ${buttonOf('shoot')}`
+      : state.hot && !state.driving
+        ? buttonOf('select')
+        : '';
     if (label !== this.label) {
       this.label = label;
       this.action.textContent = label;
       this.action.classList.toggle('hidden', !label);
-      this.action.classList.toggle('fire', label === 'FIRE');
-      this.action.classList.toggle('disabled', label === 'SCOPE TO FIRE');
+      this.action.classList.toggle('fire', !!state.item && state.canFire);
+      this.action.classList.toggle('disabled', !!state.item && !state.canFire);
     }
     const canScope = !!state.item && 'scope' in ITEMS[state.item].actions;
     this.scope.classList.toggle('hidden', !canScope);
@@ -69,7 +74,9 @@ export class MobileActions {
     if (this.pound) {
       this.pound.classList.toggle('hidden', !state.move);
       this.pound.classList.toggle('on', !!state.move?.on);
-      if (state.move && this.pound.textContent !== state.move.label) this.pound.textContent = state.move.label;
+      this.move = state.move?.control ?? null;
+      const label = this.move && buttonOf(this.move);
+      if (label && this.pound.textContent !== label) this.pound.textContent = label;
     }
   }
 }

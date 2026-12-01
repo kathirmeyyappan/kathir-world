@@ -110,7 +110,7 @@ export class DragonAvatar implements Avatar {
     this.mouth.parent = this.root;
     const own = AVATARS[kind].item;
     const spec = own && ITEMS[own];
-    const element = spec && spec.actions.shoot?.mode === 'hold' ? spec.element : null;
+    const element = spec && spec.actions.shoot === 'hold' ? spec.element : null;
     this.breath = element && own ? own : null;
     this.jet =
       spec && element

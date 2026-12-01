@@ -1579,6 +1579,20 @@ thaws it at once, as it melts frost (see Surfaces and frost). On the client
 `HitFlash` frosts a chilled body over, `ui/Condition.ts` shows the chilled player the counter
 with the view frosted, and the hint bar under an ice weapon is frosted white (`Hud.setItemHint`).
 
+## Controls
+
+Every key and touch button is a control, a row in `CONTROLS` (`sim/controls.ts` in the shared
+package): the keys it's on, the touch button it's on (by the name the button shows) and, where a
+tap of that button stands for a held key, that it `latches`. An item's, a gear's, a class's and a
+kart's actions say only how each is used (`ActionModes`: a tap, a hold, a toggle); the table says
+what does it. The client's input reads controls, never keys or buttons (`InputManager.isDown`,
+`wasPressed`; a touch button `hold`s or `press`es its control), and whatever names a key or a
+button (the hint bar, the legend, the menus, the cards, the guide, a chat notice) asks the table:
+`controlName`, and for a line of help `naming` and `actionHelp`; on the client `input/controls.ts`
+(`nameOf`, `kbd`, `HINTED`, `SPOKEN`, `isKey`), and in the page a `data-control` on the element,
+named as the game starts (`nameControls`). A new control is a row there, and a key or a button
+moved is that row changed.
+
 ## Menu
 
 The menu (M or Esc, or the gear over the room panel) is `packages/client/src/ui/menu/`, and the rest

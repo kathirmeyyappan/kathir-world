@@ -20,6 +20,7 @@ export * from './sim/combat';
 export * from './sim/rewind';
 export * from './sim/health';
 export * from './sim/items';
+export * from './sim/controls';
 export * from './sim/gear';
 export * from './sim/regions';
 export * from './sim/pickups';
