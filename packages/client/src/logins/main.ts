@@ -68,7 +68,7 @@ function row(login: Login): HTMLTableRowElement {
     cell(WHEN.format(new Date(login.at)), 'dim'),
     cell(login.name || '(no name)', login.name ? '' : 'dim'),
     avatar,
-    cell(login.room),
+    cell(login.room, login.room === 'global' ? 'global' : ''),
     cell(refused ? `refused: ${login.reason ?? ''}` : login.outcome, login.outcome),
     cell(refused ? '' : login.game || 'freeplay'),
     cell(refused ? '' : privacy, privacy),

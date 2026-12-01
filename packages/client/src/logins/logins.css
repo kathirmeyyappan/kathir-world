@@ -55,6 +55,10 @@ td {
   color: var(--refused);
 }
 
+.global {
+  color: #b3e5fc;
+}
+
 .public {
   color: #e57373;
 }
