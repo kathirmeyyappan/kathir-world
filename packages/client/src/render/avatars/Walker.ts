@@ -57,7 +57,7 @@ const SIT_ROLL = 0.12;
 const TRICK_LEAP = 0.25;
 const HANDS_OUT = 0.35;
 // Standing idle: seconds a breath takes, breaths a weight shift onto one foot and back takes, and
-// one breath in GLANCE_EVERY the head looks aside and back.
+// the first breath in every GLANCE_EVERY the head looks aside and back.
 const BREATH = 3.6;
 const SHIFT_BREATHS = 2.5;
 const GLANCE_EVERY = 4;
@@ -84,7 +84,7 @@ export interface Idle {
   shift: number; // radians the body (its `rock`) rocks over onto one foot, then the other
   glance: number; // radians the head looks aside on a glance, over the look: only a figure with a `head`
 }
-const STANDING: Idle = { breath: 0.0075, arms: 0.06, shift: 0.025, glance: 0.6 };
+const STANDING: Idle = { breath: 0.01, arms: 0.08, shift: 0.035, glance: 0.6 };
 
 // How a dead body lies.
 export interface Lie {
@@ -294,7 +294,7 @@ export class WalkerAvatar implements Avatar {
     const idle = this.stands;
     const breaths = this.stood / BREATH;
     const breath = 0.5 - 0.5 * Math.cos(2 * Math.PI * breaths);
-    const glancing = Math.floor(breaths) % GLANCE_EVERY === GLANCE_EVERY - 1;
+    const glancing = Math.floor(breaths) % GLANCE_EVERY === 0;
     IDLE.rise = idle.breath * breath * still;
     IDLE.arms = idle.arms * breath * still;
     IDLE.rock = idle.shift * Math.sin((2 * Math.PI * breaths) / SHIFT_BREATHS) * still;
