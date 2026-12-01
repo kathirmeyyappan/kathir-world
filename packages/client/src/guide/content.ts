@@ -24,26 +24,38 @@ export interface Entry {
 
 export const INTRO = ['this is the kathir world official (can I call it that?) guide.'];
 
-// What each game mode is, said plainly: a room is created in one, on the home screen.
-export const MODE_TEXT: Record<GameModeId, string[]> = {
-  freeplay: ['A room with no game in it. Every command works, and nothing is scored.'],
-  racing: [
-    'The room master sets how many races in the menu and starts the game with everyone in the room.',
-    'The room master can add bots to race with everyone, and sets how good each one is.',
-    'Each race is on a new track through the roads, drawn in green: the floor off it is grey, and a kart that leaves it is set back on it by Lakitu.',
-    "Everyone starts in a kart on the grid, held there until Lakitu's lights turn green. Nobody gets out.",
-    'The first over the checkered line starts a clock on the rest. Whoever has not finished when it runs out is out of that race, and so is a racer whose kart blows up.',
-    'First place scores a point for every racer and each place behind it one less. The most points after the last race win.',
-    'Only looks can be changed: weapons, gear, karts, teleporting and bots are off.',
-  ],
-  shootout: [
-    'The room master splits the room into even teams in the menu and starts the game.',
-    'The room master can add bots, which go on the teams like anyone, and sets how good each one is.',
-    'Each team starts indoors, apart from the others, in its own colour.',
-    'A kill of someone on another team scores for your team, and every death costs your own.',
-    "Everyone is on the map and named over their head, in their team's colour.",
-    'Dragons, teleporting, colours and bots are off. When the clock runs out, the most points win.',
-  ],
+// What each game mode is, after the home screen's line for it (GAME_MODES' blurb), a paragraph to
+// a string, with photos of a game of it (public/assets/guide/modes/).
+export const MODE_ORDER: GameModeId[] = ['racing', 'shootout', 'freeplay'];
+export const MODES: Record<GameModeId, { text: string[]; photos: Photo[] }> = {
+  racing: {
+    text: [
+      'The room master opens the room and controls game settings like number of races, bots (and respective levels), etc.',
+      "Your vehicle has standard durability so if it blows up mid-race, you're eliminated. The racer with the most points at the end of the game wins!",
+    ],
+    photos: [
+      { file: 'racing-pad', caption: 'Rolling onto a boost pad in first' },
+      { file: 'racing-boost', caption: 'Boosting round a bend' },
+      { file: 'racing-results', caption: 'The results at the end of a game' },
+    ],
+  },
+  shootout: {
+    text: [
+      'Up to 4 teams (even number of players on each, including bots) compete against each other for the most points at the end of the match. Kills get your team 2 points and deaths lose your team 1 point.',
+      "The whole map is available to you, and deaths immediately respawn you near the map center. In-game, certain commands (like turning into a dragon) aren't allowed, but you can switch weapons at will.",
+    ],
+    photos: [
+      { file: 'shootout-teams', caption: 'Picking teams in the menu' },
+      { file: 'shootout-start', caption: 'A match underway, the score in the corner' },
+      { file: 'shootout-results', caption: 'The results when the clock runs out' },
+    ],
+  },
+  freeplay: {
+    text: [
+      "There are no restrictions on /commands you're allowed to run, and you can respawn infinitely. Call sniper bots into the room, fly around as a dragon, or drive around the map as you wish!",
+    ],
+    photos: [],
+  },
 };
 
 // The keys, on foot, as a dragon and in a kart.
