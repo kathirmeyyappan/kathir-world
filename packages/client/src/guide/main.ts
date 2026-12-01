@@ -37,7 +37,6 @@ import {
   type KartId,
   type Region,
   GAME_MODES,
-  GAME_MODE_IDS,
 } from '@world/shared';
 import { MODE_FACTS } from '../modes';
 import { BodyView, type Shown, type Thing } from '../render/BodyView';
@@ -66,7 +65,8 @@ import {
   type Entry,
   type Photo,
   type Place,
-  MODE_TEXT,
+  MODES,
+  MODE_ORDER,
 } from './content';
 import { audition } from '../audio/Sfx';
 import { botDiagram } from './botDiagrams';
@@ -498,7 +498,7 @@ function placeStats(place: Place): Stat[] {
 
 // Where the guide's photos are, a folder to an album: each photo full size, with a `-thumb` for its gallery.
 const PHOTOS = '/assets/guide';
-type Album = 'places' | 'gallery';
+type Album = 'places' | 'gallery' | 'modes';
 
 // One photo at a time over the page, big, with its caption: arrows (or the keys) step through the
 // gallery it came from, and Esc, the X or a click beside it closes it.
@@ -767,12 +767,17 @@ function botsPanel(): HTMLElement {
   return panel;
 }
 
-// A card to each mode: its name, the home screen's line, what it is, its numbers.
-function modesPanel(): HTMLElement {
+// A card to each mode: its name, the home screen's line, what it is, photos of it and its numbers.
+function modesPanel(lightbox: Lightbox): HTMLElement {
   const panel = el('div', 'cards');
-  for (const id of GAME_MODE_IDS) {
+  for (const id of MODE_ORDER) {
+    const { text, photos } = MODES[id];
     const card = el('section', 'card wide');
-    card.append(el('h2', '', GAME_MODES[id].name), el('p', 'summary', GAME_MODES[id].blurb), list(MODE_TEXT[id]));
+    card.append(
+      el('h2', '', GAME_MODES[id].name),
+      ...[GAME_MODES[id].blurb, ...text].map((p) => el('p', 'summary', p)),
+    );
+    if (photos.length) card.append(gallery('modes', photos, lightbox));
     const facts = MODE_FACTS[id]();
     if (facts.length) card.append(statTable(facts));
     panel.append(card);
@@ -829,7 +834,7 @@ function main(): void {
   const lightbox = new Lightbox();
   const { panel: world, map: worldMap } = worldPanel(lightbox);
   panels.set('world', world);
-  panels.set('modes', modesPanel());
+  panels.set('modes', modesPanel(lightbox));
   panels.set('bots', botsPanel());
   panels.set('commands', commandsPanel());
   panels.set('gallery', galleryPanel(lightbox));

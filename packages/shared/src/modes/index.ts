@@ -33,17 +33,17 @@ export const GAME_MODES: Record<GameModeId, GameModeSpec> = {
   freeplay: {
     id: 'freeplay',
     name: 'Freeplay',
-    blurb: 'No rules. Do whatever you want with friends!',
+    blurb: 'No rules.',
   },
   racing: {
     id: 'racing',
     name: 'Racing',
-    blurb: 'Race against other players (and bots) across 1000+ unique routes on the map.',
+    blurb: 'Race against other players (and bots) across hundreds of unique paths on the map.',
   },
   shootout: {
     id: 'shootout',
     name: 'Shootout',
-    blurb: 'Go head to head against players and AI bots in a team-based killing competition.',
+    blurb: 'Go head to head against players and AI bots in a krunker-style timed battle.',
   },
 };
 
