@@ -12,6 +12,9 @@ import {
   type KartId,
   type PickupKind,
   type GameModeId,
+  GAME_MODES,
+  RACE,
+  TRACK_LENGTH,
 } from '@world/shared';
 import { DRIVING, GET_OUT } from '../ui/legend';
 import type { AbilityId } from './stats';
@@ -24,14 +27,15 @@ export interface Entry {
 
 export const INTRO = ['this is the kathir world official (can I call it that?) guide.'];
 
-// What each game mode is, after the home screen's line for it (GAME_MODES' blurb), a paragraph to
-// a string, with photos of a game of it (public/assets/guide/modes/).
+// What each game mode is, a paragraph to a string, starting from the home screen's line for it
+// (GAME_MODES' blurb), with photos of a game of it (public/assets/guide/modes/).
 export const MODE_ORDER: GameModeId[] = ['racing', 'shootout', 'freeplay'];
 export const MODES: Record<GameModeId, { text: string[]; photos: Photo[] }> = {
   racing: {
     text: [
-      'The room master opens the room and controls game settings like number of races, bots (and respective levels), etc.',
-      "Your vehicle has standard durability so if it blows up mid-race, you're eliminated. The racer with the most points at the end of the game wins!",
+      `${GAME_MODES.racing.blurb} Per race, all players travel ${TRACK_LENGTH.min / 1000}-${TRACK_LENGTH.max / 1000} km in the standard kart, vying to finish as quickly as possible.`,
+      `The room master opens the room and controls game settings like number of races, bots (and respective levels), etc. Your vehicle has standard durability so if it blows up mid-race, you're eliminated. Racers have ${RACE.close}s to finish each round after the first place finisher.`,
+      'The racer with the most points at the end of the game wins!',
     ],
     photos: [
       { file: 'racing-pad', caption: 'Rolling onto a boost pad in first' },
@@ -41,6 +45,7 @@ export const MODES: Record<GameModeId, { text: string[]; photos: Photo[] }> = {
   },
   shootout: {
     text: [
+      GAME_MODES.shootout.blurb,
       'Up to 4 teams (even number of players on each, including bots) compete against each other for the most points at the end of the match. Kills get your team 2 points and deaths lose your team 1 point.',
       "The whole map is available to you, and deaths immediately respawn you near the map center. In-game, certain commands (like turning into a dragon) aren't allowed, but you can switch weapons at will.",
     ],
@@ -52,6 +57,7 @@ export const MODES: Record<GameModeId, { text: string[]; photos: Photo[] }> = {
   },
   freeplay: {
     text: [
+      GAME_MODES.freeplay.blurb,
       "There are no restrictions on /commands you're allowed to run, and you can respawn infinitely. Call sniper bots into the room, fly around as a dragon, or drive around the map as you wish!",
     ],
     photos: [],

@@ -38,7 +38,6 @@ import {
   type Region,
   GAME_MODES,
 } from '@world/shared';
-import { MODE_FACTS } from '../modes';
 import { BodyView, type Shown, type Thing } from '../render/BodyView';
 import { emblemBadge, named } from '../ui/emblem';
 import { Elevation } from '../ui/Elevation';
@@ -767,19 +766,14 @@ function botsPanel(): HTMLElement {
   return panel;
 }
 
-// A card to each mode: its name, the home screen's line, what it is, photos of it and its numbers.
+// A card to each mode: its name, what it is and photos of it.
 function modesPanel(lightbox: Lightbox): HTMLElement {
   const panel = el('div', 'cards');
   for (const id of MODE_ORDER) {
     const { text, photos } = MODES[id];
     const card = el('section', 'card wide');
-    card.append(
-      el('h2', '', GAME_MODES[id].name),
-      ...[GAME_MODES[id].blurb, ...text].map((p) => el('p', 'summary', p)),
-    );
+    card.append(el('h2', '', GAME_MODES[id].name), ...text.map((p) => el('p', 'summary', p)));
     if (photos.length) card.append(gallery('modes', photos, lightbox));
-    const facts = MODE_FACTS[id]();
-    if (facts.length) card.append(statTable(facts));
     panel.append(card);
   }
   return panel;
