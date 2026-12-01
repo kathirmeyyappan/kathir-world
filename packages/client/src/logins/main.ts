@@ -28,6 +28,8 @@ const tags = document.querySelector<HTMLElement>('#tags')!;
 const input = document.querySelector<HTMLInputElement>('#tag')!;
 const lobby = lobbyUrl();
 const HIDDEN_KEY = 'logins.hide';
+// Notion's dark tag colours, one picked by a tag's letters so it keeps its colour.
+const TAG_COLOURS = ['#373737', '#4a3228', '#5c3b23', '#564328', '#243d30', '#143a4e', '#3c2d49', '#4e2c3c', '#522e2a'];
 let oldest = '';
 let loading = 0; // bumped when the list starts over, so a page asked for before then is dropped
 let hidden = remembered();
@@ -107,11 +109,14 @@ function hide(parts: string[]): void {
 function drawTags(): void {
   tags.replaceChildren(
     ...hidden.map((part) => {
-      const tag = document.createElement('button');
+      const tag = document.createElement('span');
       tag.className = 'tag';
-      tag.type = 'button';
-      tag.textContent = `${part} ×`;
-      tag.addEventListener('click', () => hide(hidden.filter((p) => p !== part)));
+      tag.style.background = TAG_COLOURS[[...part].reduce((sum, c) => sum + c.charCodeAt(0), 0) % TAG_COLOURS.length];
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.textContent = '×';
+      remove.addEventListener('click', () => hide(hidden.filter((p) => p !== part)));
+      tag.append(part, remove);
       return tag;
     }),
   );
