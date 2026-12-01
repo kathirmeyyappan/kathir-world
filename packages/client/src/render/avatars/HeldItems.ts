@@ -81,7 +81,7 @@ export class HeldItems {
   // size reads as a toy. A hold weapon keeps its size, its jet drawn from the nozzle at the item's range.
   scaleWeapons(factor: number): void {
     for (const [item, node] of this.weapons)
-      if (ITEMS[item].actions.shoot?.mode === 'tap') this.size(node, factor * this.weaponScale);
+      if (ITEMS[item].actions.shoot === 'tap') this.size(node, factor * this.weaponScale);
   }
 
   // Draws a weapon `scale` times its size, its handle's middle staying where the hand holds it.

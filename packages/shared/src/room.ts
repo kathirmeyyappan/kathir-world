@@ -526,10 +526,10 @@ export class Room {
     const spec = me.item && ITEMS[me.item.id];
     const shoot = spec?.actions.shoot;
     if (!spec || !shoot || me.dead) return;
-    const wants = shoot.mode === 'hold' ? me.firing : shot && (!spec.fireNeedsScope || me.scoped);
+    const wants = shoot === 'hold' ? me.firing : shot && (!spec.fireNeedsScope || me.scoped);
     if (!wants || this.tick - seat.lastShotTick < spec.cooldownTicks) return;
     seat.lastShotTick = this.tick;
-    if (shoot.mode === 'tap') this.broadcast({ t: 'shot', id: me.id });
+    if (shoot === 'tap') this.broadcast({ t: 'shot', id: me.id });
     if (me.ghost) return; // seen to fire, and nothing comes of it
     // Judge the shot where the targets were on the shooter's screen (rewind.ts); the shooter
     // fires from where they are now, which is what their own prediction showed them.

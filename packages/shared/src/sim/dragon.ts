@@ -134,11 +134,7 @@ export const DRAGON: ClassSpec = {
   life: { hearts: 40, row: 8, sprite: 'heart' },
   kit: false,
   bots: false,
-  actions: {
-    'roar-1': { key: 'KeyA', mode: 'tap' },
-    'roar-2': { key: 'KeyS', mode: 'tap' },
-    'roar-3': { key: 'KeyD', mode: 'tap' },
-  },
+  actions: { 'roar-1': 'tap', 'roar-2': 'tap', 'roar-3': 'tap' },
   actionTicks: ROAR_SECONDS * TICK_RATE,
   keysApart: true,
   fits,

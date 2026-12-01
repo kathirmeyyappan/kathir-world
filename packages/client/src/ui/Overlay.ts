@@ -1,10 +1,11 @@
-// The info card that opens when you click a cube. Closes on Q, on a click outside the card once
+// The info card that opens when you click a cube. Closes on its close key, on a click outside the card once
 // the mouse is free (Esc), or on touch with a tap anywhere. Pointer lock is left alone so opening
 // it doesn't break immersion.
 // While open, `reading` is the cube id so the server can tell everyone else you're looking at it.
 import type { CubeContent } from '@world/shared';
 import { LOGO_PIXELS } from '../render/CubeMesh';
 import { loadPixelated } from '../render/pixelate';
+import { isKey } from '../input/controls';
 import { IS_TOUCH, onTap } from '../input/touch';
 import { railScroll } from './scrollRail';
 
@@ -18,7 +19,7 @@ export class Overlay {
       if (e.target === this.overlay) this.hide();
     });
     window.addEventListener('keydown', (e) => {
-      if (this.isVisible() && e.code === 'KeyQ') this.hide();
+      if (this.isVisible() && isKey(e, 'close')) this.hide();
     });
     onTap(this.overlay, () => this.hide());
     if (IS_TOUCH) this.card.querySelector('.close-hint')!.innerHTML = 'TAP TO CLOSE<span class="cursor">▮</span>';

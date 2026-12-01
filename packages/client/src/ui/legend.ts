@@ -1,46 +1,56 @@
-// The key legend along the bottom, a cell to each key, read off what the player is doing: each class
-// has a board of its own (the record makes a new class say what its keys are), and a board may
-// change with the body's state, as a walker's does on a ladder, where A and D go round it. Driving a
-// kart, whatever the body, the keys drive it.
-import { classOf, moveKeys, type PlayerClass, type PlayerState } from '@world/shared';
+// The key legend along the bottom, a cell to each control, read off what the player is doing: each
+// class has a board of its own (the record makes a new class say what its controls are), and a
+// board may change with the body's state, as a walker's does on a ladder, where left and right go
+// round it. Driving a kart, whatever the body, the controls drive it.
+import { classOf, controlName, moveControls, type Control, type PlayerClass, type PlayerState } from '@world/shared';
 
 export interface LegendCell {
   keys: string[];
   does: string;
 }
 
-const cell = (keys: string[], does: string): LegendCell => ({ keys, does });
+// A control's key, as the legend and the guide name it.
+export function keyOf(control: Control): string {
+  return controlName(control, 'keyboard') ?? control;
+}
+
+const cell = (controls: Control[], does: string): LegendCell => ({ keys: controls.map(keyOf), does });
 
 // What every board ends with.
 const COMMON: LegendCell[] = [
-  cell([], 'Click select'),
-  cell(['Z'], 'toggle perspective'),
-  cell(['L'], 'toggle HUD'),
-  cell(['O'], 'fullscreen'),
-  cell(['Esc'], 'mouse'),
+  { keys: [], does: 'Click select' },
+  cell(['perspective'], 'toggle perspective'),
+  cell(['bare'], 'toggle HUD'),
+  cell(['fullscreen'], 'fullscreen'),
+  cell(['mouse'], 'mouse'),
 ];
 
 // A look's own moves come after the jump; on a ladder, only those that work there.
 const BOARDS: Record<PlayerClass, (p: PlayerState) => LegendCell[]> = {
   walker: (p) => {
-    const moves = moveKeys(p.avatar)
+    const moves = moveControls(p.avatar)
       .filter((move) => !p.climb || move.climbing)
-      .map(({ key, does }) => cell([key], does));
+      .map(({ control, does }) => cell([control], does));
     return p.climb
-      ? [cell(['W', 'S'], 'climb'), cell(['A', 'D'], 'swap side'), cell(['Space'], 'let go'), ...moves]
-      : [cell(['WASD'], 'move'), cell(['Shift'], 'run'), cell(['Space'], 'jump'), ...moves];
+      ? [
+          cell(['forward', 'back'], 'climb'),
+          cell(['swap-left', 'swap-right'], 'swap side'),
+          cell(['jump'], 'let go'),
+          ...moves,
+        ]
+      : [cell(['move'], 'move'), cell(['run'], 'run'), cell(['jump'], 'jump'), ...moves];
   },
-  'asian-dragon': () => [cell(['W'], 'fly forward'), cell(['A', 'S', 'D'], 'roar')],
+  'asian-dragon': () => [cell(['forward'], 'fly forward'), cell(['roar-1', 'roar-2', 'roar-3'], 'roar')],
 };
 
-// A driver's keys, whatever the body, and the key out of the kart, for a driver who may get out.
+// A driver's controls, whatever the body, and the one out of the kart, for a driver who may get out.
 export const DRIVING: LegendCell[] = [
-  cell(['W'], 'gas'),
-  cell(['S'], 'brake'),
-  cell(['A', 'D'], 'steer'),
-  cell(['Space'], 'drift / hop / trick'),
+  cell(['forward'], 'gas'),
+  cell(['back'], 'brake'),
+  cell(['left', 'right'], 'steer'),
+  cell(['drift'], 'drift / hop / trick'),
 ];
-export const GET_OUT = cell(['E'], 'get out');
+export const GET_OUT = cell(['exit'], 'get out');
 
 // `kept`: the room's game keeps a driver in their kart (the shared package's `Rules.seated`).
 export function legendOf(p: PlayerState, kept: boolean): LegendCell[] {

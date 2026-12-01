@@ -51,7 +51,7 @@ import {
   BOT_DIAGRAM_TEXT,
   BOT_NOTE,
   CHARACTERS,
-  CONTROLS,
+  CONTROL_SHEETS,
   GEAR_TEXT,
   GALLERY,
   INTRO,
@@ -785,7 +785,10 @@ function commandsPanel(): HTMLElement {
   controls.append(
     el('h2', '', 'Controls'),
     subTabs(
-      CONTROLS.map(({ title, keys }) => ({ title, body: statTable(keys.map(([label, value]) => ({ label, value }))) })),
+      CONTROL_SHEETS.map(({ title, keys }) => ({
+        title,
+        body: statTable(keys.map(([label, value]) => ({ label, value }))),
+      })),
     ),
   );
   panel.append(controls);

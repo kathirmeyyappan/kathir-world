@@ -125,7 +125,7 @@ function stepItem(p: PlayerState, input: InputFrame | null, dt: number): void {
   const spec = ITEMS[item.id];
   const held = input ? input.actions : [];
   p.scoped = !!spec.actions.scope && held.includes('scope');
-  const wantsFire = spec.actions.shoot?.mode === 'hold' && held.includes('shoot') && (!spec.fireNeedsScope || p.scoped);
+  const wantsFire = spec.actions.shoot === 'hold' && held.includes('shoot') && (!spec.fireNeedsScope || p.scoped);
   p.firing = wantsFire && (item.fuel === null || item.fuel > 0);
   if (item.fuel !== null && spec.fuelSeconds !== null) {
     item.fuel = nextFuel(item.fuel, spec.fuelSeconds, p.firing, !p.firing, dt);

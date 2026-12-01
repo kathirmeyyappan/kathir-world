@@ -80,7 +80,10 @@
               autocomplete="off"
               spellcheck="false"
             />
-            <div id="chat-hint">Press <kbd>Enter</kbd> to chat &nbsp;·&nbsp; <kbd>C</kbd> for commands</div>
+            <div id="chat-hint">
+              Press <kbd data-control="chat"></kbd> to chat &nbsp;·&nbsp; <kbd data-control="commands"></kbd> for
+              commands
+            </div>
           </div>
         </div>
       </div>
@@ -102,7 +105,7 @@
                 <div class="description" translate="yes"></div>
               </div>
               <div class="close-hint" translate="yes">
-                PRESS <kbd translate="no">Q</kbd> TO CLOSE<span class="cursor">▮</span>
+                PRESS <kbd translate="no" data-control="close"></kbd> TO CLOSE<span class="cursor">▮</span>
               </div>
             </div>
           </div>
@@ -113,22 +116,22 @@
         <div class="pad-cross"></div>
         <div id="pad-thumb"></div>
       </div>
-      <button id="jump-button" translate="no"><span class="glyph">▲</span><span>JUMP</span></button>
+      <button id="jump-button" translate="no"><span class="glyph">▲</span><span data-control="jump"></span></button>
       <div id="throttle" class="hidden" translate="no">
         <div id="throttle-thumb"></div>
       </div>
       <button id="action-button" class="touch-button hidden" translate="no"></button>
-      <button id="scope-button" class="touch-button hidden" translate="no">SCOPE</button>
-      <button id="swap-button" class="touch-button hidden" translate="no">SWAP</button>
+      <button id="scope-button" class="touch-button hidden" translate="no" data-control="scope"></button>
+      <button id="swap-button" class="touch-button hidden" translate="no" data-control="swap-left"></button>
       <div id="pedals" class="hidden" translate="no">
-        <button id="drift-button" class="touch-button">DRIFT</button>
-        <button id="brake-button" class="touch-button">BRAKE</button>
-        <button id="gas-button" class="touch-button">GAS</button>
+        <button id="drift-button" class="touch-button" data-control="drift"></button>
+        <button id="brake-button" class="touch-button" data-control="back"></button>
+        <button id="gas-button" class="touch-button" data-control="forward"></button>
       </div>
-      <button id="out-button" class="touch-button hidden" translate="no">OUT</button>
-      <button id="pound-button" class="touch-button hidden" translate="no">POUND</button>
-      <button id="chat-button" class="touch-button" translate="no">CHAT</button>
-      <button id="commands-button" class="touch-button" translate="no">CMDS</button>
+      <button id="out-button" class="touch-button hidden" translate="no" data-control="exit"></button>
+      <button id="pound-button" class="touch-button hidden" translate="no"></button>
+      <button id="chat-button" class="touch-button" translate="no" data-control="chat"></button>
+      <button id="commands-button" class="touch-button" translate="no" data-control="commands"></button>
 
       <div id="move-hint" class="hidden" translate="yes">
         <div class="title" translate="no"></div>
@@ -149,7 +152,7 @@
 
       <div id="lower-right">
         <div id="minimap" translate="yes">
-          <div id="minimap-hint"><kbd translate="no">P</kbd>TO TOGGLE</div>
+          <div id="minimap-hint"><kbd translate="no" data-control="map"></kbd>TO TOGGLE</div>
           <div id="minimap-toggle" translate="no">
             <span data-view="close">CLOSE</span><span data-view="wide">WIDE</span><span data-view="world">WORLD</span>
           </div>
@@ -159,16 +162,7 @@
           </div>
         </div>
 
-        <div id="instructions" translate="yes">
-          <span class="key"><kbd translate="no">WASD</kbd> move</span>
-          <span class="key"><kbd translate="no">Shift</kbd> run</span>
-          <span class="key"><kbd translate="no">Space</kbd> jump</span>
-          <span class="key">Click select</span>
-          <span class="key"><kbd translate="no">Z</kbd> toggle perspective</span>
-          <span class="key"><kbd translate="no">L</kbd> toggle HUD</span>
-          <span class="key"><kbd translate="no">O</kbd> fullscreen</span>
-          <span class="key"><kbd translate="no">Esc</kbd> mouse</span>
-        </div>
+        <div id="instructions" translate="yes"></div>
       </div>
 
       <div id="home" class="hidden">

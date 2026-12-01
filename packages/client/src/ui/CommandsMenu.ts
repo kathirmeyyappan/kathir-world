@@ -1,9 +1,10 @@
-// The commands card: every chat command (commands.ts) as a button. Toggled with C or the touch
-// button, it frees the mouse, as the menu does, so a button can be clicked; a button sends its
+// The commands card: every chat command (commands.ts) as a button. Toggled by the commands control,
+// it frees the mouse, as the menu does, so a button can be clicked; a button sends its
 // command as a chat message and the card goes, so what it did is in view, and one that needs
 // arguments is greyed and opens chat with it typed, to finish there, saying so (`onNotice`). One the
-// room's game refuses is greyed further and says why, the card staying up. Q or C closes it, as does a
-// click beside the card or, on touch, any tap. Blocks game input while open, like the cube card.
+// room's game refuses is greyed further and says why, the card staying up. The close or the
+// commands control closes it, as does a click beside the card or, on touch, any tap. Blocks game input while open, like the cube card.
+import { kbd, nameOf } from '../input/controls';
 import { IS_TOUCH, onTap } from '../input/touch';
 import { commandGroups, type Group, type Row } from './commands';
 import { railScroll } from './scrollRail';
@@ -41,7 +42,7 @@ export class CommandsMenu {
       // Under the menu's button, as it is (on touch, CMDS stands with CHAT instead).
       const opener = document.createElement('button');
       opener.className = 'corner-button';
-      opener.innerHTML = '<span class="slash">/</span><span>COMMANDS</span><kbd translate="no">C</kbd>';
+      opener.innerHTML = `<span class="slash">/</span><span>COMMANDS</span>${kbd('commands')}`;
       opener.addEventListener('click', () => this.set(true));
       document.getElementById('room-panel')!.before(opener);
       this.el.addEventListener('click', (e) => {
@@ -119,8 +120,8 @@ function cardHtml(groups: Group[]): string {
     return `<section><h2>${g.title}</h2><div class="buttons">${buttons.join('')}</div></section>`;
   });
   const how = IS_TOUCH ? 'tap to use' : 'click to use';
-  const guide = IS_TOUCH ? 'MORE IN THE GUIDE, IN THE MENU' : 'MORE IN THE GUIDE: PRESS M FOR THE MENU';
-  const close = IS_TOUCH ? 'TAP TO EXIT' : 'PRESS <kbd>Q</kbd> TO CLOSE';
+  const guide = IS_TOUCH ? 'MORE IN THE GUIDE, IN THE MENU' : `MORE IN THE GUIDE: PRESS ${nameOf('menu')} FOR THE MENU`;
+  const close = IS_TOUCH ? 'TAP TO EXIT' : `PRESS ${kbd('close')} TO CLOSE`;
   return `
     <div class="card">
       <div class="scroller">

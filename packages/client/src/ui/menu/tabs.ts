@@ -275,7 +275,7 @@ function seeing(view: View): Section {
     {
       kind: 'toggle',
       label: 'PERSPECTIVE',
-      key: 'Z',
+      control: 'perspective',
       value: () => (view.mode === 'first' ? 'FIRST PERSON' : 'THIRD PERSON'),
       press: () => view.toggle(),
     },
@@ -285,7 +285,7 @@ function seeing(view: View): Section {
     rows.push({
       kind: 'toggle',
       label: 'FULLSCREEN',
-      key: 'O',
+      control: 'fullscreen',
       value: () => (document.fullscreenElement ? 'ON' : 'OFF'),
       press: toggleFullscreen,
     });

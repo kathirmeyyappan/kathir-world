@@ -1,6 +1,8 @@
 // Collects keyboard, mouse, touch and joystick input into a per-tick InputFrame.
 // Look (yaw/pitch) is integrated here every frame; movement and jump are sampled per tick.
-import { MAX_PITCH, type InputFrame, type ItemAction } from '@world/shared';
+// Keys and touch buttons are read as the controls they're bound to (the shared package's
+// `CONTROLS`), so nothing past here knows which key or button did it.
+import { CONTROLS, MAX_PITCH, type Control, type InputFrame, type ItemAction } from '@world/shared';
 
 const LOOK_SENSITIVITY = 0.002;
 const TOUCH_LOOK_MULTIPLIER = 3; // a thumb travels far fewer pixels than a mouse
@@ -19,11 +21,11 @@ export class InputManager {
   pointerLocked = false;
   fireHeld = false; // mouse button while the pointer is locked, or the touch FIRE button
 
-  private readonly keys = new Set<string>();
-  private readonly pressed = new Set<string>(); // keys that went down since the last sample
+  private readonly keys = new Set<string>(); // KeyboardEvent codes held
+  private readonly buttons = new Set<string>(); // touch buttons held
+  private readonly pressed = new Set<Control>(); // controls pressed since the last sample
   private lookDx = 0;
   private lookDy = 0;
-  private jumpRequested = false;
   private blocked = false;
   private dragging = false;
   private lastX = 0;
@@ -35,8 +37,7 @@ export class InputManager {
       if (this.blocked || isTyping(e)) return;
       if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
       this.keys.add(e.code);
-      this.pressed.add(e.code);
-      if (e.code === 'Space') this.jumpRequested = true;
+      for (const control of CONTROLS_BY_KEY.get(e.code) ?? []) this.pressed.add(control);
     });
     window.addEventListener('keyup', (e) => this.keys.delete(e.code));
     window.addEventListener('blur', () => this.keys.clear());
@@ -119,28 +120,35 @@ export class InputManager {
     this.blocked = blocked;
     if (blocked) {
       this.keys.clear();
+      this.buttons.clear();
       this.pressed.clear();
       this.fireHeld = false;
-      this.jumpRequested = false;
       this.lookDx = this.lookDy = 0;
       this.dragging = false;
     }
   }
 
-  requestJump(): void {
-    if (!this.blocked) this.jumpRequested = true;
+  // The touch button `control` is on, held down or let go: holding it holds every control on it.
+  hold(control: Control, held: boolean): void {
+    const button = CONTROLS[control].touch;
+    if (button === null) return;
+    if (!held) this.buttons.delete(button);
+    else if (!this.blocked && !this.buttons.has(button)) {
+      this.buttons.add(button);
+      this.pressButton(button);
+    }
   }
 
-  // A touch button holding a key down while it's held: the jump button holds Space, for gear used
-  // by holding jump, and a kart's GAS, BRAKE and DRIFT hold W, S and Space.
-  hold(code: string, held: boolean): void {
-    if (held && !this.blocked) this.keys.add(code);
-    else this.keys.delete(code);
+  // The touch button `control` is on, tapped: a latching one turns on or off, any other is pressed once.
+  press(control: Control): void {
+    const { touch: button, latches } = CONTROLS[control];
+    if (button === null) return;
+    if (latches) this.hold(control, !this.buttons.has(button));
+    else if (!this.blocked) this.pressButton(button);
   }
 
-  // A touch button pressing a key once: a kart's OUT presses E.
-  tap(code: string): void {
-    if (!this.blocked) this.pressed.add(code);
+  private pressButton(button: string): void {
+    for (const control of CONTROLS_BY_BUTTON.get(button) ?? []) this.pressed.add(control);
   }
 
   // Once per rendered frame: fold accumulated mouse motion into the view angles.
@@ -151,13 +159,15 @@ export class InputManager {
     this.lookDx = this.lookDy = 0;
   }
 
-  isDown(code: string): boolean {
-    return this.keys.has(code);
+  // Whether any key or touch button bound to the control is held.
+  isDown(control: Control): boolean {
+    const { keys, touch } = CONTROLS[control];
+    return keys.some((code) => this.keys.has(code)) || (touch !== null && this.buttons.has(touch));
   }
 
-  // Whether the key went down since the last sample, so a tap shorter than a tick still counts.
-  wasPressed(code: string): boolean {
-    return this.pressed.has(code);
+  // Whether the control was pressed since the last sample, so a tap shorter than a tick still counts.
+  wasPressed(control: Control): boolean {
+    return this.pressed.has(control);
   }
 
   // Once per sim tick: everything the server needs to move us, plus the item actions in play.
@@ -166,10 +176,10 @@ export class InputManager {
   sampleFrame(seq: number, reading: string | null, actions: ItemAction[], view?: number, apart = false): InputFrame {
     let mx = this.joystick.x;
     let my = this.joystick.y;
-    if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) my += 1;
-    if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) my -= 1;
-    if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) mx -= 1;
-    if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) mx += 1;
+    if (this.isDown('forward')) my += 1;
+    if (this.isDown('back')) my -= 1;
+    if (this.isDown('left')) mx -= 1;
+    if (this.isDown('right')) mx += 1;
     const len = apart ? Math.max(Math.abs(mx), Math.abs(my)) : Math.hypot(mx, my);
     if (apart) {
       mx = Math.max(-1, Math.min(1, mx));
@@ -178,11 +188,24 @@ export class InputManager {
       mx /= len;
       my /= len;
     }
-    const jump = this.jumpRequested;
-    this.jumpRequested = false;
+    const jump = this.wasPressed('jump');
     this.pressed.clear();
     return { seq, mx, my, yaw: this.yaw, pitch: this.pitch, jump, reading, actions, view };
   }
+}
+
+// Which controls each key and each touch button is bound to.
+const CONTROLS_BY_KEY = groupBy((control) => CONTROLS[control].keys);
+const CONTROLS_BY_BUTTON = groupBy((control) => {
+  const { touch } = CONTROLS[control];
+  return touch === null ? [] : [touch];
+});
+
+function groupBy(inputs: (control: Control) => readonly string[]): Map<string, Control[]> {
+  const map = new Map<string, Control[]>();
+  for (const control of Object.keys(CONTROLS) as Control[])
+    for (const input of inputs(control)) map.set(input, [...(map.get(input) ?? []), control]);
+  return map;
 }
 
 function isTyping(e: KeyboardEvent): boolean {

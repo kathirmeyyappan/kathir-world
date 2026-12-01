@@ -3,6 +3,7 @@
 // for SHOW_MS; after that, or once the player has opened chat, the commands or the menu, whichever
 // comes first, it's retired and this device never shows it again. Pure DOM, driven once a frame by
 // the Game.
+import { kbd } from '../input/controls';
 import { IS_TOUCH } from '../input/touch';
 import { gearIcon } from './menu/gearIcon';
 
@@ -10,10 +11,11 @@ const DELAY_MS = 12_000; // from the press that starts play
 const SHOW_MS = 10_000;
 const DONE_KEY = 'world.hint-done'; // localStorage: this device is done with the nudge
 
-// The keys are drawn like the Q in the windows' close hints; on touch they're the buttons to tap.
+// The keys are drawn like the close key in the windows' close hints; on touch they're the buttons
+// to tap, the menu's its gear.
 const LINES = IS_TOUCH
-  ? ['TAP <kbd>CMDS</kbd> FOR COMMANDS', 'TAP <kbd class="gear-key"></kbd> FOR MENU']
-  : ['PRESS <kbd>C</kbd> FOR COMMANDS', 'PRESS <kbd>M</kbd> FOR MENU'];
+  ? [`TAP ${kbd('commands')} FOR COMMANDS`, 'TAP <kbd class="gear-key"></kbd> FOR MENU']
+  : [`PRESS ${kbd('commands')} FOR COMMANDS`, `PRESS ${kbd('menu')} FOR MENU`];
 
 export class CommandHint {
   private readonly el = document.getElementById('command-hint')!;

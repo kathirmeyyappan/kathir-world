@@ -5,6 +5,7 @@
 // one means a row here, a builder in the client's render/avatars/, and `npm run bot-map` (bots aim
 // with these hitboxes).
 import type { LifeSpec } from './classes';
+import { say, type Control, type Device } from './controls';
 import { CLIMB_SHARE, EYE_HEIGHT, GRAVITY, JUMP_RISE, MOVE_SPEED } from './constants';
 import type { DragonShape } from './dragon';
 import type { ItemId } from './items';
@@ -577,36 +578,32 @@ export function poundPower(pound: Pound, height: number): { damage: number; reac
   };
 }
 
-// How each move only some looks have is done, for the hint bar: with the keys, and on touch, a key
-// or a touch button named in square brackets, which the hint draws as one; and
-// for one with a key of its own, that key and what it does, for the key legend. A new move on
-// `Moves` needs its row here before it compiles, so no look gets one nobody is told of; null is a
-// move left for players to find (a chain of jumps comes of jumping again as it lands).
+// How each move only some looks have is done, for the hint bar, and for one on a control of its
+// own, that control and what it does, for the key legend. A new move on `Moves` needs its row here
+// before it compiles, so no look gets one nobody is told of; null is a move left for players to
+// find (a chain of jumps comes of jumping again as it lands).
 interface MoveHelp {
-  keys: string;
-  touch: string;
-  key?: MoveKey;
+  help: string; // as `say` reads it
+  legend?: MoveControl;
 }
-export interface MoveKey {
-  key: string; // as the legend names it
+export interface MoveControl {
+  control: Control;
   does: string;
   climbing: boolean; // whether it works on a ladder, where the legend shows only those that do
 }
 const MOVE_HELP: Record<Exclude<keyof Moves, 'walk' | 'jump'>, MoveHelp | null> = {
-  leap: { keys: '[Shift] + [Space] to long jump', touch: 'run + [JUMP] to long jump' },
-  pound: { keys: '[X] in the air to ground pound', touch: '[POUND] in the air to ground pound' },
+  leap: { help: '{run} + {jump} to long jump' },
+  pound: { help: '{pound} in the air to ground pound' },
   chain: null,
   crouch: {
-    keys: 'hold [X] to crouch, and [Space] from it to backflip',
-    touch: '[CROUCH] to crouch, and [JUMP] from it to backflip',
-    key: { key: 'X', does: 'crouch', climbing: false },
+    help: '{hold crouch} to crouch, and {jump} from it to backflip',
+    legend: { control: 'crouch', does: 'crouch', climbing: false },
   },
   strike: {
-    keys: '[X] to swing the bat',
-    touch: '[BAT] to swing the bat',
-    key: { key: 'X', does: 'swing the bat', climbing: true },
+    help: '{strike} to swing the bat',
+    legend: { control: 'strike', does: 'swing the bat', climbing: true },
   },
-  float: { keys: 'hold [Space] in the air to float', touch: 'hold [JUMP] in the air to float' },
+  float: { help: '{hold float} in the air to float' },
 };
 
 // The help of each move a look has, in the order they're listed.
@@ -620,13 +617,13 @@ function movesOf(avatar: AvatarId): MoveHelp[] {
 }
 
 // What a look can do that the rest can't, each with how it's done; none for most.
-export function movesHelp(avatar: AvatarId, touch = false): string[] {
-  return movesOf(avatar).map((help) => help[touch ? 'touch' : 'keys']);
+export function movesHelp(avatar: AvatarId, device: Device): string[] {
+  return movesOf(avatar).map(({ help }) => say(help, device));
 }
 
-// The keys a look's own moves add to everyone's, each with what it does.
-export function moveKeys(avatar: AvatarId): MoveKey[] {
-  return movesOf(avatar).flatMap((help) => (help.key ? [help.key] : []));
+// The controls a look's own moves add to everyone's, each with what it does.
+export function moveControls(avatar: AvatarId): MoveControl[] {
+  return movesOf(avatar).flatMap(({ legend }) => (legend ? [legend] : []));
 }
 
 // How fast a look climbs a ladder, m/s, along the rails.

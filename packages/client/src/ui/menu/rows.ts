@@ -2,6 +2,8 @@
 // and functions that read and change what it's about. The menu's content (tabs.ts) never touches the
 // DOM, and a new kind of row is a type here and a case in `draw`.
 import { Picker, type Choice } from '../../app/Picker';
+import type { Control } from '@world/shared';
+import { nameOf } from '../../input/controls';
 import { IS_TOUCH } from '../../input/touch';
 import { pixelSvg } from '../pixelIcons';
 import { named, type Listed } from '../emblem';
@@ -27,7 +29,7 @@ export type Row = Toggle | Stepper | Field | Select | Buttons | Links | Share | 
 export interface Toggle {
   kind: 'toggle';
   label: string;
-  key?: string; // its key in play, shown with a keyboard
+  control?: Control; // its control in play, shown where this device has a key for it
   value: () => string;
   press: () => void;
 }
@@ -276,7 +278,8 @@ function words(row: Words): Drawn {
 function toggle(row: Toggle): Drawn {
   const el = element('div', 'row');
   const name = element('span', 'name', row.label);
-  if (row.key && !IS_TOUCH) name.append(element('kbd', '', row.key));
+  const key = row.control && nameOf(row.control);
+  if (key) name.append(element('kbd', '', key));
   const button = element('button', 'value');
   button.translate = false;
   button.addEventListener('click', () => {

@@ -7,6 +7,7 @@
 // itself); closing it with M, Esc, its corner button or a click beside the card puts the player
 // back in the world, and C swaps it for the commands card. On touch a tap on its corner button or
 // beside the card closes it.
+import { isKey, kbd, nameOf } from '../../input/controls';
 import { IS_TOUCH } from '../../input/touch';
 import { colorName, rememberLook, rememberName } from '../../net/lobby';
 import { railScroll } from '../scrollRail';
@@ -72,7 +73,7 @@ export class Menu {
     opener.id = 'menu-button';
     opener.className = 'corner-button';
     opener.append(gearIcon('gear'), Object.assign(document.createElement('span'), { textContent: 'MENU' }));
-    if (!IS_TOUCH) opener.append(Object.assign(document.createElement('kbd'), { textContent: 'M', translate: false }));
+    if (!IS_TOUCH) opener.insertAdjacentHTML('beforeend', kbd('menu'));
     opener.addEventListener('click', () => this.show());
     document.getElementById('corner')!.prepend(opener);
   }
@@ -115,19 +116,19 @@ export class Menu {
     if (this.open) this.refresh();
   }
 
-  // While it's open the menu has the keyboard: M, the key that opened it, Esc, which does too, or
-  // Q, which closes the other cards, goes back to the world; C swaps it for the commands card, as it
-  // would from the world; P turns the map, as in the world. Keys typed into its fields are theirs
-  // (rows.ts).
+  // While it's open the menu has the keyboard: the menu key that opened it, Esc, which does too, or
+  // the close key, which closes the other cards, goes back to the world; the commands key swaps it
+  // for the commands card, as it would from the world; the map key turns the map, as in the world.
+  // Keys typed into its fields are theirs (rows.ts).
   private key(e: KeyboardEvent): void {
     if (!this.open || (e.target instanceof HTMLInputElement && this.el.contains(e.target))) return;
     e.stopPropagation();
     if (e.repeat) return;
-    if (e.code === 'KeyM' || e.code === 'KeyQ' || e.code === 'Escape') this.hide(true);
-    else if (e.code === 'KeyC') {
+    if (isKey(e, 'menu', 'mouse', 'close')) this.hide(true);
+    else if (isKey(e, 'commands')) {
       this.hooks.commands(); // up before the menu goes, so the mouse stays free for its buttons
       this.hide(true);
-    } else if (e.code === 'KeyP') this.hooks.minimap.toggle();
+    } else if (isKey(e, 'map')) this.hooks.minimap.toggle();
   }
 
   // Every row brought up to date, and every section and tab that comes and goes: a tab that's gone
@@ -194,8 +195,8 @@ export class Menu {
     const hint = document.createElement('div');
     hint.className = 'hint';
     hint.innerHTML = IS_TOUCH
-      ? 'hint: tap CMDS to see available commands'
-      : 'hint: press <kbd translate="no">C</kbd> to see available commands';
+      ? `hint: tap ${nameOf('commands')} to see available commands`
+      : `hint: press ${kbd('commands')} to see available commands`;
     top.append(this.preview.el, hint);
     this.panels[0].prepend(top);
     card.append(head, nav, scroller);
@@ -203,7 +204,7 @@ export class Menu {
     if (!IS_TOUCH) {
       const footer = document.createElement('div');
       footer.className = 'footer';
-      footer.innerHTML = 'PRESS <kbd translate="no">M</kbd> TO CLOSE<span class="cursor">▮</span>';
+      footer.innerHTML = `PRESS ${kbd('menu')} TO CLOSE<span class="cursor">▮</span>`;
       card.append(footer);
     }
     this.select(0);

@@ -7,6 +7,7 @@ import {
   type AvatarId,
   type BotFlag,
   type BotId,
+  type Control,
   type GearId,
   type ItemId,
   type KartId,
@@ -16,7 +17,7 @@ import {
   RACE,
   TRACK_LENGTH,
 } from '@world/shared';
-import { DRIVING, GET_OUT } from '../ui/legend';
+import { DRIVING, GET_OUT, keyOf } from '../ui/legend';
 import type { AbilityId } from './stats';
 
 export interface Entry {
@@ -70,29 +71,35 @@ export const MODES: Record<GameModeId, { text: string[]; photos: Photo[] }> = {
 };
 
 // The keys, on foot, as a dragon and in a kart.
+const keys = (...controls: Control[]): string => controls.map(keyOf).join(' / ');
 const SHARED: [string, string][] = [
-  ['Z', 'first or third person'],
-  ['L', 'HUD off or on'],
-  ['C', 'every command as a button'],
-  ['Enter', 'chat, or a /command'],
-  ['M / Esc', 'menu'],
-  ['P', 'map: near or the whole world'],
+  [keys('perspective'), 'first or third person'],
+  [keys('bare'), 'HUD off or on'],
+  [keys('commands'), 'every command as a button'],
+  [keys('chat'), 'chat, or a /command'],
+  [keys('menu', 'mouse'), 'menu'],
+  [keys('map'), 'map: near or the whole world'],
 ];
-export const CONTROLS: { title: string; keys: [string, string][] }[] = [
+export const CONTROL_SHEETS: { title: string; keys: [string, string][] }[] = [
   {
     title: 'Standard',
     keys: [
-      ['WASD', 'move'],
-      ['Shift', 'hold to run'],
-      ['Space', 'jump'],
-      ['X', 'special move (character dependent)'],
+      [keys('move'), 'move'],
+      [keys('run'), 'hold to run'],
+      [keys('jump'), 'jump'],
+      [keys('pound'), 'special move (character dependent)'],
       ['Mouse', 'look; click to shoot, open a door or read a cube'],
       ...SHARED,
     ],
   },
   {
     title: 'Dragon',
-    keys: [['W', 'fly forward'], ['Mouse', 'steer; hold click to breathe'], ['A / S / D', 'roar'], ...SHARED],
+    keys: [
+      [keys('forward'), 'fly forward'],
+      ['Mouse', 'steer; hold click to breathe'],
+      [keys('roar-1', 'roar-2', 'roar-3'), 'roar'],
+      ...SHARED,
+    ],
   },
   {
     title: 'Kart',

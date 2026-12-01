@@ -27,8 +27,8 @@ import {
   ROAD_RAISED,
   PINEAPPLE_HORN,
   Structures,
-  actionForKey,
   actionHelp,
+  say,
   classOf,
   lifeOf,
   createRng,
@@ -39,7 +39,6 @@ import {
   strikeOf,
   crouchOf,
   floatOf,
-  keyLabel,
   itemStats,
   lookDirection,
   resolveFire,
@@ -91,6 +90,7 @@ import {
   type SoundId,
 } from '../audio/Sfx';
 import { BOOST_CRY, swingOf, take, twirlOf, VOICES } from '../audio/voices';
+import { DEVICE, isKey, nameControls, nameOf } from '../input/controls';
 import { InputManager } from '../input/InputManager';
 import { MobileActions, type MobileActionState } from '../input/MobileActions';
 import { MobileControls } from '../input/MobileControls';
@@ -283,9 +283,6 @@ export class Game {
   private wearing: string | null = null; // the avatar and item the player was last seen with, for dropping the scope
   private heldFace: { piece: number; side: 1 | -1; way: 1 | -1 } | null = null; // the ladder face the player was last seen holding
   private swing = 0; // radians the camera has still to turn after a swap round a ladder
-  private swapRequested = false; // the touch SWAP button was pressed since the last frame
-  private poundRequested = false; // and the touch CROUCH button, which is POUND in the air
-  private crouchOn = false; // crouched by that button: a press on the ground turns it on and off
   private readonly pounds = new Map<string, RemotePlayer['pound']>(); // the stage each player's ground pound was last seen at
   private readonly strikes = new Map<string, number>(); // how far into a strike each player striking was last seen
   private readonly cried = new Set<string>(); // the dragons heard crying on their way out of the ground
@@ -415,6 +412,7 @@ export class Game {
     });
 
     this.startGate = new StartGate(canvas);
+    nameControls(document);
     this.input = new InputManager(canvas);
     this.mobile = new MobileControls(this.input);
     this.mobileActions = new MobileActions({
@@ -425,9 +423,7 @@ export class Game {
       },
       onActionUp: () => (this.input.fireHeld = false),
       onScope: () => this.setScoped(!this.scoped),
-      onSwap: () => (this.swapRequested = true),
-      onOut: () => this.input.tap('KeyE'),
-      onPound: () => (this.poundRequested = true),
+      onPress: (control) => this.input.press(control),
       onChat: () => this.hud.openChat(),
       onCommands: () => this.commandsMenu.toggle(),
     });
@@ -492,19 +488,19 @@ export class Game {
     window.addEventListener('keydown', (e) => {
       if (this.commandsMenu.isOpen) {
         // The menu is a little page: Q or C closes it (like the cube card), arrows and W/S scroll.
-        if (e.code === 'KeyQ' || e.code === 'KeyC') this.commandsMenu.set(false);
-        else if (e.code === 'ArrowDown' || e.code === 'KeyS') this.commandsMenu.scroll(MENU_SCROLL_PX);
-        else if (e.code === 'ArrowUp' || e.code === 'KeyW') this.commandsMenu.scroll(-MENU_SCROLL_PX);
+        if (isKey(e, 'close', 'commands')) this.commandsMenu.set(false);
+        else if (isKey(e, 'back')) this.commandsMenu.scroll(MENU_SCROLL_PX);
+        else if (isKey(e, 'forward')) this.commandsMenu.scroll(-MENU_SCROLL_PX);
         return;
       }
       if (this.isBlocked() || e.repeat) return;
-      if (e.code === 'KeyP') this.minimap.toggle();
-      else if (e.code === 'KeyC') this.commandsMenu.set(true);
-      else if (e.code === 'KeyM') this.menu.show();
-      else if (e.code === 'KeyO') toggleFullscreen();
-      else if (e.code === 'KeyZ') this.view.toggle();
-      else if (e.code === 'KeyL') toggleBareView();
-      else if (this.held && actionForKey(this.held.id, e.code) === 'scope') this.setScoped(!this.scoped);
+      if (isKey(e, 'map')) this.minimap.toggle();
+      else if (isKey(e, 'commands')) this.commandsMenu.set(true);
+      else if (isKey(e, 'menu')) this.menu.show();
+      else if (isKey(e, 'fullscreen')) toggleFullscreen();
+      else if (isKey(e, 'perspective')) this.view.toggle();
+      else if (isKey(e, 'bare')) toggleBareView();
+      else if (isKey(e, 'scope') && this.held && ITEMS[this.held.id].actions.scope) this.setScoped(!this.scoped);
     });
     window.addEventListener(
       'wheel',
@@ -574,44 +570,29 @@ export class Game {
     const held = this.held;
     if (held) {
       const spec = ITEMS[held.id];
-      const shoot = spec.actions.shoot;
-      const code = shoot?.key ?? null;
-      const key = code !== null && (this.input.isDown(code) || this.input.wasPressed(code));
-      if (shoot && (key || this.mouseFiring)) actions.push('shoot');
+      if (spec.actions.shoot && this.mouseFiring) actions.push('shoot');
       if (spec.actions.scope && this.scoped) actions.push('scope');
     }
     this.localEffects(actions.includes('shoot'));
-    // Gear actions are holds, on their key (the jetpack's is the jump key, which the touch jump
-    // button also holds down). The class's own are taps, reported as levels like the shot.
+    // Gear actions are holds; the class's own are taps, reported as levels like the shot.
     const self = this.prediction?.state;
     if (self?.gear)
-      for (const [action, spec] of Object.entries(GEAR[self.gear.id].actions))
-        if (spec.key !== null && this.input.isDown(spec.key)) actions.push(action as ItemAction);
+      for (const action of Object.keys(GEAR[self.gear.id].actions) as ItemAction[])
+        if (this.input.isDown(action)) actions.push(action);
     if (self)
-      for (const [action, spec] of Object.entries(classOf(self.avatar).actions))
-        if (spec.key !== null && (this.input.isDown(spec.key) || this.input.wasPressed(spec.key)))
-          actions.push(action as ItemAction);
-    // On a ladder A and D go round to its other face, by its left and by its right; the touch SWAP
-    // button goes by its left.
+      for (const action of Object.keys(classOf(self.avatar).actions) as ItemAction[])
+        if (this.input.isDown(action) || this.input.wasPressed(action)) actions.push(action);
     if (self?.climb) {
-      if (this.input.wasPressed('KeyA') || this.swapRequested) actions.push('swap-left');
-      else if (this.input.wasPressed('KeyD')) actions.push('swap-right');
+      if (this.input.wasPressed('swap-left')) actions.push('swap-left');
+      else if (this.input.wasPressed('swap-right')) actions.push('swap-right');
     }
-    this.swapRequested = false;
-    if (this.input.isDown('ShiftLeft') || this.input.isDown('ShiftRight')) actions.push('run');
-    // X is a look's own moves: held on the ground it crouches, and a press in the air starts a
-    // ground pound; for a look with a strike, a press is the strike. The touch button is whichever
-    // the look has: a press on the ground turns the crouch on or off (a thumb can't hold it and
-    // press JUMP), until the feet leave the ground.
-    const pressed = this.input.wasPressed('KeyX') || this.poundRequested;
-    if (!self || !crouchOf(self.avatar) || !isGrounded(self)) this.crouchOn = false;
-    else if (this.poundRequested) this.crouchOn = !this.crouchOn;
-    if (self && crouchOf(self.avatar) && (this.input.isDown('KeyX') || this.crouchOn)) actions.push('crouch');
-    // A float is the jump key held, which the touch jump button holds down too.
-    if (self && floatOf(self.avatar) && this.input.isDown('Space')) actions.push('float');
-    if (self && poundOf(self.avatar) && pressed) actions.push('pound');
-    if (self && strikeOf(self.avatar) && pressed) actions.push('strike');
-    this.poundRequested = false;
+    if (this.input.isDown('run')) actions.push('run');
+    // A crouch latched on by touch lasts until the feet leave the ground.
+    if (!self || !crouchOf(self.avatar) || !isGrounded(self)) this.input.hold('crouch', false);
+    if (self && crouchOf(self.avatar) && this.input.isDown('crouch')) actions.push('crouch');
+    if (self && floatOf(self.avatar) && this.input.isDown('float')) actions.push('float');
+    if (self && poundOf(self.avatar) && this.input.wasPressed('pound')) actions.push('pound');
+    if (self && strikeOf(self.avatar) && this.input.wasPressed('strike')) actions.push('strike');
     return actions;
   }
 
@@ -646,11 +627,11 @@ export class Game {
     if (!this.canFire()) {
       if (performance.now() - this.lastScopeNag > 2000) {
         this.lastScopeNag = performance.now();
-        this.hitNotice.note(`the ${this.held.id} only fires while scoped${IS_TOUCH ? '' : ' (F)'}`);
+        this.hitNotice.note(`the ${this.held.id} only fires while scoped${IS_TOUCH ? '' : ` (${nameOf('scope')})`}`);
       }
       return;
     }
-    if (spec.actions.shoot?.mode !== 'tap' || performance.now() < this.localCooldownUntil) return;
+    if (spec.actions.shoot !== 'tap' || performance.now() < this.localCooldownUntil) return;
     this.localCooldownUntil = performance.now() + spec.cooldownTicks * TICK_DT * 1000;
     this.viewmodel.fire();
     this.ownAvatar?.fire();
@@ -926,7 +907,11 @@ export class Game {
     const { phase, until } = this.game;
     if (phase === 'lobby') {
       if (!this.master()) return { text: 'Waiting for room master to organize and start the game...' };
-      return { text: IS_TOUCH ? 'Go to the menu to start the game.' : 'Go to the menu (press M) to start the game.' };
+      return {
+        text: IS_TOUCH
+          ? 'Go to the menu to start the game.'
+          : `Go to the menu (press ${nameOf('menu')}) to start the game.`,
+      };
     }
     if (phase === 'starting')
       return {
@@ -1070,10 +1055,10 @@ export class Game {
   // strike, anywhere; else CROUCH on the ground, lit while crouched, and POUND in the air, off a
   // ladder and out of a pound; null for a look with none there.
   private ownMove(self: PlayerState): MobileActionState['move'] {
-    if (strikeOf(self.avatar)) return { label: 'BAT', on: false };
+    if (strikeOf(self.avatar)) return { control: 'strike', on: false };
     if (self.pound || self.climb) return null;
-    if (isGrounded(self)) return crouchOf(self.avatar) ? { label: 'CROUCH', on: self.crouch } : null;
-    return poundOf(self.avatar) ? { label: 'POUND', on: false } : null;
+    if (isGrounded(self)) return crouchOf(self.avatar) ? { control: 'crouch', on: self.crouch } : null;
+    return poundOf(self.avatar) ? { control: 'pound', on: false } : null;
   }
 
   // A player's ground pound (sim/avatars.ts `Pound`) as it's seen to change stage, `at` being
@@ -1369,7 +1354,7 @@ export class Game {
     const driving = !!self.riding && !this.dead && !IS_TOUCH;
     const free = driving && !kept && !this.prediction.kart?.rescue;
     this.hud.setItemHint(
-      free ? EXIT_HINT : showHint ? itemHint(held.id, !IS_TOUCH, this.scoped, classOf(self.avatar)) : '',
+      free ? EXIT_HINT : showHint ? itemHint(held.id, this.scoped, classOf(self.avatar)) : '',
       held && !ITEMS[held.id].own ? itemStats(held.id) : '',
       free ? 'kart' : showHint ? held.id : '',
       held ? ITEMS[held.id].element : null,
@@ -1430,7 +1415,7 @@ export class Game {
     // (ui/StartGate.ts) has let the player in to read it.
     // None while driving: a kart's keys are its own. And none on a touch screen while the game
     // has a line standing over the view: between them the two cover a small screen.
-    const moves = self.riding || this.startGate.up || (IS_TOUCH && line) ? [] : movesHelp(self.avatar, IS_TOUCH);
+    const moves = self.riding || this.startGate.up || (IS_TOUCH && line) ? [] : movesHelp(self.avatar, DEVICE);
     this.hud.setMoveHint(self.avatar.toUpperCase(), moves);
     this.results.set(
       this.game.phase === 'results' && this.game.until !== null
@@ -1879,21 +1864,20 @@ export class Game {
   }
 }
 
-// A key as the hint bar draws one: its name in square brackets (ui/Hud.ts).
-const keyed = (code: string): string => `[${keyLabel(code)}]`;
-
-const EXIT_HINT = actionHelp({ exit: KART_ACTIONS.exit }, ', ', keyed);
+const EXIT_HINT = actionHelp({ exit: KART_ACTIONS.exit }, DEVICE);
 
 // The hint bar's text. A look's own weapon (a dragon's breath) is its name alone: a click fires it
 // as anywhere, and the look's keys are in the legend. A scope-only weapon leads with the step
-// that's missing; a class with actions of its own has them after the item's.
-function itemHint(id: ItemId, withKeys: boolean, scoped: boolean, cls: ClassSpec): string {
+// that's missing; a class with actions of its own has them after the item's. On touch, where the
+// buttons say the rest, that step is all it says.
+function itemHint(id: ItemId, scoped: boolean, cls: ClassSpec): string {
   const parts = [ITEMS[id].name.toUpperCase()];
   if (ITEMS[id].own) return parts[0];
+  const keys = DEVICE === 'keyboard';
   if (ITEMS[id].fireNeedsScope && !scoped)
-    parts.push(withKeys ? '[F] to scope, then click to shoot' : '[SCOPE] to shoot');
-  else if (withKeys) parts.push(actionHelp(ITEMS[id].actions, ' · ', keyed));
-  const own = withKeys ? actionHelp(cls.actions, ', ', keyed) : '';
+    parts.push(say(keys ? '{scope} to scope, then click to shoot' : '{scope} to shoot', DEVICE));
+  else if (keys) parts.push(actionHelp(ITEMS[id].actions, DEVICE, ' · '));
+  const own = keys ? actionHelp(cls.actions, DEVICE) : '';
   if (own) parts.push(own);
   return parts.join(' · ');
 }
