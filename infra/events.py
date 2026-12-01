@@ -2,6 +2,7 @@
 `/events/<kind>/` on the events Volume (`logins` so far)."""
 
 import json
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -21,8 +22,10 @@ class EventLog:
         with (self.root / f"{at.date()}.jsonl").open("a") as f:
             f.write(json.dumps({"at": at.isoformat(), **event}) + "\n")
 
-    def page(self, before: str | None, limit: int) -> list[dict[str, Any]]:
-        """The newest `limit` events from before `before` (an `at`), newest first."""
+    def page(
+        self, before: str | None, limit: int, keep: Callable[[dict[str, Any]], bool] = lambda _: True
+    ) -> list[dict[str, Any]]:
+        """The newest `limit` events that `keep` keeps from before `before` (an `at`), newest first."""
         found: list[dict[str, Any]] = []
         days = sorted(self.root.glob("*.jsonl"), reverse=True) if self.root.exists() else []
         for day in days:
@@ -30,7 +33,7 @@ class EventLog:
                 continue
             for line in reversed(day.read_text().splitlines()):
                 event: dict[str, Any] = json.loads(line)
-                if before and event["at"] >= before:
+                if (before and event["at"] >= before) or not keep(event):
                     continue
                 found.append(event)
                 if len(found) == limit:

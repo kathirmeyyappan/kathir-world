@@ -41,7 +41,7 @@ def test_join_starts_a_room_only_when_asked(monkeypatch: pytest.MonkeyPatch, tmp
     gets turned away, and a create on a running room is too. The global room is there to join whether
     or not it's running, and never to create. A person goes back where they came from. A room is in
     its creator's game mode, which every join is handed, and the global room in none. Every person's
-    join into a room is logged, and /logins pages through them newest first; a bot's isn't."""
+    join into a room is logged, and /logins pages through them newest first, leaving out names it's told to; a bot's isn't."""
     from infra import lobby
 
     started: list[str] = []
@@ -119,6 +119,9 @@ def test_join_starts_a_room_only_when_asked(monkeypatch: pytest.MonkeyPatch, tmp
                 ("late-night", "created"),
             ]
             assert not rest["more"] and rest["logins"][1]["name"] == "kathir"
+            shown = (await client.get("/logins", params={"hide": "KAT,zzz"})).json()["logins"]
+            assert len(shown) == len(first["logins"]) + len(rest["logins"]) - 1
+            assert all(e["name"] != "kathir" for e in shown)
 
     asyncio.run(run())
 

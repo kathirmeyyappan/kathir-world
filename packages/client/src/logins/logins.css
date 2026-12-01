@@ -28,6 +28,34 @@ h1 {
   font-weight: normal;
 }
 
+#filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 12px;
+  color: var(--dim);
+}
+
+#tags {
+  display: contents;
+}
+
+.tag {
+  margin: 0;
+  padding: 0 8px;
+}
+
+#tag {
+  flex: 1;
+  min-width: 120px;
+  padding: 2px 6px;
+  color: var(--text);
+  background: #18171c;
+  border: 1px solid var(--line);
+  font: inherit;
+}
+
 table {
   width: 100%;
   border-collapse: collapse;
@@ -79,8 +107,11 @@ td {
   color: var(--dim);
 }
 
-button {
+#more {
   margin-top: 12px;
+}
+
+button {
   padding: 4px 16px;
   color: var(--text);
   background: #18171c;

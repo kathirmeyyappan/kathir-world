@@ -24,8 +24,13 @@ interface Page {
 const rows = document.querySelector('tbody')!;
 const status = document.querySelector<HTMLElement>('#status')!;
 const more = document.querySelector<HTMLButtonElement>('#more')!;
+const tags = document.querySelector<HTMLElement>('#tags')!;
+const input = document.querySelector<HTMLInputElement>('#tag')!;
 const lobby = lobbyUrl();
+const HIDDEN_KEY = 'logins.hide';
 let oldest = '';
+let loading = 0; // bumped when the list starts over, so a page asked for before then is dropped
+let hidden = remembered();
 
 const WHEN = new Intl.DateTimeFormat(undefined, {
   month: 'short',
@@ -76,19 +81,72 @@ function row(login: Login): HTMLTableRowElement {
   return tr;
 }
 
+// Parts of names left out of the list, kept for this browser.
+function remembered(): string[] {
+  try {
+    return JSON.parse(localStorage.getItem(HIDDEN_KEY) ?? '[]') as string[];
+  } catch {
+    return [];
+  }
+}
+
+function hide(parts: string[]): void {
+  hidden = parts;
+  try {
+    localStorage.setItem(HIDDEN_KEY, JSON.stringify(parts));
+  } catch {
+    // Not kept past this visit.
+  }
+  drawTags();
+  rows.replaceChildren();
+  oldest = '';
+  loading++;
+  void load();
+}
+
+function drawTags(): void {
+  tags.replaceChildren(
+    ...hidden.map((part) => {
+      const tag = document.createElement('button');
+      tag.className = 'tag';
+      tag.type = 'button';
+      tag.textContent = `${part} ×`;
+      tag.addEventListener('click', () => hide(hidden.filter((p) => p !== part)));
+      return tag;
+    }),
+  );
+}
+
+function commit(): void {
+  const part = input.value.replace(/,/g, '').trim().toLowerCase();
+  input.value = '';
+  if (part && !hidden.includes(part)) hide([...hidden, part]);
+}
+
+input.addEventListener('input', () => {
+  if (input.value.includes(',')) commit();
+});
+input.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') commit();
+  else if (e.key === 'Backspace' && !input.value && hidden.length) hide(hidden.slice(0, -1));
+});
+
 async function load(): Promise<void> {
   if (!lobby) {
     status.textContent = 'no lobby to ask';
     return;
   }
+  const asked = loading;
   more.disabled = true;
   status.textContent = 'loading...';
   try {
     const query = new URLSearchParams({ limit: '100' });
     if (oldest) query.set('before', oldest);
+    if (hidden.length) query.set('hide', hidden.join(','));
     const res = await fetch(`${lobby}/logins?${query}`, { cache: 'no-store' });
     if (!res.ok) throw new Error(`${res.status}`);
     const page = (await res.json()) as Page;
+    if (asked !== loading) return;
     rows.append(...page.logins.map(row));
     oldest = page.logins.at(-1)?.at ?? oldest;
     more.hidden = !page.more;
@@ -101,4 +159,5 @@ async function load(): Promise<void> {
 }
 
 more.addEventListener('click', () => void load());
+drawTags();
 void load();

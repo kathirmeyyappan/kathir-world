@@ -265,11 +265,16 @@ def build_api(
         return cast(list[Any], listing["rooms"])
 
     @api.get("/logins", response_model=None)
-    async def recent_logins(before: str = "", limit: int = 100) -> dict[str, Any]:
-        """People's joins, newest first: the `limit` before `before` (an event's `at`), and whether
-        there are older ones."""
+    async def recent_logins(before: str = "", limit: int = 100, hide: str = "") -> dict[str, Any]:
+        """People's joins, newest first: the `limit` before `before` (an event's `at`) whose names
+        contain none of `hide`'s comma-separated parts (any case), and whether there are older ones."""
         limit = max(1, min(limit, 500))
-        found = await asyncio.to_thread(logins.page, before or None, limit + 1)
+        hidden = [part for part in hide.lower().split(",") if part]
+
+        def keep(event: dict[str, Any]) -> bool:
+            return not any(part in str(event.get("name", "")).lower() for part in hidden)
+
+        found = await asyncio.to_thread(logins.page, before or None, limit + 1, keep)
         return {"logins": found[:limit], "more": len(found) > limit}
 
     # response_model=None: FastAPI would otherwise turn the return annotation into a response model.
