@@ -7,12 +7,6 @@ import type { ModeHooks } from './index';
 // The colour a bot still to come is listed in: its look's livery is its own whatever it's given.
 const UNPAINTED = '#ffffff';
 
-// What the guide gives of a game's bots, whichever mode's.
-export const BOT_FACTS = [
-  { label: 'Bots', value: `0 to ${MOST_BOTS}` },
-  { label: 'Bot levels', value: `${BOT_LEVELS.least} to ${BOT_LEVELS.most}` },
-];
-
 // Whether the game's settings are the player's to change: its room master's, in its lobby.
 export function settable(hooks: ModeHooks): boolean {
   return hooks.master() && hooks.game().phase === 'lobby';
