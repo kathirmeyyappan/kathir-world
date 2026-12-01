@@ -138,11 +138,11 @@ td {
 }
 
 .public {
-  color: #e57373;
+  color: #81c784;
 }
 
 .private {
-  color: #81c784;
+  color: #e57373;
 }
 
 .desktop {
