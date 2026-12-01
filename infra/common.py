@@ -23,5 +23,5 @@ lobby_image = modal.Image.debian_slim(python_version="3.12").uv_pip_install("fas
 
 rooms = modal.Dict.from_name(f"{APP_NAME}-rooms", create_if_missing=True)
 
-# The event logs (events.py), mounted at /events on the lobby, their only writer.
+# Event logs (see events.py), mounted at /events
 events = modal.Volume.from_name(f"{APP_NAME}-events", create_if_missing=True)
