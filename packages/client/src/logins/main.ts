@@ -30,6 +30,7 @@ let oldest = '';
 let loading = 0; // bumped when the list starts over, so a page asked for before then is dropped
 
 const WHEN = new Intl.DateTimeFormat(undefined, {
+  timeZone: 'America/New_York',
   month: 'short',
   day: 'numeric',
   hour: '2-digit',
