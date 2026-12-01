@@ -202,23 +202,7 @@ def build_api(
         # get_url() is typed Optional; a deployed Server always has one. cast() is a no-op at runtime.
         room_url = cast(str, await room_server().get_url.aio()).rstrip("/")
 
-        def login(outcome: str, **more: Any) -> None:
-            """Every person's join, kept on the events Volume for /logins. Bots' aren't."""
-            if bot != "1":
-                logins.add(
-                    {
-                        "name": name,
-                        "room": room_id,
-                        "outcome": outcome,
-                        "avatar": avatar,
-                        "color": color,
-                        "agent": request.headers.get("user-agent", ""),
-                        **more,
-                    }
-                )
-
         def refuse(reason: str) -> RedirectResponse:
-            login("refused", reason=reason)
             back = urlencode({"error": reason, "tab": mode, "code": room_id})
             target = home_page(request.headers.get("referer", ""), room_url)
             return RedirectResponse(f"{target}/?{back}", status_code=302)
@@ -254,11 +238,19 @@ def build_api(
         # Where the room page sends the player to pick a room. From the room host itself that's its
         # own address, which the page ignores, keeping the home it was given on the way in.
         params["home"] = home_page(request.headers.get("referer", ""), room_url)
-        login(
-            "created" if made and not always_open else "joined",
-            game=entry_info.get("game", ""),
-            public=entry_info.get("public", "") == "1",
-        )
+        if bot != "1":
+            logins.add(
+                {
+                    "name": name,
+                    "room": room_id,
+                    "action": "created" if made and not always_open else "joined",
+                    "avatar": avatar,
+                    "color": color,
+                    "game": entry_info.get("game", ""),
+                    "public": entry_info.get("public", "") == "1",
+                    "agent": request.headers.get("user-agent", ""),
+                }
+            )
         query = urlencode(params)
         return RedirectResponse(f"{room_url}/?{query}", status_code=302)
 

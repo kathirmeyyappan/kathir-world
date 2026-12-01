@@ -8,12 +8,11 @@ interface Login {
   at: string; // ISO, UTC
   name: string;
   room: string;
-  outcome: 'created' | 'joined' | 'refused';
-  reason?: string; // why it was refused
+  action: 'created' | 'joined';
   avatar: string;
   color: string;
-  game?: string;
-  public?: boolean;
+  game: string;
+  public: boolean;
   agent: string; // the browser's user agent
 }
 
@@ -59,7 +58,6 @@ function cell(text: string, className = ''): HTMLTableCellElement {
 function row(login: Login): HTMLTableRowElement {
   const tr = document.createElement('tr');
   const look = `${login.avatar || 'standard'}${login.color ? ` (${login.color})` : ''}`;
-  const refused = login.outcome === 'refused';
   // Global is never listed, but anyone can join it
   const privacy = login.public || login.room === 'global' ? 'public' : 'private';
   const avatar = cell(look);
@@ -69,9 +67,9 @@ function row(login: Login): HTMLTableRowElement {
     cell(login.name || '(no name)', login.name ? '' : 'dim'),
     avatar,
     cell(login.room, login.room === 'global' ? 'global' : ''),
-    cell(refused ? `refused: ${login.reason ?? ''}` : login.outcome, login.outcome),
-    cell(refused ? '' : login.game || 'freeplay'),
-    cell(refused ? '' : privacy, privacy),
+    cell(login.action, login.action),
+    cell(login.game || 'freeplay'),
+    cell(privacy, privacy),
     cell(device(login.agent), device(login.agent)),
   );
   tr.title = login.agent;

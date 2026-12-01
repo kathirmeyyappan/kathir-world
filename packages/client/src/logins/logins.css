@@ -3,7 +3,6 @@
   --dim: #9a948a;
   --line: rgba(255, 236, 200, 0.14);
   --created: #7fd1ae;
-  --refused: #ff7043;
 }
 
 body {
@@ -49,10 +48,6 @@ td {
 
 .created {
   color: var(--created);
-}
-
-.refused {
-  color: var(--refused);
 }
 
 .global {

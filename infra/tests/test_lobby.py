@@ -41,7 +41,7 @@ def test_join_starts_a_room_only_when_asked(monkeypatch: pytest.MonkeyPatch, tmp
     gets turned away, and a create on a running room is too. The global room is there to join whether
     or not it's running, and never to create. A person goes back where they came from. A room is in
     its creator's game mode, which every join is handed, and the global room in none. Every person's
-    join is logged, refused or not, and /logins pages through them newest first; a bot's isn't."""
+    join into a room is logged, and /logins pages through them newest first; a bot's isn't."""
     from infra import lobby
 
     started: list[str] = []
@@ -112,16 +112,13 @@ def test_join_starts_a_room_only_when_asked(monkeypatch: pytest.MonkeyPatch, tmp
 
             first = (await client.get("/logins", params={"limit": 4})).json()
             assert [e["room"] for e in first["logins"]] == ["open", "open", "derby", "derby"] and first["more"]
-            assert [e["outcome"] for e in first["logins"]] == ["joined", "created", "joined", "created"]
+            assert [e["action"] for e in first["logins"]] == ["joined", "created", "joined", "created"]
             rest = (await client.get("/logins", params={"before": first["logins"][-1]["at"]})).json()
-            assert [(e["room"], e["outcome"]) for e in rest["logins"]] == [
+            assert [(e["room"], e["action"]) for e in rest["logins"]] == [
                 ("global", "joined"),
-                ("global", "refused"),
                 ("late-night", "created"),
-                ("taken", "refused"),
-                ("late-night", "refused"),
             ]
-            assert not rest["more"] and rest["logins"][2]["name"] == "kathir"
+            assert not rest["more"] and rest["logins"][1]["name"] == "kathir"
 
     asyncio.run(run())
 
