@@ -3,6 +3,7 @@
 import asyncio
 import time
 from collections.abc import AsyncIterator
+from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
@@ -10,6 +11,7 @@ import httpx
 import pytest
 
 from infra.config import LAUNCHER_URL
+from infra.events import EventLog
 from infra.lobby import build_api
 
 
@@ -34,11 +36,12 @@ def test_healthz_warms_a_room_without_waiting_for_it() -> None:
     asyncio.run(run())
 
 
-def test_join_starts_a_room_only_when_asked(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_join_starts_a_room_only_when_asked(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """A person creating a room with no live session gets a fresh one; a bot, or a person joining it,
     gets turned away, and a create on a running room is too. The global room is there to join whether
     or not it's running, and never to create. A person goes back where they came from. A room is in
-    its creator's game mode, which every join is handed, and the global room in none."""
+    its creator's game mode, which every join is handed, and the global room in none. Every person's
+    join is logged, refused or not, and /logins pages through them newest first; a bot's isn't."""
     from infra import lobby
 
     started: list[str] = []
@@ -69,7 +72,7 @@ def test_join_starts_a_room_only_when_asked(monkeypatch: pytest.MonkeyPatch) -> 
     monkeypatch.setattr(lobby, "lobby", type("Lobby", (), {"get_web_url": Aio("https://lobby.test")})())
 
     async def run() -> None:
-        api = lobby.build_api(warm=lambda: asyncio.sleep(0))
+        api = lobby.build_api(warm=lambda: asyncio.sleep(0), logins=EventLog(tmp_path))
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=api), base_url="http://lobby") as client:
             bot = await client.get("/join/late-night", params={"name": "circle-bot", "bot": "1"})
             assert bot.status_code == 409 and bot.json() == {"detail": "no one here"}
@@ -106,6 +109,19 @@ def test_join_starts_a_room_only_when_asked(monkeypatch: pytest.MonkeyPatch) -> 
             joined = await client.get("/join/open", params={"mode": "join"})
             assert parse_qs(urlparse(joined.headers["location"]).query)["public"] == ["1"]
             assert not sessions["derby"]["public"] and not sessions["global"]["public"]
+
+            first = (await client.get("/logins", params={"limit": 4})).json()
+            assert [e["room"] for e in first["logins"]] == ["open", "open", "derby", "derby"] and first["more"]
+            assert [e["outcome"] for e in first["logins"]] == ["joined", "created", "joined", "created"]
+            rest = (await client.get("/logins", params={"before": first["logins"][-1]["at"]})).json()
+            assert [(e["room"], e["outcome"]) for e in rest["logins"]] == [
+                ("global", "joined"),
+                ("global", "refused"),
+                ("late-night", "created"),
+                ("taken", "refused"),
+                ("late-night", "refused"),
+            ]
+            assert not rest["more"] and rest["logins"][2]["name"] == "kathir"
 
     asyncio.run(run())
 

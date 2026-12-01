@@ -1,0 +1,74 @@
+:root {
+  --text: #e6e2da;
+  --dim: #9a948a;
+  --line: rgba(255, 236, 200, 0.14);
+  --created: #7fd1ae;
+  --refused: #ff7043;
+}
+
+body {
+  margin: 0;
+  color: var(--text);
+  background: #08080a;
+  font:
+    20px/1.25 'VT323',
+    'Courier New',
+    monospace;
+}
+
+#logins {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 16px;
+  overflow-x: auto;
+}
+
+h1 {
+  margin: 0 0 12px;
+  font-size: 28px;
+  font-weight: normal;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  white-space: nowrap;
+}
+
+th {
+  color: var(--dim);
+  font-weight: normal;
+  text-align: left;
+}
+
+th,
+td {
+  padding: 2px 16px 2px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.created {
+  color: var(--created);
+}
+
+.refused {
+  color: var(--refused);
+}
+
+.dim {
+  color: var(--dim);
+}
+
+#status {
+  color: var(--dim);
+}
+
+button {
+  margin-top: 12px;
+  padding: 4px 16px;
+  color: var(--text);
+  background: #18171c;
+  border: 1px solid var(--line);
+  font: inherit;
+  cursor: pointer;
+}
