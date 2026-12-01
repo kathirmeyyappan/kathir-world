@@ -1,6 +1,8 @@
 // world.kathirm.com/logins/: every person's join, newest first, a page at a time from the lobby's
 // GET /logins (infra/lobby.py), which keeps them on the events Volume.
+import { AVATARS, NAMED_COLORS, type AvatarId } from '@world/shared';
 import { lobbyUrl } from '../net/lobbyUrl';
+import { nameColour } from '../render/liveries';
 
 interface Login {
   at: string; // ISO, UTC
@@ -40,6 +42,13 @@ function device(agent: string): string {
   return agent ? 'desktop' : '';
 }
 
+// The avatar's livery primary, as names are coloured in the game.
+function avatarColour(login: Login): string | null {
+  const avatar = (login.avatar || 'standard') as AvatarId;
+  if (!(avatar in AVATARS)) return null;
+  return nameColour({ avatar, color: NAMED_COLORS[login.color] ?? '#e6e2da' });
+}
+
 function cell(text: string, className = ''): HTMLTableCellElement {
   const td = document.createElement('td');
   td.textContent = text;
@@ -53,15 +62,17 @@ function row(login: Login): HTMLTableRowElement {
   const refused = login.outcome === 'refused';
   // Global is never listed, but anyone can join it
   const privacy = login.public || login.room === 'global' ? 'public' : 'private';
+  const avatar = cell(look);
+  avatar.style.color = avatarColour(login) ?? '';
   tr.append(
     cell(WHEN.format(new Date(login.at)), 'dim'),
     cell(login.name || '(no name)', login.name ? '' : 'dim'),
-    cell(look),
+    avatar,
     cell(login.room),
     cell(refused ? `refused: ${login.reason ?? ''}` : login.outcome, login.outcome),
     cell(refused ? '' : login.game || 'freeplay'),
-    cell(refused ? '' : privacy),
-    cell(device(login.agent), 'dim'),
+    cell(refused ? '' : privacy, privacy),
+    cell(device(login.agent), device(login.agent)),
   );
   tr.title = login.agent;
   return tr;

@@ -13,7 +13,7 @@ import { HEART } from '../ui/pixelIcons';
 import type { Engine } from './Engine';
 import { begin, type Fetch } from './fetchOnce';
 import { emblemKey, emblemPixels, liveryOf, type Livery } from './liveries';
-import { pixelTexture } from './pictures';
+import { pixelTexture } from './pixelTexture';
 import { poof } from './Poof';
 
 const VOXEL = 0.075; // metres per pixel of the heart: 9 pixels make it about 0.7 m across

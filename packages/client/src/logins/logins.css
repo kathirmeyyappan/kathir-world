@@ -55,6 +55,23 @@ td {
   color: var(--refused);
 }
 
+.public {
+  color: #e57373;
+}
+
+.private {
+  color: #81c784;
+}
+
+.desktop {
+  color: #fff176;
+}
+
+.phone,
+.tablet {
+  color: #ba68c8;
+}
+
 .dim {
   color: var(--dim);
 }
