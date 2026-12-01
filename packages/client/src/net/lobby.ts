@@ -17,6 +17,7 @@ import {
 } from '@world/shared';
 import { skinChoice } from '../app/skins';
 import { WsConnection, type Connection } from './Connection';
+import { lobbyUrl, pageMeta } from './lobbyUrl';
 
 const DIRECT_WS_URL = import.meta.env.VITE_ROOM_WS_URL as string | undefined;
 // The home screen scrubs the query string after joining, so what it carried is kept in
@@ -184,22 +185,6 @@ function joinQuery({ name, avatar, color }: Joiner): URLSearchParams {
 }
 
 export class LobbyUnavailableError extends Error {}
-
-// Where the lobby is: what the lobby's own redirect told this tab, else what the room host put in
-// the page (a tab that never went through the lobby), else the build-time launcher setting.
-export function lobbyUrl(): string | null {
-  const url =
-    sessionStorage.getItem('world.lobby') ||
-    pageMeta('world-lobby') ||
-    (import.meta.env.VITE_LOBBY_URL as string | undefined) ||
-    '';
-  return url ? url.replace(/\/$/, '') : null;
-}
-
-// What the room host put in the page by `name` (server static.ts), if it served it.
-function pageMeta(name: string): string | null {
-  return document.querySelector<HTMLMetaElement>(`meta[name="${name}"]`)?.content || null;
-}
 
 // Wake the lobby while the player is still typing a name, so Join doesn't pay its cold start.
 // Opaque cross-origin fetch: we only need the request to land, not the response.

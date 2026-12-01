@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 import modal
 
-from .common import app, lobby_image, rooms
+from .common import app, events, lobby_image, rooms
 from .config import (
     APP_NAME,
     LAUNCHER_URL,
@@ -28,6 +28,7 @@ from .config import (
     SESSION_IDLE_TIMEOUT,
     WARMUP_SESSION_IDLE_TIMEOUT,
 )
+from .events import EVENTS_DIR, LOGINS, EventLog
 
 if TYPE_CHECKING:
     from fastapi import FastAPI
@@ -38,6 +39,8 @@ if TYPE_CHECKING:
 Session = dict[str, str]
 
 ROOM_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,23}$")
+# The fields of a login GET /logins filters by.
+LOGIN_FILTERS = ("name",)
 # A game mode's id as it's passed on. Which ones there are is the Room's to know (the shared
 # package's modes/), so only its shape is checked here.
 GAME_MODE = re.compile(r"^[a-z][a-z-]{0,23}$")
@@ -152,7 +155,10 @@ def home_page(referer: str, room_url: str) -> str:
     return LAUNCHER_URL
 
 
-def build_api(warm: Callable[[], Coroutine[Any, Any, None]] = warm_room) -> "FastAPI":
+def build_api(
+    warm: Callable[[], Coroutine[Any, Any, None]] = warm_room,
+    logins: EventLog = LOGINS,
+) -> "FastAPI":
     from urllib.parse import urlencode
 
     from fastapi import FastAPI, HTTPException, Request
@@ -234,6 +240,19 @@ def build_api(warm: Callable[[], Coroutine[Any, Any, None]] = warm_room) -> "Fas
         # Where the room page sends the player to pick a room. From the room host itself that's its
         # own address, which the page ignores, keeping the home it was given on the way in.
         params["home"] = home_page(request.headers.get("referer", ""), room_url)
+        if bot != "1":
+            logins.add(
+                {
+                    "name": name,
+                    "room": room_id,
+                    "action": "created" if made and not always_open else "joined",
+                    "avatar": avatar,
+                    "color": color,
+                    "game": entry_info.get("game", ""),
+                    "public": entry_info.get("public", "") == "1",
+                    "agent": request.headers.get("user-agent", ""),
+                }
+            )
         query = urlencode(params)
         return RedirectResponse(f"{room_url}/?{query}", status_code=302)
 
@@ -247,6 +266,32 @@ def build_api(warm: Callable[[], Coroutine[Any, Any, None]] = warm_room) -> "Fas
             listing["rooms"] = await public_rooms()
         return cast(list[Any], listing["rooms"])
 
+    @api.get("/logins", response_model=None)
+    async def recent_logins(request: Request, before: str = "", limit: int = 100) -> dict[str, Any]:
+        """People's joins, newest first: the `limit` before `before` (an event's `at`) that pass
+        the filters, and whether there are older ones. For each of LOGIN_FILTERS, `<field>` keeps
+        only rows whose field contains one of its comma-separated parts and `not_<field>` drops
+        rows whose field contains any, ignoring case."""
+        limit = max(1, min(limit, 500))
+
+        def parts(param: str) -> list[str]:
+            return [part for part in request.query_params.get(param, "").lower().split(",") if part]
+
+        wanted = {field: parts(field) for field in LOGIN_FILTERS}
+        unwanted = {field: parts(f"not_{field}") for field in LOGIN_FILTERS}
+
+        def keep(event: dict[str, Any]) -> bool:
+            for field in LOGIN_FILTERS:
+                value = str(event.get(field, "")).lower()
+                if wanted[field] and not any(part in value for part in wanted[field]):
+                    return False
+                if any(part in value for part in unwanted[field]):
+                    return False
+            return True
+
+        found = await asyncio.to_thread(logins.page, before or None, limit + 1, keep)
+        return {"logins": found[:limit], "more": len(found) > limit}
+
     # response_model=None: FastAPI would otherwise turn the return annotation into a response model.
     @api.get("/healthz", response_model=None)
     async def healthz() -> dict[str, bool]:
@@ -259,7 +304,7 @@ def build_api(warm: Callable[[], Coroutine[Any, Any, None]] = warm_room) -> "Fas
 
 # Not kept warm: the launcher pings /healthz on load, which wakes this container (and a Room, see
 # warm_room) before Join is clicked. The longer idle window gives the player five minutes to click it.
-@app.function(image=lobby_image, scaledown_window=1200, max_containers=1)
+@app.function(image=lobby_image, scaledown_window=1200, max_containers=1, volumes={str(EVENTS_DIR): events})
 @modal.asgi_app()
 def lobby() -> "FastAPI":
     return build_api()

@@ -22,3 +22,6 @@ room_image = (
 lobby_image = modal.Image.debian_slim(python_version="3.12").uv_pip_install("fastapi[standard]>=0.115")
 
 rooms = modal.Dict.from_name(f"{APP_NAME}-rooms", create_if_missing=True)
+
+# Event logs (see events.py), mounted at /events
+events = modal.Volume.from_name(f"{APP_NAME}-events", create_if_missing=True)
