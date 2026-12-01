@@ -36,12 +36,21 @@ export function kbd(control: Control): string {
 }
 
 // What goes inside a key cap for a name a hint gives in brackets ("[X]", "[south]"): the name, or
-// for a face button the four of them as rings, the one meant filled.
+// for a face button all four as a diamond, the one meant a solid dot and the rest faint rings.
 export function cap(name: string): string {
   if (!isPadInput(name)) return name;
-  if (!FACE.includes(name)) return PAD_WORDS[name];
-  const rings = FACE.map((face) => `<i class="${face}${face === name ? ' on' : ''}"></i>`).join('');
-  return `<span class="pad-face" aria-label="${PAD_WORDS[name]}">${rings}</span>`;
+  if (name === 'L' || name === 'R') return shoulder(name);
+  if (!isFace(name)) return PAD_WORDS[name];
+  const dots = (Object.entries(FACE_AT) as [Face, [number, number]][]).map(([face, [x, y]]) =>
+    face === name ? `<circle cx="${x}" cy="${y}" r="4.2" class="on"/>` : `<circle cx="${x}" cy="${y}" r="3"/>`,
+  );
+  return `<svg class="pad-face" viewBox="0 0 24 24" role="img" aria-label="${PAD_WORDS[name]}">${dots.join('')}</svg>`;
+}
+
+// A shoulder button as the pad's own outline, rounded over the top and flat beneath, with its side's
+// letter in it: the bumper and the trigger on that side alike.
+function shoulder(side: 'L' | 'R'): string {
+  return `<svg class="pad-shoulder" viewBox="0 0 30 18" role="img" aria-label="${side}"><path d="M2 16 V9 Q2 2 9 2 H21 Q28 2 28 9 V16 Z"/><text x="15" y="13">${side}</text></svg>`;
 }
 
 function capOf(control: Control): string {
@@ -74,7 +83,19 @@ export function isKey(e: KeyboardEvent, ...controls: Control[]): boolean {
   return controls.some((control) => CONTROLS[control].keys.includes(e.code));
 }
 
-const FACE: readonly PadInput[] = ['north', 'west', 'east', 'south'];
+type Face = Extract<PadInput, 'north' | 'west' | 'east' | 'south'>;
+
+// Where each face button's dot sits in the glyph's 24-unit square.
+const FACE_AT: Record<Face, [number, number]> = {
+  north: [12, 4.5],
+  west: [4.5, 12],
+  east: [19.5, 12],
+  south: [12, 19.5],
+};
+
+function isFace(input: PadInput): input is Face {
+  return Object.hasOwn(FACE_AT, input);
+}
 
 const PAD_WORDS: Record<PadInput, string> = {
   south: 'bottom button',

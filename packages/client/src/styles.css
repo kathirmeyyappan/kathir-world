@@ -3391,37 +3391,52 @@ body {
   display: block;
 }
 
-/* A gamepad's face buttons as four rings in a diamond, the one meant filled: one glyph for every
-   pad, whatever its buttons are lettered. Its cap grows round it wherever a cap is drawn. */
-kbd:has(> .pad-face) {
-  display: inline-block;
+/* A gamepad's face buttons as a diamond of four, the one meant a solid dot and the others faint
+   thin rings: one glyph for every pad, whatever its buttons are lettered. */
+kbd:has(> .pad-face),
+kbd:has(> .pad-shoulder) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
   line-height: 1;
-  padding-block: 2px;
+  padding: 2px 4px;
+}
+kbd:has(> .pad-face) {
+  padding: 5px 6px;
 }
 .pad-face {
-  display: inline-grid;
-  grid-template: repeat(3, 0.42em) / repeat(3, 0.42em);
-  vertical-align: -0.25em;
+  display: block;
+  width: 1.3em;
+  height: 1.3em;
 }
-.pad-face i {
-  margin: 0.03em;
-  border: 2px solid currentColor;
-  border-radius: 50%;
+.pad-face circle {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.2;
+  opacity: 0.45;
 }
-.pad-face i.on {
-  background: currentColor;
+.pad-face circle.on {
+  fill: currentColor;
+  stroke: none;
+  opacity: 1;
 }
-.pad-face .north {
-  grid-area: 1 / 2;
+
+/* A shoulder button: its outline with its side's letter in it. */
+.pad-shoulder {
+  display: block;
+  width: 1.75em;
+  height: 1.05em;
 }
-.pad-face .west {
-  grid-area: 2 / 1;
+.pad-shoulder path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
 }
-.pad-face .east {
-  grid-area: 2 / 3;
-}
-.pad-face .south {
-  grid-area: 3 / 2;
+.pad-shoulder text {
+  fill: currentColor;
+  font: bold 12px var(--mono);
+  text-anchor: middle;
 }
 
 /* Hints for keys a gamepad has no button for. */
