@@ -8,11 +8,9 @@ import type { BannerLine, Said } from '../ui/GameBanner';
 import type { Row } from '../ui/menu/rows';
 import type { Leaderboard } from '../ui/Results';
 import type { Tally } from '../ui/Scores';
-import { racingFacts } from './racing/facts';
 import { racingHud } from './racing/hud';
 import { racingSettings } from './racing/settings';
 import { SHOOTOUT_BRIEFING } from './shootout/briefing';
-import { shootoutFacts } from './shootout/facts';
 import { shootoutHud } from './shootout/hud';
 import { shootoutSettings } from './shootout/settings';
 
@@ -68,11 +66,4 @@ export const MODE_BRIEFING: Record<GameModeId, Said | null> = {
   freeplay: null,
   racing: null,
   shootout: SHOOTOUT_BRIEFING,
-};
-
-// Each mode's numbers as the guide gives them, worked out from what the game runs on.
-export const MODE_FACTS: Record<GameModeId, () => { label: string; value: string }[]> = {
-  freeplay: () => [],
-  racing: racingFacts,
-  shootout: shootoutFacts,
 };
