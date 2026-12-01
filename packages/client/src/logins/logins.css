@@ -120,6 +120,19 @@ td {
   color: var(--created);
 }
 
+/* The home screen's room list colours */
+.mode {
+  color: #9aa4b2;
+}
+
+.mode[data-game='racing'] {
+  color: #6bb8ff;
+}
+
+.mode[data-game='shootout'] {
+  color: #ff6b6b;
+}
+
 .global {
   color: #b3e5fc;
 }

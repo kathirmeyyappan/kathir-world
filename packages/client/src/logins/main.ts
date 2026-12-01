@@ -63,6 +63,8 @@ function row(login: Login): HTMLTableRowElement {
   // Global is never listed, but anyone can join it
   const privacy = login.public || login.room === 'global' ? 'public' : 'private';
   const avatar = cell(look);
+  const mode = cell(login.game || 'freeplay', 'mode');
+  mode.dataset.game = login.game || 'freeplay';
   avatar.style.color = avatarColour(login) ?? '';
   tr.append(
     cell(WHEN.format(new Date(login.at)), 'dim'),
@@ -70,7 +72,7 @@ function row(login: Login): HTMLTableRowElement {
     avatar,
     cell(login.room, login.room === 'global' ? 'global' : ''),
     cell(login.action, login.action),
-    cell(login.game || 'freeplay'),
+    mode,
     cell(privacy, privacy),
     cell(device(login.agent), device(login.agent)),
   );
