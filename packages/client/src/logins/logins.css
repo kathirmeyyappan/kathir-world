@@ -28,15 +28,23 @@ h1 {
   font-weight: normal;
 }
 
-#filter {
+#filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin-bottom: 12px;
+}
+
+.filter {
+  flex: 1 1 280px;
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 12px;
   color: var(--dim);
+  white-space: nowrap;
 }
 
-#box {
+.box {
   flex: 1;
   border-radius: 4px;
   display: flex;
@@ -49,11 +57,11 @@ h1 {
   cursor: text;
 }
 
-#box:focus-within {
+.box:focus-within {
   border-color: var(--dim);
 }
 
-#tags {
+.box > span {
   display: contents;
 }
 
@@ -79,7 +87,7 @@ h1 {
   background: rgba(255, 255, 255, 0.12);
 }
 
-#tag {
+.box input {
   flex: 1;
   min-width: 80px;
   padding: 0 2px;

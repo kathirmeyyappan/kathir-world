@@ -119,9 +119,11 @@ def test_join_starts_a_room_only_when_asked(monkeypatch: pytest.MonkeyPatch, tmp
                 ("late-night", "created"),
             ]
             assert not rest["more"] and rest["logins"][1]["name"] == "kathir"
-            shown = (await client.get("/logins", params={"hide": "KAT,zzz"})).json()["logins"]
+            shown = (await client.get("/logins", params={"not_name": "KAT,zzz"})).json()["logins"]
             assert len(shown) == len(first["logins"]) + len(rest["logins"]) - 1
             assert all(e["name"] != "kathir" for e in shown)
+            only = (await client.get("/logins", params={"name": "zzz,ath"})).json()["logins"]
+            assert [e["name"] for e in only] == ["kathir"]
 
     asyncio.run(run())
 

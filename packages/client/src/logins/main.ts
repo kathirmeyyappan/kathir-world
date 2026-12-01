@@ -3,6 +3,7 @@
 import { AVATARS, NAMED_COLORS, type AvatarId } from '@world/shared';
 import { lobbyUrl } from '../net/lobbyUrl';
 import { nameColour } from '../render/liveries';
+import { TagFilter } from './filters';
 
 interface Login {
   at: string; // ISO, UTC
@@ -24,15 +25,9 @@ interface Page {
 const rows = document.querySelector('tbody')!;
 const status = document.querySelector<HTMLElement>('#status')!;
 const more = document.querySelector<HTMLButtonElement>('#more')!;
-const tags = document.querySelector<HTMLElement>('#tags')!;
-const input = document.querySelector<HTMLInputElement>('#tag')!;
 const lobby = lobbyUrl();
-const HIDDEN_KEY = 'logins.hide';
-// Notion's dark tag colours, one picked by a tag's letters so it keeps its colour.
-const TAG_COLOURS = ['#373737', '#4a3228', '#5c3b23', '#564328', '#243d30', '#143a4e', '#3c2d49', '#4e2c3c', '#522e2a'];
 let oldest = '';
 let loading = 0; // bumped when the list starts over, so a page asked for before then is dropped
-let hidden = remembered();
 
 const WHEN = new Intl.DateTimeFormat(undefined, {
   month: 'short',
@@ -83,58 +78,17 @@ function row(login: Login): HTMLTableRowElement {
   return tr;
 }
 
-// Parts of names left out of the list, kept for this browser.
-function remembered(): string[] {
-  try {
-    return JSON.parse(localStorage.getItem(HIDDEN_KEY) ?? '[]') as string[];
-  } catch {
-    return [];
-  }
-}
-
-function hide(parts: string[]): void {
-  hidden = parts;
-  try {
-    localStorage.setItem(HIDDEN_KEY, JSON.stringify(parts));
-  } catch {
-    // Not kept past this visit.
-  }
-  drawTags();
+function restart(): void {
   rows.replaceChildren();
   oldest = '';
   loading++;
   void load();
 }
 
-function drawTags(): void {
-  tags.replaceChildren(
-    ...hidden.map((part) => {
-      const tag = document.createElement('span');
-      tag.className = 'tag';
-      tag.style.background = TAG_COLOURS[[...part].reduce((sum, c) => sum + c.charCodeAt(0), 0) % TAG_COLOURS.length];
-      const remove = document.createElement('button');
-      remove.type = 'button';
-      remove.textContent = '×';
-      remove.addEventListener('click', () => hide(hidden.filter((p) => p !== part)));
-      tag.append(part, remove);
-      return tag;
-    }),
-  );
-}
-
-function commit(): void {
-  const part = input.value.replace(/,/g, '').trim().toLowerCase();
-  input.value = '';
-  if (part && !hidden.includes(part)) hide([...hidden, part]);
-}
-
-input.addEventListener('input', () => {
-  if (input.value.includes(',')) commit();
-});
-input.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') commit();
-  else if (e.key === 'Backspace' && !input.value && hidden.length) hide(hidden.slice(0, -1));
-});
+const FILTERS = [
+  { label: 'filter name', param: 'name' },
+  { label: 'filter out name', param: 'not_name' },
+].map((spec) => new TagFilter(spec, restart));
 
 async function load(): Promise<void> {
   if (!lobby) {
@@ -147,7 +101,7 @@ async function load(): Promise<void> {
   try {
     const query = new URLSearchParams({ limit: '100' });
     if (oldest) query.set('before', oldest);
-    if (hidden.length) query.set('hide', hidden.join(','));
+    for (const filter of FILTERS) filter.apply(query);
     const res = await fetch(`${lobby}/logins?${query}`, { cache: 'no-store' });
     if (!res.ok) throw new Error(`${res.status}`);
     const page = (await res.json()) as Page;
@@ -164,5 +118,5 @@ async function load(): Promise<void> {
 }
 
 more.addEventListener('click', () => void load());
-drawTags();
+document.querySelector('#filters')!.append(...FILTERS.map((filter) => filter.element));
 void load();

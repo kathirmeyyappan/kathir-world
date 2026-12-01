@@ -39,6 +39,8 @@ if TYPE_CHECKING:
 Session = dict[str, str]
 
 ROOM_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,23}$")
+# The fields of a login GET /logins filters by.
+LOGIN_FILTERS = ("name",)
 # A game mode's id as it's passed on. Which ones there are is the Room's to know (the shared
 # package's modes/), so only its shape is checked here.
 GAME_MODE = re.compile(r"^[a-z][a-z-]{0,23}$")
@@ -265,14 +267,27 @@ def build_api(
         return cast(list[Any], listing["rooms"])
 
     @api.get("/logins", response_model=None)
-    async def recent_logins(before: str = "", limit: int = 100, hide: str = "") -> dict[str, Any]:
-        """People's joins, newest first: the `limit` before `before` (an event's `at`) whose names
-        contain none of `hide`'s comma-separated parts (any case), and whether there are older ones."""
+    async def recent_logins(request: Request, before: str = "", limit: int = 100) -> dict[str, Any]:
+        """People's joins, newest first: the `limit` before `before` (an event's `at`) that pass
+        the filters, and whether there are older ones. For each of LOGIN_FILTERS, `<field>` keeps
+        only rows whose field contains one of its comma-separated parts and `not_<field>` drops
+        rows whose field contains any, ignoring case."""
         limit = max(1, min(limit, 500))
-        hidden = [part for part in hide.lower().split(",") if part]
+
+        def parts(param: str) -> list[str]:
+            return [part for part in request.query_params.get(param, "").lower().split(",") if part]
+
+        wanted = {field: parts(field) for field in LOGIN_FILTERS}
+        unwanted = {field: parts(f"not_{field}") for field in LOGIN_FILTERS}
 
         def keep(event: dict[str, Any]) -> bool:
-            return not any(part in str(event.get("name", "")).lower() for part in hidden)
+            for field in LOGIN_FILTERS:
+                value = str(event.get(field, "")).lower()
+                if wanted[field] and not any(part in value for part in wanted[field]):
+                    return False
+                if any(part in value for part in unwanted[field]):
+                    return False
+            return True
 
         found = await asyncio.to_thread(logins.page, before or None, limit + 1, keep)
         return {"logins": found[:limit], "more": len(found) > limit}
