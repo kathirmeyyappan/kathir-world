@@ -5,7 +5,7 @@
 // Each is named by its control (the shared package's `CONTROLS`). Plain DOM, only mounted on touch
 // devices. The Game tells it what's true each frame; it never reads game state itself.
 import { ITEMS, type Control, type ItemId } from '@world/shared';
-import { buttonOf } from './controls';
+import { nameOf } from './controls';
 import { IS_TOUCH } from './touch';
 
 export interface MobileActionState {
@@ -52,13 +52,8 @@ export class MobileActions {
 
   update(state: MobileActionState): void {
     if (!IS_TOUCH || !this.action || !this.scope) return;
-    const label = state.item
-      ? state.canFire
-        ? buttonOf('shoot')
-        : `${buttonOf('scope')} TO ${buttonOf('shoot')}`
-      : state.hot && !state.driving
-        ? buttonOf('select')
-        : '';
+    const fire = state.canFire ? nameOf('shoot') : `${nameOf('scope')} TO ${nameOf('shoot')}`;
+    const label = (state.item ? fire : state.hot && !state.driving ? nameOf('select') : null) ?? '';
     if (label !== this.label) {
       this.label = label;
       this.action.textContent = label;
@@ -75,7 +70,7 @@ export class MobileActions {
       this.pound.classList.toggle('hidden', !state.move);
       this.pound.classList.toggle('on', !!state.move?.on);
       this.move = state.move?.control ?? null;
-      const label = this.move && buttonOf(this.move);
+      const label = this.move && nameOf(this.move);
       if (label && this.pound.textContent !== label) this.pound.textContent = label;
     }
   }

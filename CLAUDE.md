@@ -1582,16 +1582,15 @@ with the view frosted, and the hint bar under an ice weapon is frosted white (`H
 ## Controls
 
 Every key and touch button is a control, a row in `CONTROLS` (`sim/controls.ts` in the shared
-package): the keys it's on, the touch button it's on (by the name the button shows) and, where a
-tap of that button stands for a held key, that it `latches`. An item's, a gear's, a class's and a
-kart's actions say only how each is used (`ActionModes`: a tap, a hold, a toggle); the table says
-what does it. The client's input reads controls, never keys or buttons (`InputManager.isDown`,
-`wasPressed`; a touch button `hold`s or `press`es its control), and whatever names a key or a
-button (the hint bar, the legend, the menus, the cards, the guide, a chat notice) asks the table:
-`controlName`, and for a line of help `naming` and `actionHelp`; on the client `input/controls.ts`
-(`nameOf`, `kbd`, `HINTED`, `SPOKEN`, `isKey`), and in the page a `data-control` on the element,
-named as the game starts (`nameControls`). A new control is a row there, and a key or a button
-moved is that row changed.
+package): the keys it's on, the touch button it's on (by the name the button shows) and whether
+that button `latches` (a tap on, a tap off, where the key is held). An item's, a gear's, a class's
+and a kart's actions say only how each is used (`ActionModes`: a tap, a hold, a toggle). The
+client's input reads controls, never keys or buttons (`InputManager.isDown`, `wasPressed`; a touch
+button `hold`s or `press`es its control). Whatever names one asks the table: `controlName` for a
+name, `say` for a line of help written with its controls in braces (`'{pound} in the air to ground
+pound'`, `'{hold crouch} to crouch'`), `actionHelp` for a set of actions; on the client `nameOf`,
+`kbd` and `isKey` (`input/controls.ts`), and a `data-control` on an element of the page. A new
+control is a row, and a key or a button moved is that row changed.
 
 ## Menu
 

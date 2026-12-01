@@ -4,7 +4,7 @@
 // with an element gets a tank and a jet in that element's colours too), a sound in the client's
 // ITEM_SOUNDS, and nothing on the wire: every item action travels inside the input frame.
 import { CHILL_SECONDS, TICK_RATE } from './constants';
-import { actionHelp, naming } from './controls';
+import { actionHelp, plain } from './controls';
 import { HEADSHOT_MULTIPLIER } from './health';
 
 export type ItemId = 'gun' | 'sniper' | 'flamethrower' | 'ice-blower' | 'firebreath' | 'frostbreath';
@@ -207,7 +207,7 @@ export function nextFuel(fuel: number, full: number, burning: boolean, refilling
 
 // "click to shoot, F to scope", for chat notices.
 export function itemHelp(id: ItemId, sep = ', '): string {
-  return actionHelp(ITEMS[id].actions, naming('keyboard'), sep);
+  return plain(actionHelp(ITEMS[id].actions, 'keyboard', sep));
 }
 
 // "range: 20m, dmg: 2 (headshot 2.5x)" or "range: 10m, dps: 1, chills 5s": the numbers that

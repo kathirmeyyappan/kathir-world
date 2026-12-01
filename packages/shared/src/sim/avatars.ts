@@ -5,7 +5,7 @@
 // one means a row here, a builder in the client's render/avatars/, and `npm run bot-map` (bots aim
 // with these hitboxes).
 import type { LifeSpec } from './classes';
-import type { Control, Naming } from './controls';
+import { say, type Control, type Device } from './controls';
 import { CLIMB_SHARE, EYE_HEIGHT, GRAVITY, JUMP_RISE, MOVE_SPEED } from './constants';
 import type { DragonShape } from './dragon';
 import type { ItemId } from './items';
@@ -583,7 +583,7 @@ export function poundPower(pound: Pound, height: number): { damage: number; reac
 // before it compiles, so no look gets one nobody is told of; null is a move left for players to
 // find (a chain of jumps comes of jumping again as it lands).
 interface MoveHelp {
-  help: (n: Naming) => string;
+  help: string; // as `say` reads it
   legend?: MoveControl;
 }
 export interface MoveControl {
@@ -592,18 +592,18 @@ export interface MoveControl {
   climbing: boolean; // whether it works on a ladder, where the legend shows only those that do
 }
 const MOVE_HELP: Record<Exclude<keyof Moves, 'walk' | 'jump'>, MoveHelp | null> = {
-  leap: { help: (n) => `${n.name('run')} + ${n.name('jump')} to long jump` },
-  pound: { help: (n) => `${n.name('pound')} in the air to ground pound` },
+  leap: { help: '{run} + {jump} to long jump' },
+  pound: { help: '{pound} in the air to ground pound' },
   chain: null,
   crouch: {
-    help: (n) => `${n.hold('crouch')} to crouch, and ${n.name('jump')} from it to backflip`,
+    help: '{hold crouch} to crouch, and {jump} from it to backflip',
     legend: { control: 'crouch', does: 'crouch', climbing: false },
   },
   strike: {
-    help: (n) => `${n.name('strike')} to swing the bat`,
+    help: '{strike} to swing the bat',
     legend: { control: 'strike', does: 'swing the bat', climbing: true },
   },
-  float: { help: (n) => `${n.hold('float')} in the air to float` },
+  float: { help: '{hold float} in the air to float' },
 };
 
 // The help of each move a look has, in the order they're listed.
@@ -617,8 +617,8 @@ function movesOf(avatar: AvatarId): MoveHelp[] {
 }
 
 // What a look can do that the rest can't, each with how it's done; none for most.
-export function movesHelp(avatar: AvatarId, n: Naming): string[] {
-  return movesOf(avatar).map(({ help }) => help(n));
+export function movesHelp(avatar: AvatarId, device: Device): string[] {
+  return movesOf(avatar).map(({ help }) => say(help, device));
 }
 
 // The controls a look's own moves add to everyone's, each with what it does.

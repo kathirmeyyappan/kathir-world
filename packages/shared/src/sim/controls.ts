@@ -86,63 +86,51 @@ function keyName(code: string): string {
   return code.replace(/^Key/, '').replace(/(Left|Right)$/, '');
 }
 
-// How a line of help names controls on one device: each by `name`, and one held as "hold" it.
-export interface Naming {
-  device: Device;
-  name(control: Control): string;
-  hold(control: Control): string;
+// A line of help with its controls named for a device: "{scope} to scope" is "[F] to scope" on a
+// keyboard and "[SCOPE] to scope" on touch, and "{hold crouch}" is "hold [X]" where it's held. A
+// control the device has no key or button for is its own word.
+export function say(template: string, device: Device): string {
+  return template.replace(/\{(hold )?([a-z0-9-]+)\}/g, (_, hold: string | undefined, control: string) => {
+    if (!isControl(control)) throw new Error(`no control '${control}' in "${template}"`);
+    const name = controlName(control, device);
+    if (name === null) return control;
+    const held = hold && !(device === 'touch' && CONTROLS[control].latches);
+    return held ? `hold [${name}]` : `[${name}]`;
+  });
 }
 
-// `wrap` dresses a name (the hint bar's "[X]"); a control with no key or button there is called
-// by its own word.
-export function naming(device: Device, wrap: (name: string) => string = (name) => name): Naming {
-  const name = (control: Control) => {
-    const named = controlName(control, device);
-    return named === null ? control : wrap(named);
-  };
-  return {
-    device,
-    name,
-    hold: (control) => (device === 'touch' && CONTROLS[control].latches ? name(control) : `hold ${name(control)}`),
-  };
+// A said line without its key caps, for plain text: "[F] to scope" is "F to scope".
+export function plain(text: string): string {
+  return text.replace(/\[([^\]]+)\]/g, '$1');
 }
 
-// "click to shoot, F to scope": what each action does and how, those that read alike together
-// ("A, S, D to roar"), leaving out any the device has no key or button for. A shot is a click.
-export function actionHelp(actions: ActionModes, n: Naming, sep = ', '): string {
+// "click to shoot, [F] to scope": how to do each of a set of actions, those that do alike together
+// ("[A], [S], [D] to roar"), leaving out any the device has no key or button for.
+export function actionHelp(actions: ActionModes, device: Device, sep = ', '): string {
   const lines = new Map<string, string[]>();
   for (const [action, mode] of Object.entries(actions) as [ItemAction, ActionMode][]) {
-    if (action === 'shoot') {
-      lines.set(SHOT_HELP[mode], []);
-      continue;
+    if (action === 'shoot') lines.set(mode === 'hold' ? 'click and hold to spray' : 'click to shoot', []);
+    else if (controlName(action, device) !== null) {
+      const key = say(`{${mode === 'hold' ? 'hold ' : ''}${action}}`, device);
+      lines.set(DOES[action], [...(lines.get(DOES[action]) ?? []), key]);
     }
-    if (controlName(action, n.device) === null) continue;
-    const line = mode === 'hold' ? `hold ${ACTION_HELP[action]}` : ACTION_HELP[action];
-    lines.set(line, [...(lines.get(line) ?? []), n.name(action)]);
   }
-  return [...lines].map(([line, names]) => line.replace('%', names.join(', '))).join(sep);
+  return [...lines].map(([does, keys]) => (keys.length > 0 ? `${keys.join(', ')} to ${does}` : does)).join(sep);
 }
 
-const SHOT_HELP: Record<ActionMode, string> = {
-  tap: 'click to shoot',
-  hold: 'click and hold to spray',
-  toggle: 'click to shoot',
-};
-
-// Each action's help, `%` where its keys go.
-const ACTION_HELP: Record<Exclude<ItemAction, 'shoot'>, string> = {
-  scope: '% to scope',
-  thrust: '% to fly',
-  'roar-1': '% to roar',
-  'roar-2': '% to roar',
-  'roar-3': '% to roar',
-  'swap-left': '% to go round the ladder',
-  'swap-right': '% to go round the ladder',
-  run: '% to run',
-  pound: '% in the air to ground pound',
-  crouch: 'hold % to crouch',
-  strike: '% to strike',
-  float: 'hold % in the air to float',
-  drift: 'hold % to drift, tap it in the air to trick',
-  exit: '% to get out',
+const DOES: Record<Exclude<ItemAction, 'shoot'>, string> = {
+  scope: 'scope',
+  thrust: 'fly',
+  'roar-1': 'roar',
+  'roar-2': 'roar',
+  'roar-3': 'roar',
+  'swap-left': 'go round the ladder',
+  'swap-right': 'go round the ladder',
+  run: 'run',
+  pound: 'ground pound in the air',
+  crouch: 'crouch',
+  strike: 'strike',
+  float: 'float in the air',
+  drift: 'drift, tap it in the air to trick',
+  exit: 'get out',
 };

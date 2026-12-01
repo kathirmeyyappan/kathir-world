@@ -28,6 +28,7 @@ import {
   PINEAPPLE_HORN,
   Structures,
   actionHelp,
+  say,
   classOf,
   lifeOf,
   createRng,
@@ -89,7 +90,7 @@ import {
   type SoundId,
 } from '../audio/Sfx';
 import { BOOST_CRY, swingOf, take, twirlOf, VOICES } from '../audio/voices';
-import { DEVICE, HINTED, isKey, nameControls, nameOf } from '../input/controls';
+import { DEVICE, isKey, nameControls, nameOf } from '../input/controls';
 import { InputManager } from '../input/InputManager';
 import { MobileActions, type MobileActionState } from '../input/MobileActions';
 import { MobileControls } from '../input/MobileControls';
@@ -1414,7 +1415,7 @@ export class Game {
     // (ui/StartGate.ts) has let the player in to read it.
     // None while driving: a kart's keys are its own. And none on a touch screen while the game
     // has a line standing over the view: between them the two cover a small screen.
-    const moves = self.riding || this.startGate.up || (IS_TOUCH && line) ? [] : movesHelp(self.avatar, HINTED);
+    const moves = self.riding || this.startGate.up || (IS_TOUCH && line) ? [] : movesHelp(self.avatar, DEVICE);
     this.hud.setMoveHint(self.avatar.toUpperCase(), moves);
     this.results.set(
       this.game.phase === 'results' && this.game.until !== null
@@ -1863,7 +1864,7 @@ export class Game {
   }
 }
 
-const EXIT_HINT = actionHelp({ exit: KART_ACTIONS.exit }, HINTED);
+const EXIT_HINT = actionHelp({ exit: KART_ACTIONS.exit }, DEVICE);
 
 // The hint bar's text. A look's own weapon (a dragon's breath) is its name alone: a click fires it
 // as anywhere, and the look's keys are in the legend. A scope-only weapon leads with the step
@@ -1872,12 +1873,11 @@ const EXIT_HINT = actionHelp({ exit: KART_ACTIONS.exit }, HINTED);
 function itemHint(id: ItemId, scoped: boolean, cls: ClassSpec): string {
   const parts = [ITEMS[id].name.toUpperCase()];
   if (ITEMS[id].own) return parts[0];
-  const scope = HINTED.name('scope');
   const keys = DEVICE === 'keyboard';
   if (ITEMS[id].fireNeedsScope && !scoped)
-    parts.push(keys ? `${scope} to scope, then click to shoot` : `${scope} to shoot`);
-  else if (keys) parts.push(actionHelp(ITEMS[id].actions, HINTED, ' · '));
-  const own = keys ? actionHelp(cls.actions, HINTED) : '';
+    parts.push(say(keys ? '{scope} to scope, then click to shoot' : '{scope} to shoot', DEVICE));
+  else if (keys) parts.push(actionHelp(ITEMS[id].actions, DEVICE, ' · '));
+  const own = keys ? actionHelp(cls.actions, DEVICE) : '';
   if (own) parts.push(own);
   return parts.join(' · ');
 }
