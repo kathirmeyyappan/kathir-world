@@ -4,7 +4,7 @@
 // pedals in the jump button's place: DRIFT, a bar over BRAKE and GAS. All plain DOM styled like the
 // rest of the HUD. Only mounted on touch devices.
 import { WORLD_STRUCTURES, canTrick, type Control, type KartState, type PlayerClass } from '@world/shared';
-import { nameOf } from './controls';
+import { buttonOf } from './controls';
 import type { InputManager } from './InputManager';
 import { IS_TOUCH } from './touch';
 
@@ -64,8 +64,8 @@ export class MobileControls {
       pad.addEventListener('touchcancel', end);
     }
     holding(this.jump, input, 'jump');
-    holding(document.getElementById('gas-button'), input, 'forward');
-    holding(document.getElementById('brake-button'), input, 'back');
+    holding(document.getElementById('gas-button'), input, 'gas');
+    holding(document.getElementById('brake-button'), input, 'brake');
     holding(this.drift, input, 'drift');
     const throttle = this.throttle;
     if (throttle) {
@@ -113,7 +113,7 @@ export class MobileControls {
   // JUMP's place, DRIFT reading TRICK while a press of it would be one.
   setKart(kart: KartState | null): void {
     if (!IS_TOUCH) return;
-    const label = kart && canTrick(kart, WORLD_STRUCTURES) ? 'TRICK' : nameOf('drift');
+    const label = kart && canTrick(kart, WORLD_STRUCTURES) ? 'TRICK' : buttonOf('drift');
     if (this.drift && this.drift.textContent !== label) this.drift.textContent = label;
     if (!!kart === this.driving) return;
     this.driving = !!kart;

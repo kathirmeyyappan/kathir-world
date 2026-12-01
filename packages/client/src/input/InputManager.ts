@@ -1,8 +1,11 @@
-// Collects keyboard, mouse, touch and joystick input into a per-tick InputFrame.
+// Collects keyboard, mouse, touch and gamepad input into a per-tick InputFrame.
 // Look (yaw/pitch) is integrated here every frame; movement and jump are sampled per tick.
-// Keys and touch buttons are read as the controls they're bound to (the shared package's
-// `CONTROLS`), so nothing past here knows which key or button did it.
+// Keys, touch buttons and a pad's buttons are read as the controls they're bound to (the shared
+// package's `CONTROLS`), so nothing past here knows which did it, and whichever was used last is
+// the device every hint names (`useDevice`).
 import { CONTROLS, MAX_PITCH, type Control, type InputFrame, type ItemAction } from '@world/shared';
+import { useDevice } from './controls';
+import { Pad } from './Pad';
 
 const LOOK_SENSITIVITY = 0.002;
 const TOUCH_LOOK_MULTIPLIER = 3; // a thumb travels far fewer pixels than a mouse
@@ -12,6 +15,12 @@ const TOUCH_LOOK_MULTIPLIER = 3; // a thumb travels far fewer pixels than a mous
 // event past this many pixels is treated as such a glitch, not a flick.
 const LOCK_SETTLE_MS = 150;
 const MAX_EVENT_MOTION = 400;
+const PAD_LOOK_SPEED = 3.2; // rad/s the view turns with the right stick full over, before its curve
+
+// How a frame's movement is read: a walker's one direction, no faster on a diagonal; a dragon's
+// keys each a control of its own (its throttle and its roars), flat out at once; or a kart's gas
+// and brake with its wheel on the steering.
+export type Steering = 'walk' | 'fly' | 'drive';
 
 export class InputManager {
   yaw = 0;
@@ -20,9 +29,14 @@ export class InputManager {
   joystick = { x: 0, y: 0 };
   pointerLocked = false;
   fireHeld = false; // mouse button while the pointer is locked, or the touch FIRE button
+  // A control pressed afresh by a key or a pad, blocked or not (a key held down repeats into none):
+  // what opens and closes the menu, the commands and the like, whatever has the mouse.
+  onPress?: (control: Control) => void;
 
   private readonly keys = new Set<string>(); // KeyboardEvent codes held
   private readonly buttons = new Set<string>(); // touch buttons held
+  private readonly pad = new Pad();
+  private lastUpdate = performance.now();
   private readonly pressed = new Set<Control>(); // controls pressed since the last sample
   private lookDx = 0;
   private lookDy = 0;
@@ -34,12 +48,16 @@ export class InputManager {
 
   constructor(canvas: HTMLCanvasElement) {
     window.addEventListener('keydown', (e) => {
-      if (this.blocked || isTyping(e)) return;
+      if (isTyping(e)) return;
+      useDevice('keyboard');
+      if (!e.repeat) for (const control of CONTROLS_BY_KEY.get(e.code) ?? []) this.onPress?.(control);
+      if (this.blocked) return;
       if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
       this.keys.add(e.code);
       for (const control of CONTROLS_BY_KEY.get(e.code) ?? []) this.pressed.add(control);
     });
     window.addEventListener('keyup', (e) => this.keys.delete(e.code));
+    window.addEventListener('touchstart', () => useDevice('touch'), { capture: true, passive: true });
     window.addEventListener('blur', () => this.keys.clear());
 
     canvas.addEventListener('click', () => {
@@ -53,7 +71,9 @@ export class InputManager {
     // suppresses the compatibility mousedown/mousemove/mouseup while a button is held (always in
     // Firefox, unlocked in Chrome). Touch has its own handlers below.
     document.addEventListener('pointermove', (e) => {
-      if (this.blocked || e.pointerType === 'touch') return;
+      if (e.pointerType === 'touch') return;
+      if (e.movementX !== 0 || e.movementY !== 0) useDevice('keyboard');
+      if (this.blocked) return;
       if (this.pointerLocked) {
         const sinceLock = performance.now() - this.lockChangedAt;
         const spike = Math.abs(e.movementX) > MAX_EVENT_MOTION || Math.abs(e.movementY) > MAX_EVENT_MOTION;
@@ -151,18 +171,45 @@ export class InputManager {
     for (const control of CONTROLS_BY_BUTTON.get(button) ?? []) this.pressed.add(control);
   }
 
-  // Once per rendered frame: fold accumulated mouse motion into the view angles.
+  // Once per rendered frame: read the pad, and fold the mouse's motion and the right stick's turn
+  // into the view angles.
   update(): void {
+    const now = performance.now();
+    const dt = Math.min(0.1, (now - this.lastUpdate) / 1000);
+    this.lastUpdate = now;
+    this.readPad(dt);
     const k = LOOK_SENSITIVITY * this.lookScale;
     this.yaw += this.lookDx * k;
     this.pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, this.pitch + this.lookDy * k));
     this.lookDx = this.lookDy = 0;
   }
 
-  // Whether any key or touch button bound to the control is held.
+  // The pad's presses as controls, and its right stick turning the view: faster the further over,
+  // on a curve so a small push aims finely.
+  private readPad(dt: number): void {
+    const { pressed, active } = this.pad.read();
+    if (active) useDevice('pad');
+    if (import.meta.env.DEV && pressed.length > 0) console.debug('pad:', pressed.join(' '));
+    for (const input of pressed)
+      for (const control of CONTROLS_BY_PAD.get(input) ?? []) {
+        this.onPress?.(control);
+        if (!this.blocked) this.pressed.add(control);
+      }
+    if (this.blocked) return;
+    const { x, y } = this.pad.right;
+    const turn = (PAD_LOOK_SPEED * dt) / LOOK_SENSITIVITY;
+    this.lookDx += Math.sign(x) * x * x * turn;
+    this.lookDy -= Math.sign(y) * y * y * turn;
+  }
+
+  // Whether any key, touch button or pad input bound to the control is held.
   isDown(control: Control): boolean {
-    const { keys, touch } = CONTROLS[control];
-    return keys.some((code) => this.keys.has(code)) || (touch !== null && this.buttons.has(touch));
+    const { keys, touch, pad } = CONTROLS[control];
+    return (
+      keys.some((code) => this.keys.has(code)) ||
+      (touch !== null && this.buttons.has(touch)) ||
+      (!this.blocked && pad.some((input) => this.pad.held.has(input)))
+    );
   }
 
   // Whether the control was pressed since the last sample, so a tap shorter than a tick still counts.
@@ -171,17 +218,22 @@ export class InputManager {
   }
 
   // Once per sim tick: everything the server needs to move us, plus the item actions in play.
-  // The tick's frame. The movement keys are one direction, no faster on a diagonal, unless `apart`:
-  // each a control of its own (a kart's gas and its wheel, a dragon's throttle), flat out at once.
-  sampleFrame(seq: number, reading: string | null, actions: ItemAction[], view?: number, apart = false): InputFrame {
-    let mx = this.joystick.x;
-    let my = this.joystick.y;
-    if (this.isDown('forward')) my += 1;
-    if (this.isDown('back')) my -= 1;
-    if (this.isDown('left')) mx -= 1;
-    if (this.isDown('right')) mx += 1;
-    const len = apart ? Math.max(Math.abs(mx), Math.abs(my)) : Math.hypot(mx, my);
-    if (apart) {
+  sampleFrame(
+    seq: number,
+    reading: string | null,
+    actions: ItemAction[],
+    view: number | undefined,
+    steering: Steering,
+  ): InputFrame {
+    const stick = this.blocked ? { x: 0, y: 0 } : this.pad.left;
+    let mx = this.joystick.x + stick.x + axis(this.isDown('right'), this.isDown('left'));
+    let my =
+      this.joystick.y +
+      (steering === 'drive'
+        ? axis(this.isDown('gas'), this.isDown('brake'))
+        : stick.y + axis(this.isDown('forward'), this.isDown('back')));
+    const len = Math.hypot(mx, my);
+    if (steering !== 'walk') {
       mx = Math.max(-1, Math.min(1, mx));
       my = Math.max(-1, Math.min(1, my));
     } else if (len > 1) {
@@ -196,6 +248,7 @@ export class InputManager {
 
 // Which controls each key and each touch button is bound to.
 const CONTROLS_BY_KEY = groupBy((control) => CONTROLS[control].keys);
+const CONTROLS_BY_PAD = groupBy((control) => CONTROLS[control].pad);
 const CONTROLS_BY_BUTTON = groupBy((control) => {
   const { touch } = CONTROLS[control];
   return touch === null ? [] : [touch];
@@ -206,6 +259,11 @@ function groupBy(inputs: (control: Control) => readonly string[]): Map<string, C
   for (const control of Object.keys(CONTROLS) as Control[])
     for (const input of inputs(control)) map.set(input, [...(map.get(input) ?? []), control]);
   return map;
+}
+
+// Two opposing keys as one axis: 1, -1, or 0 for both or neither.
+function axis(plus: boolean, minus: boolean): number {
+  return Number(plus) - Number(minus);
 }
 
 function isTyping(e: KeyboardEvent): boolean {

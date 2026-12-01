@@ -4,6 +4,7 @@
 // it has an entry. `facts` are shown under a thing's numbers when there are any.
 import {
   KARTS,
+  controlName,
   type AvatarId,
   type BotFlag,
   type BotId,
@@ -17,7 +18,7 @@ import {
   RACE,
   TRACK_LENGTH,
 } from '@world/shared';
-import { DRIVING, GET_OUT, keyOf } from '../ui/legend';
+import { DRIVING, GET_OUT } from '../ui/legend';
 import type { AbilityId } from './stats';
 
 export interface Entry {
@@ -71,7 +72,8 @@ export const MODES: Record<GameModeId, { text: string[]; photos: Photo[] }> = {
 };
 
 // The keys, on foot, as a dragon and in a kart.
-const keys = (...controls: Control[]): string => controls.map(keyOf).join(' / ');
+const keys = (...controls: Control[]): string =>
+  [...new Set(controls.map((control) => controlName(control, 'keyboard') ?? control))].join(' / ');
 const SHARED: [string, string][] = [
   [keys('perspective'), 'first or third person'],
   [keys('bare'), 'HUD off or on'],
@@ -104,7 +106,7 @@ export const CONTROL_SHEETS: { title: string; keys: [string, string][] }[] = [
   {
     title: 'Kart',
     keys: [
-      ...[...DRIVING, GET_OUT].map(({ keys, does }): [string, string] => [keys.join(' / '), does]),
+      ...[...DRIVING, GET_OUT].map(([controls, does]): [string, string] => [keys(...controls), does]),
       ['Mouse', 'look around'],
       ...SHARED,
     ],

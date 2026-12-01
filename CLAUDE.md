@@ -1581,16 +1581,30 @@ with the view frosted, and the hint bar under an ice weapon is frosted white (`H
 
 ## Controls
 
-Every key and touch button is a control, a row in `CONTROLS` (`sim/controls.ts` in the shared
-package): the keys it's on, the touch button it's on (by the name the button shows) and whether
-that button `latches` (a tap on, a tap off, where the key is held). An item's, a gear's, a class's
-and a kart's actions say only how each is used (`ActionModes`: a tap, a hold, a toggle). The
-client's input reads controls, never keys or buttons (`InputManager.isDown`, `wasPressed`; a touch
-button `hold`s or `press`es its control). Whatever names one asks the table: `controlName` for a
-name, `say` for a line of help written with its controls in braces (`'{pound} in the air to ground
-pound'`, `'{hold crouch} to crouch'`), `actionHelp` for a set of actions; on the client `nameOf`,
-`kbd` and `isKey` (`input/controls.ts`), and a `data-control` on an element of the page. A new
-control is a row, and a key or a button moved is that row changed.
+Every key, touch button and gamepad input is a control, a row in `CONTROLS` (`sim/controls.ts` in
+the shared package): the keys it's on, the touch button it's on (by the name the button shows) and
+whether that button `latches` (a tap on, a tap off, where the key is held), and the pad inputs it's
+on (`PadInput`: the face buttons by compass point, each side's bumper and trigger as one `L` or
+`R`, `plus` and `minus`, a stick pressed in, the left stick pushed hard to a side; the sticks
+themselves are analog, read apart, and only named). An item's, a gear's, a class's and a kart's
+actions say only how each is used (`ActionModes`: a tap, a hold, a toggle). A kart's pedals are
+controls of their own (`gas`, `brake`), so a pad's buttons drive while its stick walks.
+
+The client's input reads controls, never keys or buttons (`InputManager.isDown`, `wasPressed`; a
+touch button `hold`s or `press`es its control; `input/Pad.ts` reads the first standard-layout pad
+once a frame, its left stick walking and steering and its right turning the view), and a fresh
+press of one (a key's or a pad's, whatever has the mouse) is `onPress`, which `Game.pressed` takes
+for what opens, closes and toggles things. The device is the one the player last used
+(`input/controls.ts` `device`: a key or the mouse, a touch, a pad), set on the page's root as
+`data-device`, and every name follows it. Whatever names a control asks the table: `controlName`
+for a name, `say` for a line of help written with its controls in braces (`'{pound} in the air to
+ground pound'`, `'{hold crouch} to crouch'`), `actionHelp` for a set of actions; on the client
+`nameOf` in plain words, `kbd` and `capped` for key caps (a face button drawn as four rings in a
+diamond, the one meant filled, `cap`), `buttonOf` for a touch button's label, and `isKey`; and in
+the page a `data-control` (a cap, named afresh as the device changes) or a `data-button` (a touch
+button). A new control is a row, and a key or a button moved is that row changed. The browser
+takes no gamepad press as the player's gesture, so the start press, sound and fullscreen still
+want a click or a tap.
 
 ## Menu
 

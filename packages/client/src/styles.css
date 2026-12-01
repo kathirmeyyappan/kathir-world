@@ -1050,7 +1050,8 @@ body {
 #chat-hint kbd,
 #instructions kbd,
 #item-hint kbd,
-#move-hint kbd {
+#move-hint kbd,
+#gear kbd {
   background: rgba(100, 181, 246, 0.2);
   border: 1px solid rgba(100, 181, 246, 0.5);
   padding: 0 5px;
@@ -1058,7 +1059,8 @@ body {
 }
 /* A key or a touch button named in a hint: a cap of its own, never broken across lines. */
 #item-hint kbd,
-#move-hint kbd {
+#move-hint kbd,
+#gear kbd {
   display: inline-block;
   margin: 0 1px;
   line-height: 1.15;
@@ -3387,4 +3389,43 @@ body {
 }
 .crisp-panel canvas {
   display: block;
+}
+
+/* A gamepad's face buttons as four rings in a diamond, the one meant filled: one glyph for every
+   pad, whatever its buttons are lettered. Its cap grows round it wherever a cap is drawn. */
+kbd:has(> .pad-face) {
+  display: inline-block;
+  line-height: 1;
+  padding-block: 2px;
+}
+.pad-face {
+  display: inline-grid;
+  grid-template: repeat(3, 0.42em) / repeat(3, 0.42em);
+  vertical-align: -0.25em;
+}
+.pad-face i {
+  margin: 0.03em;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+}
+.pad-face i.on {
+  background: currentColor;
+}
+.pad-face .north {
+  grid-area: 1 / 2;
+}
+.pad-face .west {
+  grid-area: 2 / 1;
+}
+.pad-face .east {
+  grid-area: 2 / 3;
+}
+.pad-face .south {
+  grid-area: 3 / 2;
+}
+
+/* Hints for keys a gamepad has no button for. */
+:root[data-device='pad'] #chat-input + #chat-hint,
+:root[data-device='pad'] #minimap-hint {
+  display: none;
 }

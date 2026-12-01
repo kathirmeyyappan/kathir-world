@@ -15,7 +15,7 @@ import {
 import { lifeIcon } from './Hearts';
 import { CROWN, GHOST, KNIFE, ROBOT, SKULL, pixelSvg } from './pixelIcons';
 
-import { isKey } from '../input/controls';
+import { cap, capped, isKey } from '../input/controls';
 import { IS_TOUCH } from '../input/touch';
 import { roomLink } from '../net/lobby';
 import { commandGroups, completionsOf, type Row } from './commands';
@@ -45,17 +45,6 @@ const ROSTER_SHARE = 0.6;
 const ROSTER_STEP_MS = 2_500; // between one cell stepping into view and the next
 const ROSTER_REST_STEPS = 2; // steps it waits at either end before turning back
 const ROSTER_HELD_MS = 8_000; // how long a hand on the list keeps it from scrolling itself
-
-// A hint's words, with each key or touch button it names in square brackets drawn as one.
-function keyed(text: string): (string | HTMLElement)[] {
-  return text.split(/\[([^\]]+)\]/).map((part, i) => {
-    if (i % 2 === 0) return part;
-    const key = document.createElement('kbd');
-    key.translate = false;
-    key.textContent = part;
-    return key;
-  });
-}
 
 // The looks whose moves this tab has been given the hint of, by the hint's title.
 const HINTED_LOOKS = 'world.moves-hinted';
@@ -402,7 +391,7 @@ export class Hud {
     this.itemHint.classList.toggle('ice', element === 'ice');
     if (key === this.itemHintText) return;
     this.itemHintText = key;
-    this.itemHintMain.replaceChildren(...keyed(text));
+    this.itemHintMain.replaceChildren(...capped(text));
     this.itemHintStats.textContent = stats;
     this.itemHint.classList.toggle('hidden', !text);
     if (!IS_TOUCH || item === this.itemHintItem) return;
@@ -426,7 +415,7 @@ export class Hud {
       this.moveHintMoves.replaceChildren(
         ...moves.map((move) => {
           const line = document.createElement('div');
-          line.append(...keyed(move));
+          line.append(...capped(move));
           return line;
         }),
       );
@@ -711,7 +700,7 @@ function loadHistory(): string[] {
 function keyCell(keys: string[], does: string): HTMLElement {
   const cell = Object.assign(document.createElement('span'), { className: 'key' });
   cell.append(
-    ...keys.map((key) => Object.assign(document.createElement('kbd'), { textContent: key, translate: false })),
+    ...keys.map((key) => Object.assign(document.createElement('kbd'), { innerHTML: cap(key), translate: false })),
   );
   cell.append(keys.length > 0 ? ` ${does}` : does);
   return cell;
