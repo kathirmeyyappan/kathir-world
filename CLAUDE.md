@@ -975,14 +975,24 @@ under the body, `render/Sparkles.ts`, and a faint shimmer for as long as it last
 which the compiler asks for). Everyone on foot is a `Figure` (`render/avatars/Walker.ts`): the
 builder makes the avatar's parts under the base node and says which plays which role (what tips
 with the look, a head, the legs, the free arm, the weapon arm with its grip and the way it reaches
-in the model) and the numbers its walk takes (swings, bob, sway, how it lies dead), and
+in the model) and the numbers its walk takes (swings, bob, sway, how it idles, how it lies dead), and
 `WalkerAvatar` poses every figure the same way: standing, walking, aiming what it holds, falling,
 climbing a ladder, sat driving a kart and lying dead. Which way the body faces is the sim's
 (`PlayerState.facing`, walker.ts `turnBody`, in every snapshot), so every client draws it alike
 whenever it first saw the body: empty-handed, the way it's going (the look only turns its head),
 kept when it stops; with something to aim, its look, so the aim shows; on a ladder, the ladder; got
 out of a kart, the kart's way. The body comes round to it, and a `headless` one (Tung Tung Tung
-Sahur, his face on the log) standing still turns whole to the look. For its pose, it watches how it moves from where it's drawn, which for a player's own
+Sahur, his face on the log) standing still turns whole to the look. Standing still, every
+figure idles (`Idle`, `STANDING` in `Walker.ts`), faded in as its stride stops and out as it moves,
+and never in the air, dead, on a ladder or in a kart: it breathes (the body rising a share of its
+height, so one set of numbers suits every size, and the arms easing out), rocks from foot to foot
+over a few breaths (its `rock`), and on one breath in four its head (a figure with a `head`) looks
+aside and back over its turn to the look, as a jointed body's idle does, so it never hides where
+the player looks. It costs a few sines a frame on transforms the walk sets anyway. A figure's
+`idle` gives only what of it differs, a facet it can't have or that its `extra` already does set
+to 0 (Tung Tung Tung Sahur's log sways on its own and his bat arm is his `extra`'s; Gary has no
+feet to shift onto), so a new figure idles with nothing to do: look at it stood still a few
+breaths, glance and all, and say in the PR what it sets. For its pose, it watches how it moves from where it's drawn, which for a player's own
 body is a sim tick at a time, on whichever frames the ticks fall, with a hair of drift on every
 frame between as its prediction's correction dies away. So nothing is read from a speed taken
 frame to frame (it comes out zero and double by turns, and a pose hung on it flickers): the
@@ -1139,13 +1149,13 @@ and a hard one, the two guns, a tentacle's light plop and its heavy one), and a 
 cries and theme, each set to carry across the world, stay out of them.
 
 Craft a character with love: look at it in every state before the PR, and put the shots in it.
-Standing, walking, holding and aiming each weapon, firing, hit, dead, on a ladder; from the front,
+Standing and idling, walking, holding and aiming each weapon, firing, hit, dead, on a ladder; from the front,
 the side and behind; and your own body in third person. The model's bind pose decides how the arms
 hang (`armsDown`) and where the palm is (`model.hand`), and a held gun has to sit in the hand with
 its barrel along the look: the weapon arm is turned from its `reach` (shoulder to hand as the model
 holds it) to the look, and the grip at its hand turned so the barrel runs that way.
 
-Audit every look in every state, up close: standing, walking, each weapon held and aimed up and
+Audit every look in every state, up close: standing, idling a few breaths, walking, each weapon held and aimed up and
 down, firing, hit, dying, dead, on a ladder with and without an item, driving a kart with the
 wheel straight and full over, and any move of its own. A
 sheet of the whole body hides what's wrong at a hand, so look at the hand itself from the front,

@@ -158,6 +158,7 @@ export function buildSahur(engine: Engine, id: string, base: TransformNode): Fig
     armSwing: ARM_SWING,
     bob: 0.05,
     bend: BEND,
+    idle: { shift: 0, arms: 0 }, // the log sways on its own, and the bat arm is posed by `extra`
     // Flat on its back like a felled log, face to the sky, its limbs dropped to the ground.
     lie: { onto: 'back', height: LIE_HEIGHT, arms: DEAD_ARMS, legs: DEAD_LEGS },
     // The log sways slowly and, every few seconds, jerks sideways for a moment. The bat arm is
