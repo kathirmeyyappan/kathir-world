@@ -50,14 +50,17 @@ function cell(text: string, className = ''): HTMLTableCellElement {
 function row(login: Login): HTMLTableRowElement {
   const tr = document.createElement('tr');
   const look = `${login.avatar || 'standard'}${login.color ? ` (${login.color})` : ''}`;
-  const game = login.outcome === 'refused' ? '' : `${login.game || 'freeplay'}${login.public ? ', public' : ''}`;
+  const refused = login.outcome === 'refused';
+  // Global is never listed, but anyone can join it
+  const privacy = login.public || login.room === 'global' ? 'public' : 'private';
   tr.append(
     cell(WHEN.format(new Date(login.at)), 'dim'),
     cell(login.name || '(no name)', login.name ? '' : 'dim'),
     cell(look),
     cell(login.room),
-    cell(login.outcome === 'refused' ? `refused: ${login.reason ?? ''}` : login.outcome, login.outcome),
-    cell(game),
+    cell(refused ? `refused: ${login.reason ?? ''}` : login.outcome, login.outcome),
+    cell(refused ? '' : login.game || 'freeplay'),
+    cell(refused ? '' : privacy),
     cell(device(login.agent), 'dim'),
   );
   tr.title = login.agent;
