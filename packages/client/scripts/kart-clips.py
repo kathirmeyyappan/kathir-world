@@ -1,14 +1,15 @@
-"""Builds render/avatars/<name>KartClips.ts for each of Mario's family: how each drives a kart, as
-Mario Kart 8 Deluxe has them drive.
+"""Builds render/avatars/<name>KartClips.ts for each jointed body: how each drives a kart, as Mario
+Kart 8 Deluxe has them drive.
 
     pip install numpy
-    python packages/client/scripts/kart-clips.py path/to/Driver
+    python packages/client/scripts/kart-clips.py path/to/Driver [name ...]
 
-The folder holds each character's driver file from MK8 Deluxe (romfs/Driver/<Name>.szs, which
-bfres.py reads): its skeleton, bound in a T-pose on the rig the jointed bodies' models were ripped
-on, and its animations, 60 frames a second. Retexture mods carry them whole, the animations as the
-game has them: Super Mario World Mario (GameBanana 397957), the Mario Texture Pack's Luigi and
-Peach (249216), Prisoner Wario (720033), Black/Purple Waluigi (307211) and Fire Daisy (560315).
+The folder holds the driver file of each character named (of them all, with none named) from MK8
+Deluxe (romfs/Driver/<Name>.szs, which bfres.py reads): its skeleton, bound in a T-pose on the rig
+the jointed bodies' models were ripped on, and its animations, 60 frames a second. Retexture mods
+carry them whole, the animations as the game has them: Super Mario World Mario (GameBanana
+397957), the Mario Texture Pack's Luigi and Peach (249216), Prisoner Wario (720033), Black/Purple
+Waluigi (307211), Fire Daisy (560315) and Yoshi (Explorer) (597955).
 
 Each animation in CLIPS is carried onto that character's jointed body as clips.py says, sat rather
 than stood on the ground, with its hips measured from where they sit driving straight on. Most are
@@ -37,6 +38,7 @@ CHARACTERS = {
     "waluigi": "Waluigi",
     "peach": "Peach",
     "daisy": "Daisy",
+    "yoshi": "Yoshi",
 }
 # The rig's joint each of the jointed body's bones takes (jointed-model.py BONES), and for the ones
 # a T-pose turns, the joint its own runs to.
@@ -139,8 +141,9 @@ def tricks(
     }
 
 
-def main(folder: str) -> None:
-    for model, name in CHARACTERS.items():
+def main(folder: str, *names: str) -> None:
+    for model in names or CHARACTERS:
+        name = CHARACTERS[model]
         skeleton, animations = bfres.read((Path(folder) / f"{name}.szs").read_bytes())
         rest = bfres.pose(skeleton, None, 0)
         along = {}
@@ -182,4 +185,4 @@ def main(folder: str) -> None:
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(*sys.argv[1:])

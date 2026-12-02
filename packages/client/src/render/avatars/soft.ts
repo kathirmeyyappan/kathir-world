@@ -1,4 +1,4 @@
-// What hangs off a jointed body and moves by itself (Jointed.ts `SoftBone`): a skirt, which keeps
+// What hangs off a jointed body and moves by itself (Jointed.ts `OwnBone`): a skirt, which keeps
 // itself over the legs under it, and a tail of hair, which hangs and swings. Neither is in a clip:
 // each is worked out after the frame's pose, from where that pose has put the body.
 import { Quaternion, Vector3, type TransformNode } from '@babylonjs/core';

@@ -35,6 +35,7 @@ const LIVERIES: Partial<Record<AvatarId, Partial<Livery>>> = {
   waluigi: { primary: '#130057', secondary: '#6b0f94', emblem: 'waluigi' },
   peach: { primary: '#e15660', secondary: '#c0a20b', emblem: 'peach' },
   daisy: { primary: '#eba800', secondary: '#cb6a00', emblem: 'daisy' },
+  yoshi: { primary: '#188e10', secondary: '#bd0e00' },
   elizabeth: { primary: '#fefef2', secondary: '#fbce70', emblem: 'elizabeth' },
   spongebob: { primary: '#f5e653', secondary: '#a87424', emblem: 'spongebob' },
   patrick: { primary: '#e98a8a', secondary: '#7fae3c', emblem: 'patrick' },

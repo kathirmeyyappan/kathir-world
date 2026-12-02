@@ -132,6 +132,7 @@ export const CHARACTERS: Record<AvatarId, Entry> = {
   waluigi: plain('Waluigi', 'Most underrated Mario character.'),
   peach: plain('Peach', 'Princess Peach.'),
   daisy: plain('Daisy', 'Princess Daisy.'),
+  yoshi: plain('Yoshi', 'Mario’s dinosaur.'),
   spongebob: plain('SpongeBob SquarePants', 'The one and only SpongeBob SquarePants.'),
   patrick: plain('Patrick Star', 'SpongeBob’s best friend. Is mayonnaise an instrument?'),
   krabs: plain('Eugene Krabs', 'Standing at the concession. Plotting our oppression.'),

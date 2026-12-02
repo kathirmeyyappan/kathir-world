@@ -1072,9 +1072,13 @@ jump, fall, landing and float are Super Smash Bros. Brawl's (`peachClips.ts`, ba
 bones and the animations' keys), and the rest Mario's; what the two bake scripts share, carrying a
 source skeleton's poses onto the jointed body's and writing a clips file, is `scripts/clips.py`.
 Daisy is Peach over again in her own model and voice: Peach's row in the sim, her style and her
-skirt; her hair is short, so it has no tail.
+skirt; her hair is short, so it has no tail. Yoshi (`Yoshi.ts`, `hidden` until he's finished) is
+on that rig from the hips to the fingers, on Mario's clips for now, with a tail, a jaw and a tongue
+of his own, the tongue bound stuck out its whole length and kept shrunk away into his head.
 
-A model may carry bones no clip or pose turns (`SoftBone`, the model script's `SOFT`), which move
+A model may carry bones no clip or pose turns (`OwnBone`, the model script's `OWN`, a character's
+`own` there). Some are their look's to move (`JointedSpec.parts`, made from the bones it asks for
+and run after the frame's pose: Yoshi's tongue). The rest move
 by themselves after the frame's pose (`render/avatars/soft.ts`, run as the figure's `extra`).
 Peach's skirt (`Skirt`: three rings down from the hips, with the model's `hem`) is a stiff bell
 that hangs straight down the body's frame however the hips lean, its hem carried level only as far

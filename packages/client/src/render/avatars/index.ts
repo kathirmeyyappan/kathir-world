@@ -80,6 +80,7 @@ const LOOKS: Record<AvatarId, Look> = {
   waluigi: ofJointed('waluigi', () => import('./Waluigi').then((m) => m.WALUIGI)),
   peach: ofJointed('peach', () => import('./Peach').then((m) => m.PEACH)),
   daisy: ofJointed('daisy', () => import('./Daisy').then((m) => m.DAISY)),
+  yoshi: ofJointed('yoshi', () => import('./Yoshi').then((m) => m.YOSHI)),
   spongebob: ofBody('spongebob', () => import('./SpongeBob').then((m) => m.SPONGEBOB)),
   patrick: ofBody('patrick', () => import('./Patrick').then((m) => m.PATRICK)),
   krabs: ofBody('krabs', () => import('./Krabs').then((m) => m.KRABS)),

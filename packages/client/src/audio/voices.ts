@@ -96,6 +96,7 @@ export const VOICES: Record<AvatarId, Voice> = {
     boost: ['daisy-jump-3', 'daisy-leap-1', 'daisy-leap-2'],
     death: ['mario-death'],
   },
+  yoshi: { enter: [] },
   waluigi: {
     enter: ['waluigi-enter', 'waluigi-kill-3'],
     jump: ['mario-jump-1', 'waluigi-jump-2', 'waluigi-jump-3'],
