@@ -84,7 +84,7 @@ export interface Idle {
   shift: number; // radians the body (its `rock`) rocks over onto one foot, then the other
   glance: number; // radians the head looks aside on a glance, over the look: only a figure with a `head`
 }
-const STANDING: Idle = { breath: 0.01, arms: 0.08, shift: 0.035, glance: 0.6 };
+const STANDING: Idle = { breath: 0.025, arms: 0.14, shift: 0.08, glance: 0.6 };
 
 // How a dead body lies.
 export interface Lie {
