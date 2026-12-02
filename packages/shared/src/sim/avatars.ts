@@ -186,7 +186,7 @@ const LOOKS = {
     command: 'mario',
     eye: 1.56,
     hitbox: { top: 2.0, radius: 0.5, head: 0.85 }, // as tall as the standard body; the head, cap and all, is 0.8 m across and everything over the shoulders
-    walk: 8,
+    walk: 8.5,
     jump: 1.45,
     ...SM64_MOVES,
   },
@@ -199,7 +199,7 @@ const LOOKS = {
     command: 'luigi',
     eye: 1.74,
     hitbox: { top: 2.2, radius: 0.45, head: 0.9 }, // a tenth taller than Mario, as their models stand, and narrower: a head 0.66 m across
-    walk: 8,
+    walk: 8.5,
     jump: 1.6,
     ...SM64_MOVES,
   },
@@ -317,7 +317,7 @@ const LOOKS = {
     eye: 0.5, // his eyes, on stalks at the front of his body
     hitbox: { top: 0.65, radius: 0.4, head: 0.2 }, // a 0.63 m snail, 0.75 m from shell to eyes, with the eyes as the head
     walk: 5,
-    jump: 0.3,
+    jump: 0.2,
     life: { hearts: 5, row: 5, sprite: 'heart' }, // half a walker's: a snail's a small target
   },
   plankton: {
@@ -378,7 +378,7 @@ const LOOKS = {
     command: 'tung',
     eye: 2.67,
     hitbox: { top: 3.2, radius: 0.55, head: 0.95 }, // a 0.7 m log; the head is the face, chin up
-    walk: 8,
+    walk: 6,
     jump: 1,
     strike: {
       damage: 2,
