@@ -124,6 +124,8 @@ def test_join_starts_a_room_only_when_asked(monkeypatch: pytest.MonkeyPatch, tmp
             assert all(e["name"] != "kathir" for e in shown)
             only = (await client.get("/logins", params={"name": "zzz,ath"})).json()["logins"]
             assert [e["name"] for e in only] == ["kathir"]
+            recent = (await client.get("/logins", params={"since": rest["logins"][0]["at"]})).json()["logins"]
+            assert recent == first["logins"] + rest["logins"][:1]
 
     asyncio.run(run())
 
