@@ -23,16 +23,25 @@ class EventLog:
             f.write(json.dumps({"at": at.isoformat(), **event}) + "\n")
 
     def page(
-        self, before: str | None, limit: int, keep: Callable[[dict[str, Any]], bool] = lambda _: True
+        self,
+        before: str | None,
+        limit: int,
+        keep: Callable[[dict[str, Any]], bool] = lambda _: True,
+        since: str | None = None,
     ) -> list[dict[str, Any]]:
-        """The newest `limit` events that `keep` keeps from before `before` (an `at`), newest first."""
+        """The newest `limit` events that `keep` keeps from between `since` and `before` (each an
+        `at`), newest first."""
         found: list[dict[str, Any]] = []
         days = sorted(self.root.glob("*.jsonl"), reverse=True) if self.root.exists() else []
         for day in days:
             if before and day.stem > before[:10]:
                 continue
+            if since and day.stem < since[:10]:
+                break
             for line in reversed(day.read_text().splitlines()):
                 event: dict[str, Any] = json.loads(line)
+                if since and event["at"] < since:
+                    return found
                 if (before and event["at"] >= before) or not keep(event):
                     continue
                 found.append(event)

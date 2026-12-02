@@ -44,6 +44,19 @@ h1 {
   white-space: nowrap;
 }
 
+.since {
+  flex: 0 0 auto;
+}
+
+.since select {
+  padding: 2px 4px;
+  color: var(--text);
+  background: #18171c;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  font: inherit;
+}
+
 .box {
   flex: 1;
   border-radius: 4px;

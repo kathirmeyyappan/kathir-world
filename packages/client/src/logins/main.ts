@@ -3,7 +3,7 @@
 import { AVATARS, NAMED_COLORS, type AvatarId } from '@world/shared';
 import { lobbyUrl } from '../net/lobbyUrl';
 import { nameColour } from '../render/liveries';
-import { TagFilter } from './filters';
+import { SinceFilter, TagFilter, type Filter } from './filters';
 
 interface Login {
   at: string; // ISO, UTC
@@ -88,10 +88,13 @@ function restart(): void {
   void load();
 }
 
-const FILTERS = [
-  { label: 'filter name', param: 'name' },
-  { label: 'filter out name', param: 'not_name' },
-].map((spec) => new TagFilter(spec, restart));
+const FILTERS: Filter[] = [
+  new SinceFilter(restart),
+  ...[
+    { label: 'filter name', param: 'name' },
+    { label: 'filter out name', param: 'not_name' },
+  ].map((spec) => new TagFilter(spec, restart)),
+];
 
 async function load(): Promise<void> {
   if (!lobby) {

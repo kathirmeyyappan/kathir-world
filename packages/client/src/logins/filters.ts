@@ -1,6 +1,39 @@
-// A row of tag boxes over the list, each sending the lobby its tags as a comma-separated query
-// parameter of its own (GET /logins: `<field>` keeps rows that match a tag, `not_<field>` drops them).
+// The row of filters over the list, each adding what it asks for to the lobby's GET /logins.
 
+export interface Filter {
+  readonly element: HTMLElement;
+  apply(query: URLSearchParams): void;
+}
+
+// How far back the list goes (`since`), picked from a dropdown.
+const SPANS: { label: string; hours: number }[] = [
+  { label: '1 hour', hours: 1 },
+  { label: '1 day', hours: 24 },
+  { label: '1 week', hours: 24 * 7 },
+  { label: '1 month', hours: 24 * 30 },
+  { label: 'all time', hours: Infinity },
+];
+
+export class SinceFilter implements Filter {
+  readonly element = document.createElement('label');
+  private readonly select = document.createElement('select');
+
+  constructor(changed: () => void) {
+    this.element.className = 'filter since';
+    this.select.append(...SPANS.map(({ label, hours }) => new Option(label, String(hours))));
+    this.select.value = String(24 * 7);
+    this.select.addEventListener('change', changed);
+    this.element.append('last:', this.select);
+  }
+
+  apply(query: URLSearchParams): void {
+    const hours = Number(this.select.value);
+    if (hours !== Infinity) query.set('since', new Date(Date.now() - hours * 3_600_000).toISOString());
+  }
+}
+
+// A box of tags, sent as a comma-separated query parameter of its own (`<field>` keeps rows that
+// match a tag, `not_<field>` drops them).
 export interface FilterSpec {
   label: string;
   param: string;
@@ -9,7 +42,7 @@ export interface FilterSpec {
 // Notion's dark tag colours, one picked by a tag's letters so it keeps its colour.
 const TAG_COLOURS = ['#373737', '#4a3228', '#5c3b23', '#564328', '#243d30', '#143a4e', '#3c2d49', '#4e2c3c', '#522e2a'];
 
-export class TagFilter {
+export class TagFilter implements Filter {
   readonly element: HTMLLabelElement;
   private parts: string[];
   private readonly tags = document.createElement('span');
