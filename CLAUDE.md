@@ -1075,7 +1075,10 @@ bones and the animations' keys), and the rest Mario's; what the two bake scripts
 source skeleton's poses onto the jointed body's and writing a clips file, is `scripts/clips.py`.
 Daisy is Peach over again in her own model and voice: Peach's row in the sim, her style and her
 skirt; her hair is short, so it has no tail. Yoshi (`Yoshi.ts`, `hidden` until he's finished) is
-on that rig from the hips to the fingers, on Mario's clips for now, with a tail, a jaw and a tongue
+on that rig from the hips to the fingers, and on foot moves as Super Mario Odyssey moves him
+(`yoshiClips.ts`, baked by `scripts/yoshi-clips.py` from his file in that game, which `scripts/bfres.py`
+reads as it does a Mario Kart 8 Deluxe driver's: standing, his walk and run, his jump, fall and
+landing, and none of Mario's), with a tail, a jaw and a tongue
 of his own, the tongue bound stuck out its whole length and kept shrunk away into his head.
 
 A look can come in colours: its row's `colours` (`sim/avatars.ts`), each by name with the colour
