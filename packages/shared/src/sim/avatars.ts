@@ -311,7 +311,6 @@ const LOOKS = {
     regen: false,
     blurb: 'become yoshi',
     command: 'yoshi',
-    hidden: true,
     eye: 1.68,
     hitbox: { top: 1.9, radius: 0.5, head: 0.75 }, // a little under Mario, as their models stand; the head everything over the shoulders
     colours: YOSHI_COLOURS,
@@ -726,6 +725,13 @@ export function avatarForCommand(word: string): AvatarId | null {
 // A look's own colour, of those it comes in: null for a look that comes in none.
 export function ownColour(avatar: AvatarId): string | null {
   return Object.values(AVATARS[avatar].colours ?? {})[0] ?? null;
+}
+
+// The colour a look is worn in by whoever asks for the one called `name`: that one of those it
+// comes in, or its own where it comes in none called that; null for a look that comes in none.
+export function colourCalled(avatar: AvatarId, name: string | null | undefined): string | null {
+  const colours = AVATARS[avatar].colours ?? {};
+  return name && Object.hasOwn(colours, name) ? colours[name] : ownColour(avatar);
 }
 
 // The look a chat command word switches a person to, if any, and the colour the word asks for: a

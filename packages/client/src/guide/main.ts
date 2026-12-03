@@ -31,6 +31,7 @@ import {
   botArguments,
   CORPSE_DROP,
   NAMED_COLORS,
+  ownColour,
   type Appearance,
   type AvatarId,
   type BotId,
@@ -146,7 +147,7 @@ function characters(): Section[] {
   const pick = (id: AvatarId): Pick => ({
     id,
     entry: CHARACTERS[id],
-    badge: { avatar: id, color: COLOR },
+    badge: { avatar: id, color: ownColour(id) ?? COLOR },
     stats: (look) => characterStats(id, look?.command),
     more: () =>
       abilityStats(id).map((a) => ({ title: `Special ability: ${ABILITIES[a.id]} (${a.use})`, stats: a.stats })),
@@ -156,7 +157,7 @@ function characters(): Section[] {
         ? [{ label: 'IN KART', show: (who: Appearance) => ({ body: { ...shown(who), kart: SEATS_IN } }) }]
         : []),
     ],
-    looks: id === 'standard' ? standardColours((name) => titleCase(name)) : undefined,
+    looks: id === 'standard' ? standardColours((name) => titleCase(name)) : colours(id),
     lines: linesOf(id),
   });
   return [
@@ -232,7 +233,7 @@ function thing(t: Thing): View {
 function everyLook(takes: (avatar: AvatarId) => boolean): Look[] {
   const looks = AVATAR_IDS.filter((id) => id !== 'standard' && takes(id));
   return [
-    ...looks.map((avatar) => ({ label: CHARACTERS[avatar].title, who: { avatar, color: COLOR } })),
+    ...looks.map((avatar) => ({ label: CHARACTERS[avatar].title, who: { avatar, color: ownColour(avatar) ?? COLOR } })),
     ...standardColours((name) => `${CHARACTERS.standard.title} (${name})`),
   ];
 }
@@ -243,6 +244,17 @@ function standardColours(label: (name: string) => string): Look[] {
     label: label(name),
     who: { avatar: 'standard', color },
     command: name,
+  }));
+}
+
+// A look in each colour it comes in, each labelled by its name and got by its own command.
+function colours(id: AvatarId): Look[] | undefined {
+  const { command, colours } = AVATARS[id];
+  if (!command || !colours) return undefined;
+  return Object.entries(colours).map(([name, color], i) => ({
+    label: titleCase(name),
+    who: { avatar: id, color },
+    command: i ? `${name}-${command}` : command,
   }));
 }
 
