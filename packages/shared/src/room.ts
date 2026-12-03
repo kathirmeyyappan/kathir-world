@@ -108,6 +108,9 @@ interface Seat {
   diedTick: number | null;
   outSteps: number; // steps taken stood on the ground past the edge, one heart lost every OUT_OF_BOUNDS_STEPS
   state: PlayerState;
+  // The colour its player goes by: their own, or the one the room's game gives them. Their body is
+  // in it unless its look is worn in a colour of its own (avatars.ts `colours`).
+  colour: string;
   link: ClientLink;
   queue: InputFrame[];
   owed: number; // ticks held waiting for a late frame, not yet made up (INPUT_WAIT_TICKS)
@@ -195,6 +198,13 @@ export class Room {
         this.rebody(seat, at);
         seat.state.ghost = true;
         return seat.state;
+      },
+      recolour: (player, colour) => {
+        const seat = this.seats.get(player.id)!;
+        const was = seat.colour;
+        if (seat.state.color === was) seat.state.color = colour;
+        seat.colour = colour;
+        return was;
       },
       kartOf: (player) => this.garage.list.find((k) => k.id === player.riding) ?? null,
       dropBots: () => this.dropBots(),
@@ -310,6 +320,7 @@ export class Room {
     if (opts.room && !this.publicName) this.publicName = opts.room;
     this.seats.set(id, {
       state,
+      colour: color,
       link,
       queue: [],
       owed: 0,
@@ -832,21 +843,21 @@ export class Room {
       case 'unequip':
         this.unequip(seat);
         return;
-      case 'avatar': {
-        // A look's colour is a colour like any: left as it is where the game refuses colours.
-        const recolours = refusal(this.mode.state, me, { name: 'color', color: '' }) === null;
-        if (this.become(seat, command.avatar, recolours ? command.color : null))
+      case 'avatar':
+        if (this.become(seat, command.avatar, command.color))
           this.broadcast({
             t: 'system',
             text: `${me.name} is now ${[colourOf(me), me.avatar].filter(Boolean).join(' ')}`,
           });
         return;
-      }
-      case 'color':
+      case 'color': {
         // A colour is the standard body's, so it brings its wearer back to that body.
-        if (!this.become(seat, 'standard', NAMED_COLORS[command.color])) return;
+        const colour = NAMED_COLORS[command.color];
+        if (!this.become(seat, 'standard', colour)) return;
+        seat.colour = colour;
         this.broadcast({ t: 'system', text: `${me.name} is now ${command.color}` });
         return;
+      }
       case 'bot':
         this.callBot(seat, command.bot, command.call);
         return;
@@ -871,14 +882,16 @@ export class Room {
     }
   }
 
-  // Switches `seat` to `avatar`, in `color` where one is asked for, or tells them why not.
+  // Switches `seat` to `avatar`, in `color` where one is asked for, else in the colour its player
+  // goes by, or tells them why not.
   private become(seat: Seat, avatar: AvatarId, color: string | null = null): boolean {
-    const why = this.cantBecome(seat.state, avatar, color);
+    const colour = color ?? seat.colour;
+    const why = this.cantBecome(seat.state, avatar, colour);
     if (why) {
       this.refuse(seat, why);
       return false;
     }
-    becomeAvatar(seat.state, avatar, color);
+    becomeAvatar(seat.state, avatar, colour);
     this.storm(seat);
     return true;
   }
@@ -912,9 +925,9 @@ export class Room {
 
   // A bot's look can't be changed, the dead stay what they died as, and a new class needs room
   // for its body.
-  private cantBecome(me: PlayerState, avatar: AvatarId, color: string | null): string | null {
+  private cantBecome(me: PlayerState, avatar: AvatarId, color: string): string | null {
     if (me.avatarLocked) return `you're ${me.avatar} for good`;
-    if (me.avatar === avatar && (color === null || color === me.color)) return `you're already ${avatar}`;
+    if (me.avatar === avatar && color === me.color) return `you're already ${avatar}`;
     const to = classOf(avatar);
     if (to === classOf(me.avatar)) return null;
     if (me.dead) return "not while you're dead";

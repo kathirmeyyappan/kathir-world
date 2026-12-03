@@ -93,10 +93,7 @@ export class Shootout extends Game {
   protected override enter(player: PlayerState): PlayerState {
     const body = super.enter(player);
     const team = this.teamOf(body.id);
-    if (team >= 0) {
-      this.own.set(body.id, body.color);
-      body.color = TEAMS[team].colour;
-    }
+    if (team >= 0) this.own.set(body.id, this.room.recolour(body, TEAMS[team].colour));
     return body;
   }
 
@@ -129,7 +126,10 @@ export class Shootout extends Game {
     const teamed = new Set(this.teams.flat());
     for (const player of this.room.people()) if (!teamed.has(player.id)) this.fewest().push(player.id);
     super.toLobby();
-    for (const player of this.room.people()) player.color = this.own.get(player.id) ?? player.color;
+    for (const player of this.room.people()) {
+      const own = this.own.get(player.id);
+      if (own) this.room.recolour(player, own);
+    }
     this.own.clear();
   }
 

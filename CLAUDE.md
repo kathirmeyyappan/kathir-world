@@ -1095,15 +1095,15 @@ his jaw and his style's `tongue` clip lunges him over it from the waist up (Odys
 lean given to the spine, `yoshi-clips.py` `waist`), whatever his legs are doing.
 
 A look can come in colours: its row's `colours` (`sim/avatars.ts`), each by name with the colour
-it is, its own first. It's drawn in its wearer's colour, as the standard body is, so the colour
-rides where every player's does (`PlayerState.color`, an `Appearance`) and nothing else on the
-wire says it: `colourOf` names which of its colours that is, the one the wearer's colour is or
-the one named as it is in `NAMED_COLORS`, and any other colour is its own. Its own command is
-its own colour and `<colour>-<command>` each of the rest (`lookForCommand`, which the Room
-puts its wearer in with the look, `becomeAvatar`), and whoever joins in it, a bot by `-s` too,
-is in its own. A colour is a colour like any: where a game refuses colours the command changes
-the look alone, and a game that gives its players a colour (a shootout's teams) has the look in
-it, so a Yoshi on the blue team is a blue one. On the client its figure says it's painted in its
+it is, its own first. Whoever wears it is in one of them, which rides where every player's
+colour does (`PlayerState.color`, an `Appearance`), so nothing else on the wire says it:
+`colourOf` names which of its colours that is. It's the look's, never its player's: the Room
+keeps the colour each player goes by apart (`Seat.colour`: their own, or a game's team's,
+`ModeRoom.recolour`), which is what a body is in whenever its look isn't worn in one of its own,
+so a Yoshi keeps his colour on any team and whoever changes out of him is back in theirs. Its
+own command is its own colour and `<colour>-<command>` each of the rest (`lookForCommand`, which
+the Room puts its wearer in with the look, `becomeAvatar`), in a game as in a lobby, and whoever
+joins in it, a bot by `-s` too, is in its own. On the client its figure says it's painted in its
 player's colour (`Figure.color`), so a change of colour makes it afresh, in that colour's atlas
 (`atlasOf`, `<id>-<colour>.png`, which the model script writes from that colour's pictures:
 `Character.colours`). Yoshi comes in Mario Kart 8's nine (`YOSHI_COLOURS`: green, red, blue,

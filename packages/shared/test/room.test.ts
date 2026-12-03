@@ -473,6 +473,8 @@ test("a shootout: the teams start apart indoors in their colours; a kill of the 
     [idb, idd],
   ]);
   const own = [ida, idb, idc, idd].map((id) => player(id).color);
+  const pink = AVATARS.yoshi.colours!.pink;
+  room.receive(idd, { t: 'chat', text: '/pink-yoshi' });
   room.receive(ida, { t: 'settings', change: { clock: 60 } });
   room.receive(ida, { t: 'game', do: 'start' });
   while (game().phase !== 'playing') room.step();
@@ -481,8 +483,11 @@ test("a shootout: the teams start apart indoors in their colours; a kill of the 
 
   assert.deepEqual(
     [ida, idb, idc, idd].map((id) => player(id).color),
-    [TEAMS[0], TEAMS[1], TEAMS[0], TEAMS[1]].map((team) => team.colour),
+    [TEAMS[0].colour, TEAMS[1].colour, TEAMS[0].colour, pink],
+    "a look worn in a colour of its own keeps it, whatever the team's",
   );
+  room.receive(idd, { t: 'chat', text: '/standard' });
+  assert.equal(player(idd).color, TEAMS[1].colour, "and out of it, its player is in their team's");
   const roomOf = (id: string) =>
     INDOOR_ROOMS.findIndex((r) => {
       const { x, y, z } = player(id).pos;
@@ -1235,6 +1240,9 @@ test('looks: /elizabeth is for good, and /red recolours', () => {
   assert.deepEqual(b.inbox.at(-1), { t: 'refused', text: "you're already yoshi" });
   room.receive(ida, { t: 'chat', text: '/yoshi' });
   assert.equal(ann.color, green, "its wearer's colour is one of its own");
+  room.receive(idb, { t: 'chat', text: '/mario' });
+  room.receive(idb, { t: 'chat', text: '/standard' });
+  assert.equal(bob.color, NAMED_COLORS.red, 'and out of it, back in his own');
 });
 
 test('headshots do 2.5x: a gun takes 5 hearts, a scoped sniper to the head is a one-shot kill', () => {
