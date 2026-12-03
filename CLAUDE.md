@@ -1219,12 +1219,11 @@ wears its dropper's as they appeared when they dropped it (see Karts; `Appearanc
 the colour, which is what the Room keeps and sends of it), and the heart a dead body leaves is
 its player's (`render/Pickups.ts`: the heart in the primary, the emblem on a disc a hair off each
 face, sent for as the body is seen dead and left off until it's here). Its primary is also the
-colour a player goes by wherever they're named or marked: the roster's dot, the name over their
-head, their pin at the screen's edge, their mark on the maps and their name in the chat all read
+colour a player goes by wherever they're named or marked: the ring round their emblem on the
+roster, the name over their head, their pin at the screen's edge, their mark on the maps and their name in the chat all read
 `nameColour`, which lightens one too dark to read on the dark those are drawn over. And its emblem
-stands before their name, a tiny round badge, wherever players are listed to be picked from or
-ranked: a menu's board of them (a game's teams, its racers) and a leaderboard whose lines are
-players (`ui/emblem.ts`, from `emblemAddress`). The Mario family's are Mario Kart 8's,
+stands before their name, a tiny round badge, wherever players are listed: the roster, a menu's
+board of them (a game's teams, its racers) and a leaderboard whose lines are players (`ui/emblem.ts`, from `emblemAddress`). The Mario family's are Mario Kart 8's,
 the colours and the emblems `scripts/kart-model.py` takes from the Standard Kart's rip. The rest
 are made here, their emblems drawn by `scripts/emblems.py` (a row each in its `EMBLEMS`: the
 disc's colour and its mark, a picture or one drawn there). Every look has one (`liveryOf`): a

@@ -19,7 +19,7 @@ import { isKey } from '../input/controls';
 import { IS_TOUCH } from '../input/touch';
 import { roomLink } from '../net/lobby';
 import { commandRows, completionsOf, type Row } from './commands';
-import type { Listed } from './emblem';
+import { emblemBadge, type Listed } from './emblem';
 import type { LegendCell } from './legend';
 import { nameColour } from '../render/liveries';
 
@@ -620,10 +620,9 @@ function rosterRow(p: RosterEntry, mine: boolean, master: boolean): HTMLLIElemen
   li.classList.toggle('me', mine);
   li.classList.toggle('dead', p.dead); // dimmed, with no hearts to show
   li.classList.toggle('ghost', p.ghost); // a ghost's mark where its hearts would be: it has none
-  const dot = document.createElement('span');
-  dot.className = 'dot';
-  dot.style.background = p.color;
-  li.append(dot);
+  const badge = emblemBadge(p.appearance);
+  badge.style.color = p.color; // its ring
+  li.append(badge);
   if (p.bot) li.append(pixelSvg(ROBOT, 'robot'));
   if (master) li.append(pixelSvg(CROWN, 'crown'));
   li.append(document.createTextNode(p.name + (mine ? ' (you)' : '')));
