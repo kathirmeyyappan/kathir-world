@@ -42,9 +42,7 @@ aiming at.
    another floor, the same way, when it has gone PATIENCE_SECONDS at its spot with nobody in sight,
    or when something hurts it.
 
-6. Eaten. Laid in an egg, it holds its keys until it breaks out.
-
-7. Dying. Like every bot, a dead sniper stops sending input and lies there until the room drops
+6. Dying. Like every bot, a dead sniper stops sending input and lies there until the room drops
    its corpse, which ends the run.
 
 It doesn't chase anyone or lead its shots: those are for smarter bots.
@@ -185,9 +183,6 @@ async def run_sniper_bot(
                         sniper.landed()
                 if me.dead:
                     stop.set()  # as circle_bot: lie there until the room drops the corpse
-                    continue
-                controls.struggle(me.eaten == "egg")
-                if me.captive:
                     continue
                 if (me.item is None or me.item.id != "sniper") and state.tick - rifle_asked >= RIFLE_RETRY_TICKS:
                     rifle_asked = state.tick

@@ -33,7 +33,6 @@ class Controls:
         self._scope = False
         self._thrust = False
         self._run = False
-        self._struggle = False
         self._drift = False
         self._exit = False
 
@@ -120,11 +119,6 @@ class Controls:
         """Hold the run on every frame until released: the walk faster, except down a scope."""
         self._run = held
 
-    def struggle(self, held: bool = True) -> None:
-        """Hold the movement keys on every frame until released, whatever ``move`` says: what
-        breaks its body out of an egg it has been laid in (``Player.eaten``, sim/eating.ts)."""
-        self._struggle = held
-
     def read_cube(self, cube: Cube | str | None) -> None:
         self.reading = cube.id if isinstance(cube, Cube) else cube
 
@@ -157,8 +151,8 @@ class Controls:
         yaw, pitch = self._shot_look or (self.yaw, self.pitch)
         frame = {
             "seq": self.seq,
-            "mx": 0.0 if self._struggle else self.right,
-            "my": 1.0 if self._struggle else self.forward,
+            "mx": self.right,
+            "my": self.forward,
             "yaw": yaw,
             "pitch": pitch,
             "jump": self._jump,

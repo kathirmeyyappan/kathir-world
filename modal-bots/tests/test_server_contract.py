@@ -246,19 +246,8 @@ def test_circle_bot_orbits_the_only_other_player(room_server: str) -> None:
     )
 
 
-def test_stalker_stands_where_it_asks_as_tung_watches_the_person_breaks_out_of_an_egg_and_dies_to_kill_bots(
-    room_server: str,
-) -> None:
-    async def eat(yoshi: Connection, stop: asyncio.Event) -> None:
-        """Stick the tongue out straight ahead, once, and stand there."""
-        for seq in itertools.count(1):
-            if stop.is_set():
-                return
-            frame = {"seq": seq, "mx": 0, "my": 0, "yaw": 0, "pitch": 0, "jump": False, "reading": None, "use": None}
-            await yoshi.send({"t": "input", "f": {**frame, "actions": ["tongue"] if seq == 1 else []}})
-            await asyncio.sleep(1 / 30)
-
-    async def scenario() -> tuple[dict[str, object], float, int]:
+def test_stalker_stands_where_it_asks_as_tung_watches_the_person_and_dies_to_kill_bots(room_server: str) -> None:
+    async def scenario() -> tuple[dict[str, object], float]:
         person = await seat_person(room_server, "python-stalker")
         stalker = asyncio.create_task(
             run_stalker_bot(
@@ -284,35 +273,15 @@ def test_stalker_stands_where_it_asks_as_tung_watches_the_person_breaks_out_of_a
                 facing = math.atan2(me.pos.x - bot.pos.x, me.pos.z - bot.pos.z)
                 if abs(math.remainder(bot.yaw - facing, math.tau)) < 1e-6:
                     break
-            # A Yoshi beside it eats it, and it works its way out of the egg it's laid in.
-            yoshi = await connect(
-                None, "python-stalker", "yoshi", direct_url=room_server, spawn=Vec3(112, 20, -1.5), avatar="yoshi"
-            )
-            stop = asyncio.Event()
-            eating = asyncio.create_task(eat(yoshi, stop))
-            laid = out = None
-            while out is None:
-                message = await asyncio.wait_for(person.receive(), timeout=RECEIVE_TIMEOUT)
-                if isinstance(message, Snapshot):
-                    bot = next(p for p in message.players if p.name == "stalker-bot")
-                    if bot.eaten == "egg" and laid is None:
-                        laid = message.tick
-                    elif bot.eaten == "out":
-                        out = message.tick
-            stop.set()
-            await eating
-            await yoshi.close()
-            assert laid is not None
             await person.send({"t": "chat", "text": "/kill-bots"})
-            return await asyncio.wait_for(stalker, timeout=10), time.monotonic() - started, out - laid
+            return await asyncio.wait_for(stalker, timeout=10), time.monotonic() - started
         finally:
             await person.close()
 
-    report, took, in_egg = asyncio.run(scenario())
+    report, took = asyncio.run(scenario())
 
-    assert in_egg < 2.5 * 30, "out as soon as an egg lets anyone, not when it breaks by itself"
     assert not report["completed"], "the run ends when its corpse is dropped, not at 30 s"
-    assert took < 15
+    assert took < 10
     assert report["watching"] is not None
 
 

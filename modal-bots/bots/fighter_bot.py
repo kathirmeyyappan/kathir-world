@@ -82,11 +82,7 @@ hurt it. How well it does all of it is its ``Skill``, and what it's like is its 
    where nothing is in the way, and not again for a while. Falling far, it straps one on to
    brake with.
 
-11. Eaten. In a mouth it can do nothing, and laid in an egg it holds its keys to break out: the
-   best as soon as it reacts, out as early as an egg lets anyone, and the least skilled only
-   about when the egg would have broken anyway.
-
-12. Dying. Where its game brings the dead back, it asks to be after a few seconds and takes up its
+11. Dying. Where its game brings the dead back, it asks to be after a few seconds and takes up its
    weapon again; anywhere else it lies there until the room drops its seat, which ends its run.
 """
 
@@ -244,9 +240,6 @@ KEEP_WITH = 18.0  # metres from the nearest of its side past which it goes back 
 FAR_FIGHT = 45.0  # metres within which someone it's against is a fight to go to before its own side
 RUN_FROM = 12.0  # metres of way left from which it runs
 RESPAWN_SECONDS = (2.0, 5.0)  # how long it lies dead before asking to be brought back
-# Seconds the least skilled sits in an egg before it works at getting out, past its reaction: about
-# as long as the egg lasts. With more wits, less, down to none.
-EGG_DAZE = 4.0
 ROAM = (25.0, 90.0)  # metres across the floor, the least and the most, to somewhere it wanders to
 ROAM_PICKS = 12  # how many spots it thinks of before it settles on one
 LINGER_SECONDS = (2.0, 7.0)  # how long it stays where it wandered to
@@ -463,7 +456,6 @@ class Fighter:
         self._turns = False  # whether its next mark from its perch is to be someone else
         self._next_perch = 0  # the tick from which, with no perch, it looks for one again
         self._died: int | None = None  # the tick it was first seen dead
-        self._laid: int | None = None  # the tick it was first seen in the egg it's in
         self._rise: int | None = None  # the tick it asks to be brought back
 
     def stop(self) -> None:
@@ -512,9 +504,10 @@ class Fighter:
         if me.body != self._body:
             self._body = me.body
             self._live()
-        controls.struggle(self._struggles(me, tick))
-        if me.captive:
-            return self._lie_low(controls)
+        if me.eaten in ("mouth", "egg"):
+            # Its keys do nothing but break an egg, which one with the wits holds them for.
+            controls.move(forward=1 if me.eaten == "egg" and self._sharp else 0)
+            return []
         sides = sides_of(state.game)
         # One a game brought fights in that game, and stands by through its countdown and results.
         idle = state.brought is not None and state.game.get("phase") != "playing"
@@ -585,28 +578,6 @@ class Fighter:
             self._rise = tick + round(self.dice.uniform(*RESPAWN_SECONDS) * TICK_RATE)
             self.target = self._noticed = self._goal = self._route = self._trip = self._scrap = self._hop = None
             self._charge = None
-        return []
-
-    def _struggles(self, me: Player, tick: int) -> bool:
-        """Whether it works at the egg it's in: from its reaction after it was laid, and the fewer
-        its wits the longer after that."""
-        if me.eaten != "egg":
-            self._laid = None
-            return False
-        if self._laid is None:
-            self._laid = tick
-        return tick - self._laid >= (self.skill.reaction + EGG_DAZE * (1 - self.skill.wits)) * TICK_RATE
-
-    def _lie_low(self, controls: Controls) -> list[str]:
-        """Eaten: nothing held but what works at the egg, and whatever it was about given up, since
-        it comes out somewhere else."""
-        controls.stop()
-        controls.shoot(False)
-        controls.scope(False)
-        controls.run(False)
-        controls.thrust(False)
-        self.target = self._noticed = self._goal = self._route = self._trip = self._hop = None
-        self._charge = None
         return []
 
     def _hops(self, me: Player, tick: int) -> bool:
