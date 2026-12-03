@@ -43,7 +43,7 @@ import { emblemBadge, named } from '../ui/emblem';
 import { Elevation } from '../ui/Elevation';
 import { MapCanvas } from '../ui/MapCanvas';
 import { MapControls } from '../ui/mapControls';
-import { commandGroups, shortcutsOf } from '../ui/commands';
+import { commandSections, shortcutsOf } from '../ui/commands';
 import {
   ABILITIES,
   BOT_EXAMPLES,
@@ -792,13 +792,14 @@ function commandsPanel(): HTMLElement {
     ),
   );
   panel.append(controls);
-  for (const group of commandGroups()) {
+  for (const section of commandSections()) {
+    const rows = section.groups.flatMap((group) => group.rows);
     const card = el('section', 'card');
-    const table = statTable(group.rows.map((r) => ({ label: r.name, value: r.note })));
-    group.rows.forEach((r, i) => {
+    const table = statTable(rows.map((r) => ({ label: r.name, value: r.note })));
+    rows.forEach((r, i) => {
       if (r.shortcuts.length) table.rows[i].cells[0].append(shortcutsNote(r.shortcuts));
     });
-    card.append(el('h2', '', group.title), table);
+    card.append(el('h2', '', section.title), table);
     panel.append(card);
   }
   return panel;

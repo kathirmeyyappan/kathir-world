@@ -3231,14 +3231,53 @@ body {
   color: rgba(255, 255, 255, 0.7);
   margin-bottom: 16px;
 }
+/* The bar of the card's sections, each button scrolling the body to its own; the one in view is lit,
+   as the menu's tabs are. */
+#commands .jumps {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+#commands .jumps button {
+  flex: 1;
+  padding: 7px 8px;
+  color: rgba(255, 255, 255, 0.6);
+  background: transparent;
+  border-color: rgba(100, 181, 246, 0.35);
+  box-shadow: none;
+}
+#commands .jumps button:hover {
+  color: #fff;
+  background: rgba(100, 181, 246, 0.12);
+}
+#commands .jumps button.on {
+  color: #05070c;
+  background: var(--accent);
+  border-color: var(--accent);
+  box-shadow: 3px 3px 0 #000;
+}
 #commands .groups {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 28px;
 }
-#commands section h2 {
-  font: 10px var(--pixel);
+#commands .part {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+#commands .part + .part {
+  border-top: 2px solid rgba(100, 181, 246, 0.35);
+  padding-top: 20px;
+}
+#commands .part h2 {
+  font: 14px var(--pixel);
   color: var(--accent);
+  letter-spacing: 2px;
+}
+#commands .part h3 {
+  font: 9px var(--pixel);
+  color: rgba(255, 255, 255, 0.55);
   letter-spacing: 1px;
   margin-bottom: 8px;
 }
@@ -3343,7 +3382,22 @@ body {
     max-width: 92vw;
   }
   #commands .groups {
+    gap: 16px;
+  }
+  #commands .part {
     gap: 10px;
+  }
+  #commands .part + .part {
+    padding-top: 12px;
+  }
+  #commands .jumps {
+    gap: 4px;
+    margin-bottom: 8px;
+  }
+  #commands .jumps button {
+    padding: 6px 2px;
+    font-size: 8px;
+    line-height: 1.4;
   }
   #commands .buttons {
     grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
