@@ -62,8 +62,20 @@ export const DRIVING: LegendCell[] = [
 ];
 export const GET_OUT = cell(['exit'], 'get out');
 
+// How each of a pair ends the ride (the shared package's sim/mounts.ts).
+const GET_OFF = cell(['exit'], 'get off');
+const SHAKE_OFF = cell(['exit'], 'shake off');
+
 // `kept`: the room's game keeps a driver in their kart (the shared package's `Rules.seated`).
-export function legendOf(p: PlayerState, kept: boolean): LegendCell[] {
+// `steed`: the body they ride, whose controls are theirs for as long as they do; ridden, there's
+// only the one that throws their rider off.
+export function legendOf(p: PlayerState, kept: boolean, steed: PlayerState | null): LegendCell[] {
   const driving = kept ? DRIVING : [...DRIVING, GET_OUT];
-  return [...(p.riding ? driving : BOARDS[classOf(p.avatar).id](p)), ...COMMON];
+  const own = () =>
+    steed
+      ? [...BOARDS[classOf(steed.avatar).id](steed), GET_OFF]
+      : p.mounted?.as === 'steed'
+        ? [SHAKE_OFF]
+        : BOARDS[classOf(p.avatar).id](p);
+  return [...(p.riding ? driving : own()), ...COMMON];
 }

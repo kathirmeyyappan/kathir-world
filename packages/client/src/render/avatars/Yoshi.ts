@@ -8,12 +8,17 @@
 // scripts/kart-clips.py).
 // His model has a tongue of two bones, bound stuck out its whole length, which is kept shrunk away
 // into his head, as the game keeps it, until he sticks it out (sim/avatars.ts `Tongue`).
+// Ridden (sim/mounts.ts), he and whoever rides him move as Super Mario Galaxy 2 has him and Mario
+// (yoshiRideClips.ts, made by scripts/ride-clips.py): sunk on his knees and leant forward under the
+// weight, the rider bounced in the saddle by his run, lifted off it as he falls and thumped back
+// into it as he lands.
 import { Matrix, Quaternion, Vector3, type TransformNode } from '@babylonjs/core';
 import { tongueOf, tongueOut } from '@world/shared';
 import type { JointedSpec, Style } from './Jointed';
 import { pose } from './motion';
 import { YOSHI_CLIPS } from './yoshiClips';
 import { YOSHI_KART_CLIPS } from './yoshiKartClips';
+import { YOSHI_CARRYING_CLIPS, YOSHI_RIDER_CLIPS } from './yoshiRideClips';
 import { YOSHI_MODEL } from './yoshiModel';
 
 const TONGUE = tongueOf('yoshi')!;
@@ -23,6 +28,8 @@ const OUT = (LIPS + TONGUE.reach) / TIP; // the share of its bound length that t
 const LIFT = 0.6; // radians his head comes round with his tongue out, to bring his mouth to where he looks
 const SWING = 0.35; // radians his tongue turns from straight out of his mouth, the rest of the way there
 const GAPE = 0.5; // radians his jaw drops with his tongue out
+// Where on his hips Galaxy 2 stands his rider (its MarioPos joint; ride-clips.py prints it).
+const SADDLE_ON = new Vector3(0, 0.246, 0.056);
 const AHEAD = Vector3.Forward();
 const LOOK = new Vector3();
 const ROUND = new Vector3();
@@ -49,6 +56,7 @@ export const YOSHI: JointedSpec = {
   style: STYLE,
   kart: YOSHI_KART_CLIPS,
   shadow: 1.2,
+  saddle: { at: SADDLE_ON, width: 0.6, carrying: YOSHI_CARRYING_CLIPS, rider: YOSHI_RIDER_CLIPS },
   // His tongue shoots out of his mouth the way he looks, to its reach, and comes back, his jaw
   // dropped for it and his head brought round to it, so it leaves him under his nose however his
   // lunge has tipped him.

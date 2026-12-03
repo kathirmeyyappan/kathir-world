@@ -13,6 +13,7 @@ import type { DragonState } from './dragon';
 import { capsuleFeetY, isHeadshot } from './health';
 import type { ItemSpec } from './items';
 import { lookDirection } from './look';
+import type { Mounted } from './mounts';
 import type { Vec3 } from './types';
 import { WORLD_STRUCTURES } from './world';
 
@@ -27,6 +28,7 @@ export interface Target {
   avatar: AvatarId;
   dragon: Pick<DragonState, 'spine' | 'risen' | 'shattered'> | null;
   riding: string | null; // sat in a kart (vehicles/garage.ts): only what stands out of the seat is hit
+  mounted: Pick<Mounted, 'as'> | null; // a rider (mounts.ts) is sat too
 }
 
 export interface Shooter {

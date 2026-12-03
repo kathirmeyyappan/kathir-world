@@ -28,6 +28,7 @@ import {
   ROAD_PADS,
   ROAD_RAISED,
   actionHelp,
+  paired,
   say,
   classOf,
   lifeOf,
@@ -55,6 +56,7 @@ import {
   type ItemId,
   type ItemState,
   type Kart,
+  type Mounted,
   type KillItem,
   type LifeSpec,
   type ClassSpec,
@@ -94,7 +96,16 @@ import {
   voiceOf,
   type SoundId,
 } from '../audio/Sfx';
-import { BOOST_CRY, swingOf, take, tongueSounds, TONGUE_SOUNDS, twirlOf, VOICES } from '../audio/voices';
+import {
+  BOOST_CRY,
+  mountSound,
+  swingOf,
+  take,
+  tongueSounds,
+  TONGUE_SOUNDS,
+  twirlOf,
+  VOICES,
+} from '../audio/voices';
 import { DEVICE, isKey, nameControls, nameOf } from '../input/controls';
 import { InputManager } from '../input/InputManager';
 import { MobileActions, type MobileActionState } from '../input/MobileActions';
@@ -102,9 +113,11 @@ import { MobileControls } from '../input/MobileControls';
 import { IS_TOUCH, onTap } from '../input/touch';
 import { MODE_BRIEFING, MODE_HUD, NOTHING, type Showing } from '../modes';
 import type { Connection } from '../net/Connection';
-import { Interpolation, type RemotePlayer } from '../net/Interpolation';
+import { Interpolation, drawnAs, type RemotePlayer } from '../net/Interpolation';
 import { Prediction } from '../net/Prediction';
 import { createAvatar, wantLook, type Avatar } from '../render/avatars';
+import type { Saddle } from '../render/avatars/Saddle';
+import type { Seat } from '../render/vehicles/Seat';
 import { wantKart } from '../render/vehicles/KartMesh';
 import { CubeMesh } from '../render/CubeMesh';
 import { Engine } from '../render/Engine';
@@ -155,7 +168,7 @@ import { Pins } from '../ui/Pins';
 import { Menu, toggleFullscreen } from '../ui/menu/Menu';
 import { toggleBareView } from '../ui/bareView';
 import { rideGround } from './ride';
-import { KART_VIEW, VIEWS, View, boomOf, kartBoom, kartFov, screenBoom, screenFov, type Boom } from './View';
+import { KART_VIEW, MOUNT_VIEW, VIEWS, View, boomOf, kartBoom, kartFov, screenBoom, screenFov, type Boom } from './View';
 
 const FINAL_COUNT = 10; // seconds of a game's clock counted down in the middle of the view
 const CORRECTION_HALF_LIFE = 0.06;
@@ -281,6 +294,7 @@ export class Game {
   private swing = 0; // radians the camera has still to turn after a swap round a ladder
   private readonly pounds = new Map<string, RemotePlayer['pound']>(); // the stage each player's ground pound was last seen at
   private readonly strikes = new Map<string, number>(); // how far into a strike each player striking was last seen
+  private readonly steeds = new Set<string>(); // the players last seen ridden (sim/mounts.ts)
   private readonly tongues = new Map<string, number>(); // how far into sticking its tongue out each player doing so was last seen
   // Each player in a mouth or an egg (sim/eating.ts) as last seen: which, the seconds of keys held
   // in the egg, and when (performance.now) the sound of working at it last played runs out.
@@ -565,6 +579,10 @@ export class Game {
     if (this.dead) return [];
     if (this.prediction?.state.riding) return this.driving.actions(this.input);
     const actions: ItemAction[] = [];
+    // Riding or ridden (sim/mounts.ts), there's the one way out of it, and a ridden body has no other key.
+    const mounted = this.prediction?.state.mounted;
+    if (mounted && mounted.as !== 'off' && this.input.wasPressed('exit')) actions.push('exit');
+    if (mounted?.as === 'steed') return actions;
     const held = this.held;
     if (held) {
       const spec = ITEMS[held.id];
@@ -573,10 +591,12 @@ export class Game {
     }
     this.localEffects(actions.includes('shoot'));
     // Gear actions are holds; the class's own are taps, reported as levels like the shot.
-    const self = this.prediction?.state;
-    if (self?.gear)
-      for (const action of Object.keys(GEAR[self.gear.id].actions) as ItemAction[])
+    const own = this.prediction?.state;
+    if (own?.gear)
+      for (const action of Object.keys(GEAR[own.gear.id].actions) as ItemAction[])
         if (this.input.isDown(action)) actions.push(action);
+    // The body their keys move, with its moves: the one they ride, else their own.
+    const self = this.prediction?.steed ?? own;
     if (self)
       for (const action of Object.keys(classOf(self.avatar).actions) as ItemAction[])
         if (this.input.isDown(action) || this.input.wasPressed(action)) actions.push(action);
@@ -682,14 +702,15 @@ export class Game {
     return (this.stature ?? 1) * EYE_HEIGHT * SEATED;
   }
 
-  // The boom the camera hangs on in third person: a driver's kart's, else the worn look's scaled to
-  // a walker's stature, fitted to a portrait screen.
+  // The boom the camera hangs on in third person: a driver's kart's, a pair's (sim/mounts.ts), else
+  // the worn look's scaled to a walker's stature, fitted to a portrait screen.
   private boom(): Boom {
     const kart = this.prediction!.kart;
     if (kart) {
       const boom = kartBoom(kart.size, this.seatedEyes(), this.driving.rush);
       return screenBoom(boom, this.wornFov(), this.aspect());
     }
+    if (paired(this.prediction!.state)) return screenBoom(MOUNT_VIEW, this.wornFov(), this.aspect());
     const avatar = this.prediction!.state.avatar;
     const boom = boomOf(avatar);
     const scale = classOf(avatar).id === 'walker' ? (this.stature ?? 1) : 1;
@@ -730,6 +751,7 @@ export class Game {
         this.prediction.reconcile(
           me,
           m.karts.find((k) => k.id === me.riding),
+          m.players.find((p) => p.id === me.mounted?.with),
           m.tick,
         );
         this.input.yaw = me.yaw;
@@ -781,6 +803,7 @@ export class Game {
           const d = this.prediction.reconcile(
             me,
             m.karts.find((k) => k.id === me.riding),
+            m.players.find((p) => p.id === me.mounted?.with),
             m.tick,
           );
           const dist = Math.hypot(d.dx, d.dy, d.dz);
@@ -802,6 +825,7 @@ export class Game {
         this.criedOut.delete(m.id);
         this.pounds.delete(m.id);
         this.strikes.delete(m.id);
+        this.steeds.delete(m.id);
         this.hud.removePlayer(m.id, m.name);
         return;
       }
@@ -1107,6 +1131,21 @@ export class Game {
     this.sfx.play(TONGUE_SOUNDS.out, mine ? null : at, { level: mine ? OWN_MOVE : 1 });
   }
 
+  // A player seen to take a rider on their back (sim/mounts.ts), `at` their eye point: heard as the
+  // rider lands, flat by the two of them.
+  private mounting(p: { id: string; avatar: AvatarId; mounted: Mounted | null }, at: Vec3): void {
+    const rider = p.mounted?.as === 'steed' ? p.mounted.with : null;
+    if ((rider !== null) === this.steeds.has(p.id)) return;
+    if (rider === null) {
+      this.steeds.delete(p.id);
+      return;
+    }
+    this.steeds.add(p.id);
+    const sound = mountSound(p.avatar);
+    const mine = p.id === this.myId || rider === this.myId;
+    if (sound) this.sfx.play(sound, mine ? null : at, { level: mine ? OWN_MOVE : 1 });
+  }
+
   // What's heard of a player being eaten (sim/eating.ts) as they're seen to be, `at` their eye
   // point: caught, swallowed into an egg, working at the egg (again once its last has run out) and
   // breaking out of it.
@@ -1167,6 +1206,7 @@ export class Game {
   // jump is the swoosh; a theme starts from the top as it arrives.
   private wantVoice(avatar: AvatarId, mine: boolean): void {
     const voice = VOICES[avatar];
+    const mount = mountSound(avatar);
     const lines = [
       voice.jump,
       voice.leap,
@@ -1174,6 +1214,7 @@ export class Game {
       voice.kill,
       voice.flutter,
       Object.values(tongueSounds(avatar) ?? {}),
+      mount ? [mount] : undefined,
       mine ? voice.death : undefined,
       mine && voice.theme ? [voice.theme.sound] : undefined,
     ];
@@ -1261,14 +1302,16 @@ export class Game {
     this.holdLook(dt);
     const sampled = this.interp.sample(performance.now(), this.myId);
     // Off the eyes the camera's centre ray and theirs differ, so the look sent (the shot, the head's
-    // turn) is the eyes' at what the crosshair is on, from where the camera was last frame.
+    // turn) is the eyes' at what the crosshair is on, from where the camera was last frame. A
+    // rider's look is the body's they ride (sim/mounts.ts), which the crosshair is never on.
+    const ridden = this.prediction.steed;
     this.aim = this.view.aim(
-      eyeOf(this.prediction.state),
+      eyeOf(ridden ?? this.prediction.state),
       this.camera.position,
       this.input.yaw,
       this.input.pitch,
       this.myId,
-      targets(sampled.players),
+      targets(sampled.players.filter((rp) => rp.id !== ridden?.id)),
       WORLD_STRUCTURES,
     );
 
@@ -1299,7 +1342,18 @@ export class Game {
     // A driver is where their kart is drawn, between its ticks, and their look turns with it.
     const driven = self.riding ? this.prediction.kartBetween(this.accumulator) : null;
     this.driving.follow(this.input, driven, dt);
-    const p = driven ? seatedAt(driven) : self.pos;
+    // Ridden (sim/mounts.ts), their body is moved by its rider's keys, so it's where the Room has
+    // it, as everyone else is; and the body a rider rides is where they predict it, eased as they are.
+    const carried = self.mounted?.as === 'steed' ? sampled.me : null;
+    if (carried) this.correction.set(0, 0, 0);
+    const steed = this.prediction.steed;
+    const mount = steed ? sampled.players.findIndex((rp) => rp.id === steed.id) : -1;
+    if (steed && mount >= 0) {
+      const { x, y, z } = this.correction;
+      const at = { x: steed.pos.x + x, y: steed.pos.y + y, z: steed.pos.z + z };
+      sampled.players[mount] = { ...drawnAs(steed), ...at };
+    }
+    const p = driven ? seatedAt(driven) : carried ? { x: carried.x, y: carried.y, z: carried.z } : self.pos;
     const eye = new Vector3(p.x + this.correction.x, p.y + this.correction.y, p.z + this.correction.z);
     // The camera sits at the avatar's own eyes with its own width of view, easing there when the
     // look changes, and never up through a lintel or ceiling the body fits under.
@@ -1314,7 +1368,7 @@ export class Game {
     }
     // Whether the room's game keeps them in the kart they drive: no way out is offered then.
     const kept = rulesOf(this.game).seated(this.game, this.myId);
-    this.hud.setKeys(legendOf(self, kept));
+    this.hud.setKeys(legendOf(self, kept, steed));
     this.mobile.setKart(driven);
     if (self.avatar !== this.look) {
       if (this.look) this.say(this.myId, 'enter');
@@ -1337,7 +1391,8 @@ export class Game {
     }
     // Metres the eyes are above the body's eye point: sat in a kart, its feet on the seat, they're
     // down at the share of its height that stands out of it.
-    const lift = self.riding ? this.seatedEyes() - EYE_HEIGHT : (this.stature - 1) * EYE_HEIGHT;
+    const sat = !!self.riding || self.mounted?.as === 'rider';
+    const lift = sat ? this.seatedEyes() - EYE_HEIGHT : (this.stature - 1) * EYE_HEIGHT;
     this.camera.minZ = Math.min(NEAR, this.stature * EYE_HEIGHT * NEAR_SHARE);
     // On its feet, the camera rides the ground (ride.ts) rather than the sim's feet; a change
     // between the two is eased like a step.
@@ -1364,7 +1419,7 @@ export class Game {
       ((BOB * this.stature * this.bobbing) / 2) * (1 + Math.cos(2 * Math.PI * this.footsteps.phase(this.myId)));
     const room = above > 0 ? Math.max(eye.y, WORLD_STRUCTURES.ceilingAt(eye.x, eye.z, eye.y) - CEILING_GAP) : Infinity;
     const eyes = new Vector3(eye.x, Math.min(eye.y + above, room), eye.z);
-    this.view.watching = this.lying || captive(self);
+    this.view.watching = this.lying || captive(self) || paired(self);
     this.view.place(
       this.camera,
       eyes,
@@ -1399,10 +1454,13 @@ export class Game {
     // OUT button says the one, and there's no room for the other.
     const driving = !!self.riding && !this.dead && !IS_TOUCH;
     const free = driving && !kept && !this.prediction.kart?.rescue;
+    // Riding or ridden (sim/mounts.ts), the way out of it is said where a kart's is.
+    const pair = self.mounted && self.mounted.as !== 'off' && !this.dead ? self.mounted.as : null;
+    const out = free ? EXIT_HINT : pair && !IS_TOUCH ? MOUNT_HINTS[pair] : null;
     this.hud.setItemHint(
-      free ? EXIT_HINT : showHint ? itemHint(held.id, this.scoped, classOf(self.avatar)) : '',
+      out ?? (showHint ? itemHint(held.id, this.scoped, classOf(self.avatar)) : ''),
       held && !ITEMS[held.id].own ? itemStats(held.id) : '',
-      free ? 'kart' : showHint ? held.id : '',
+      free ? 'kart' : out ? 'mount' : showHint ? held.id : '',
       held ? ITEMS[held.id].element : null,
     );
     const fuelMax = held && ITEMS[held.id].fuelSeconds;
@@ -1422,7 +1480,7 @@ export class Game {
       !!this.prediction.kart &&
       (stranded(this.prediction.kart) ||
         (!!track && this.prediction.kart.grounded && courseOf(track).left(this.prediction.kart.pos)));
-    const out =
+    const outside =
       !this.dead && !self.ghost && !self.riding && cls === 'walker' && onOutsideGround(self.pos.y - EYE_HEIGHT);
     // A pickup touched at full health is left where it is (sim/pickups.ts), as a ghost leaves any.
     const full =
@@ -1433,7 +1491,7 @@ export class Game {
     this.alert.hold(
       lost
         ? "you're off the map!\nhold on, Lakitu's coming"
-        : out
+        : outside
           ? "you're out of bounds!\nget back on the map"
           : full
             ? "you're already at full health"
@@ -1461,7 +1519,8 @@ export class Game {
     // (ui/StartGate.ts) has let the player in to read it.
     // None while driving: a kart's keys are its own. And none on a touch screen while the game
     // has a line standing over the view: between them the two cover a small screen.
-    const moves = self.riding || this.startGate.up || (IS_TOUCH && line) ? [] : movesHelp(self.avatar, DEVICE);
+    const moves =
+      self.riding || pair || this.startGate.up || (IS_TOUCH && line) ? [] : movesHelp(self.avatar, DEVICE);
     this.hud.setMoveHint(self.avatar.toUpperCase(), moves);
     this.results.set(
       this.game.phase === 'results' && this.game.until !== null
@@ -1538,12 +1597,14 @@ export class Game {
     this.striking(this.myId, self.avatar, self.strike, self.pos);
     this.licking(this.myId, self.tongue, self.pos);
     this.eating(this.myId, this.dead ? null : self.eaten, self.pos);
+    this.mounting(self, self.pos);
     for (const rp of heard) {
       const at = { x: rp.x, y: rp.y, z: rp.z };
       this.pounding(rp.id, rp.avatar, rp.pound, at, rp.poundHeight);
       this.striking(rp.id, rp.avatar, rp.strike, at);
       this.licking(rp.id, rp.tongue, at);
       this.eating(rp.id, rp.dead ? null : rp.eaten, at);
+      this.mounting(rp, at);
     }
     // The kart the player drives is drawn where they predict it, eased as they are. Karts are drawn
     // before bodies, so a driver sits in their kart where it's drawn this frame.
@@ -1577,23 +1638,17 @@ export class Game {
     const seen = new Set<string>();
     for (const rp of sampled.players) {
       seen.add(rp.id);
-      // In a new body (sim/types.ts `body`), they're another avatar: the last goes, in a poof if it lay dead.
-      if ((this.bodies.get(rp.id) ?? rp.body) !== rp.body) this.dropAvatar(rp.id);
-      this.bodies.set(rp.id, rp.body);
-      let avatar = this.avatars.get(rp.id);
-      // A new look, or a new colour on the figure that wears it, is a new avatar.
-      const was = avatar?.kind;
-      if (!avatar || was !== rp.avatar || (avatar.color !== undefined && avatar.color !== rp.color)) {
-        avatar = createAvatar(this.engine, rp, avatar ?? null);
-        this.avatars.set(rp.id, avatar);
-        this.wantVoice(rp.avatar, false);
-        if (was && was !== rp.avatar) this.say(rp.id, 'enter');
-      }
-      avatar.update(rp, this.footsteps.phase(rp.id), rp.riding ? this.driving.seatOf(rp.riding) : null);
       if (rp.reading) readers.set(rp.reading, (readers.get(rp.reading) ?? 0) + 1);
     }
+    // A rider is drawn after everyone else, so they sit on the saddle of the body they ride as it's
+    // drawn this frame.
+    const astride = (body: { mounted: Mounted | null }) => body.mounted?.as === 'rider';
+    const own = () => this.updateOwnAvatar({ x: eye.x, y: p.y + this.correction.y, z: eye.z }, held, carried);
+    for (const rp of sampled.players) if (!astride(rp)) this.drawOther(rp);
+    if (!astride(self)) own();
+    for (const rp of sampled.players) if (astride(rp)) this.drawOther(rp);
+    if (astride(self)) own();
     for (const [id, avatar] of this.avatars) if (!seen.has(id)) avatar.hide();
-    this.updateOwnAvatar({ x: eye.x, y: p.y + this.correction.y, z: eye.z }, held);
     this.pins.update(shown, this.engine.scene, this.camera, this.canvasEl);
     this.nameTags.update(shown, this.engine.scene, this.camera, this.canvasEl);
     this.bubble.update(this.engine.scene, this.camera, this.canvasEl);
@@ -1622,8 +1677,8 @@ export class Game {
       canFire: this.canFire(),
       climbing: !!self.climb,
       driving: !!self.riding,
-      kept,
-      move: this.dead || self.riding ? null : this.ownMove(self),
+      out: self.riding ? !kept : !!pair,
+      move: this.dead || self.riding || carried ? null : this.ownMove(steed ?? self),
     });
     if (hit !== this.canHit) {
       this.canHit = hit;
@@ -1774,7 +1829,9 @@ export class Game {
   // The player's own body: where prediction has it (its eye point `at`, corrected but not trailing a
   // step like the camera), turned to the look sent. Drawn in third person, and from the eyes only
   // where the body goes on behind them without the head (a dragon's).
-  private updateOwnAvatar(at: Vec3, held: ItemState | null): void {
+  // Draws the player's own body at `at`: as they predict it, or `carried`, as the Room has it,
+  // while someone else's keys move it.
+  private updateOwnAvatar(at: Vec3, held: ItemState | null, carried: RemotePlayer | null): void {
     const self = this.prediction!.state;
     let avatar = this.ownAvatar;
     if (!avatar || avatar.kind !== self.avatar || (avatar.color !== undefined && avatar.color !== self.color)) {
@@ -1788,47 +1845,44 @@ export class Game {
       return;
     }
     own.setHeadless?.(!shown);
+    const predicted = () => ({
+      ...drawnAs(self),
+      yaw: this.aim.yaw,
+      pitch: this.aim.pitch,
+      item: held?.id ?? null,
+      grounded: isGrounded(self),
+    });
     own.update(
-      {
-        id: self.id,
-        name: self.name,
-        color: self.color,
-        x: at.x,
-        y: at.y,
-        z: at.z,
-        yaw: this.aim.yaw,
-        pitch: this.aim.pitch,
-        facing: self.facing,
-        reading: self.reading,
-        item: held?.id ?? null,
-        firing: self.firing,
-        gear: self.gear?.id ?? null,
-        thrusting: self.thrusting,
-        walk: self.walk,
-        leap: self.leap,
-        hop: self.hop,
-        pound: self.pound?.stage ?? null,
-        poundHeight: self.pound ? self.pound.from - self.pos.y : 0,
-        crouch: self.crouch,
-        backflip: self.backflip,
-        strike: self.strike,
-        tongue: self.tongue,
-        eaten: self.eaten,
-        floating: self.floating,
-        climb: self.climb,
-        chilled: self.chilled > 0,
-        dead: this.dead,
-        ghost: self.ghost,
-        body: self.body,
-        avatar: self.avatar,
-        dragon: self.dragon,
-        riding: self.riding,
-        bot: false,
-        grounded: isGrounded(self),
-      },
+      { ...(carried ?? predicted()), ...at, dead: this.dead },
       this.footsteps.phase(this.myId),
-      self.riding ? this.driving.seatOf(self.riding) : null,
+      this.seatOf(self),
     );
+  }
+
+  // Draws someone else as they were sampled, in the avatar of the body and look they have now.
+  private drawOther(rp: RemotePlayer): void {
+    // In a new body (sim/types.ts `body`), they're another avatar: the last goes, in a poof if it lay dead.
+    if ((this.bodies.get(rp.id) ?? rp.body) !== rp.body) this.dropAvatar(rp.id);
+    this.bodies.set(rp.id, rp.body);
+    let avatar = this.avatars.get(rp.id);
+    // A new look, or a new colour on the figure that wears it, is a new avatar.
+    const was = avatar?.kind;
+    if (!avatar || was !== rp.avatar || (avatar.color !== undefined && avatar.color !== rp.color)) {
+      avatar = createAvatar(this.engine, rp, avatar ?? null);
+      this.avatars.set(rp.id, avatar);
+      this.wantVoice(rp.avatar, false);
+      if (was && was !== rp.avatar) this.say(rp.id, 'enter');
+    }
+    avatar.update(rp, this.footsteps.phase(rp.id), this.seatOf(rp));
+  }
+
+  // What a body sits on, as it's drawn this frame: the seat of the kart it drives, or the saddle of
+  // whoever it rides (sim/mounts.ts).
+  private seatOf(body: { riding: string | null; mounted: Mounted | null }): Seat | Saddle | null {
+    if (body.riding) return this.driving.seatOf(body.riding);
+    if (body.mounted?.as !== 'rider') return null;
+    const steed = body.mounted.with === this.myId ? this.ownAvatar : this.avatars.get(body.mounted.with);
+    return steed?.saddle ?? null;
   }
 
   private updateHover(): void {
@@ -1909,6 +1963,8 @@ export class Game {
 }
 
 const EXIT_HINT = actionHelp({ exit: KART_ACTIONS.exit }, DEVICE);
+// How each of a pair ends the ride (sim/mounts.ts).
+const MOUNT_HINTS = { rider: say('{exit} to get off', DEVICE), steed: say('{exit} to shake them off', DEVICE) };
 
 // The hint bar's text. A look's own weapon (a dragon's breath) is its name alone: a click fires it
 // as anywhere, and the look's keys are in the legend. A scope-only weapon leads with the step
@@ -1947,6 +2003,7 @@ function targets(players: RemotePlayer[]) {
     avatar: p.avatar,
     dragon: p.dragon,
     riding: p.riding,
+    mounted: p.mounted,
   }));
 }
 

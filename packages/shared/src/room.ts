@@ -44,6 +44,7 @@ import {
 import { classOf, heartsOf } from './sim/classes';
 import { findStrikeHits, resolveFire, strikeCone } from './sim/combat';
 import { captive, stepEating } from './sim/eating';
+import { paired, part, stepMounts, stepPaired } from './sim/mounts';
 import { frostDisc, sprayFrost } from './sim/frost';
 import { PositionHistory, rewindTick } from './sim/rewind';
 import {
@@ -547,6 +548,12 @@ export class Room {
       seat.held = frame.actions;
       return;
     }
+    if (me.mounted && paired(me)) {
+      const other = this.seats.get(me.mounted.with)?.state;
+      if (pressed('exit') && other) part(me, other);
+      seat.held = frame.actions;
+      return;
+    }
     const cls = classOf(me.avatar);
     for (const action of Object.keys(cls.actions) as ItemAction[])
       if (pressed(action) && !me.dead && this.tick - seat.lastActTick >= cls.actionTicks) {
@@ -576,6 +583,7 @@ export class Room {
         pos: was?.pos ?? p.pos,
         dragon: was ? was.dragon : p.dragon,
         riding: p.riding,
+        mounted: p.mounted,
         player: p,
       };
     });
@@ -616,7 +624,7 @@ export class Room {
   // What a click uses: a door, a toy, or an empty kart, got into from beside it.
   private use(seat: Seat, id: string): void {
     const me = seat.state;
-    if (me.dead || me.ghost || captive(me)) return;
+    if (me.dead || me.ghost || captive(me) || me.mounted?.as === 'steed') return;
     if (this.structures.doorIds.includes(id)) return this.swing(me, id);
     const toy = TOYS.get(id);
     if (toy) return this.setOff(me, toy);
@@ -757,6 +765,14 @@ export class Room {
       const held = rulesOf(game).held(game, seat.state.id, this.tick);
       return this.garage.drive(seat.state, frame, TICK_DT, held);
     }
+    // A rider's step is their steed's, whose landing is its own; a steed's own moves nothing.
+    const mounted = seat.state.mounted;
+    if (mounted && paired(seat.state)) {
+      const steed = mounted.as === 'rider' ? this.seats.get(mounted.with) : undefined;
+      const landed = stepPaired(seat.state, steed?.state ?? null, frame, TICK_DT, this.structures);
+      if (steed) this.land(steed, landed);
+      return;
+    }
     const struck = seat.state.strike;
     const landing = stepPlayer(seat.state, frame, TICK_DT, this.structures);
     if (seat.state.ghost) return;
@@ -799,6 +815,7 @@ export class Room {
       seat.queue.splice(0, n);
     }
     stepEating(this.bodies, this.structures);
+    stepMounts(this.players, TICK_DT);
     const { blows, booms } = this.garage.step(this.bodies);
     for (const blow of blows) {
       const victim = this.seats.get(blow.victim)?.state;
@@ -864,6 +881,13 @@ export class Room {
       (command.name === 'avatar' && AVATARS[command.avatar].class !== 'walker') || command.name === 'teleport';
     if (me.riding && (kit || command.name === 'unequip' || unseated))
       return this.refuse(seat, "you're driving: get out first (E)");
+    if (paired(me) && (kit || command.name === 'unequip' || unseated))
+      return this.refuse(
+        seat,
+        me.mounted?.as === 'rider'
+          ? "you're riding: get off first (E)"
+          : "you're being ridden: shake them off first (E)",
+      );
     switch (command.name) {
       case 'speedy':
         if (!classOf(me.avatar).kit) return this.refuse(seat, `not as ${me.avatar}`);

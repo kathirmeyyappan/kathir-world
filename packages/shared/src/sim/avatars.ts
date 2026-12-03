@@ -89,6 +89,7 @@ interface Moves {
   strike?: Strike;
   float?: Float;
   tongue?: Tongue;
+  saddle?: Saddle;
 }
 
 // A strike: what the strike action is, for a look that carries something to hit with in its free
@@ -116,6 +117,15 @@ export interface Tongue {
   out: number; // seconds from the press to its full length
   back: number; // seconds from there until it's in again, and can be stuck out again
   swallow: number; // seconds from catching someone until they're laid
+}
+
+// A saddle: a look with one is ridden by whoever on foot comes down on its back (mounts.ts), who
+// sits there and moves it as their own body until either of them gets the other off.
+export interface Saddle {
+  walk: number; // m/s it walks ridden, in its own walk's place
+  up: number; // metres over its feet its rider sits
+  back: number; // metres behind its middle
+  reach: number; // metres across the floor from there that feet coming down land on it
 }
 
 // A float: what holding the float action coming down is, for a look that has one (walker.ts). Its
@@ -323,6 +333,7 @@ const LOOKS = {
     // His flutter: kicked up out of a fall, 2 m over the top of his jump held from there.
     float: { seconds: 1, speed: 2, pull: 15, brake: 8 },
     tongue: { mouth: 0.7, lips: 0.45, reach: 3, radius: 1, out: 0.12, back: 0.3, swallow: 0.8 },
+    saddle: { walk: 10, up: 0.95, back: 0.2, reach: 0.9 },
   },
   spongebob: {
     id: 'spongebob',
@@ -639,6 +650,12 @@ export function tongueOf(avatar: AvatarId): Tongue | null {
   return (look.class === 'walker' && look.tongue) || null;
 }
 
+// A look's saddle, if it has one.
+export function saddleOf(avatar: AvatarId): Saddle | null {
+  const look: AvatarSpec = AVATARS[avatar];
+  return (look.class === 'walker' && look.saddle) || null;
+}
+
 // A look's float, if it has one.
 export function floatOf(avatar: AvatarId): Float | null {
   const look: AvatarSpec = AVATARS[avatar];
@@ -694,6 +711,7 @@ const MOVE_HELP: Record<Exclude<keyof Moves, 'walk' | 'jump'>, MoveHelp | null> 
     help: '{tongue} to stick out your tongue and eat whoever it touches',
     legend: { control: 'tongue', does: 'eat', climbing: true },
   },
+  saddle: null,
 };
 
 // The help of each move a look has, in the order they're listed.

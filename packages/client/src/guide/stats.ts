@@ -39,6 +39,7 @@ import {
   poundOf,
   strikeOf,
   tongueOf,
+  saddleOf,
   crouchOf,
   floatOf,
   walkSpeedOf,
@@ -93,7 +94,16 @@ export function characterStats(id: AvatarId, typed?: string): Stat[] {
 }
 
 // What a character can do that the rest can't, each with its own numbers.
-export type AbilityId = 'leap' | 'pound' | 'chain' | 'crouch' | 'backflip' | 'strike' | 'float' | 'tongue';
+export type AbilityId =
+  | 'leap'
+  | 'pound'
+  | 'chain'
+  | 'crouch'
+  | 'backflip'
+  | 'strike'
+  | 'float'
+  | 'tongue'
+  | 'saddle';
 
 // A special ability: which it is, the keys that do it (for its heading), and its numbers.
 export interface Ability {
@@ -112,6 +122,7 @@ export function abilityStats(id: AvatarId): Ability[] {
     ...crouchStats(id),
     ...strikeStats(id),
     ...tongueStats(id),
+    ...saddleStats(id),
   ];
 }
 
@@ -127,6 +138,22 @@ function tongueStats(id: AvatarId): Ability[] {
         { label: 'Catches within', value: `${num(tongue.radius)} m` },
         { label: 'Swallow', value: `${num(tongue.swallow)} s` },
         { label: 'Time between licks', value: `${num(tongue.out + tongue.back)} s` },
+      ],
+    },
+  ];
+}
+
+function saddleStats(id: AvatarId): Ability[] {
+  const saddle = saddleOf(id);
+  if (!saddle) return [];
+  return [
+    {
+      id: 'saddle',
+      use: 'land on its back',
+      stats: [
+        { label: 'Walk', value: `${num(saddle.walk)} m/s` },
+        { label: 'Run', value: `${num(saddle.walk * RUN_MULTIPLIER)} m/s` },
+        { label: 'Get off, or shake off', value: 'E' },
       ],
     },
   ];

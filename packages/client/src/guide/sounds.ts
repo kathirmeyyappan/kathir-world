@@ -6,7 +6,7 @@
 // or a new move's, is listed here too.
 import { chainOf, type AvatarId } from '@world/shared';
 import { voiceOf, type SoundId } from '../audio/Sfx';
-import { shimmerOf, swingOf, tongueSounds, twirlOf, VOICES } from '../audio/voices';
+import { mountSound, shimmerOf, swingOf, tongueSounds, twirlOf, VOICES } from '../audio/voices';
 import { GAITS } from '../render/avatars/gaits';
 
 export interface Line {
@@ -32,6 +32,7 @@ export function linesOf(avatar: AvatarId): Line[] {
   const shimmer = shimmerOf(avatar);
   const swing = swingOf(avatar);
   const tongue = tongueSounds(avatar);
+  const mount = mountSound(avatar);
   const steps = GAITS[avatar]?.steps;
   return [
     ...takes('Intro', voice.enter),
@@ -53,6 +54,7 @@ export function linesOf(avatar: AvatarId): Line[] {
           { label: 'Egg break', id: tongue.hatch },
         ]
       : []),
+    ...takes('Ridden', mount ? [mount] : undefined),
     ...(swing ? [{ label: 'Bat swing', id: swing.sound, rate: swing.rate }] : []),
     ...(typeof steps === 'object'
       ? 'bar' in steps

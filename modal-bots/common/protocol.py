@@ -63,6 +63,7 @@ class Player:
     riding: str | None  # the kart they're driving, sat in its seat; None on foot
     climbing: bool = False  # on a ladder, which a walk straight into one takes hold of
     eaten: str | None = None  # by a tongue (sim/eating.ts): in its "mouth", an "egg", or just "out"
+    mounted: str | None = None  # in a pair (sim/mounts.ts): the "rider", or the "steed" under one
 
 
 @dataclass(frozen=True, slots=True)
@@ -222,7 +223,13 @@ def player(data: Mapping[str, Any]) -> Player:
         riding=data["riding"],
         climbing=data.get("climb") is not None,
         eaten=data["eaten"]["in"] if data.get("eaten") else None,
+        mounted=_paired(data.get("mounted")),
     )
+
+
+def _paired(mounted: Mapping[str, Any] | None) -> str | None:
+    """Which of a pair a body is, from its ``mounted``: neither once it's off the other's back."""
+    return None if mounted is None or mounted["as"] == "off" else str(mounted["as"])
 
 
 def kart(data: Mapping[str, Any]) -> Kart:

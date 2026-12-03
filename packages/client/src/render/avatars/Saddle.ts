@@ -1,0 +1,16 @@
+// Where a rider sits on a body with a saddle (the shared package's sim/mounts.ts), as that body is
+// drawn this frame: what the rider's body sits astride (Walker.ts `astride`). Its frame is that
+// body's, upright, from the middle of the saddle's top: x to its right, y up, z ahead.
+import { Vector3 } from '@babylonjs/core';
+import type { Motion } from './clips';
+
+export class Saddle {
+  readonly at = new Vector3(); // the middle of the saddle's top, in the world
+  yaw = 0; // radians the body under it faces
+  // How a jointed body sits it this frame (Jointed.ts), its hips from sat at rest: set by a body
+  // whose look has clips for its rider, as it's drawn carrying one.
+  riding: Motion | null = null;
+
+  // `width`: metres across the back it's on, which a rider's legs go down either side of.
+  constructor(readonly width: number) {}
+}

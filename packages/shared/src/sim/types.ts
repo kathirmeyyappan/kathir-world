@@ -3,6 +3,7 @@ import type { DragonState } from './dragon';
 import type { Eaten } from './eating';
 import type { GearState } from './gear';
 import type { ItemAction, ItemState } from './items';
+import type { Mounted } from './mounts';
 
 export interface Vec3 {
   x: number;
@@ -67,6 +68,7 @@ export interface PlayerState {
   dragon: DragonState | null; // a dragon's body (sim/dragon.ts); null on foot
   avatarLocked: boolean; // a bot's look, fixed for its run; commands can't change it
   riding: string | null; // the kart they're driving (vehicles/garage.ts), sat in its seat; null on foot
+  mounted: Mounted | null; // riding someone, ridden, or just off someone's back (mounts.ts); null otherwise
   hearts: number; // a full life at spawn (classes.ts), down to 0 when shot enough
   kills: number; // players this one has finished off since joining
   deaths: number; // times they've died since joining

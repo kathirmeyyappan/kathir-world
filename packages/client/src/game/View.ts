@@ -43,6 +43,9 @@ export const VIEWS: Record<PlayerClass, { boom: Boom; fov: number }> = {
 // its middle, low and far enough back that all of it shows, tires on the ground, with room under
 // them), and how wide it's seen.
 export const KART_VIEW = { back: 5.6, up: 1.45, fov: VIEWS.walker.fov };
+// A rider and the body they ride (the shared package's sim/mounts.ts) are both watched from
+// straight behind and above, far enough back that the two of them show whole.
+export const MOUNT_VIEW: Boom = { back: 5.2, right: 0, up: 1.2 };
 // A boost as its driver sees it, by how far into one their kart is (its `rush`, 0 to 1): the view
 // opens out until, at the full of one, `wide` times as much of the world lies across the screen,
 // and the camera closes in on the kart until it's drawn `near` times its size. So the kart stands

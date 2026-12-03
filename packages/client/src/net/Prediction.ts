@@ -1,7 +1,8 @@
 // Client-side prediction for the local player. Inputs are applied immediately with the shared sim
 // and kept until the server acknowledges them; on each snapshot we rewind to the server's state
 // and replay what it hasn't seen yet. A driver's frames drive their kart (sim/vehicles/kart.ts
-// `ride`), so it's the kart that's predicted, rewound and replayed with them. The Room steps a
+// `ride`), so it's the kart that's predicted, rewound and replayed with them, and a rider's the body
+// they ride (sim/mounts.ts `stepPaired`), predicted the same way. The Room steps a
 // frame a tick, so one it hasn't answered yet is taken to be stepped as many ticks on from the
 // last tick heard as there are frames ahead of it: what a kart held by the room's game is let go by.
 import {
@@ -9,8 +10,10 @@ import {
   clonePlayer,
   controlsOf,
   forwardSpeed,
+  paired,
   ride,
   stepKart,
+  stepPaired,
   stepPlayer,
   type InputFrame,
   type Kart,
@@ -28,6 +31,7 @@ export interface KartPace {
 export class Prediction {
   state: PlayerState;
   kart: KartState | null = null; // the kart they drive, as predicted
+  steed: PlayerState | null = null; // the body they ride (sim/mounts.ts), as predicted
   private last: InputFrame | null = null; // the frame last applied
   private pending: InputFrame[] = [];
   private seq = 0;
@@ -54,7 +58,7 @@ export class Prediction {
 
   // Applies a local frame.
   apply(frame: InputFrame): void {
-    this.step(this.state, this.kart, frame, this.nextTick);
+    this.step(this.state, this.kart, this.steed, frame, this.nextTick);
     this.pending.push(frame);
     this.last = frame;
   }
@@ -86,13 +90,20 @@ export class Prediction {
   }
 
   // Returns how far the corrected position moved, so the caller can smooth the pop. `kart` is the
-  // server's word on the kart they drive, if they do, and `tick` the Room's as it sent them.
-  reconcile(server: PlayerState, kart: Kart | undefined, tick: number): { dx: number; dy: number; dz: number } {
+  // server's word on the kart they drive, if they do, `steed` on the body they ride, if they do,
+  // and `tick` the Room's as it sent them.
+  reconcile(
+    server: PlayerState,
+    kart: Kart | undefined,
+    steed: PlayerState | undefined,
+    tick: number,
+  ): { dx: number; dy: number; dz: number } {
     this.pending = this.pending.filter((f) => f.seq > server.lastSeq);
     this.tick = tick;
     const next = clonePlayer(server);
     const driven = server.riding && kart ? cloneKart(kart) : null;
-    this.pending.forEach((f, i) => this.step(next, driven, f, tick + i));
+    const ridden = server.mounted?.as === 'rider' && steed ? clonePlayer(steed) : null;
+    this.pending.forEach((f, i) => this.step(next, driven, ridden, f, tick + i));
     const delta = {
       dx: this.state.pos.x - next.pos.x,
       dy: this.state.pos.y - next.pos.y,
@@ -100,12 +111,20 @@ export class Prediction {
     };
     this.state = next;
     this.kart = driven;
+    this.steed = ridden;
     return delta;
   }
 
   // One frame's step, taken as the Room will take it at `tick`.
-  private step(p: PlayerState, kart: KartState | null, frame: InputFrame, tick: number): void {
+  private step(
+    p: PlayerState,
+    kart: KartState | null,
+    steed: PlayerState | null,
+    frame: InputFrame,
+    tick: number,
+  ): void {
     if (p.riding && kart) ride(p, kart, frame, TICK_DT, this.structures, this.held(tick));
+    else if (paired(p)) stepPaired(p, steed, frame, TICK_DT, this.structures);
     else stepPlayer(p, frame, TICK_DT, this.structures);
   }
 }

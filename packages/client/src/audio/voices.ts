@@ -2,7 +2,7 @@
 // expected to have (none, until its recording is added); the rest only some have: a jump, a long
 // jump, a hit, a kill, a kart's boost, dying, and a theme of its own. Each line but the jump is a
 // list of takes, one picked each time. Anything a row leaves out is the sound every body makes there.
-import { poundOf, strikeOf, tongueOf, type AvatarId } from '@world/shared';
+import { poundOf, saddleOf, strikeOf, tongueOf, type AvatarId } from '@world/shared';
 import type { SoundId } from './Sfx';
 
 // A look's own music, looped for as long as someone wears it (Game.ts `music`). To its wearer it's
@@ -218,6 +218,11 @@ export const TONGUE_SOUNDS = {
 // A tongue's sounds, for a look with one.
 export function tongueSounds(avatar: AvatarId): typeof TONGUE_SOUNDS | null {
   return tongueOf(avatar) ? TONGUE_SOUNDS : null;
+}
+
+// What a look with a saddle is heard to say as someone lands on it (sim/mounts.ts).
+export function mountSound(avatar: AvatarId): SoundId | null {
+  return saddleOf(avatar) ? 'yoshi-ride' : null;
 }
 
 // The whirl of a look's ground pound turning over: its own, or the one every look makes; null for a

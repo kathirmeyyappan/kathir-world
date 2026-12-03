@@ -206,6 +206,7 @@ export type SoundId =
   | 'yoshi-swallow'
   | 'egg-struggle'
   | 'egg-break'
+  | 'yoshi-ride'
   | 'hurt'
   | 'roar-1'
   | 'roar-2'
@@ -483,6 +484,8 @@ const SOUNDS: Record<SoundId, SoundSpec> = {
   'yoshi-swallow': { file: 'yoshi-swallow.mp3', half: 6, reach: 30, volume: 0.14, lazy: true },
   'egg-struggle': { file: 'egg-struggle.mp3', half: 6, reach: 30, volume: 0.1, lazy: true },
   'egg-break': { file: 'egg-break.mp3', half: 6, reach: 30, volume: 0.16, lazy: true },
+  // Someone landing on a saddle (voices.ts `mountSound`).
+  'yoshi-ride': { file: 'yoshi-ride.mp3', half: 6, reach: 30, volume: 0.14, lazy: true },
   hurt: { file: 'hurt.mp3', half: 6, reach: 30, volume: 0.3 }, // your own damage, and a corpse poofing
   // A dragon's (the light dragon's own cries): its roars carry across the whole world, faint from
   // the far side, as does the cry it rises out of the ground with; its theme plays from its head,
