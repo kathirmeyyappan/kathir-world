@@ -16,6 +16,7 @@ import {
   botArguments,
   parseCommand,
   refusal,
+  type AvatarId,
   type Family,
   type GameState,
 } from '@world/shared';
@@ -63,7 +64,9 @@ const COMPLETIONS = 8; // offered at most: typing more narrows them
 export function commandSections(): Section[] {
   const skins = AVATAR_IDS.filter((id) => AVATARS[id].command && !AVATARS[id].hidden);
   const family = (f: Family): Row[] =>
-    skins.filter((id) => AVATARS[id].family === f).map((id) => command(AVATARS[id].command ?? id, AVATARS[id].blurb));
+    skins
+      .filter((id) => AVATARS[id].family === f)
+      .flatMap((id) => [command(AVATARS[id].command ?? id, AVATARS[id].blurb), ...inColours(id)]);
   const items = ITEM_IDS.filter((id) => !ITEMS[id].own);
   return [
     {
@@ -113,6 +116,24 @@ export function commandSections(): Section[] {
           ],
         },
       ],
+    },
+  ];
+}
+
+// A look that comes in colours has one more row, for the rest of them: its command after a
+// colour's name, to type.
+function inColours(id: AvatarId): Row[] {
+  const { command, colours } = AVATARS[id];
+  const others = Object.keys(colours ?? {}).slice(1);
+  if (!command || !others.length) return [];
+  return [
+    {
+      name: `/[color]-${command}`,
+      shortcuts: [],
+      note: others.join(', '),
+      tap: '/',
+      needsArgs: true,
+      like: `/${others[0]}-${command}`,
     },
   ];
 }

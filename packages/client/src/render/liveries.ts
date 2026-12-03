@@ -4,7 +4,7 @@
 // goes with it; the emblem names a picture of its badge, the look's mark on a disc that fills the
 // picture edge to edge
 // (/assets/textures/emblems/<emblem>.png, about 5 KB, fetched by whatever first draws it).
-import type { Appearance, AvatarId } from '@world/shared';
+import { colourOf, type Appearance, type AvatarId } from '@world/shared';
 import { pixelsOf } from './pictures';
 
 export interface Livery {
@@ -22,20 +22,21 @@ const DEFAULT_EMBLEM = 'kw';
 const INK = [255, 0, 0];
 
 // What of each look's livery is its own. The Mario family's are Mario Kart 8's: the colours
-// scripts/kart-model.py prints from the Standard Kart's rip, and that game's emblems. Elizabeth's
+// scripts/kart-model.py prints from the Standard Kart's rip, and that game's emblems. Yoshi's is
+// his wearer's colour over his egg's white, and the egg of the colour he's drawn in. Elizabeth's
 // colours are her white and the orange of her feet, and her emblem the site's logo, which is her
 // (scripts/emblems.py draws it, the default's, and every mark made here). Every other look's are
 // two colours off its own model, what most of it is and what it wears or is marked with, and
 // where it has one a mark of its own, a picture of them or of something of theirs (what each is,
 // beside its row in scripts/emblems.py).
-const LIVERIES: Partial<Record<AvatarId, Partial<Livery>>> = {
+const LIVERIES: Partial<Record<AvatarId, Partial<Livery> | ((who: Appearance) => Partial<Livery>)>> = {
   mario: { primary: '#aa0f10', secondary: '#183ab9', emblem: 'mario' },
   luigi: { primary: '#156d05', secondary: '#10287e', emblem: 'luigi' },
   wario: { primary: '#ffb800', secondary: '#761f7b', emblem: 'wario' },
   waluigi: { primary: '#130057', secondary: '#6b0f94', emblem: 'waluigi' },
   peach: { primary: '#e15660', secondary: '#c0a20b', emblem: 'peach' },
   daisy: { primary: '#eba800', secondary: '#cb6a00', emblem: 'daisy' },
-  yoshi: { primary: '#188e10', secondary: '#bd0e00' },
+  yoshi: (who) => ({ secondary: '#f4f4ee', emblem: ['yoshi', colourOf(who)].filter(Boolean).join('-') }),
   elizabeth: { primary: '#fefef2', secondary: '#fbce70', emblem: 'elizabeth' },
   spongebob: { primary: '#f5e653', secondary: '#a87424', emblem: 'spongebob' },
   patrick: { primary: '#e98a8a', secondary: '#7fae3c', emblem: 'patrick' },
@@ -55,7 +56,13 @@ const LIVERIES: Partial<Record<AvatarId, Partial<Livery>>> = {
 
 // The livery of someone who appears as `who`.
 export function liveryOf(who: Appearance): Livery {
-  return { primary: who.color, secondary: BLACK, emblem: DEFAULT_EMBLEM, ...LIVERIES[who.avatar] };
+  const own = LIVERIES[who.avatar];
+  return {
+    primary: who.color,
+    secondary: BLACK,
+    emblem: DEFAULT_EMBLEM,
+    ...(typeof own === 'function' ? own(who) : own),
+  };
 }
 
 const LEGIBLE = 0.25; // how light a colour has to be, 0 to 1, to read on the dark names are drawn over

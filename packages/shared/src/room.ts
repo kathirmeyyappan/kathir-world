@@ -30,7 +30,7 @@ import {
   TICK_RATE,
 } from './sim/constants';
 import { TELEPORT_USAGE, parseCommand, type BotCallArgs, type Command } from './commands';
-import { AVATARS, eyeOf, poundOf, poundPower, strikeOf, type AvatarId } from './sim/avatars';
+import { AVATARS, colourOf, eyeOf, ownColour, poundOf, poundPower, strikeOf, type AvatarId } from './sim/avatars';
 import { classOf, heartsOf } from './sim/classes';
 import { findStrikeHits, resolveFire, strikeCone } from './sim/combat';
 import { frostDisc, sprayFrost } from './sim/frost';
@@ -302,11 +302,11 @@ export class Room {
     const state = this.newBody(id, name, color, at, !!opts.bot);
     state.ghost = ghost;
     if (opts.bot && opts.avatar) {
-      becomeAvatar(state, opts.avatar);
+      becomeAvatar(state, opts.avatar, ownColour(opts.avatar));
       state.avatarLocked = true;
     }
     const look = !opts.bot && opts.avatar ? AVATARS[opts.avatar] : null;
-    if (look && look.class === 'walker' && look.command !== null) becomeAvatar(state, look.id);
+    if (look && look.class === 'walker' && look.command !== null) becomeAvatar(state, look.id, ownColour(look.id));
     if (opts.room && !this.publicName) this.publicName = opts.room;
     this.seats.set(id, {
       state,
@@ -832,14 +832,19 @@ export class Room {
       case 'unequip':
         this.unequip(seat);
         return;
-      case 'avatar':
-        if (this.become(seat, command.avatar))
-          this.broadcast({ t: 'system', text: `${me.name} is now ${command.avatar}` });
+      case 'avatar': {
+        // A look's colour is a colour like any: left as it is where the game refuses colours.
+        const recolours = refusal(this.mode.state, me, { name: 'color', color: '' }) === null;
+        if (this.become(seat, command.avatar, recolours ? command.color : null))
+          this.broadcast({
+            t: 'system',
+            text: `${me.name} is now ${[colourOf(me), me.avatar].filter(Boolean).join(' ')}`,
+          });
         return;
+      }
       case 'color':
         // A colour is the standard body's, so it brings its wearer back to that body.
-        if (!this.become(seat, 'standard', true)) return;
-        me.color = NAMED_COLORS[command.color];
+        if (!this.become(seat, 'standard', NAMED_COLORS[command.color])) return;
         this.broadcast({ t: 'system', text: `${me.name} is now ${command.color}` });
         return;
       case 'bot':
@@ -866,15 +871,14 @@ export class Room {
     }
   }
 
-  // Switches `seat` to `avatar`, or tells them why not. `again` lets the look they have pass, for
-  // a colour.
-  private become(seat: Seat, avatar: AvatarId, again = false): boolean {
-    const why = this.cantBecome(seat.state, avatar, again);
+  // Switches `seat` to `avatar`, in `color` where one is asked for, or tells them why not.
+  private become(seat: Seat, avatar: AvatarId, color: string | null = null): boolean {
+    const why = this.cantBecome(seat.state, avatar, color);
     if (why) {
       this.refuse(seat, why);
       return false;
     }
-    becomeAvatar(seat.state, avatar);
+    becomeAvatar(seat.state, avatar, color);
     this.storm(seat);
     return true;
   }
@@ -908,9 +912,9 @@ export class Room {
 
   // A bot's look can't be changed, the dead stay what they died as, and a new class needs room
   // for its body.
-  private cantBecome(me: PlayerState, avatar: AvatarId, again: boolean): string | null {
+  private cantBecome(me: PlayerState, avatar: AvatarId, color: string | null): string | null {
     if (me.avatarLocked) return `you're ${me.avatar} for good`;
-    if (me.avatar === avatar && !again) return `you're already ${avatar}`;
+    if (me.avatar === avatar && (color === null || color === me.color)) return `you're already ${avatar}`;
     const to = classOf(avatar);
     if (to === classOf(me.avatar)) return null;
     if (me.dead) return "not while you're dead";

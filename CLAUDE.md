@@ -173,7 +173,9 @@ anything that can wait off the path everyone pays:
   (`LOOKS` and `wantLook` in `render/avatars/index.ts`), so a look's cost is paid only by the
   clients that meet it. Until a look on foot is here the player keeps the body they had, or has none
   drawn (where that was a dragon, or for someone first seen in it), never a look they aren't
-  wearing; a dragon rises and roars at once and its body fills in as it lands.
+  wearing; a dragon rises and roars at once and its body fills in as it lands. A look that comes
+  in colours (Yoshi's nine) has an atlas a colour, 70 to 100 KB each, and only the one it's seen
+  worn in is fetched (`atlasOf`).
 - A kart's files (its model's parts and pictures, about 110 KB for the Standard Kart) are fetched
   as its command is pointed at or sent, or else the first time a kart of that model is drawn
   (`wantKart` in `render/vehicles/KartMesh.ts`); every livery is the same picture painted on the
@@ -1076,6 +1078,21 @@ skirt; her hair is short, so it has no tail. Yoshi (`Yoshi.ts`, `hidden` until h
 on that rig from the hips to the fingers, on Mario's clips for now, with a tail, a jaw and a tongue
 of his own, the tongue bound stuck out its whole length and kept shrunk away into his head.
 
+A look can come in colours: its row's `colours` (`sim/avatars.ts`), each by name with the colour
+it is, its own first. It's drawn in its wearer's colour, as the standard body is, so the colour
+rides where every player's does (`PlayerState.color`, an `Appearance`) and nothing else on the
+wire says it: `colourOf` names which of its colours that is, the one the wearer's colour is or
+the one named as it is in `NAMED_COLORS`, and any other colour is its own. Its own command is
+its own colour and `<colour>-<command>` each of the rest (`lookForCommand`, which the Room
+puts its wearer in with the look, `becomeAvatar`), and whoever joins in it, a bot by `-s` too,
+is in its own. A colour is a colour like any: where a game refuses colours the command changes
+the look alone, and a game that gives its players a colour (a shootout's teams) has the look in
+it, so a Yoshi on the blue team is a blue one. On the client its figure says it's painted in its
+player's colour (`Figure.color`), so a change of colour makes it afresh, in that colour's atlas
+(`atlasOf`, `<id>-<colour>.png`, which the model script writes from that colour's pictures:
+`Character.colours`). Yoshi comes in Mario Kart 8's nine (`YOSHI_COLOURS`: green, red, blue,
+light-blue, yellow, pink, black, white, orange), so `/yoshi` is green and `/red-yoshi` red.
+
 A model may carry bones no clip or pose turns (`OwnBone`, the model script's `OWN`, a character's
 `own` there). Some are their look's to move (`JointedSpec.parts`, made from the bones it asks for
 and run after the frame's pose: Yoshi's tongue). The rest move
@@ -1197,7 +1214,9 @@ for a look with no row (the standard body among them), is its wearer's colour ov
 default emblem, the game's initials on a white disc, the K over the W on a diagonal. Their
 picture has them in a key red (`INK`) that the client paints over with the livery's primary as
 it's drawn (`emblemPixels`, with a dark line round the letters so a pale primary still shows), so one picture serves every colour, and whatever keeps an emblem
-as drawn keeps it by `emblemKey`. Elizabeth's row is her white over the orange of her feet, and
+as drawn keeps it by `emblemKey`. A row can be worked out from how its wearer appears: Yoshi's
+is his wearer's colour over his egg's white, under the egg of the colour he's drawn in, Mario
+Kart 8's (`scripts/kart-model.py` writes the nine and prints their colours). Elizabeth's row is her white over the orange of her feet, and
 the site's logo, which is her, on a dark disc. Every other look's row is two colours off its
 own model, what most of it is and what it wears or is marked with, under the default emblem
 until it has a mark of its own: a picture of them or of something of theirs, cut out of its background

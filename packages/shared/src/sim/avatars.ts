@@ -6,7 +6,7 @@
 // with these hitboxes).
 import type { LifeSpec } from './classes';
 import { say, type Control, type Device } from './controls';
-import { CLIMB_SHARE, EYE_HEIGHT, GRAVITY, JUMP_RISE, MOVE_SPEED } from './constants';
+import { CLIMB_SHARE, EYE_HEIGHT, GRAVITY, JUMP_RISE, MOVE_SPEED, NAMED_COLORS } from './constants';
 import type { DragonShape } from './dragon';
 import type { ItemId } from './items';
 import type { Vec3 } from './types';
@@ -64,6 +64,10 @@ interface Look {
   blurb: string; // one plain line for the commands menu
   command: string | null; // the chat command that switches a person to it (the menu lists it); null: bots only
   hidden?: boolean; // the menu leaves its command out: a look you have to know about
+  // The colours it comes in, by name, its own first. It's drawn in its wearer's colour, as the
+  // standard body is, where that's one of them (`colourOf`), and each but its own has a command,
+  // "<colour>-<command>".
+  colours?: Readonly<Record<string, string>>;
   // Metres from the feet to its eyes: where its wearer looks from, and where their shots leave. The
   // body everyone moves with has its eyes at EYE_HEIGHT, and `pos` stays that point.
   eye: number;
@@ -165,6 +169,20 @@ const SM64_MOVES = {
   chain: { jumps: 3, gap: 0.3, rise: 1.2 }, // a jump, a double and a triple
   crouch: { crawl: 0.3, flip: 1.5 },
 } satisfies Partial<Moves>;
+
+// The colours Yoshi comes in, Mario Kart 8's nine, each the colour of the spots on its egg there
+// (scripts/kart-model.py prints them), but his own green, the lime that game paints his kart.
+const YOSHI_COLOURS = {
+  green: '#8ca800',
+  red: '#ff1000',
+  blue: '#4432a2',
+  'light-blue': '#55c0ff',
+  yellow: '#ffc406',
+  pink: '#ff518a',
+  black: '#303130',
+  white: '#bac4c4',
+  orange: '#ff6a00',
+};
 
 // Wario's and Waluigi's pound: heavier than the brothers', it lands harder and wider.
 const HEAVY_POUND: Pound = { ...SM64_MOVES.pound, damage: 2.5, reach: 4 };
@@ -282,7 +300,8 @@ const LOOKS = {
     hidden: true,
     eye: 1.68,
     hitbox: { top: 1.9, radius: 0.5, head: 0.75 }, // a little under Mario, as their models stand; the head everything over the shoulders
-    walk: 8.5,
+    colours: YOSHI_COLOURS,
+    walk: 8,
     jump: 1.6,
   },
   spongebob: {
@@ -675,4 +694,33 @@ export function climbSpeedOf(avatar: AvatarId): number {
 // The avatar a chat command word ("tung") switches a person to, if any.
 export function avatarForCommand(word: string): AvatarId | null {
   return AVATAR_IDS.find((id) => AVATARS[id].command === word) ?? null;
+}
+
+// A look's own colour, of those it comes in: null for a look that comes in none.
+export function ownColour(avatar: AvatarId): string | null {
+  return Object.values(AVATARS[avatar].colours ?? {})[0] ?? null;
+}
+
+// The look a chat command word switches a person to, if any, and the colour the word asks for: a
+// look's own command ("yoshi") its own colour, and "<colour>-<command>" ("red-yoshi") that one of
+// a look that comes in colours; null for a look that comes in none, which leaves its wearer's.
+export function lookForCommand(word: string): { avatar: AvatarId; color: string | null } | null {
+  const avatar = avatarForCommand(word);
+  if (avatar) return { avatar, color: ownColour(avatar) };
+  for (const id of AVATAR_IDS) {
+    const { command, colours } = AVATARS[id];
+    const colour = command && word.endsWith(`-${command}`) ? word.slice(0, -command.length - 1) : null;
+    if (colour && colours && Object.hasOwn(colours, colour)) return { avatar: id, color: colours[colour] };
+  }
+  return null;
+}
+
+// The name of the colour someone's look is drawn in, where it's another of those the look comes in
+// than its own: the one their colour is, or the one named as their colour is (a Yoshi whose
+// wearer is NAMED_COLORS' blue is a blue one). Null in its own, which is every colour it doesn't
+// come in, and for a look that comes in none.
+export function colourOf(who: Appearance): string | null {
+  const colours = AVATARS[who.avatar].colours ?? {};
+  const is = (name: string) => colours[name] === who.color || NAMED_COLORS[name] === who.color;
+  return Object.keys(colours).find((name, i) => i > 0 && is(name)) ?? null;
 }

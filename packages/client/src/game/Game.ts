@@ -1146,7 +1146,10 @@ export class Game {
     const command = parseCommand(text);
     if (command?.name === 'kart' && this.prediction) wantKart(this.engine.scene, command.kart, this.prediction.state);
     if (command?.name !== 'avatar') return;
-    void wantLook(this.engine, command.avatar).catch(() => {});
+    void wantLook(this.engine, {
+      avatar: command.avatar,
+      color: command.color ?? this.prediction?.state.color ?? '',
+    }).catch(() => {});
     if (sent) this.wantVoice(command.avatar, true);
   }
 
