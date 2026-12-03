@@ -273,6 +273,7 @@ const LOOKS = {
   },
   yoshi: {
     id: 'yoshi',
+    family: 'mario',
     class: 'walker',
     item: null,
     regen: false,
