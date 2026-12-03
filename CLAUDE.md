@@ -1149,13 +1149,15 @@ arrives (let go if that takes over `LATE_MS`), so a client pays for the intros i
 others. Adding one is its file (mono mp3, levelled to the others' loudness), a `lazy` row in
 `SOUNDS` and its name in the look's `enter`. The rest only some looks have: its sounds
 for a jump in the swoosh's place (`jump`, by where the jump is in a chain of them: the first, the
-second, the third, the last one given serving the rest), and the takes it picks from on a long jump, at a hit (heard by
+second, the third, the last one given serving the rest; a look with no chain picks any of them
+each jump), its cry through a float (`flutter`, Yoshi's, said as the float begins and stopped as
+it ends), and the takes it picks from on a long jump, at a hit (heard by
 everyone near, never before the last cry has run out nor within `CRY_GAP_MS` of it; its own player
 hears it over the hurt sound, which sounds at every hit whatever the look, so a spray's run of
 hits, fire's and ice's, is a hurt sound at each and a cry at a time) and a moment after a kill (`Game.say`);
 its `boost`, what it cries as the kart it drives begins a boost (a drift's, a trick's or a boost
 pad's), heard by everyone near and held off like a hit's cry while its last cry sounds (`Game.cry`,
-so two boosts a moment apart are one cry): takes borrowed from its other lines (none unless given), each
+so two boosts a moment apart are one cry): takes of its own or borrowed from its other lines (none unless given), each
 played at the one volume (`BOOST_CRY`) whichever line it's from, since the lines' recordings are level and it's only their volumes that differ (an
 intro's is over twice a jump's), and sent for as the look is first seen driving; and its `death`,
 which its own player alone hears over the death screen (cut to its ten seconds; the respawn ends
@@ -1275,7 +1277,10 @@ picture painted on the client in the spots' colour; as tall as the body in it, a
 under 1.5 m) that swells out as it's laid and rocks for as long as its player's keys are held,
 its shell flying apart as they come out. Their own view watches it from the boom whatever the mode
 (`View.watching`), the line under the hearts says how to get out (`ui/Condition.ts`), and the legend
-is that key alone.
+is that key alone. What's heard of it is `TONGUE_SOUNDS` (`audio/voices.ts`), all `lazy` and sent for as
+a look with a tongue is first seen worn: the tongue going out, from whoever stuck it out, and from
+whoever it catches (flat to themselves) the catch, the swallow as they're laid, the egg worked at
+for as long as their keys are held, and it breaking (`Game.licking`, `Game.eating`).
 
 ## Player classes
 
