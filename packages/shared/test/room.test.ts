@@ -1224,6 +1224,17 @@ test('looks: /elizabeth is for good, and /red recolours', () => {
   assert.equal(ann.avatar, 'standard', 'a look chosen on joining is changed like any other');
   room.receive(idb, { t: 'chat', text: '/constructor' });
   assert.deepEqual(b.inbox.at(-1), { t: 'refused', text: 'unknown command /constructor' });
+
+  const { green, red } = AVATARS.yoshi.colours!;
+  room.receive(idb, { t: 'chat', text: '/red-yoshi' });
+  assert.deepEqual([bob.avatar, bob.color], ['yoshi', red], 'a look that comes in colours, in one of them');
+  assert.ok(a.inbox.some((m) => m.t === 'system' && m.text === 'bob is now red yoshi'));
+  room.receive(idb, { t: 'chat', text: '/yoshi' });
+  assert.deepEqual([bob.avatar, bob.color], ['yoshi', green], 'and by its own command, in its own');
+  room.receive(idb, { t: 'chat', text: '/green-yoshi' });
+  assert.deepEqual(b.inbox.at(-1), { t: 'refused', text: "you're already yoshi" });
+  room.receive(ida, { t: 'chat', text: '/yoshi' });
+  assert.equal(ann.color, green, "its wearer's colour is one of its own");
 });
 
 test('headshots do 2.5x: a gun takes 5 hearts, a scoped sniper to the head is a one-shot kill', () => {

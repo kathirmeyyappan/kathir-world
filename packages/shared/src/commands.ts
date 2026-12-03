@@ -1,7 +1,7 @@
 // Chat commands: a message starting with "/" is parsed here and handled by the Room instead of
 // being broadcast. Anyone seated can run them, bots included. Add a command by extending the
 // union and the switch in Room.
-import { avatarForCommand, type AvatarId } from './sim/avatars';
+import { avatarForCommand, lookForCommand, type AvatarId } from './sim/avatars';
 import {
   BOT_DEFAULT_SECONDS,
   BOT_MAX_SECONDS,
@@ -22,7 +22,7 @@ export type Command =
   | { name: 'equip'; item: ItemId }
   | { name: 'wear'; gear: GearId }
   | { name: 'unequip' }
-  | { name: 'avatar'; avatar: AvatarId }
+  | { name: 'avatar'; avatar: AvatarId; color: string | null } // the colour of it asked for, where it comes in colours
   | { name: 'color'; color: string } // one of NAMED_COLORS' names
   | { name: 'bot'; bot: BotId; call: BotCallArgs | null } // null: the flags didn't parse
   | { name: 'kill-bots' }
@@ -62,8 +62,8 @@ export function parseCommand(text: string): Command | null {
   if (isItemId(normalized) && !ITEMS[normalized].own) return { name: 'equip', item: normalized };
   if (isGearId(normalized)) return { name: 'wear', gear: normalized };
   if (normalized === 'unequip') return { name: 'unequip' };
-  const avatar = avatarForCommand(normalized);
-  if (avatar) return { name: 'avatar', avatar };
+  const look = lookForCommand(normalized);
+  if (look) return { name: 'avatar', ...look };
   if (Object.hasOwn(NAMED_COLORS, normalized)) return { name: 'color', color: normalized };
   if (normalized === 'kill-bots') return { name: 'kill-bots' };
   if (normalized === 'teleport') return { name: 'teleport', feet: teleportTo(args) };

@@ -28,7 +28,8 @@ into his head, as Yoshi.ts does until it's wanted.
 This folds the rig onto the jointed body's bones (Jointed.ts: every joint a body moves on its own
 walking, running and jumping), each vertex keeping the weights it had on each bone's joints so the
 skin bends at a knee or an elbow, and turns it into the avatar's frame (y up, facing +z, x to its
-right, feet at 0, `height` tall). The body's texture and the face's are packed into one atlas. It
+right, feet at 0, `height` tall). The body's texture and the face's are packed into one atlas,
+and again for each other colour the character comes in, from that colour's pictures. It
 writes what avatar-model.py writes, in the same layout (render/avatars/skinned.ts SkinnedModel), and
 the reach of a shoe's sole, for standing the feet on the ground.
 """
@@ -106,6 +107,9 @@ class Character:
     height: float  # metres, feet to the top of the cap
     texture_size: int = 512  # px: the body's texture is scaled down to this on its long side
     own: tuple[str, ...] = ()  # the bones of OWN its rig has
+    # The other colours it comes in (sim/avatars.ts `colours`), each by the folder of the rip that
+    # has the model's pictures in it: written as an atlas of its own, <name>-<colour>.png.
+    colours: tuple[tuple[str, str], ...] = ()
 
 
 # Mario stands as tall as the standard body, and the rest as tall beside him as their models are
@@ -118,7 +122,22 @@ CHARACTERS = {
     "waluigi": Character("Waluigi", "Mario Kart 8", 3.1),
     "peach": Character("Peach", "Mario Kart 8", 2.5, own=("skirt1", "skirt2", "skirt3", "hair1", "hair2", "hair3")),
     "daisy": Character("Daisy", "Mario Kart 8", 2.4, own=("skirt1", "skirt2", "skirt3", "hair1")),
-    "yoshi": Character("Yoshi", "Mario Kart 8", 1.9, own=("tail", "jaw", "tongue1", "tongue2")),
+    "yoshi": Character(
+        "Yoshi",
+        "Mario Kart 8",
+        1.9,
+        own=("tail", "jaw", "tongue1", "tongue2"),
+        colours=(
+            ("red", "Red"),
+            ("blue", "Blue"),
+            ("light-blue", "Light Blue"),
+            ("yellow", "Yellow"),
+            ("pink", "Pink"),
+            ("black", "Black"),
+            ("white", "White"),
+            ("orange", "Orange"),
+        ),
+    ),
 }
 
 
@@ -191,7 +210,7 @@ def main(name: str, folder: str) -> None:
     character = CHARACTERS[name]
     rip = Path(folder)
     out = CLIENT / f"src/render/avatars/{name}Model.ts"
-    texture_out = CLIENT / f"public/assets/textures/avatars/{name}.png"
+    textures = CLIENT / "public/assets/textures/avatars"
     # A file is named as the ripper's machine had it: the one of that name in the rip's folder,
     # whatever its path and case.
     files = {file.name.lower(): file.name for file in rip.iterdir()}
@@ -382,11 +401,16 @@ def main(name: str, folder: str) -> None:
         tongue = np.array([lips, flesh[:, 2].max()]) - pivots["tongue1"][2]
         print("tongue:", np.round(tongue, 3))
 
-    regions = [
-        textured(Image.open(rip / part["picture"]).convert("RGB"), uv, span, character.texture_size)
-        for part, span in zip(parts, spans)
-    ]
-    atlas, uv = pack_regions(regions, uv)
+    def painted(pictures: Path) -> tuple[Image.Image, np.ndarray]:
+        """The atlas of the model's pictures as a folder has them, and the coordinates into it."""
+        regions = [
+            textured(Image.open(pictures / part["picture"]).convert("RGB"), uv, span, character.texture_size)
+            for part, span in zip(parts, spans)
+        ]
+        return pack_regions(regions, uv)
+
+    atlases = {f"{name}-{colour}": painted(rip / folder)[0] for colour, folder in character.colours}
+    atlases[name], uv = painted(rip)
 
     def b64(a: np.ndarray) -> str:
         return base64.b64encode(a.tobytes()).decode()
@@ -449,9 +473,11 @@ def main(name: str, folder: str) -> None:
     out.write_text("\n".join(lines))
     print(f"{len(triangles)} triangles, {len(posed)} vertices; wrote {out} ({out.stat().st_size} bytes)")
 
-    texture_out.parent.mkdir(parents=True, exist_ok=True)
-    atlas.quantize(256, dither=Image.Dither.FLOYDSTEINBERG).save(texture_out, optimize=True)
-    print(f"wrote {texture_out} ({atlas.size[0]}x{atlas.size[1]}, {texture_out.stat().st_size} bytes)")
+    textures.mkdir(parents=True, exist_ok=True)
+    for file, atlas in atlases.items():
+        texture_out = textures / f"{file}.png"
+        atlas.quantize(256, dither=Image.Dither.FLOYDSTEINBERG).save(texture_out, optimize=True)
+        print(f"wrote {texture_out} ({atlas.size[0]}x{atlas.size[1]}, {texture_out.stat().st_size} bytes)")
 
 
 if __name__ == "__main__":

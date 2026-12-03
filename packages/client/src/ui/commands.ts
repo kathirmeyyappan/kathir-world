@@ -16,6 +16,7 @@ import {
   botArguments,
   parseCommand,
   refusal,
+  type AvatarId,
   type GameState,
 } from '@world/shared';
 
@@ -67,7 +68,7 @@ export function commandGroups(): Group[] {
     {
       title: 'wear skin',
       rows: [
-        ...skins.map((id) => command(AVATARS[id].command ?? id, AVATARS[id].blurb)),
+        ...skins.flatMap((id) => [command(AVATARS[id].command ?? id, AVATARS[id].blurb), ...inColours(id)]),
         { name: '/[color]', shortcuts: [], note: 'change your color', tap: '/', needsArgs: true, like: '/red' },
       ],
     },
@@ -77,6 +78,24 @@ export function commandGroups(): Group[] {
         command('speedy', 'run faster for a bit'),
         { ...command('teleport', 'jump straight to a spot'), args: 'x y z', tap: '/teleport ', needsArgs: true },
       ],
+    },
+  ];
+}
+
+// A look that comes in colours has one more row, for the rest of them: its command after a
+// colour's name, to type.
+function inColours(id: AvatarId): Row[] {
+  const { command, colours } = AVATARS[id];
+  const others = Object.keys(colours ?? {}).slice(1);
+  if (!command || !others.length) return [];
+  return [
+    {
+      name: `/[color]-${command}`,
+      shortcuts: [],
+      note: others.join(', '),
+      tap: '/',
+      needsArgs: true,
+      like: `/${others[0]}-${command}`,
     },
   ];
 }

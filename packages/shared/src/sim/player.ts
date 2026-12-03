@@ -83,8 +83,8 @@ export function clonePlayer(p: PlayerState): PlayerState {
 // of hearts in the same class keeps the share of a full one it had (Gary's five at half are a
 // walker's ten at half), so a change of skin is no heal; any other starts its life full (crystals
 // are whole, one to a weak point, and a new class is a new body). The look's own item is held for
-// good, and put down when the look is left.
-export function becomeAvatar(p: PlayerState, avatar: AvatarId): void {
+// good, and put down when the look is left. In `color` where one is given.
+export function becomeAvatar(p: PlayerState, avatar: AvatarId, color: string | null = null): void {
   const from = classOf(p.avatar);
   const to = classOf(avatar);
   const hadOwn = AVATARS[p.avatar].item !== null;
@@ -93,6 +93,7 @@ export function becomeAvatar(p: PlayerState, avatar: AvatarId): void {
   const hearts = (id: AvatarId) => lifeOf(id).sprite === 'heart';
   const share = to === from && hearts(p.avatar) && hearts(avatar) ? p.hearts / heartsOf(p.avatar) : 1;
   p.avatar = avatar;
+  if (color) p.color = color;
   if (newLife && !p.dead) p.hearts = heartsOf(avatar) * share;
   if (to !== from) from.exit(p);
   if (changed) to.enter(p);

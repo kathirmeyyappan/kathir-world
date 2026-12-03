@@ -6,7 +6,17 @@
 // moves as whoever animated the clips moved it, and a new character is a model and its clips. The
 // walker still places and turns the body, counts its stride, aims what it holds and lays it down dead.
 import { Matrix, Quaternion, TransformNode, Vector3 } from '@babylonjs/core';
-import { GOING, GRAVITY, chainOf, crouchOf, jumpVelocityOf, poundOf, walkSpeedOf, type AvatarId } from '@world/shared';
+import {
+  AVATARS,
+  GOING,
+  GRAVITY,
+  chainOf,
+  crouchOf,
+  jumpVelocityOf,
+  poundOf,
+  walkSpeedOf,
+  type AvatarId,
+} from '@world/shared';
 import type { RemotePlayer } from '../../net/Interpolation';
 import type { Engine } from '../Engine';
 import { Sparkles } from '../Sparkles';
@@ -55,7 +65,7 @@ import {
   smooth,
   type BodyPose,
 } from './motion';
-import { bytes, SkinnedBody, type SkinnedModel } from './skinned';
+import { atlasOf, bytes, SkinnedBody, type SkinnedModel } from './skinned';
 import { bellOf, Skirt, Tail } from './soft';
 import { fresh, HEAD_LIMIT, headShare, limbLead, rungHeld, WalkerAvatar, type Figure, type Pose } from './Walker';
 
@@ -341,8 +351,8 @@ export class JointedAvatar extends WalkerAvatar {
       engine,
       id,
       kind,
-      (engine, id, base) => {
-        rig = new Rig(engine, id, spec, base);
+      (engine, id, base, color) => {
+        rig = new Rig(engine, id, spec, base, color);
         return rig.figure;
       },
       color,
@@ -762,9 +772,17 @@ class Rig {
     id: string,
     spec: JointedSpec,
     private readonly base: TransformNode,
+    color: string,
   ) {
     const { kind, model } = spec;
-    const skin = new SkinnedBody<RigBone>(engine, `${kind}-${id}`, model, kind, PARENTS, base);
+    const skin = new SkinnedBody<RigBone>(
+      engine,
+      `${kind}-${id}`,
+      model,
+      atlasOf({ avatar: kind, color }),
+      PARENTS,
+      base,
+    );
     this.skin = skin;
     this.bones = CLIP_BONES.map((bone) => skin.node(bone));
     const at = (bone: JointedBone) => Vector3.FromArray(model.bones[bone] as number[]);
@@ -834,6 +852,7 @@ class Rig {
       armR: { node: armR, grip, reach: at('handR').subtract(at('armR')).normalize() },
       back: { node: chest, at: skin.offset('chest', model.back) },
       materials: [skin.material],
+      color: AVATARS[kind].colours ? color : undefined,
       shadow: spec.shadow,
       // The walker's own swings are none: every limb is posed here.
       legSwing: 0,
