@@ -3,6 +3,7 @@
 // board may change with the body's state, as a walker's does on a ladder, where left and right go
 // round it. Driving a kart, whatever the body, the controls drive it.
 import {
+  canPart,
   captive,
   classOf,
   controlName,
@@ -68,14 +69,16 @@ const SHAKE_OFF = cell(['exit'], 'shake off');
 
 // `kept`: the room's game keeps a driver in their kart (the shared package's `Rules.seated`).
 // `steed`: the body they ride, whose controls are theirs for as long as they do; ridden, there's
-// only the one that throws their rider off.
+// only the one that throws their rider off, once it would.
 export function legendOf(p: PlayerState, kept: boolean, steed: PlayerState | null): LegendCell[] {
   const driving = kept ? DRIVING : [...DRIVING, GET_OUT];
   const own = () =>
     steed
       ? [...BOARDS[classOf(steed.avatar).id](steed), GET_OFF]
       : p.mounted?.as === 'steed'
-        ? [SHAKE_OFF]
+        ? canPart(p)
+          ? [SHAKE_OFF]
+          : []
         : BOARDS[classOf(p.avatar).id](p);
   return [...(p.riding ? driving : own()), ...COMMON];
 }

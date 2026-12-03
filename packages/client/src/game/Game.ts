@@ -28,6 +28,7 @@ import {
   ROAD_PADS,
   ROAD_RAISED,
   actionHelp,
+  canPart,
   paired,
   say,
   classOf,
@@ -96,16 +97,7 @@ import {
   voiceOf,
   type SoundId,
 } from '../audio/Sfx';
-import {
-  BOOST_CRY,
-  mountSound,
-  swingOf,
-  take,
-  tongueSounds,
-  TONGUE_SOUNDS,
-  twirlOf,
-  VOICES,
-} from '../audio/voices';
+import { BOOST_CRY, mountSound, swingOf, take, tongueSounds, TONGUE_SOUNDS, twirlOf, VOICES } from '../audio/voices';
 import { DEVICE, isKey, nameControls, nameOf } from '../input/controls';
 import { InputManager } from '../input/InputManager';
 import { MobileActions, type MobileActionState } from '../input/MobileActions';
@@ -168,7 +160,18 @@ import { Pins } from '../ui/Pins';
 import { Menu, toggleFullscreen } from '../ui/menu/Menu';
 import { toggleBareView } from '../ui/bareView';
 import { rideGround } from './ride';
-import { KART_VIEW, MOUNT_VIEW, VIEWS, View, boomOf, kartBoom, kartFov, screenBoom, screenFov, type Boom } from './View';
+import {
+  KART_VIEW,
+  MOUNT_VIEW,
+  VIEWS,
+  View,
+  boomOf,
+  kartBoom,
+  kartFov,
+  screenBoom,
+  screenFov,
+  type Boom,
+} from './View';
 
 const FINAL_COUNT = 10; // seconds of a game's clock counted down in the middle of the view
 const CORRECTION_HALF_LIFE = 0.06;
@@ -580,9 +583,9 @@ export class Game {
     if (this.prediction?.state.riding) return this.driving.actions(this.input);
     const actions: ItemAction[] = [];
     // Riding or ridden (sim/mounts.ts), there's the one way out of it, and a ridden body has no other key.
-    const mounted = this.prediction?.state.mounted;
-    if (mounted && mounted.as !== 'off' && this.input.wasPressed('exit')) actions.push('exit');
-    if (mounted?.as === 'steed') return actions;
+    const own = this.prediction?.state;
+    if (own && canPart(own) && this.input.wasPressed('exit')) actions.push('exit');
+    if (own?.mounted?.as === 'steed') return actions;
     const held = this.held;
     if (held) {
       const spec = ITEMS[held.id];
@@ -591,7 +594,6 @@ export class Game {
     }
     this.localEffects(actions.includes('shoot'));
     // Gear actions are holds; the class's own are taps, reported as levels like the shot.
-    const own = this.prediction?.state;
     if (own?.gear)
       for (const action of Object.keys(GEAR[own.gear.id].actions) as ItemAction[])
         if (this.input.isDown(action)) actions.push(action);
@@ -1454,8 +1456,8 @@ export class Game {
     // OUT button says the one, and there's no room for the other.
     const driving = !!self.riding && !this.dead && !IS_TOUCH;
     const free = driving && !kept && !this.prediction.kart?.rescue;
-    // Riding or ridden (sim/mounts.ts), the way out of it is said where a kart's is.
-    const pair = self.mounted && self.mounted.as !== 'off' && !this.dead ? self.mounted.as : null;
+    // Riding or ridden (sim/mounts.ts), the way out of it is said where a kart's is, once there is one.
+    const pair = self.mounted && self.mounted.as !== 'off' && canPart(self) && !this.dead ? self.mounted.as : null;
     const out = free ? EXIT_HINT : pair && !IS_TOUCH ? MOUNT_HINTS[pair] : null;
     this.hud.setItemHint(
       out ?? (showHint ? itemHint(held.id, this.scoped, classOf(self.avatar)) : ''),
@@ -1519,8 +1521,7 @@ export class Game {
     // (ui/StartGate.ts) has let the player in to read it.
     // None while driving: a kart's keys are its own. And none on a touch screen while the game
     // has a line standing over the view: between them the two cover a small screen.
-    const moves =
-      self.riding || pair || this.startGate.up || (IS_TOUCH && line) ? [] : movesHelp(self.avatar, DEVICE);
+    const moves = self.riding || pair || this.startGate.up || (IS_TOUCH && line) ? [] : movesHelp(self.avatar, DEVICE);
     this.hud.setMoveHint(self.avatar.toUpperCase(), moves);
     this.results.set(
       this.game.phase === 'results' && this.game.until !== null

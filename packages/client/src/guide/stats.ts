@@ -94,16 +94,7 @@ export function characterStats(id: AvatarId, typed?: string): Stat[] {
 }
 
 // What a character can do that the rest can't, each with its own numbers.
-export type AbilityId =
-  | 'leap'
-  | 'pound'
-  | 'chain'
-  | 'crouch'
-  | 'backflip'
-  | 'strike'
-  | 'float'
-  | 'tongue'
-  | 'saddle';
+export type AbilityId = 'leap' | 'pound' | 'chain' | 'crouch' | 'backflip' | 'strike' | 'float' | 'tongue' | 'saddle';
 
 // A special ability: which it is, the keys that do it (for its heading), and its numbers.
 export interface Ability {

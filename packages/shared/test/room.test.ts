@@ -15,6 +15,7 @@ import {
   strikeOf,
   EGG,
   MOUNT,
+  paired,
   saddleOf,
   saddleSeat,
   NAMED_COLORS,
@@ -1961,7 +1962,7 @@ test('a tongue: the first body on foot its tip touches is carried into the mouth
   assert.equal(stage(), 'out', 'and not caught again yet');
 });
 
-test('a saddle: a person coming down on its back rides it, their keys walking it at its ridden walk with both their hands empty, until they get off or are thrown off', () => {
+test('a saddle: a person coming down on its back rides it, their keys walking it at its ridden walk with both their hands empty, a fall hurting them both, until they get off or, the ride settled, are thrown off', () => {
   const room = new Room('ride', { seed: 3, structures: new Structures([]) });
   const ids = ['alice', 'bob'].map((name) => room.join(name, link())!);
   const [alice, bob] = ids.map((id) => room.players.find((p) => p.id === id)!);
@@ -1995,6 +1996,15 @@ test('a saddle: a person coming down on its back rides it, their keys walking it
   assert.equal(bob.mounted?.as, 'off', 'and is not taken straight back on');
   for (let i = 0; i < MOUNT.off * TICK_RATE; i++) tick(room);
   drop();
+  send(ids[0], ['exit']);
+  room.step();
+  assert.ok(paired(bob), 'she can not throw him off yet');
+  alice.pos.y += 40;
+  for (let i = 0; i < MOUNT.settle * TICK_RATE; i++) tick(room);
+  assert.ok(
+    alice.hearts < MAX_HEARTS && bob.hearts === alice.hearts,
+    `the fall hurt both: ${alice.hearts}, ${bob.hearts}`,
+  );
   send(ids[0], ['exit']);
   room.step();
   assert.ok(bob.mounted?.as === 'off' && bob.thrown !== null && bob.vy > 0, 'she throws him off');

@@ -234,7 +234,7 @@ export interface JointedSpec {
   // of; how it moves `carrying` a rider, in its style's clips' place; and how a jointed `rider`
   // sits it meanwhile, a clip for each of those it carries with, as long and played in step (the
   // hips from sat at rest, in the carrier's frame).
-  saddle?: { at: Vector3; width: number; carrying: Style['clips']; rider: Style['clips'] };
+  saddle?: { at: Vector3; width: number; neck: number; carrying: Style['clips']; rider: Style['clips'] };
   // What the look moves itself, made from the bones of its own it asks for: run on every frame
   // after the frame's pose.
   parts?: (bone: (name: OwnBone) => TransformNode) => (p: RemotePlayer, pose: Pose) => void;
@@ -702,8 +702,8 @@ export class JointedAvatar extends WalkerAvatar {
   }
 
   // Astride a saddle, where the walker has put it: sat as the body that carries it has its rider
-  // sit this frame (`Saddle.riding`), or with nothing said as it stands, its hips on the saddle and
-  // its head to the look.
+  // sit this frame (`Saddle.riding`), or with nothing said as it stands, its hips on the saddle,
+  // its head to the look, its feet no lower than the saddle lets them hang and a skirt lying over it.
   protected override astride(saddle: Saddle, p: RemotePlayer): Pose {
     this.mount(saddle);
     this.moving = this.airborne = this.impact = this.bank = 0;
@@ -712,7 +712,15 @@ export class JointedAvatar extends WalkerAvatar {
     rig.sit(out, 0);
     const off = wrap(p.yaw - this.facing);
     const looks = headShare(off);
-    rig.play(out, GRIP_RUN, 0, 0, Math.max(-HEAD_LIMIT, Math.min(HEAD_LIMIT, off)) * looks, p.pitch * this.style.follow * looks);
+    rig.play(
+      out,
+      GRIP_RUN,
+      0,
+      0,
+      Math.max(-HEAD_LIMIT, Math.min(HEAD_LIMIT, off)) * looks,
+      p.pitch * this.style.follow * looks,
+    );
+    rig.straddle(saddle);
     return { phase: this.gait.phase, effort: 0, on: 'saddle' };
   }
 
@@ -861,6 +869,7 @@ class Rig {
   private readonly hipsAt: Vector3; // the hips' pivot, standing
   private readonly bones: TransformNode[]; // the bones a clip turns, in a clip's order
   private gripped = -1; // how closed `play` last left the hands, none yet
+  private astride: Saddle | null = null; // the saddle `straddle` last fitted it to
   private readonly thigh: number; // metres, hip to knee
   private readonly shin: number; // knee to ankle
   private readonly ankle: number; // metres the ankle stands off the ground
@@ -974,7 +983,7 @@ class Rig {
     this.figure = {
       armR: { node: armR, grip, reach: at('handR').subtract(at('armR')).normalize() },
       back: { node: chest, at: skin.offset('chest', model.back) },
-      saddle: spec.saddle && { node: skin.node('hips'), at: spec.saddle.at, width: spec.saddle.width },
+      saddle: spec.saddle && { node: skin.node('hips'), ...spec.saddle },
       materials: [skin.material],
       color: AVATARS[kind].colours ? color : undefined,
       shadow: spec.shadow,
@@ -987,7 +996,7 @@ class Rig {
       extra:
         skirt || tail || parts
           ? (p, pose) => {
-              skirt?.update();
+              skirt?.update(pose.on === 'saddle' ? this.astride : null);
               tail?.update();
               parts?.(p, pose);
             }
@@ -1228,6 +1237,43 @@ class Rig {
     m[2] += (ahead - this.hipsAt.z) / leg;
   }
 
+  // Fits the frame's pose to `saddle`, which the body stands on the middle of: each knee bent as far
+  // past the pose as keeps its sole no lower than the saddle lets a foot hang, the foot left turned
+  // as the pose has it (a leg longer than the one a clip was drawn on), and a skirt draped over it.
+  straddle(saddle: Saddle): void {
+    this.astride = saddle;
+    const floor = -saddle.drop;
+    const hips = this.skin.node('hips');
+    const turn = hips.rotationQuaternion!;
+    for (const [l, s, f] of [LEFT_LEG, RIGHT_LEG]) {
+      const leg = this.skin.node(l);
+      const shin = this.skin.node(s);
+      const foot = this.skin.node(f);
+      turn.multiplyToRef(leg.rotationQuaternion!, THIGH);
+      THIGH.multiplyToRef(shin.rotationQuaternion!, SHIN);
+      // The knee, and from it the ankle, in the body's frame.
+      shin.position.rotateByQuaternionToRef(THIGH, KNEE);
+      foot.position.rotateByQuaternionToRef(SHIN, ANKLE);
+      const up = floor + this.ankle - (hips.position.y + leg.position.rotateByQuaternionToRef(turn, HIP).y + KNEE.y);
+      if (ANKLE.y >= up) continue;
+      // The knee's hinge, and the way the ankle goes round it as the knee bends.
+      Vector3.CrossToRef(KNEE, ANKLE, HINGE);
+      if (HINGE.lengthSquared() < 1e-6) Vector3.RightReadOnly.rotateByQuaternionToRef(turn, HINGE);
+      HINGE.normalize();
+      Vector3.CrossToRef(HINGE, ANKLE, STEP);
+      if (STEP.y <= 0) continue;
+      const bent = Math.acos(Math.max(-1, Math.min(1, Vector3.Dot(KNEE, ANKLE) / (this.thigh * this.shin))));
+      const most = Math.atan2(STEP.y, ANKLE.y);
+      const reach = Math.hypot(STEP.y, ANKLE.y);
+      const by = Math.min(most - Math.acos(Math.min(1, up / reach)), Math.max(0, KNEE_SHUT - bent));
+      Quaternion.RotationAxisToRef(HINGE, by, A);
+      SHIN.multiplyToRef(foot.rotationQuaternion!, FOOT);
+      A.multiplyToRef(SHIN, SHIN);
+      within(THIGH, SHIN, shin);
+      within(SHIN, FOOT, foot);
+    }
+  }
+
   // Closes each fist on its grip (`grips` in the body's frame, left then right), `left` and `right`
   // of the way from where the frame's pose has the arm: swung from the shoulder and bent at the elbow,
   // which goes out and down, the hand turned on the forearm as the pose turns it.
@@ -1378,6 +1424,9 @@ const HAND = new Quaternion();
 const INTO = new Matrix(); // from the world into the chest's frame
 const LEFT_ARM = ['armL', 'forearmL', 'handL', 'fingersL', 'thumbL'] as const;
 const RIGHT_ARM = ['armR', 'forearmR', 'handR', 'fingersR', 'thumbR'] as const;
+const LEFT_LEG = ['legL', 'shinL', 'footL'] as const;
+const RIGHT_LEG = ['legR', 'shinR', 'footR'] as const;
+const KNEE_SHUT = 2.4; // radians a knee bends at the most
 const CLASP_CLEAR = 0.02; // metres a hand resting on the head is held off it
 const CLASP_REACH = 0.97; // the share of its length, shoulder to wrist, an arm reaches to lay a hand by the head
 // The right hand, which the model holds palm down, turned about the arm's length to thumb up.
@@ -1388,6 +1437,7 @@ const CHEST = new Quaternion();
 const HEAD = new Quaternion();
 const THIGH = new Quaternion();
 const SHIN = new Quaternion();
+const FOOT = new Quaternion();
 const A = new Quaternion();
 const B = new Quaternion();
 const HIP = new Vector3();

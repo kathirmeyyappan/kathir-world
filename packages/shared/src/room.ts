@@ -687,11 +687,15 @@ export class Room {
   // What the end of a step does: a ground pound landing this tick goes off, then a landing at
   // `speed` m/s hurts by its speed, so a pound from high enough to kill its player still lands.
   private land(seat: Seat, speed: number): void {
-    const me = seat.state;
     this.pound(seat);
+    this.fall(seat.state, speed);
+    this.outOfBounds(seat);
+  }
+
+  // What a landing at `speed` m/s costs whoever came down with it.
+  private fall(me: PlayerState, speed: number): void {
     const damage = fallDamage(speed);
     if (damage > 0 && !me.dead) this.damage(me, damage, null);
-    this.outOfBounds(seat);
   }
 
   // A body on foot stood on the ground past the edge (ground.ts) bleeds hearts there.
@@ -765,12 +769,15 @@ export class Room {
       const held = rulesOf(game).held(game, seat.state.id, this.tick);
       return this.garage.drive(seat.state, frame, TICK_DT, held);
     }
-    // A rider's step is their steed's, whose landing is its own; a steed's own moves nothing.
+    // A rider's step is their steed's, whose landing is the fall of them both; a steed's own moves
+    // nothing.
     const mounted = seat.state.mounted;
     if (mounted && paired(seat.state)) {
       const steed = mounted.as === 'rider' ? this.seats.get(mounted.with) : undefined;
       const landed = stepPaired(seat.state, steed?.state ?? null, frame, TICK_DT, this.structures);
-      if (steed) this.land(steed, landed);
+      if (!steed) return;
+      this.land(steed, landed);
+      this.fall(seat.state, landed);
       return;
     }
     const struck = seat.state.strike;

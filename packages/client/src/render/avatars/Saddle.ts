@@ -7,10 +7,15 @@ import type { Motion } from './clips';
 export class Saddle {
   readonly at = new Vector3(); // the middle of the saddle's top, in the world
   yaw = 0; // radians the body under it faces
+  drop = 0; // metres under its top a rider's feet hang at the lowest: well clear of the ground under that body
   // How a jointed body sits it this frame (Jointed.ts), its hips from sat at rest: set by a body
   // whose look has clips for its rider, as it's drawn carrying one.
   riding: Motion | null = null;
 
-  // `width`: metres across the back it's on, which a rider's legs go down either side of.
-  constructor(readonly width: number) {}
+  // `width`: metres across the back it's on, which a rider's legs go down either side of. `neck`:
+  // metres ahead of its middle that the body rises over it, which what a rider wears lies short of.
+  constructor(
+    readonly width: number,
+    readonly neck: number,
+  ) {}
 }

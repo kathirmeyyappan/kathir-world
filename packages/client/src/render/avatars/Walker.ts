@@ -66,14 +66,18 @@ const SIT_ROLL = 0.12;
 // A trick in a kart: the share of its height a body is thrown up out of the seat at the top of it,
 // standing; and its hands up over its head there, this far out to their sides for each up.
 const TRICK_LEAP = 0.25;
-// Astride a saddle: radians the legs are out ahead of straight down, and out to their sides at the
-// least and the most; metres they clear the back under it by; and, from the middle of the saddle's
-// top, where the hands rest: metres out to each side, up and ahead.
+// Astride a saddle: radians the legs are out ahead of straight down at the least, and out to their
+// sides at the least and the most; metres they clear the back under it by; and, from the middle of the saddle's
+// top, where the hands rest: metres out to each side, up and ahead; and for a trunk that reaches
+// out over that, where each is held from its shoulder.
 const ASTRIDE_AHEAD = 0.45;
 const ASTRIDE_SPLAY = [0.25, 1.1] as const;
 const ASTRIDE_CLEAR = 0.06;
 const POMMEL = new Vector3(0.14, 0.1, 0.3);
+const HELD_OUT = new Vector3(0.5, 1, 0.7);
 const HANDS_OUT = 0.35;
+// The share of a saddle's height over its body's feet that a rider's feet may hang under it.
+const SADDLE_DROP = 0.65;
 // Standing idle: seconds a breath takes, breaths a weight shift onto one foot and back takes, and
 // the first breath in every GLANCE_EVERY the head looks aside and back.
 const BREATH = 3.6;
@@ -136,7 +140,7 @@ export interface Figure {
   // For a look with a saddle (sim/avatars.ts `Saddle`): the point of the body it's carried on (`at`,
   // in `node`'s frame), which it stays level over however the body leans, and the metres across its
   // back there, which a rider's legs go down either side of.
-  saddle?: { node: TransformNode; at: Vector3; width: number };
+  saddle?: { node: TransformNode; at: Vector3; width: number; neck: number };
   materials: StandardMaterial[]; // the skin, flashed by a hit
   shadow: number; // metres across
   itemScale?: { weapons: number; packs: number }; // items drawn this much of their size, on a body far from a person's
@@ -233,7 +237,7 @@ export class WalkerAvatar implements Avatar {
     const saddle = saddleOf(kind);
     const on = this.figure.saddle;
     if (saddle && on) {
-      this.saddle = new Saddle(on.width);
+      this.saddle = new Saddle(on.width, on.neck);
       fresh(on.node, this.root);
       Vector3.TransformCoordinatesToRef(on.at, on.node.getWorldMatrix(), this.saddled);
       this.saddled.set(-this.saddled.x, saddle.up - this.saddled.y, -saddle.back - this.saddled.z);
@@ -442,19 +446,25 @@ export class WalkerAvatar implements Avatar {
     return { phase: this.gait.phase, effort: 0, on: 'kart' };
   }
 
-  // Astride the saddle of someone it rides: its hips on it, upright and facing their way, a leg
-  // down each side of the back under it, out as far as clears it, and with two arms its hands
-  // rested ahead of it; its head turns to the look, as it does on foot.
+  // Astride the saddle of someone it rides: its hips on it (back from its middle as far as keeps
+  // its trunk short of the neck ahead), upright and facing their way, a leg
+  // down each side of the back under it, out as far as clears it and ahead as far as keeps its
+  // foot no lower than the saddle lets one hang, and with two arms its hands rested ahead of it,
+  // or held out from its shoulders where its trunk is in the way; its head turns to the look, as
+  // it does on foot.
   protected astride(saddle: Saddle, p: RemotePlayer): Pose {
     const f = this.figure;
-    const { hips, legs, shoulders } = this.joints;
+    const { hips, legs, shoulders, front } = this.joints;
     this.mount(saddle);
-    this.base.position.set(0, hips * (SIT_RISE - 1), 0);
+    const back = Math.min(SIT_SLIDE, Math.max(0, front - saddle.neck));
+    this.base.position.set(0, hips * (SIT_RISE - 1), -back);
     if (f.rock && f.rock !== this.base) f.rock.rotation.z = 0;
+    const down = hips * SIT_RISE + saddle.drop;
     (f.legs ?? []).forEach((leg, i) => {
       const out = (saddle.width / 2 + ASTRIDE_CLEAR - Math.abs(legs[i])) / Math.max(hips, 1e-3);
       const splay = Math.min(ASTRIDE_SPLAY[1], Math.max(ASTRIDE_SPLAY[0], Math.asin(Math.min(1, Math.max(0, out)))));
-      leg.node.rotation.x = -ASTRIDE_AHEAD;
+      const ahead = Math.acos(Math.min(1, Math.max(0, down) / Math.max(hips * Math.cos(splay), 1e-3)));
+      leg.node.rotation.x = -Math.max(ASTRIDE_AHEAD, ahead);
       leg.node.rotation.z = Math.sign(legs[i]) * splay;
       if (leg.foot) leg.foot.node.rotation.x = 0;
     });
@@ -463,8 +473,14 @@ export class WalkerAvatar implements Avatar {
     const off = wrap(p.yaw - this.facing);
     if (f.head) f.head.rotation.y = clamp(off, HEAD_LIMIT) * headShare(off);
     if (shoulders && f.armL) {
-      this.handTo(f.armL, AHEAD.copyFrom(POMMEL).multiplyByFloats(-1, 1, 1));
-      this.handTo(f.armR, POMMEL);
+      const held = front - back > POMMEL.z;
+      [f.armL, f.armR].forEach((arm, i) => {
+        const side = i ? 1 : -1;
+        if (held)
+          AHEAD.copyFrom(HELD_OUT).multiplyByFloats(side, 1, 1).addInPlace(shoulders[i]).addInPlace(this.base.position);
+        else AHEAD.copyFrom(POMMEL).multiplyByFloats(side, 1, 1);
+        this.handTo(arm, AHEAD);
+      });
     } else {
       hang(f.armR.node);
       f.armR.node.rotation.set(0, 0, 0);
@@ -496,6 +512,7 @@ export class WalkerAvatar implements Avatar {
     Vector3.TransformCoordinatesToRef(on.at, on.node.getWorldMatrix(), this.saddle.at);
     this.saddle.at.addInPlaceFromFloats(x * cos + z * sin, y, z * cos - x * sin);
     this.saddle.yaw = this.facing;
+    this.saddle.drop = SADDLE_DROP * (this.saddle.at.y - this.root.position.y);
   }
 
   // Metres a trick throws the body up out of `seat`, as far through it as the trick is.

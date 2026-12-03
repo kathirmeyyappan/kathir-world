@@ -56,7 +56,7 @@ export const YOSHI: JointedSpec = {
   style: STYLE,
   kart: YOSHI_KART_CLIPS,
   shadow: 1.2,
-  saddle: { at: SADDLE_ON, width: 0.6, carrying: YOSHI_CARRYING_CLIPS, rider: YOSHI_RIDER_CLIPS },
+  saddle: { at: SADDLE_ON, width: 0.6, neck: 0.4, carrying: YOSHI_CARRYING_CLIPS, rider: YOSHI_RIDER_CLIPS },
   // His tongue shoots out of his mouth the way he looks, to its reach, and comes back, his jaw
   // dropped for it and his head brought round to it, so it leaves him under his nose however his
   // lunge has tipped him.

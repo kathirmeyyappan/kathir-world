@@ -3,8 +3,8 @@
 // their frames move the steed's body as their own, with its moves and at its ridden walk, while the
 // steed's own frames move nothing (`stepPaired`, which the Room and the client's prediction both
 // run); what either held or wore is put away until they part. Either ends it with the exit action
-// (`part`): the rider gets off, or the steed throws them off, and that back doesn't take them on
-// again at once. The Room's part is one call a tick (`stepMounts`).
+// (`part`): the rider gets off, or the steed, once the ride has settled, throws them off, and that
+// back doesn't take them on again at once. The Room's part is one call a tick (`stepMounts`).
 import { saddleOf, type Saddle } from './avatars';
 import { classOf } from './classes';
 import type { Structures } from './collision';
@@ -16,14 +16,21 @@ import type { InputFrame, PlayerState, Vec3 } from './types';
 import { placeWalker, throwWalker } from './walker';
 
 export type Mounted =
-  // Riding the player `with`, or ridden by them, what it held and wore `kept` until they part.
-  | { as: 'rider' | 'steed'; with: string; kept: { item: ItemState | null; gear: GearState | null } }
+  // Riding the player `with`, or ridden by them, what it held and wore `kept` until they part;
+  // `settling` seconds more the steed can't throw its rider off.
+  | {
+      as: 'rider' | 'steed';
+      with: string;
+      kept: { item: ItemState | null; gear: GearState | null };
+      settling: number;
+    }
   // Off the back of the player `with`, which doesn't take it on again for `left` more seconds.
   | { as: 'off'; with: string; left: number };
 
 export const MOUNT = {
   under: 0.5, // metres under the saddle, and over it, that feet coming down land on it
   over: 0.3,
+  settle: 3, // seconds into a ride before its steed can throw the rider off
   off: 1, // seconds a back doesn't take on again a rider who got off it
   shaken: 3, // and one it threw off
   hop: 3, // m/s up a rider gets off at
@@ -75,9 +82,17 @@ export function stepPaired(
   return landing;
 }
 
+// Whether `p`'s exit action would end the pair it's in: a rider's always, a steed's once the ride
+// has settled.
+export function canPart(p: Pick<PlayerState, 'mounted'>): boolean {
+  const m = p.mounted;
+  return !!m && m.as !== 'off' && (m.as === 'rider' || m.settling <= 0);
+}
+
 // The exit action of `p`, paired with `other`: a rider gets off with a hop, and a steed throws its
-// rider off its tail. Each has back what was put away.
+// rider off its tail, where it can. Each has back what was put away.
 export function part(p: PlayerState, other: PlayerState): void {
+  if (!canPart(p)) return;
   const [rider, steed] = p.mounted?.as === 'rider' ? [p, other] : [other, p];
   free(rider);
   free(steed);
@@ -107,8 +122,12 @@ export function stepMounts(players: PlayerState[], dt: number): void {
     const [rider, steed] = m.as === 'rider' ? [p, other] : [other, p];
     const saddle = steed && saddleOf(steed.avatar);
     const holds = rider && steed && saddle && paired(other!) && other!.mounted!.with === p.id;
-    if (!holds || !able(rider) || !able(steed)) free(p);
-    else if (p === rider) seat(rider, steed, saddle);
+    if (!holds || !able(rider) || !able(steed)) {
+      free(p);
+      continue;
+    }
+    m.settling = Math.max(0, m.settling - dt);
+    if (p === rider) seat(rider, steed, saddle);
   }
   for (const rider of players) {
     if (rider.bot || rider.vy >= 0 || rider.pound || rider.climb || paired(rider) || !able(rider)) continue;
@@ -124,7 +143,7 @@ export function stepMounts(players: PlayerState[], dt: number): void {
         [rider, 'rider', steed],
         [steed, 'steed', rider],
       ] as const) {
-        q.mounted = { as, with: other.id, kept: { item: q.item, gear: q.gear } };
+        q.mounted = { as, with: other.id, kept: { item: q.item, gear: q.gear }, settling: MOUNT.settle };
         q.item = q.gear = null;
         q.scoped = q.firing = q.thrusting = false;
       }

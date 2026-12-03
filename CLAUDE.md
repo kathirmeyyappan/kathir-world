@@ -1205,7 +1205,7 @@ and a hard one, the two guns, a tentacle's light plop and its heavy one), and a 
 cries and theme, each set to carry across the world, stay out of them.
 
 Craft a character with love: look at it in every state before the PR, and put the shots in it.
-Standing and idling, walking, holding and aiming each weapon, firing, hit, dead, on a ladder; from the front,
+Standing and idling, walking, holding and aiming each weapon, firing, hit, dead, on a ladder, astride a Yoshi; from the front,
 the side and behind; and your own body in third person. The model's bind pose decides how the arms
 hang (`armsDown`) and where the palm is (`model.hand`), and a held gun has to sit in the hand with
 its barrel along the look: the weapon arm is turned from its `reach` (shoulder to hand as the model
@@ -1213,7 +1213,10 @@ holds it) to the look, and the grip at its hand turned so the barrel runs that w
 
 Audit every look in every state, up close: standing, idling a few breaths, walking, each weapon held and aimed up and
 down, firing, hit, dying, dead, on a ladder with and without an item, driving a kart with the
-wheel straight and full over, and any move of its own. A
+wheel straight and full over, riding a Yoshi (stood, walking, running, in a jump and a flutter:
+nothing of it through him, his head and neck above all, none of its own limbs through itself, its
+feet off the ground; see Riding), and any move of its own. A look with a saddle of its own is
+audited ridden too, under a small rider, a tall one and one in a skirt. A
 sheet of the whole body hides what's wrong at a hand, so look at the hand itself from the front,
 the side, behind and above for each weapon: a weapon is held by its handle (`HANDLE` in
 `render/Weapons.ts`, whose middle `HeldItems` puts at the hand's grip), so the handle is in the hand
@@ -1309,24 +1312,34 @@ body as their own (`stepPaired`, which the Room and the rider's prediction both 
 jump and flutter, its tongue, the run, at the saddle's `walk` in its own walk's place (10 m/s,
 16 run), and the rider is sat on the saddle every tick; the steed's own frames move nothing, only
 its look and its exit. Either ends it with the exit action (E, the touch OUT button; `part`): the
-rider hops off, or the steed throws them off its tail, and that back doesn't take them on again
-for `MOUNT.off` or `MOUNT.shaken` seconds (`as: 'off'`). A pair either of whom can no longer be in
+rider hops off, or the steed, once the ride is `MOUNT.settle` (3 s) old, throws them off its tail
+(`canPart`, which the hint, the legend and the OUT button ask too, so a steed is offered E only
+once it works), and that back doesn't take them on again for `MOUNT.off` or `MOUNT.shaken` seconds
+(`as: 'off'`). A pair either of whom can no longer be in
 one (dead, gone, a new body, another look, eaten) is parted where they are (`stepMounts`, the
 Room's one call a tick, after everyone's own step), so a steed that dies drops its rider. Each is
 hit as its own body, the rider from the seat up (`SEATED`, as in a kart), so where a shot lands
-says who it hurts.
+says who it hurts; a landing is the fall of them both (`room.ts` `fall`).
 
 On the client the rider is one more thing its player's prediction carries (`Prediction` steps the
 steed with them, as it does a kart), their view is their steed's, watched from the boom
 (`MOUNT_VIEW`, `View.watching`), and the steed's own view is carried with its body. The hint bar
 and the legend say how each gets the other off (`MOUNT_HINTS`, `legendOf`), the rider's legend is
 the steed's moves, and on touch OUT stands where a kart's does. Getting on is heard
-(`MOUNT_SOUND`, `lazy`, sent for as a look with a saddle is first seen worn). A body is drawn
-on a `Saddle` (`render/avatars/Saddle.ts`) as it is on a kart's `Seat`: every figure on foot has
-`astride` (`Walker.ts`: its hips on the saddle, a leg down each side of the back under it, its
-hands at the pommel), steeds are drawn before riders, and the saddle is the steed's avatar's to
-place each frame (`Figure.saddle`: a point of the body it's carried on, which it stays level over
-however the body leans). Yoshi and a jointed rider move as Super Mario Galaxy 2 has the two of
+(`mountSound`, `audio/voices.ts`: `lazy`, sent for as a look with a saddle is first seen worn). A
+body is drawn on a `Saddle` (`render/avatars/Saddle.ts`) as it is on a kart's `Seat`: every figure
+on foot has `astride` (`Walker.ts`: its hips on the saddle, a leg down each side of the back under
+it, its hands at the pommel; a trunk that reaches further ahead than the saddle's `neck` sits back by
+as much, as in a kart, and one that still covers the pommel has its hands held out ahead of its
+shoulders, never through itself), steeds are drawn before riders, and the saddle is the steed's
+avatar's to place each frame (`Figure.saddle`: a point of the body it's carried on, which it stays
+level over however the body leans). A rider's feet hang no lower than the saddle's `drop`, most of
+the way to the ground under its steed, so legs longer than the steed's are held ahead (a figure's)
+or bent at the knee (a jointed body's, `Rig.straddle`) and never stand on the floor. A skirt is
+draped over the saddle (`Skirt.draped`, `soft.ts`): hung upright, drawn in and carried back as far
+as rests its front short of the saddle's `neck`, where the steed's body rises ahead, its hem most
+of the way down to where feet hang, and the legs folded astride under it out of sight
+(`Skirt.straddle`). Yoshi and a jointed rider move as Super Mario Galaxy 2 has the two of
 them (`JointedSpec.saddle`, `yoshiRideClips.ts`): ridden, Yoshi plays his `carrying` clips in his
 style's place (stood leant forward under his rider and looking about, his walk and run, his jump,
 fall, landing and flutter, his tongue), eased in and out as he's mounted and left, and hands his
