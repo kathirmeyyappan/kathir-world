@@ -1,17 +1,17 @@
-// Bubbles blown out of something for as long as it blows (SpongeBob's foghorn, sounded): pixel
-// rings with a glint, drawn with nearest sampling, puffed out the way it points, braking, then
-// rising, each popping (blinking out) at the end of its own life. One stream; the particle system
+// A few bubbles blown out of something for as long as it blows (SpongeBob's foghorn, sounded):
+// pixel rings with a glint, drawn with nearest sampling, puffed out the way it points and floating
+// up from there, each popping (blinking out) at the end of its own life. One stream; the particle system
 // disposes itself, texture and all.
 import { Color4, DynamicTexture, ParticleSystem, Texture, Vector3 } from '@babylonjs/core';
 import type { Engine } from './Engine';
 
-const MOST = 48; // alive at once
-const RATE = 22; // bubbles a second
+const MOST = 16; // alive at once
+const RATE = 6; // bubbles a second
 const SIZES = [0.08, 0.26]; // metres across, smallest and biggest
-const LIFE = [0.9, 2.2]; // seconds
-const PUFF = [0.8, 2.4]; // m/s they leave at
-const SPREAD = 0.45; // how far off the way it points they leave, as a share of their speed
-const RISE = 0.9; // m/s² they float up at
+const LIFE = [0.9, 1.6]; // seconds
+const PUFF = [0.4, 1.1]; // m/s they leave at
+const SPREAD = 0.35; // how far off the way it points they leave, as a share of their speed
+const RISE = 0.7; // m/s² they float up at
 
 // A bubble: a blue rim that reads against a pale wall as against the dark, a faint film inside it,
 // a white glint up and to the left and a fainter one across from it.
@@ -66,8 +66,6 @@ export function bubbles(engine: Engine, from: Vector3, way: Vector3, across: num
   ps.direction1 = way.subtract(off);
   ps.direction2 = way.add(off);
   [ps.minEmitPower, ps.maxEmitPower] = PUFF;
-  ps.addVelocityGradient(0, 1);
-  ps.addVelocityGradient(0.4, 0.2); // puffed out, then hanging where the puff left them
   ps.gravity = new Vector3(0, RISE, 0);
   [ps.minSize, ps.maxSize] = SIZES;
   [ps.minLifeTime, ps.maxLifeTime] = LIFE;

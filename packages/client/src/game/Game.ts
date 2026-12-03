@@ -76,7 +76,7 @@ import {
 } from '@world/shared';
 import { Footsteps } from '../audio/Footsteps';
 import { Driving } from './Driving';
-import { TOY_PLAYS } from './toys';
+import { TOY_PLAYS, TOY_SHOWN } from './toys';
 import { Rescuers } from '../render/lakitu/Rescuers';
 import { Starter } from '../render/lakitu/Starter';
 import {
@@ -945,13 +945,13 @@ export class Game {
   }
 
   // Frost comes and goes for the sim (so prediction slides where the server does) and the eye alike.
-  // A toy set off: its sound from where it stands, and what it shows if that's near enough to see.
+  // A toy set off: its sound from where it stands, and what it shows from close by.
   private setOff(id: ToyId): void {
     const toy = TOYS.get(id);
     if (!toy) return;
     const at = middleOf(toy);
     this.sfx.soon(TOY_PLAYS[toy.id].sound, at);
-    if (Vector3.Distance(this.camera.position, new Vector3(at.x, at.y, at.z)) < SIGHT)
+    if (Vector3.Distance(this.camera.position, new Vector3(at.x, at.y, at.z)) < TOY_SHOWN)
       TOY_PLAYS[toy.id].show(this.engine);
   }
 

@@ -255,6 +255,7 @@ was settled. As they stand:
 | --- | --- | --- | --- |
 | `NEAR` | 25 m | 25 m | an interior wanted whatever's in view |
 | `SIGHT`, `SCOPED_SIGHT` | 125 m | 560 m | the fog nine tenths thick (`BASE_FOG_DENSITY` and `SCOPED_FOG_SCALE` are worked out from them); an interior wanted through an open opening in view (scoped, within the scope's circle and a little round it) |
+| `TOY_SHOWN` (`game/toys.ts`) | 20 m | 20 m | what a toy set off shows (the foghorn's bubbles) drawn; inside `NEAR`, so its room is always there |
 | `CRISP_RANGE` | 45 m | 45 m | a wall frame's picture drawn crisp rather than as a texture |
 | `LET_GO`, `FORGET` | 200 m, 30 s | same | an interior let go, neither seen nor wanted for `FORGET`; past every unscoped fetch, so no line flaps |
 | `REACH`, `SLACK` (`Loader.ts`) | 600 m, 700 m | same | what stands somewhere (a slab chunk, a region, a model's parts) wanted, and let go; past where a scope sees, so nothing is seen go and no rooms inside a shell are seen |
@@ -611,7 +612,7 @@ eaten), checks the look and the rest and broadcasts `toy`. What it does then is 
 (`TOY_PLAYS`, `game/toys.ts`, a row to each toy, which the compiler asks for): its prompt's words,
 its sound, heard from the toy's middle like any sound in the world (sent for as the crosshair first
 comes onto it, and played as it arrives for someone who hears it set off before that), and what it
-shows, drawn only within `SIGHT`. The foghorn (`PINEAPPLE_HORN` in `content/pineapple.ts`) sounds
+shows, drawn only within `TOY_SHOWN` (20 m). The foghorn (`PINEAPPLE_HORN` in `content/pineapple.ts`) sounds
 the boat horn and blows bubbles out of its bell (`render/Bubbles.ts`, from `PINEAPPLE_HORN_MOUTH`,
 measured off the model). A new toy is a name in `ToyId`, its row where it stands, listed in
 `content/toys.ts`, and its row in `TOY_PLAYS`. Bots know nothing of toys.
