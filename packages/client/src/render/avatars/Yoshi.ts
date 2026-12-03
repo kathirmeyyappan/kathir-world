@@ -2,8 +2,8 @@
 // scripts/jointed-model.py), a jointed body (Jointed.ts) on Mario's rig from the hips to the fingers.
 // On foot he moves as Super Mario Odyssey moves him (yoshiClips.ts, made by scripts/yoshi-clips.py):
 // bobbing where he stands, a rocking walk, a run leant into, a jump to his full height, and the
-// kicking that carries him up through his flutter (his float). Worn with /yoshi; his hit capsule is
-// AVATARS.yoshi.hitbox.
+// kicking that carries him up through his flutter (his float); he dies as Mario does (sm64Clips.ts).
+// Worn with /yoshi; his hit capsule is AVATARS.yoshi.hitbox.
 // In a kart he drives as Mario Kart 8 Deluxe has him drive (yoshiKartClips.ts, made by
 // scripts/kart-clips.py).
 // His model has a tongue of two bones, bound stuck out its whole length, which is kept shrunk away
@@ -12,6 +12,7 @@ import { Matrix, Quaternion, Vector3, type TransformNode } from '@babylonjs/core
 import { tongueOf } from '@world/shared';
 import type { JointedSpec, Style } from './Jointed';
 import { pose } from './motion';
+import { SM64_CLIPS } from './sm64Clips';
 import { YOSHI_CLIPS } from './yoshiClips';
 import { YOSHI_KART_CLIPS } from './yoshiKartClips';
 import { YOSHI_MODEL } from './yoshiModel';
@@ -27,7 +28,7 @@ const LOOK = new Vector3();
 const INTO_HEAD = new Matrix();
 
 const STYLE: Style = {
-  clips: YOSHI_CLIPS,
+  clips: { ...YOSHI_CLIPS, die: SM64_CLIPS.die },
   landSpeed: 14,
   dead: pose({
     armL: { out: 1.2, elbow: 0.3 },

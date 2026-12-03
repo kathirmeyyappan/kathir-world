@@ -1086,7 +1086,7 @@ skirt; her hair is short, so it has no tail. Yoshi (`Yoshi.ts`, `hidden` until h
 on that rig from the hips to the fingers, and on foot moves as Super Mario Odyssey moves him
 (`yoshiClips.ts`, baked by `scripts/yoshi-clips.py` from his file in that game, which `scripts/bfres.py`
 reads as it does a Mario Kart 8 Deluxe driver's: standing, his walk and run, his jump, fall and
-landing, and the kicks of his flutter, and none of Mario's), with a tail, a jaw and a tongue
+landing, and the kicks of his flutter; of Mario's he plays only the death), with a tail, a jaw and a tongue
 of his own: the tongue, bound stuck out its whole length, is kept shrunk away into his head until he
 sticks it out, when his look's `parts` stretch it to its reach, turned toward where he looks, drop
 his jaw and his style's `tongue` clip lunges him over it from the waist up (Odyssey's, its hips'
