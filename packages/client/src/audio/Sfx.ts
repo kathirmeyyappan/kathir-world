@@ -410,7 +410,7 @@ const SOUNDS: Record<SoundId, SoundSpec> = {
   'mario-death': { file: 'mario-death.mp3', half: 6, reach: 30, volume: 0.25, fade: 0.4, lazy: true },
   'spongebob-death': { file: 'spongebob-death.mp3', half: 6, reach: 30, volume: 0.25, swell: 0.8, lazy: true },
   'mike-death': { file: 'mike-death.mp3', half: 6, reach: 30, volume: 0.25, swell: 0.15, fade: 0.15, lazy: true },
-  'boat-horn': { file: 'boat-horn.mp3', half: 10, reach: 40, volume: 0.3, lazy: true }, // the foghorn alarm clock in SpongeBob's bedroom, at a click
+  'boat-horn': { file: 'boat-horn.mp3', half: 10, reach: 40, volume: 0.3, lazy: true }, // the foghorn alarm clock in SpongeBob's bedroom, set off (game/toys.ts)
   // A race's start (START_SOUNDS), sent for as Lakitu first comes with the starting lights: a beep
   // as each lamp lights and a longer one, an octave up, as they turn green, heard from where he
   // hangs them by the whole grid.

@@ -1477,10 +1477,10 @@ body {
 #hit-notice.note {
   color: rgba(255, 255, 255, 0.8);
 }
-/* What a click does to what the crosshair is on (a door in reach): under the hit notice,
+/* What a click does to what the crosshair is on (a door or a toy in reach): under the hit notice,
    bigger, in a box as the hint bar's is (#item-hint) so it reads as a prompt against anything
    behind it, its words blinking between white and grey the way an old screen's prompt does. */
-#door-prompt {
+#use-prompt {
   position: fixed;
   top: calc(50% + 52px);
   left: 50%;
@@ -1497,7 +1497,7 @@ body {
   white-space: pre;
   display: none;
 }
-#door-prompt.on {
+#use-prompt.on {
   display: block;
   animation: prompt-blink 0.8s steps(1) infinite;
 }

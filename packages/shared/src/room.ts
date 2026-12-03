@@ -86,6 +86,8 @@ import type { CubeState, InputFrame, PlayerState, Vec3 } from './sim/types';
 import { Structures } from './sim/collision';
 import { STRUCTURES } from './content/structures';
 import { DOOR_DEBOUNCE_SECONDS, DOOR_REACH, lookVector } from './sim/doors';
+import type { Toy, ToyId } from './sim/toys';
+import { TOYS } from './content/toys';
 import { Garage } from './sim/vehicles/garage';
 import { courseOf, type Track } from './sim/tracks';
 import { KARTS } from './sim/vehicles/karts';
@@ -173,6 +175,7 @@ export class Room {
   private readonly spawnBot?: BotSpawner;
   private publicName: string | null = null; // the room code clients asked for, learnt at the first join
   private readonly doorSwung = new Map<string, number>(); // the tick each door last swung
+  private readonly toySetOff = new Map<ToyId, number>(); // the tick each toy was last set off
   private timer: unknown = null;
   private nextPlayerId = 1;
 
@@ -610,18 +613,33 @@ export class Room {
     if (on.length || off.length) this.broadcast({ t: 'frost', on, off });
   }
 
-  // A click on a door within reach swings it the other way, for everyone, a second click hard on
-  // the first being the same click; and an empty kart used from beside it is got into.
+  // What a click uses: a door, a toy, or an empty kart, got into from beside it.
   private use(seat: Seat, id: string): void {
     const me = seat.state;
     if (me.dead || me.ghost || captive(me)) return;
-    if (!this.structures.doorIds.includes(id)) return this.garage.board(me, id);
+    if (this.structures.doorIds.includes(id)) return this.swing(me, id);
+    const toy = TOYS.get(id);
+    if (toy) return this.setOff(me, toy);
+    this.garage.board(me, id);
+  }
+
+  // A click on a door within reach swings it the other way, for everyone, a second click hard on
+  // the first being the same click.
+  private swing(me: PlayerState, id: string): void {
     if (this.tick - (this.doorSwung.get(id) ?? -Infinity) < DOOR_DEBOUNCE_SECONDS * TICK_RATE) return;
     if (this.structures.doorAt(me.pos, lookVector(me.yaw, me.pitch), DOOR_REACH) !== id) return;
     const open = !this.structures.isOpen(id);
     this.structures.setDoor(id, open);
     this.doorSwung.set(id, this.tick);
     this.broadcast({ t: 'door', id, open, by: me.id });
+  }
+
+  // A click on a toy within reach sets it off, for everyone, once it has rested from the last.
+  private setOff(me: PlayerState, toy: Toy): void {
+    if (this.tick - (this.toySetOff.get(toy.id) ?? -Infinity) < toy.rest * TICK_RATE) return;
+    if (TOYS.at(this.structures, me.pos, lookVector(me.yaw, me.pitch)) !== toy) return;
+    this.toySetOff.set(toy.id, this.tick);
+    this.broadcast({ t: 'toy', id: toy.id });
   }
 
   // Takes hearts off `victim`, for a shot by `by.shooter` (or their `move`: a ground pound, a

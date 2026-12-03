@@ -255,6 +255,7 @@ was settled. As they stand:
 | --- | --- | --- | --- |
 | `NEAR` | 25 m | 25 m | an interior wanted whatever's in view |
 | `SIGHT`, `SCOPED_SIGHT` | 125 m | 560 m | the fog nine tenths thick (`BASE_FOG_DENSITY` and `SCOPED_FOG_SCALE` are worked out from them); an interior wanted through an open opening in view (scoped, within the scope's circle and a little round it) |
+| `TOY_SHOWN` (`game/toys.ts`) | 20 m | 20 m | what a toy set off shows (the foghorn's bubbles) drawn; inside `NEAR`, so its room is always there |
 | `CRISP_RANGE` | 45 m | 45 m | a wall frame's picture drawn crisp rather than as a texture |
 | `LET_GO`, `FORGET` | 200 m, 30 s | same | an interior let go, neither seen nor wanted for `FORGET`; past every unscoped fetch, so no line flaps |
 | `REACH`, `SLACK` (`Loader.ts`) | 600 m, 700 m | same | what stands somewhere (a slab chunk, a region, a model's parts) wanted, and let go; past where a scope sees, so nothing is seen go and no rooms inside a shell are seen |
@@ -599,9 +600,22 @@ bunk to the top bunk. A ladder a model draws, like the bunk's, is a `hidden` one
 model's rails with their lean, and the rooms' boxes cut from its rails and rungs are left out
 where a climber's body goes (up its face and over its top), since they were cut a cell round them.
 
-The foghorn alarm clock by that bunk is an easter egg: a click with the look on it within reach
-(`PINEAPPLE_HORN`, a box measured off the model, in `content/pineapple.ts`; `Game.hornAt`) plays
-the boat horn, for the player who clicked alone. Nothing of it reaches the Room.
+The foghorn alarm clock by that bunk is an easter egg, and a toy (`sim/toys.ts`): something
+standing in the world that a click sets off for everyone near, and that is nothing to the game, with
+no state and no collision of its own. A toy is its id (`ToyId`), the box a look has to land on, its
+`reach` along the look and its `rest`, the seconds from being set off until it can be again;
+`content/toys.ts` lists them (`TOYS`), and `TOYS.at` is the toy a look lands on with nothing of the
+structures in the way, which the Room and the client both ask. It's used as a door is: the prompt
+under the crosshair says what a click would do, the click sends `InputFrame.use` with the toy's id,
+and the Room (`setOff`), for anyone a door would swing for (so never a ghost, the dead or someone
+eaten), checks the look and the rest and broadcasts `toy`. What it does then is the client's
+(`TOY_PLAYS`, `game/toys.ts`, a row to each toy, which the compiler asks for): its prompt's words,
+its sound, heard from the toy's middle like any sound in the world (sent for as the crosshair first
+comes onto it, and played as it arrives for someone who hears it set off before that), and what it
+shows, drawn only within `TOY_SHOWN` (20 m). The foghorn (`PINEAPPLE_HORN` in `content/pineapple.ts`) sounds
+the boat horn and blows bubbles out of its bell (`render/Bubbles.ts`, from `PINEAPPLE_HORN_MOUTH`,
+measured off the model). A new toy is a name in `ToyId`, its row where it stands, listed in
+`content/toys.ts`, and its row in `TOY_PLAYS`. Bots know nothing of toys.
 
 ### Surfaces and frost
 

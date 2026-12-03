@@ -43,6 +43,7 @@ import { doorPieces, type DoorSpec } from '../sim/doors';
 import { roofOpening, wallOpening, type InteriorBuilding } from '../sim/interiors';
 import { BUILDING_GROUNDS } from '../sim/outline';
 import type { Region } from '../sim/regions';
+import type { Toy } from '../sim/toys';
 import type { Disc } from '../sim/ground';
 import type { Vec3 } from '../sim/types';
 import { PINEAPPLE_BOXES } from './pineappleInterior';
@@ -312,17 +313,22 @@ const bunkLadder = ladder(
   { width: BUNK_LADDER.width, hidden: true },
 );
 
-// The foghorn alarm clock beside SpongeBob's bunk, its stand and the horn on it, as a box measured
-// off the model in the house's frame. No structure: the rooms' boxes already stand it for the sim,
-// and this is only what a look has to land on for a click to sound it (the client's Game).
-export const PINEAPPLE_HORN: Box & { y: number } = {
-  kind: 'box',
-  ...placed(6.05, -9.37),
-  y: DUNE_HEIGHT + 7.73,
-  yaw: YAW,
-  w: 1,
-  d: 1.25,
-  h: 3.1,
+// The foghorn alarm clock beside SpongeBob's bunk, a toy (sim/toys.ts) a click sounds: its box is
+// its stand and the horn on it, measured off the model in the house's frame. No structure: the
+// rooms' boxes already stand it for the sim.
+export const PINEAPPLE_HORN: Toy = {
+  id: 'foghorn',
+  box: { kind: 'box', ...placed(6.05, -9.37), y: DUNE_HEIGHT + 7.73, yaw: YAW, w: 1, d: 1.25, h: 3.1 },
+  reach: 8,
+  rest: 1,
+};
+// The mouth of the horn's bell, where its bubbles come out: its middle, the way it opens, and
+// how wide it is, measured off the model.
+const HORN_MOUTH = { x: 5.91, y: 10.33, z: -8.95, across: 0.7 };
+export const PINEAPPLE_HORN_MOUTH: { at: Vec3; way: Vec3; across: number } = {
+  at: { ...placed(HORN_MOUTH.x, HORN_MOUTH.z), y: DUNE_HEIGHT + HORN_MOUTH.y },
+  way: { x: Math.sin(YAW), y: 0, z: Math.cos(YAW) },
+  across: HORN_MOUTH.across,
 };
 
 // Whether the bunk's ladder clears a cell of the rooms, by the cell's middle in the house's frame.

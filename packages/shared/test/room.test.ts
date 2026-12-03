@@ -41,6 +41,8 @@ import {
   wall,
   dragonShape,
   PINEAPPLE_DOOR,
+  PINEAPPLE_HORN,
+  middleOf,
   PINEAPPLE_PLACEMENT,
   botRequest,
   BOT_LEVELS,
@@ -1386,6 +1388,38 @@ test("a click on the house's door within reach swings it for everyone, once a sw
   alice.ghost = true;
   use(5);
   assert.equal(swings().length, 2, "a ghost's click swings nothing");
+});
+
+test("a click on the bedroom's foghorn within reach sets it off for everyone, once it has rested", () => {
+  const room = new Room('toy', { seed: 4 });
+  const a = link();
+  const b = link();
+  const ida = room.join('alice', a)!;
+  room.join('bob', b);
+  const alice = room.players.find((p) => p.id === ida)!;
+  const horn = middleOf(PINEAPPLE_HORN);
+  // Standing `away` metres in front of the horn, looking at its middle.
+  const use = (away: number) => {
+    const yaw = PINEAPPLE_PLACEMENT.yaw;
+    alice.pos = { x: horn.x + Math.sin(yaw) * away, y: horn.y, z: horn.z + Math.cos(yaw) * away };
+    room.receive(ida, { t: 'input', f: frame(0, [], yaw + Math.PI, PINEAPPLE_HORN.id) });
+    room.step();
+  };
+  const heard = () => b.inbox.filter((m) => m.t === 'toy');
+
+  use(PINEAPPLE_HORN.reach + 2);
+  assert.equal(heard().length, 0, 'out of reach: nothing');
+  use(2.5);
+  assert.deepEqual(heard(), [{ t: 'toy', id: PINEAPPLE_HORN.id }], 'in reach: it sounds, for everyone');
+  use(2.5);
+  assert.equal(heard().length, 1, 'while it rests, a click does nothing');
+  for (let i = 0; i < PINEAPPLE_HORN.rest * TICK_RATE; i++) room.step();
+  alice.ghost = true;
+  use(2.5);
+  assert.equal(heard().length, 1, "a ghost's click sets nothing off");
+  alice.ghost = false;
+  use(2.5);
+  assert.equal(heard().length, 2, 'rested: it sounds again');
 });
 
 test('a tap weapon fires once per press however long the key is held', () => {
