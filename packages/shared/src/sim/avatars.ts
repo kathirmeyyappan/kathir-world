@@ -117,7 +117,8 @@ export interface Tongue {
 // A float: what holding the float action coming down is, for a look that has one (walker.ts). Its
 // fall is held to a speed of its own, a slow sink (Peach's) or a climb (Yoshi's flutter), for as
 // long as the action is held and it has float left: it has `seconds` of it between one landing and
-// the next. A long jump and a ground pound don't float.
+// the next, counted from when its fall has come round to that speed. A long jump and a ground pound
+// don't float.
 export interface Float {
   seconds: number;
   speed: number; // m/s it's held to: sinking under 0, climbing over it
@@ -314,7 +315,7 @@ const LOOKS = {
     hitbox: { top: 1.9, radius: 0.5, head: 0.75 }, // a little under Mario, as their models stand; the head everything over the shoulders
     colours: YOSHI_COLOURS,
     walk: 8,
-    jump: 1.6,
+    jump: 1.5,
     // His flutter: kicked up out of a fall, 2 m over the top of his jump held from there.
     float: { seconds: 1, speed: 2, pull: 15 },
     tongue: { reach: 1, radius: 1, out: 0.12, back: 0.3 },
