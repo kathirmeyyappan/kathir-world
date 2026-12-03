@@ -9,13 +9,13 @@
 import {
   AVATARS,
   FREEPLAY,
-  NAMED_COLORS,
   isAvatarId,
+  type Appearance,
   type AvatarId,
   type GameModeId,
   type RoomListing,
 } from '@world/shared';
-import { skinChoice } from '../app/skins';
+import { skinChoice, skinOf } from '../app/skins';
 import { WsConnection, type Connection } from './Connection';
 import { lobbyUrl, pageMeta } from './lobbyUrl';
 
@@ -81,12 +81,13 @@ export function rememberName(name: string): void {
 
 // A new look, kept the same way, so a reload comes back in it. Only a look a person can join in
 // counts (on foot, with a command): a dragon or a bot's look leaves the last.
-export function rememberLook(avatar: AvatarId, color: string | null): void {
-  if (AVATARS[avatar].class !== 'walker' || AVATARS[avatar].command === null) return;
-  keep(SKIN_KEY, skinChoice(avatar, color));
+export function rememberLook(who: Appearance): void {
+  if (AVATARS[who.avatar].class !== 'walker' || AVATARS[who.avatar].command === null) return;
+  const choice = skinChoice(who);
+  keep(SKIN_KEY, choice);
   if (!sessionStorage.getItem('world.room')) return;
-  const you = avatar === 'standard' ? { avatar: null, color } : { avatar, color: null };
-  rememberRoom(sessionStorage.getItem('world.room')!, { name: sessionStorage.getItem('world.name') ?? '', ...you });
+  const name = sessionStorage.getItem('world.name') ?? '';
+  rememberRoom(sessionStorage.getItem('world.room')!, { name, ...skinOf(choice) });
 }
 
 function keep(key: string, value: string): void {
@@ -151,17 +152,13 @@ export function switchRoom(roomId: string, you: Joiner): void {
   location.href = roomLink(roomId, you);
 }
 
-// Who's joining: their name, their skin (null for the standard body), and for the standard body
-// its color by name (one of NAMED_COLORS; null for one the room picks).
+// Who's joining: their name, their skin (null for the standard body), and its color by name: one
+// of NAMED_COLORS for the standard body (null for one the room picks), or one of those the skin
+// comes in (null for its own).
 export interface Joiner {
   name: string;
   avatar: AvatarId | null;
   color: string | null;
-}
-
-// The name of a color a player wears, if it's one of NAMED_COLORS.
-export function colorName(hex: string): string | null {
-  return Object.keys(NAMED_COLORS).find((name) => NAMED_COLORS[name] === hex) ?? null;
 }
 
 function lobbyJoin(
@@ -180,7 +177,7 @@ function lobbyJoin(
 function joinQuery({ name, avatar, color }: Joiner): URLSearchParams {
   const query = new URLSearchParams({ name });
   if (avatar && avatar !== 'standard') query.set('avatar', avatar);
-  else if (color) query.set('color', color);
+  if (color) query.set('color', color);
   return query;
 }
 

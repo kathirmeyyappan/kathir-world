@@ -120,22 +120,14 @@ export function commandSections(): Section[] {
   ];
 }
 
-// A look that comes in colours has one more row, for the rest of them: its command after a
-// colour's name, to type.
+// A look that comes in colours has a row for each of the rest of them: its command after the
+// colour's name.
 function inColours(id: AvatarId): Row[] {
-  const { command, colours } = AVATARS[id];
-  const others = Object.keys(colours ?? {}).slice(1);
-  if (!command || !others.length) return [];
-  return [
-    {
-      name: `/[color]-${command}`,
-      shortcuts: [],
-      note: others.join(', '),
-      tap: '/',
-      needsArgs: true,
-      like: `/${others[0]}-${command}`,
-    },
-  ];
+  const { command: word, colours = {} } = AVATARS[id];
+  if (!word) return [];
+  return Object.keys(colours)
+    .slice(1)
+    .map((name) => command(`${name}-${word}`, `in ${name}`));
 }
 
 export function commandRows(): Row[] {

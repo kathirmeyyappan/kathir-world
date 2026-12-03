@@ -1084,7 +1084,7 @@ jump, fall, landing and float are Super Smash Bros. Brawl's (`peachClips.ts`, ba
 bones and the animations' keys), and the rest Mario's; what the two bake scripts share, carrying a
 source skeleton's poses onto the jointed body's and writing a clips file, is `scripts/clips.py`.
 Daisy is Peach over again in her own model and voice: Peach's row in the sim, her style and her
-skirt; her hair is short, so it has no tail. Yoshi (`Yoshi.ts`, `hidden` until he's finished) is
+skirt; her hair is short, so it has no tail. Yoshi (`Yoshi.ts`) is
 on that rig from the hips to the fingers, and on foot moves as Super Mario Odyssey moves him
 (`yoshiClips.ts`, baked by `scripts/yoshi-clips.py` from his file in that game, which `scripts/bfres.py`
 reads as it does a Mario Kart 8 Deluxe driver's: standing, his walk and run, his jump, fall and
@@ -1100,8 +1100,9 @@ rides where every player's does (`PlayerState.color`, an `Appearance`) and nothi
 wire says it: `colourOf` names which of its colours that is, the one the wearer's colour is or
 the one named as it is in `NAMED_COLORS`, and any other colour is its own. Its own command is
 its own colour and `<colour>-<command>` each of the rest (`lookForCommand`, which the Room
-puts its wearer in with the look, `becomeAvatar`), and whoever joins in it, a bot by `-s` too,
-is in its own. A colour is a colour like any: where a game refuses colours the command changes
+puts its wearer in with the look, `becomeAvatar`), each a button of its own on the commands card
+and a choice of its own in the skin dropdowns (`app/skins.ts`), and a person joins in the one
+their `?color=` names (`colourCalled`), else in its own, as a bot by `-s` always is. A colour is a colour like any: where a game refuses colours the command changes
 the look alone, and a game that gives its players a colour (a shootout's teams) has the look in
 it, so a Yoshi on the blue team is a blue one. On the client its figure says it's painted in its
 player's colour (`Figure.color`), so a change of colour makes it afresh, in that colour's atlas
@@ -1762,7 +1763,8 @@ tells everyone)
 and the player on the right: a `BodyView` of the chosen skin with the typed name over its head, the name, and a dropdown of every look
 on foot (no dragons) a person can switch to by command (the first, the standard body in a named
 color drawn afresh each load, so the choice is kept but not the color; last, the standard body in each
-named color; a color rides as `?color=`), both kept in localStorage. The skin
+named color; a look that comes in colours is there once in each; a color rides as `?color=`, the
+standard body's or the look's), both kept in localStorage. The skin
 rides the join as `?avatar=` (through the lobby on the launcher), and the Room puts a person in it if
 it's one on foot they could switch to.
 

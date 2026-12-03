@@ -19,11 +19,11 @@ import {
   type ItemId,
   type KartId,
 } from '@world/shared';
-import { skinChoice, skinChoices, skinCommand } from '../../app/skins';
+import { skinChoice, skinChoices, skinCommand, skinOf } from '../../app/skins';
 import type { Channel, Sfx } from '../../audio/Sfx';
 import type { View } from '../../game/View';
 import { MODE_SETTINGS } from '../../modes';
-import { GLOBAL_ROOM, SERVED_BY_ROOM_HOST, colorName, leaveRoom, roomLink, switchRoom } from '../../net/lobby';
+import { GLOBAL_ROOM, SERVED_BY_ROOM_HOST, leaveRoom, roomLink, switchRoom } from '../../net/lobby';
 import type { Picture } from '../../render/Picture';
 import type { Listed } from '../emblem';
 import type { Minimap } from '../Minimap';
@@ -179,7 +179,7 @@ function skinSelect(hooks: MenuHooks, me: Me): Select {
     kind: 'select',
     label: 'SKIN',
     choices: skinChoices(true),
-    value: () => skinChoice(me.avatar, colorName(me.color)),
+    value: () => skinChoice(me),
     pick: (value) => {
       const command = skinCommand(value);
       if (command) hooks.command(command);
@@ -257,7 +257,7 @@ function roomField(hooks: MenuHooks, me: Me): Field {
 // The page leaves for the other room behind the loading screen, as a join from the home screen does.
 function go(code: string, me: Me): void {
   document.getElementById('loading')?.classList.remove('hidden');
-  switchRoom(code, { name: me.name, avatar: me.avatar, color: colorName(me.color) });
+  switchRoom(code, { name: me.name, ...skinOf(skinChoice(me)) });
 }
 
 function sound(sfx: Sfx): Section {
