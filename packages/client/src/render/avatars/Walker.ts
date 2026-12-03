@@ -84,7 +84,9 @@ export interface Idle {
   shift: number; // radians the body (its `rock`) rocks over onto one foot, then the other
   glance: number; // radians the head looks aside on a glance, over the look: only a figure with a `head`
 }
-const STANDING: Idle = { breath: 0.01, arms: 0.08, shift: 0.035, glance: 0.6 };
+const STANDING: Idle = { breath: 0.008, arms: 0.06, shift: 0.03, glance: 0.6 };
+// SpongeBob's cast: cartoon bodies, which breathe and rock bigger.
+export const LIVELY: Partial<Idle> = { breath: 0.016, arms: 0.1, shift: 0.05 };
 
 // How a dead body lies.
 export interface Lie {

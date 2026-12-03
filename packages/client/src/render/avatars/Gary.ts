@@ -7,7 +7,7 @@ import { TransformNode, Vector3 } from '@babylonjs/core';
 import type { Engine } from '../Engine';
 import { GARY_MODEL } from './garyModel';
 import { SkinnedBody } from './skinned';
-import type { Figure } from './Walker';
+import { LIVELY, type Figure } from './Walker';
 
 type GaryBone = 'body' | 'shell' | 'eyes';
 const PARENTS: Record<GaryBone, GaryBone | null> = { body: null, shell: 'body', eyes: 'body' };
@@ -48,7 +48,7 @@ export function buildGary(engine: Engine, id: string, base: TransformNode): Figu
     airLegs: 0,
     armSwing: 0,
     bob: 0,
-    idle: { shift: 0 }, // no feet to shift onto
+    idle: { ...LIVELY, shift: 0 }, // no feet to shift onto
     // Rolled onto his right side about his length, lifted so that side rests on the ground, the
     // item lying level along his body rather than through the ground.
     lie: { onto: 'right', height: side, arms: -Math.PI / 2 },
