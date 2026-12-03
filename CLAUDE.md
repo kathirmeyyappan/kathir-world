@@ -969,7 +969,11 @@ wherever it stands, `PlayerState.strike`, the seconds into it: `windup` after th
 takes `damage` off everyone with any of their hit shape within `reach` of the middle of its body
 and within `arc` of the way it faces, level whatever its pitch (`combat.ts` `findStrikeHits`),
 and throws a walker back (its `knock`), a kill by it announced with `item: 'strike'`, and
-`recover` later it can be swung again; Tung Tung Tung Sahur's bat is the one there is; with a `float`, the `float` action (the jump
+`recover` later it can be swung again; Tung Tung Tung Sahur's bat is the one there is; with a `tongue`, the `tongue` action (X, or the touch
+TONGUE button) sticks its tongue out the way it looks, wherever it stands and whatever it holds,
+`PlayerState.tongue`, the seconds into it: `out` to its `reach` past the lips and `back` in again,
+when it can be stuck out again; it touches nothing in the world, so the Room does nothing with it
+(its `radius` is what its tip will catch within); Yoshi's is the one there is; with a `float`, the `float` action (the jump
 key held, which the touch JUMP button holds too) taken up coming down holds the fall, `PlayerState.floating`:
 its fall is turned toward the float's `speed` (at once, or at its `pull`, and with a `brake` the
 harder the faster it falls, so any fall is turned in under half a second), a slow sink for Peach
@@ -1085,7 +1089,10 @@ on that rig from the hips to the fingers, and on foot moves as Super Mario Odyss
 (`yoshiClips.ts`, baked by `scripts/yoshi-clips.py` from his file in that game, which `scripts/bfres.py`
 reads as it does a Mario Kart 8 Deluxe driver's: standing, his walk and run, his jump, fall and
 landing, and the kicks of his flutter, and none of Mario's), with a tail, a jaw and a tongue
-of his own, the tongue bound stuck out its whole length and kept shrunk away into his head.
+of his own: the tongue, bound stuck out its whole length, is kept shrunk away into his head until he
+sticks it out, when his look's `parts` stretch it to its reach, turned toward where he looks, drop
+his jaw and his style's `tongue` clip lunges him over it from the waist up (Odyssey's, its hips'
+lean given to the spine, `yoshi-clips.py` `waist`), whatever his legs are doing.
 
 A look can come in colours: its row's `colours` (`sim/avatars.ts`), each by name with the colour
 it is, its own first. It's drawn in its wearer's colour, as the standard body is, so the colour

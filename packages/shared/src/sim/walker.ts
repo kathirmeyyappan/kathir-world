@@ -12,6 +12,7 @@ import {
   leapOf,
   poundOf,
   strikeOf,
+  tongueOf,
   walkSpeedOf,
   type Pound,
 } from './avatars';
@@ -93,7 +94,7 @@ function turnBody(p: PlayerState, from: { x: number; z: number }, dt: number, st
 }
 
 // Out of whatever move the body was in: off a ladder, out of a jump's chain, a pound, a crouch, a
-// float and a strike.
+// float and a strike, its tongue back in.
 function endMoves(p: PlayerState): void {
   p.climb = null;
   p.leap = false;
@@ -103,6 +104,7 @@ function endMoves(p: PlayerState): void {
   p.crouch = p.backflip = p.floating = false;
   p.floated = 0;
   p.strike = null;
+  p.tongue = null;
 }
 
 // Standing on the floor or on a structure's top: eyes no higher than EYE_HEIGHT above it.
@@ -122,6 +124,13 @@ export function stepWalker(p: PlayerState, input: InputFrame | null, dt: number,
     if (!strike || p.dead || p.strike >= strike.windup + strike.recover) p.strike = null;
   }
   if (strike && p.strike === null && !p.dead && input?.actions.includes('strike')) p.strike = 0;
+  // A tongue is out from its press until it's back in, whatever else the body does, as a strike is.
+  const tongue = tongueOf(p.avatar);
+  if (p.tongue !== null) {
+    p.tongue += dt;
+    if (!tongue || p.dead || p.tongue >= tongue.out + tongue.back) p.tongue = null;
+  }
+  if (tongue && p.tongue === null && !p.dead && input?.actions.includes('tongue')) p.tongue = 0;
   // A look with a crouch is in it for as long as the action is held with its feet down (a tick
   // with no frame keeps what the last one held).
   const crouch = crouchOf(p.avatar);

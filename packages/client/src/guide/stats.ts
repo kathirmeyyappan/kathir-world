@@ -38,6 +38,7 @@ import {
   lifeOf,
   poundOf,
   strikeOf,
+  tongueOf,
   crouchOf,
   floatOf,
   walkSpeedOf,
@@ -92,7 +93,7 @@ export function characterStats(id: AvatarId, colour?: string): Stat[] {
 }
 
 // What a character can do that the rest can't, each with its own numbers.
-export type AbilityId = 'leap' | 'pound' | 'chain' | 'crouch' | 'backflip' | 'strike' | 'float';
+export type AbilityId = 'leap' | 'pound' | 'chain' | 'crouch' | 'backflip' | 'strike' | 'float' | 'tongue';
 
 // A special ability: which it is, the keys that do it (for its heading), and its numbers.
 export interface Ability {
@@ -110,6 +111,22 @@ export function abilityStats(id: AvatarId): Ability[] {
     ...poundStats(id),
     ...crouchStats(id),
     ...strikeStats(id),
+    ...tongueStats(id),
+  ];
+}
+
+function tongueStats(id: AvatarId): Ability[] {
+  const tongue = tongueOf(id);
+  if (!tongue) return [];
+  return [
+    {
+      id: 'tongue',
+      use: 'X',
+      stats: [
+        { label: 'Reach', value: `${num(tongue.reach)} m` },
+        { label: 'Time between licks', value: `${num(tongue.out + tongue.back)} s` },
+      ],
+    },
   ];
 }
 
