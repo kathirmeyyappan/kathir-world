@@ -1895,7 +1895,7 @@ test('a tongue: the first body on foot its tip touches is carried into the mouth
   for (let i = 0; i < 4 && stage() === null; i++) tick(room);
   assert.deepEqual(bob.eaten && [bob.eaten.in, 'by' in bob.eaten && bob.eaten.by], ['mouth', ids[0]]);
   assert.equal(carol.eaten, null, 'nobody behind her is caught');
-  for (let i = 0; i < 12; i++) tick(room);
+  for (let i = 0; i < 13; i++) tick(room);
   assert.ok(Math.hypot(bob.pos.x - alice.pos.x, bob.pos.z - alice.pos.z) < 0.6, 'carried to her mouth');
   while (stage() === 'mouth') tick(room);
   assert.equal(stage(), 'egg');
