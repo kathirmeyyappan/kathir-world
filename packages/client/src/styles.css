@@ -919,10 +919,12 @@ body {
 .roster li:not([hidden]) ~ li {
   margin-top: 3px;
 }
-.roster li .dot {
-  width: 8px;
-  height: 8px;
-  display: inline-block;
+/* Their emblem, ringed in the colour they go by. */
+.roster li .emblem {
+  width: 16px;
+  height: 16px;
+  margin: 0 1px;
+  box-shadow: 0 0 0 1.5px currentColor;
 }
 .roster li.me {
   color: var(--accent);

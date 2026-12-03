@@ -29,6 +29,9 @@ export interface ModeRoom {
   // A new body for `player` where they are, as a ghost (sim/types.ts): out of the game, and of
   // whatever they drove, which goes with them. Returns them in it.
   haunt(player: PlayerState): PlayerState;
+  // Gives `player` `colour` to go by, which their body is in unless its look is worn in a colour
+  // of its own. Returns the one they went by.
+  recolour(player: PlayerState, colour: string): string;
   kartOf(player: PlayerState): { pos: Vec3 } | null; // the kart they drive, where it is; null on foot
   dropBots(): void; // every living bot drops dead where it stands, as /kill-bots does
   // The world as a room starts with it: no karts, no frost, no hearts left lying, and no bots

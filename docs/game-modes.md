@@ -266,10 +266,9 @@ on it.
 
 As the game begins (`Shootout.begin`) the rooms indoors (`INDOOR_ROOMS`, `content/regions.ts`) are
 shuffled and dealt round the teams, each player starts in one of their team's (`startsAt`), and
-takes the team's colour as their own (`PlayerState.color`, which paints a standard body and a
-look that comes in colours, a Yoshi, where it comes in that one, and rides with whatever is made
-out in their name), their own kept for the lobby; a look's command that asks for a colour changes
-the look alone while colours are refused. The Room tells the mode of
+takes the team's colour as the one they go by (`ModeRoom.recolour`: it paints a standard body and
+rides with whatever is made out in their name, and a look worn in a colour of its own, a Yoshi,
+keeps that), their own kept for the lobby. The Room tells the mode of
 every death (`GameMode.died`, from its one `damage`), and the referee keeps each team's points
 (`ShootoutState.points`, `POINTS`) while the game is being played. A player's team is their side
 (`Rules.side`, null in the lobby), which is how the client knows a teammate's kill for friendly

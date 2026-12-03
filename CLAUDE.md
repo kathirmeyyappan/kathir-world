@@ -1096,16 +1096,17 @@ his jaw and his style's `tongue` clip lunges him over it from the waist up (Odys
 lean given to the spine, `yoshi-clips.py` `waist`), whatever his legs are doing.
 
 A look can come in colours: its row's `colours` (`sim/avatars.ts`), each by name with the colour
-it is, its own first. It's drawn in its wearer's colour, as the standard body is, so the colour
-rides where every player's does (`PlayerState.color`, an `Appearance`) and nothing else on the
-wire says it: `colourOf` names which of its colours that is, the one the wearer's colour is or
-the one named as it is in `NAMED_COLORS`, and any other colour is its own. Its own command is
-its own colour and `<colour>-<command>` each of the rest (`lookForCommand`, which the Room
-puts its wearer in with the look, `becomeAvatar`), each a button of its own on the commands card
-and a choice of its own in the skin dropdowns (`app/skins.ts`), and a person joins in the one
-their `?color=` names (`colourCalled`), else in its own, as a bot by `-s` always is. A colour is a colour like any: where a game refuses colours the command changes
-the look alone, and a game that gives its players a colour (a shootout's teams) has the look in
-it, so a Yoshi on the blue team is a blue one. On the client its figure says it's painted in its
+it is, its own first. Whoever wears it is in one of them, which rides where every player's
+colour does (`PlayerState.color`, an `Appearance`), so nothing else on the wire says it:
+`colourOf` names which of its colours that is. It's the look's, never its player's: the Room
+keeps the colour each player goes by apart (`Seat.colour`: their own, or a game's team's,
+`ModeRoom.recolour`), which is what a body is in whenever its look isn't worn in one of its own,
+so a Yoshi keeps his colour on any team and whoever changes out of him is back in theirs. Its
+own command is its own colour and `<colour>-<command>` each of the rest (`lookForCommand`, which
+the Room puts its wearer in with the look, `becomeAvatar`), in a game as in a lobby, each a
+button of its own on the commands card and a choice of its own in the skin dropdowns
+(`app/skins.ts`), and a person joins in the one their `?color=` names (`colourCalled`), else in
+its own, as a bot by `-s` always is. On the client its figure says it's painted in its
 player's colour (`Figure.color`), so a change of colour makes it afresh, in that colour's atlas
 (`atlasOf`, `<id>-<colour>.png`, which the model script writes from that colour's pictures:
 `Character.colours`). Yoshi comes in Mario Kart 8's nine (`YOSHI_COLOURS`: green, red, blue,
@@ -1218,12 +1219,11 @@ wears its dropper's as they appeared when they dropped it (see Karts; `Appearanc
 the colour, which is what the Room keeps and sends of it), and the heart a dead body leaves is
 its player's (`render/Pickups.ts`: the heart in the primary, the emblem on a disc a hair off each
 face, sent for as the body is seen dead and left off until it's here). Its primary is also the
-colour a player goes by wherever they're named or marked: the roster's dot, the name over their
-head, their pin at the screen's edge, their mark on the maps and their name in the chat all read
+colour a player goes by wherever they're named or marked: the ring round their emblem on the
+roster, the name over their head, their pin at the screen's edge, their mark on the maps and their name in the chat all read
 `nameColour`, which lightens one too dark to read on the dark those are drawn over. And its emblem
-stands before their name, a tiny round badge, wherever players are listed to be picked from or
-ranked: a menu's board of them (a game's teams, its racers) and a leaderboard whose lines are
-players (`ui/emblem.ts`, from `emblemAddress`). The Mario family's are Mario Kart 8's,
+stands before their name, a tiny round badge, wherever players are listed: the roster, a menu's
+board of them (a game's teams, its racers) and a leaderboard whose lines are players (`ui/emblem.ts`, from `emblemAddress`). The Mario family's are Mario Kart 8's,
 the colours and the emblems `scripts/kart-model.py` takes from the Standard Kart's rip. The rest
 are made here, their emblems drawn by `scripts/emblems.py` (a row each in its `EMBLEMS`: the
 disc's colour and its mark, a picture or one drawn there). Every look has one (`liveryOf`): a

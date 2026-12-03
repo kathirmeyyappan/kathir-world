@@ -6,7 +6,7 @@
 // with these hitboxes).
 import type { LifeSpec } from './classes';
 import { say, type Control, type Device } from './controls';
-import { CLIMB_SHARE, EYE_HEIGHT, GRAVITY, JUMP_RISE, MOVE_SPEED, NAMED_COLORS } from './constants';
+import { CLIMB_SHARE, EYE_HEIGHT, GRAVITY, JUMP_RISE, MOVE_SPEED } from './constants';
 import type { DragonShape } from './dragon';
 import type { ItemId } from './items';
 import type { Vec3 } from './types';
@@ -36,7 +36,8 @@ export type AvatarId =
   | 'light-dragon'
   | 'colgera';
 
-// How a player appears: the look they wear and their colour, which the standard body is drawn in.
+// How a player appears: the look they wear and the colour they wear it in, which is the one they
+// go by (the standard body is drawn in it) unless it's one of those the look comes in.
 // What's made out in their name (a kart they drop) keeps it as it was then.
 export interface Appearance {
   avatar: AvatarId;
@@ -64,9 +65,8 @@ interface Look {
   blurb: string; // one plain line for the commands menu
   command: string | null; // the chat command that switches a person to it (the menu lists it); null: bots only
   hidden?: boolean; // the menu leaves its command out: a look you have to know about
-  // The colours it comes in, by name, its own first. It's drawn in its wearer's colour, as the
-  // standard body is, where that's one of them (`colourOf`), and each but its own has a command,
-  // "<colour>-<command>".
+  // The colours it comes in, by name, its own first: whoever wears it has one of them as theirs
+  // (`colourOf`), and each but its own has a command, "<colour>-<command>".
   colours?: Readonly<Record<string, string>>;
   // Metres from the feet to its eyes: where its wearer looks from, and where their shots leave. The
   // body everyone moves with has its eyes at EYE_HEIGHT, and `pos` stays that point.
@@ -753,11 +753,8 @@ export function lookForCommand(word: string): { avatar: AvatarId; color: string 
 }
 
 // The name of the colour someone's look is drawn in, where it's another of those the look comes in
-// than its own: the one their colour is, or the one named as their colour is (a Yoshi whose
-// wearer is NAMED_COLORS' blue is a blue one). Null in its own, which is every colour it doesn't
-// come in, and for a look that comes in none.
+// than its own. Null in its own, and for a look that comes in none.
 export function colourOf(who: Appearance): string | null {
   const colours = AVATARS[who.avatar].colours ?? {};
-  const is = (name: string) => colours[name] === who.color || NAMED_COLORS[name] === who.color;
-  return Object.keys(colours).find((name, i) => i > 0 && is(name)) ?? null;
+  return Object.keys(colours).find((name, i) => i > 0 && colours[name] === who.color) ?? null;
 }
