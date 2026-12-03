@@ -48,6 +48,7 @@ import {
   courseOf,
   FREEPLAY,
   type AvatarId,
+  type Eaten,
   type FrostCell,
   type GameState,
   type ItemAction,
@@ -91,7 +92,7 @@ import {
   voiceOf,
   type SoundId,
 } from '../audio/Sfx';
-import { BOOST_CRY, swingOf, take, twirlOf, VOICES } from '../audio/voices';
+import { BOOST_CRY, swingOf, take, tongueSounds, TONGUE_SOUNDS, twirlOf, VOICES } from '../audio/voices';
 import { DEVICE, isKey, nameControls, nameOf } from '../input/controls';
 import { InputManager } from '../input/InputManager';
 import { MobileActions, type MobileActionState } from '../input/MobileActions';
@@ -287,6 +288,10 @@ export class Game {
   private swing = 0; // radians the camera has still to turn after a swap round a ladder
   private readonly pounds = new Map<string, RemotePlayer['pound']>(); // the stage each player's ground pound was last seen at
   private readonly strikes = new Map<string, number>(); // how far into a strike each player striking was last seen
+  private readonly tongues = new Map<string, number>(); // how far into sticking its tongue out each player doing so was last seen
+  // Each player in a mouth or an egg (sim/eating.ts) as last seen: which, the seconds of keys held
+  // in the egg, and when (performance.now) the sound of working at it last played runs out.
+  private readonly eatens = new Map<string, { in: 'mouth' | 'egg'; mash: number; quiet: number }>();
   private readonly cried = new Set<string>(); // the dragons heard crying on their way out of the ground
   private readonly criedOut = new Map<string, number>(); // when each player may next cry out (performance.now)
   private themeOf: string | null = null; // the player or building whose theme is playing (Contender.holder)
@@ -1085,13 +1090,39 @@ export class Game {
   // A player's strike (sim/avatars.ts `Strike`), `strike` being how far into one they are and `at`
   // their eye point: its swing is heard as it starts.
   private striking(id: string, avatar: AvatarId, strike: number | null, at: Vec3): void {
-    const was = this.strikes.get(id);
-    if (strike === null) this.strikes.delete(id);
-    else this.strikes.set(id, strike);
-    if (strike === null || (was !== undefined && strike >= was)) return;
+    if (!began(this.strikes, id, strike)) return;
     const swing = swingOf(avatar);
     const mine = id === this.myId;
     if (swing) this.sfx.play(swing.sound, mine ? null : at, { level: mine ? OWN_MOVE : 1, rate: swing.rate });
+  }
+
+  // A player's tongue (sim/avatars.ts `Tongue`), `tongue` being how far into sticking it out they
+  // are and `at` their eye point: heard as it goes out.
+  private licking(id: string, tongue: number | null, at: Vec3): void {
+    if (!began(this.tongues, id, tongue)) return;
+    const mine = id === this.myId;
+    this.sfx.play(TONGUE_SOUNDS.out, mine ? null : at, { level: mine ? OWN_MOVE : 1 });
+  }
+
+  // What's heard of a player being eaten (sim/eating.ts) as they're seen to be, `at` their eye
+  // point: caught, swallowed into an egg, working at the egg (again once its last has run out) and
+  // breaking out of it.
+  private eating(id: string, eaten: Eaten | null, at: Vec3): void {
+    const was = this.eatens.get(id);
+    const where = id === this.myId ? null : at;
+    if (eaten?.in !== 'mouth' && eaten?.in !== 'egg') {
+      if (was?.in === 'egg') this.sfx.play(TONGUE_SOUNDS.hatch, where);
+      this.eatens.delete(id);
+      return;
+    }
+    if (!was && eaten.in === 'mouth') this.sfx.play(TONGUE_SOUNDS.eat, where);
+    if (was?.in === 'mouth' && eaten.in === 'egg') this.sfx.play(TONGUE_SOUNDS.swallow, where);
+    const mash = eaten.in === 'egg' ? eaten.mash : 0;
+    const now = performance.now();
+    let quiet = was?.quiet ?? 0;
+    if (was && mash > was.mash && now >= quiet && this.sfx.play(TONGUE_SOUNDS.struggle, where))
+      quiet = now + this.sfx.seconds(TONGUE_SOUNDS.struggle) * 1000;
+    this.eatens.set(id, { in: eaten.in, mash, quiet });
   }
 
   // One of a player's lines in their own voice (voices.ts), `delay` seconds from now, from where
@@ -1138,6 +1169,8 @@ export class Game {
       voice.leap,
       voice.hurt,
       voice.kill,
+      voice.flutter,
+      Object.values(tongueSounds(avatar) ?? {}),
       mine ? voice.death : undefined,
       mine && voice.theme ? [voice.theme.sound] : undefined,
     ];
@@ -1500,9 +1533,14 @@ export class Game {
       self.pound ? self.pound.from - self.pos.y : 0,
     );
     this.striking(this.myId, self.avatar, self.strike, self.pos);
+    this.licking(this.myId, self.tongue, self.pos);
+    this.eating(this.myId, this.dead ? null : self.eaten, self.pos);
     for (const rp of heard) {
-      this.pounding(rp.id, rp.avatar, rp.pound, { x: rp.x, y: rp.y, z: rp.z }, rp.poundHeight);
-      this.striking(rp.id, rp.avatar, rp.strike, { x: rp.x, y: rp.y, z: rp.z });
+      const at = { x: rp.x, y: rp.y, z: rp.z };
+      this.pounding(rp.id, rp.avatar, rp.pound, at, rp.poundHeight);
+      this.striking(rp.id, rp.avatar, rp.strike, at);
+      this.licking(rp.id, rp.tongue, at);
+      this.eating(rp.id, rp.dead ? null : rp.eaten, at);
     }
     // The kart the player drives is drawn where they predict it, eased as they are. Karts are drawn
     // before bodies, so a driver sits in their kart where it's drawn this frame.
@@ -1916,6 +1954,15 @@ function targets(players: RemotePlayer[]) {
     dragon: p.dragon,
     riding: p.riding,
   }));
+}
+
+// Whether a move timed in seconds since it began (`t`, null out of one) is seen to begin now, by
+// how far into one `id` was last `seen`.
+function began(seen: Map<string, number>, id: string, t: number | null): boolean {
+  const was = seen.get(id);
+  if (t === null) seen.delete(id);
+  else seen.set(id, t);
+  return t !== null && (was === undefined || t < was);
 }
 
 // An angle brought within [-π, π].
