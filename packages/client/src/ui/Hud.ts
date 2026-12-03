@@ -18,7 +18,7 @@ import { CROWN, GHOST, KNIFE, ROBOT, SKULL, pixelSvg } from './pixelIcons';
 import { isKey } from '../input/controls';
 import { IS_TOUCH } from '../input/touch';
 import { roomLink } from '../net/lobby';
-import { commandGroups, completionsOf, type Row } from './commands';
+import { commandRows, completionsOf, type Row } from './commands';
 import type { Listed } from './emblem';
 import type { LegendCell } from './legend';
 import { nameColour } from '../render/liveries';
@@ -93,7 +93,7 @@ export class Hud {
   private itemHintItem = ''; // the item the hint is for, whose drawing starts its life over on touch
   private readonly chatInput = document.getElementById('chat-input') as HTMLInputElement;
   private readonly completionsEl = document.getElementById('chat-completions')!;
-  private readonly rows = commandGroups().flatMap((g) => g.rows);
+  private readonly rows = commandRows();
   private completions: Row[] = []; // as listed, top down: the best match last, nearest the box
   private picked = -1; // the completion the arrows are on, or none
   private readonly sent = loadHistory();

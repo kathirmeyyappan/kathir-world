@@ -6,13 +6,16 @@
 // commands control closes it, as does a click beside the card or, on touch, any tap. Blocks game input while open, like the cube card.
 import { kbd, nameOf } from '../input/controls';
 import { IS_TOUCH, onTap } from '../input/touch';
-import { commandGroups, type Group, type Row } from './commands';
+import { commandSections, type Row, type Section } from './commands';
 import { railScroll } from './scrollRail';
 
 export class CommandsMenu {
   private readonly el = document.getElementById('commands')!;
-  private readonly groups = commandGroups();
-  private readonly rows = this.groups.flatMap((group) => group.rows); // in the order of their buttons
+  private readonly sections = commandSections();
+  private readonly rows = this.sections.flatMap((s) => s.groups.flatMap((g) => g.rows)); // in the order of their buttons
+  private readonly body: HTMLElement;
+  private readonly jumps: HTMLElement[];
+  private readonly parts: HTMLElement[];
   private open = false;
   // Why the room's game refuses a row's command right now, or null (commands.ts `refusedBy`).
   refused: ((row: Row) => string | null) | null = null;
@@ -24,15 +27,22 @@ export class CommandsMenu {
 
   constructor() {
     // The body scrolls; the footer (guide note + close hint) stays put under it.
-    this.el.innerHTML = cardHtml(this.groups);
-    railScroll(this.el.querySelector<HTMLElement>('.body')!);
+    this.el.innerHTML = cardHtml(this.sections);
+    this.body = this.el.querySelector<HTMLElement>('.body')!;
+    this.jumps = [...this.el.querySelectorAll<HTMLElement>('.jumps button')];
+    this.parts = [...this.el.querySelectorAll<HTMLElement>('.part')];
+    railScroll(this.body);
+    this.body.addEventListener('scroll', () => this.light(), { passive: true });
     if (IS_TOUCH) {
       // Every tap closes the card, a button's after it has done its work. The tap hides the card on
       // its up, so the mouse events the browser follows it with would land on the world beneath
       // (taking focus from the chat a greyed button opens); swipes still scroll.
       onTap(this.el, (e) => {
-        const button = e.target instanceof Element ? e.target.closest<HTMLElement>('.cmd-button') : null;
+        const target = e.target instanceof Element ? e.target : null;
+        const button = target?.closest<HTMLElement>('.cmd-button');
+        const jump = target?.closest<HTMLElement>('.jumps button');
         if (button) this.press(button);
+        else if (jump) this.jump(this.jumps.indexOf(jump));
         else this.set(false);
       });
       this.el.addEventListener('pointerdown', (e) => {
@@ -46,8 +56,11 @@ export class CommandsMenu {
       opener.addEventListener('click', () => this.set(true));
       document.getElementById('room-panel')!.before(opener);
       this.el.addEventListener('click', (e) => {
-        const button = e.target instanceof Element ? e.target.closest<HTMLElement>('.cmd-button') : null;
+        const target = e.target instanceof Element ? e.target : null;
+        const button = target?.closest<HTMLElement>('.cmd-button');
+        const jump = target?.closest<HTMLElement>('.jumps button');
         if (button) this.press(button);
+        else if (jump) this.jump(this.jumps.indexOf(jump));
         else if (e.target === this.el) this.set(false); // beside the card: back to the world
       });
     }
@@ -64,6 +77,22 @@ export class CommandsMenu {
   // The card is a little page: the arrows and W/S scroll it from the keyboard (Game.ts).
   scroll(dy: number): void {
     this.el.querySelector('.body')?.scrollBy({ top: dy });
+  }
+
+  // Scrolls the body so section `i` stands at its top.
+  private jump(i: number): void {
+    const top = this.body.scrollTop + this.parts[i].getBoundingClientRect().top - this.body.getBoundingClientRect().top;
+    this.body.scrollTo({ top: i === 0 ? 0 : top, behavior: 'smooth' });
+  }
+
+  // Lights the bar's button for the section at the body's top, or the last once it's scrolled to the end.
+  private light(): void {
+    const top = this.body.getBoundingClientRect().top + 8;
+    const end = this.body.scrollTop + this.body.clientHeight >= this.body.scrollHeight - 2;
+    const at = end
+      ? this.parts.length - 1
+      : this.parts.filter((part) => part.getBoundingClientRect().top <= top).length - 1;
+    this.jumps.forEach((button, i) => button.classList.toggle('on', i === Math.max(at, 0)));
   }
 
   toggle(): void {
@@ -83,7 +112,10 @@ export class CommandsMenu {
   set(open: boolean): void {
     if (open === this.open) return;
     this.open = open;
-    if (open) this.refresh();
+    if (open) {
+      this.refresh();
+      this.light();
+    }
     this.el.classList.toggle('hidden', !open);
     if (open && document.pointerLockElement) document.exitPointerLock(); // the mouse is free over the card
     this.onOpenChange?.(open);
@@ -107,28 +139,34 @@ export class CommandsMenu {
   }
 }
 
-function cardHtml(groups: Group[]): string {
-  const sections = groups.map((g) => {
-    const buttons = g.rows.map((r) => {
-      const shortcuts = r.shortcuts.length
-        ? `<span class="shortcuts" translate="no">${r.shortcuts.join(' ')}</span>`
-        : '';
-      const args = r.args ? `<span class="args" translate="no">${r.args}</span>` : '';
-      return `<button class="cmd-button${r.needsArgs ? ' needs-args' : ''}" data-tap="${r.tap}"${r.needsArgs ? ' data-needs-args' : ''}>
+function cardHtml(sections: Section[]): string {
+  const parts = sections.map((section) => {
+    const groups = section.groups.map((g) => {
+      const buttons = g.rows.map((r) => {
+        const shortcuts = r.shortcuts.length
+          ? `<span class="shortcuts" translate="no">${r.shortcuts.join(' ')}</span>`
+          : '';
+        const args = r.args ? `<span class="args" translate="no">${r.args}</span>` : '';
+        return `<button class="cmd-button${r.needsArgs ? ' needs-args' : ''}" data-tap="${r.tap}"${r.needsArgs ? ' data-needs-args' : ''}>
         <span class="cmd" translate="no">${r.name}${shortcuts}</span>${args}<span class="note">${r.note}</span></button>`;
+      });
+      const title = section.groups.length > 1 ? `<h3>${g.title}</h3>` : '';
+      return `<div class="group">${title}<div class="buttons">${buttons.join('')}</div></div>`;
     });
-    return `<section><h2>${g.title}</h2><div class="buttons">${buttons.join('')}</div></section>`;
+    return `<section class="part"><h2>${section.title}</h2>${groups.join('')}</section>`;
   });
+  const jumps = sections.map((section) => `<button>${section.title.toUpperCase()}</button>`);
   const how = IS_TOUCH ? 'tap to use' : 'click to use';
   const guide = IS_TOUCH ? 'MORE IN THE GUIDE, IN THE MENU' : `MORE IN THE GUIDE: PRESS ${nameOf('menu')} FOR THE MENU`;
   const close = IS_TOUCH ? 'TAP TO EXIT' : `PRESS ${kbd('close')} TO CLOSE`;
   return `
     <div class="card">
+      <h1>COMMANDS</h1>
+      <nav class="jumps">${jumps.join('')}</nav>
       <div class="scroller">
         <div class="body">
-          <h1>COMMANDS</h1>
           <p class="how">${how}<span class="or">or type any of these in chat, options and all</span></p>
-          <div class="groups">${sections.join('')}</div>
+          <div class="groups">${parts.join('')}</div>
         </div>
       </div>
       <div class="footer">
