@@ -1355,6 +1355,7 @@ export class Game {
     this.viewmodel.setFiring(self.firing);
     this.viewmodel.setGhost(self.ghost);
     this.viewmodel.swing(this.view.atEyes && !this.dead ? self.strike : null, strikeOf(self.avatar), dt);
+    this.viewmodel.lick(this.view.atEyes && !this.dead ? self.tongue : null, tongueOf(self.avatar));
     this.viewmodel.update(dt);
     const showHint = held && !this.dead && !captive(self);
     // A driver on a mouse device, their hands empty, is told how to get out (unless Lakitu has
