@@ -1269,8 +1269,10 @@ nothing of it is a message, every client reading `eaten` off the snapshots.
 
 On the client an eaten body is its avatar's to draw (`render/avatars/Egg.ts`, which every figure on
 foot has): on the tongue it's drawn in toward its middle, in the mouth not at all, and laid, as an
-egg (a lathe of a few hundred triangles under a picture painted on the client in the spots' colour,
-nothing fetched) that swells out as it's laid and rocks for as long as its player's keys are held,
+egg (Super Mario Galaxy 2's, 600 triangles, written by `scripts/egg-model.py` into a chunk of its
+own, 8 KB, sent for as a body is first seen on a tongue, with no egg drawn until it's here; under a
+picture painted on the client in the spots' colour; as tall as the body in it, all but, and never
+under 1.5 m) that swells out as it's laid and rocks for as long as its player's keys are held,
 its shell flying apart as they come out. Their own view watches it from the boom whatever the mode
 (`View.watching`), the line under the hearts says how to get out (`ui/Condition.ts`), and the legend
 is that key alone.

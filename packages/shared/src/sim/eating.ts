@@ -24,8 +24,6 @@ export const EGG = {
   mash: 1, // seconds of movement keys held in it that break it, once it has held that long
   most: 6, // seconds until it breaks by itself
   spared: 3, // seconds out of one before its player can be caught again
-  height: 1.5, // metres it stands, as it's drawn
-  width: 1.15,
   // The throw it's laid with (walker.ts `throwWalker`): out behind whoever lays it, and up.
   pop: { speed: 3, lift: 4 },
 };
