@@ -112,11 +112,9 @@ export class CommandsMenu {
   set(open: boolean): void {
     if (open === this.open) return;
     this.open = open;
-    if (open) {
-      this.refresh();
-      this.light();
-    }
+    if (open) this.refresh();
     this.el.classList.toggle('hidden', !open);
+    if (open) this.light(); // measured once shown
     if (open && document.pointerLockElement) document.exitPointerLock(); // the mouse is free over the card
     this.onOpenChange?.(open);
   }
