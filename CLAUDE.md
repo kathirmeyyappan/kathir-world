@@ -1262,7 +1262,8 @@ Its look is still its own. In a mouth it isn't stepped at all; in an egg it's st
 no keys held, so the egg falls, slides on ice, is thrown by whatever throws a body and is hurt by
 whatever hurts one, a fall and the ground past the edge among them, and dying in it ends it. The
 egg holds `EGG.least` seconds whatever its player does, breaks once their movement keys have been
-held `EGG.mash` seconds in it, and by itself at `EGG.most`, which is all a bot that stands still has.
+held `EGG.mash` seconds in it, and by itself at `EGG.most`, which is all a bot that stands still has;
+a fighter with the wits holds them (`Player.eaten`, `fighter_bot.py`).
 The Room's part is one call a tick (`stepEating`, on its `bodies`, after everyone's own step);
 nothing of it is a message, every client reading `eaten` off the snapshots.
 

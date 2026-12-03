@@ -504,6 +504,10 @@ class Fighter:
         if me.body != self._body:
             self._body = me.body
             self._live()
+        if me.eaten in ("mouth", "egg"):
+            # Its keys do nothing but break an egg, which one with the wits holds them for.
+            controls.move(forward=1 if me.eaten == "egg" and self._sharp else 0)
+            return []
         sides = sides_of(state.game)
         # One a game brought fights in that game, and stands by through its countdown and results.
         idle = state.brought is not None and state.game.get("phase") != "playing"
