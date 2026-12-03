@@ -43,6 +43,7 @@ import {
 } from './sim/avatars';
 import { classOf, heartsOf } from './sim/classes';
 import { findStrikeHits, resolveFire, strikeCone } from './sim/combat';
+import { captive, stepEating } from './sim/eating';
 import { frostDisc, sprayFrost } from './sim/frost';
 import { PositionHistory, rewindTick } from './sim/rewind';
 import {
@@ -539,6 +540,10 @@ export class Room {
       seat.held = frame.actions;
       return;
     }
+    if (captive(me)) {
+      seat.held = frame.actions;
+      return;
+    }
     const cls = classOf(me.avatar);
     for (const action of Object.keys(cls.actions) as ItemAction[])
       if (pressed(action) && !me.dead && this.tick - seat.lastActTick >= cls.actionTicks) {
@@ -609,7 +614,7 @@ export class Room {
   // the first being the same click; and an empty kart used from beside it is got into.
   private use(seat: Seat, id: string): void {
     const me = seat.state;
-    if (me.dead || me.ghost) return;
+    if (me.dead || me.ghost || captive(me)) return;
     if (!this.structures.doorIds.includes(id)) return this.garage.board(me, id);
     if (this.tick - (this.doorSwung.get(id) ?? -Infinity) < DOOR_DEBOUNCE_SECONDS * TICK_RATE) return;
     if (this.structures.doorAt(me.pos, lookVector(me.yaw, me.pitch), DOOR_REACH) !== id) return;
@@ -775,6 +780,7 @@ export class Room {
       }
       seat.queue.splice(0, n);
     }
+    stepEating(this.bodies, this.structures);
     const { blows, booms } = this.garage.step(this.bodies);
     for (const blow of blows) {
       const victim = this.seats.get(blow.victim)?.state;

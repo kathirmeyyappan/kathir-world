@@ -12,6 +12,7 @@ import {
   type AvatarId,
   type DragonState,
   type Kart,
+  type Eaten,
 } from '@world/shared';
 
 interface Snapshot {
@@ -54,6 +55,7 @@ export interface RemotePlayer {
   backflip: boolean; // in the jump taken out of a crouch
   strike: number | null; // seconds into a strike (sim/avatars.ts `Strike`); null out of one
   tongue: number | null; // seconds since its tongue was stuck out (sim/avatars.ts `Tongue`); null with it in
+  eaten: Eaten | null; // on a tongue, in a mouth or an egg, or just out of one (sim/eating.ts)
   floating: boolean; // holding a fall (sim/avatars.ts `Float`)
   climb: { piece: number; side: 1 | -1; way: 1 | -1 } | null; // on a ladder (sim/types.ts): the piece, the face held, and the way round to it
   chilled: boolean; // slowed by an ice hit (sim/constants.ts): frosted over
@@ -158,6 +160,7 @@ export class Interpolation {
         backflip: b.backflip,
         strike: b.strike,
         tongue: b.tongue,
+        eaten: b.eaten,
         floating: b.floating,
         climb: b.climb,
         chilled: b.chilled > 0,

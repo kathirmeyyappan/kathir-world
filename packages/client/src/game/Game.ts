@@ -38,6 +38,7 @@ import {
   poundPower,
   strikeOf,
   tongueOf,
+  captive,
   crouchOf,
   floatOf,
   itemStats,
@@ -336,6 +337,7 @@ export class Game {
   private readonly viewmodel: Viewmodel;
   private readonly pickups: Pickups;
   private dead = false;
+  private lying = false; // dead with no death screen over the body, which is watched lying there
   private body = 0; // which of the player's bodies they're in (sim/types.ts): a new one is taken up as it's seen
   private teamSaidFor = -1; // the body of theirs whose team they were last told
   private briefed = false; // they've been told the rules of the game they're on a side in
@@ -989,7 +991,7 @@ export class Game {
     this.setScoped(false);
     this.syncBlocked();
     const { seconds, screen } = rulesOf(this.game).dying(this.game);
-    this.view.watching = !screen;
+    this.lying = !screen;
     if (!screen) return;
     this.death.show(how, seconds);
     // The look's death plays over the death screen, a moment on so the last hit is heard first, and
@@ -1016,7 +1018,7 @@ export class Game {
     this.ownAvatar = null;
     if (!this.dead) return;
     this.dead = false;
-    this.view.watching = false;
+    this.lying = false;
     this.syncBlocked();
     if (!this.death.up) return;
     this.death.hide();
@@ -1326,6 +1328,7 @@ export class Game {
       ((BOB * this.stature * this.bobbing) / 2) * (1 + Math.cos(2 * Math.PI * this.footsteps.phase(this.myId)));
     const room = above > 0 ? Math.max(eye.y, WORLD_STRUCTURES.ceilingAt(eye.x, eye.z, eye.y) - CEILING_GAP) : Infinity;
     const eyes = new Vector3(eye.x, Math.min(eye.y + above, room), eye.z);
+    this.view.watching = this.lying || captive(self);
     this.view.place(
       this.camera,
       eyes,
@@ -1352,8 +1355,9 @@ export class Game {
     this.viewmodel.setFiring(self.firing);
     this.viewmodel.setGhost(self.ghost);
     this.viewmodel.swing(this.view.atEyes && !this.dead ? self.strike : null, strikeOf(self.avatar), dt);
+    this.viewmodel.lick(this.view.atEyes && !this.dead ? self.tongue : null, tongueOf(self.avatar));
     this.viewmodel.update(dt);
-    const showHint = held && !this.dead;
+    const showHint = held && !this.dead && !captive(self);
     // A driver on a mouse device, their hands empty, is told how to get out (unless Lakitu has
     // their kart: there's no getting out of his hands), and how their kart is going; on touch the
     // OUT button says the one, and there's no room for the other.
@@ -1371,7 +1375,7 @@ export class Game {
       held ? ITEMS[held.id].element : null,
     );
     this.gearHud.set(this.dead ? null : self.gear);
-    this.condition.set(this.dead ? 0 : self.chilled);
+    this.condition.set(this.dead ? 0 : self.chilled, !this.dead && captive(self));
     this.kartGauge.set(driving ? this.prediction.kartPace() : null);
     // Driving a kart that's down past the world's edge, there's nothing to do but wait for Lakitu
     // (sim/vehicles/rescue.ts). On foot there, the Room bleeds hearts.
@@ -1768,6 +1772,7 @@ export class Game {
         backflip: self.backflip,
         strike: self.strike,
         tongue: self.tongue,
+        eaten: self.eaten,
         floating: self.floating,
         climb: self.climb,
         chilled: self.chilled > 0,

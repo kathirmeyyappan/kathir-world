@@ -12,7 +12,16 @@ import {
   Vector3,
   type Camera,
 } from '@babylonjs/core';
-import { ITEMS, ITEM_IDS, type AvatarId, type Element, type ItemId, type Strike } from '@world/shared';
+import {
+  ITEMS,
+  ITEM_IDS,
+  tongueOut,
+  type AvatarId,
+  type Element,
+  type ItemId,
+  type Strike,
+  type Tongue,
+} from '@world/shared';
 import { GHOST_GROUP, seeThrough } from './avatars/common';
 import type { Engine } from './Engine';
 import { coneAngle, createJet, type Jet } from './Jet';
@@ -172,8 +181,15 @@ const BAT_SWING = [
 const BAT_COCKED = 0.6; // the share of the windup it takes to cock, and of the recovery to follow through: the avatar's (avatars/Sahur.ts)
 const BAT_FOLLOWED = 0.3;
 
+// A tongue stuck out in the first-person view (sim/avatars.ts `Tongue`): metres across, and its colour.
+const TONGUE_WIDTH = 0.16;
+const TONGUE_COLOUR = new Color3(0.86, 0.2, 0.26);
+
 export class Viewmodel {
   private readonly bat: TransformNode; // at the bat's handle, turned to swing it
+  private readonly tongue: TransformNode; // at the mouth, the tongue out of it along z
+  private readonly tongueStem: Mesh; // a metre long, drawn out to the tongue's length
+  private readonly tongueTip: Mesh;
   private struck: number | null = null; // the strike last seen (seconds into it)
   private swung = -1; // seconds into the swing being drawn; negative with none
   private readonly root: TransformNode;
@@ -234,7 +250,42 @@ export class Viewmodel {
     // Drawn over the world and its ghosts, with the depth cleared first: the item reaches past the
     // eyes further than a ladder's rungs or a wall stand off them, and would otherwise vanish into
     // whatever the player is up against.
-    for (const mesh of [...this.root.getChildMeshes(), barrel]) mesh.renderingGroupId = GHOST_GROUP + 1;
+    this.tongue = new TransformNode('viewmodel-tongue', scene);
+    this.tongue.parent = camera;
+    const flesh = new StandardMaterial('viewmodel-tongue', scene);
+    flesh.diffuseColor = TONGUE_COLOUR;
+    flesh.emissiveColor = TONGUE_COLOUR.scale(0.45);
+    flesh.specularColor = Color3.Black();
+    this.tongueStem = MeshBuilder.CreateCylinder('viewmodel-tongue-stem', { height: 1, diameter: TONGUE_WIDTH }, scene);
+    this.tongueStem.rotation.x = Math.PI / 2;
+    this.tongueStem.position.z = 0.5;
+    this.tongueStem.bakeCurrentTransformIntoVertices();
+    this.tongueTip = MeshBuilder.CreateSphere(
+      'viewmodel-tongue-tip',
+      { diameter: TONGUE_WIDTH * 1.3, segments: 8 },
+      scene,
+    );
+    for (const mesh of [this.tongueStem, this.tongueTip]) {
+      mesh.material = flesh;
+      mesh.parent = this.tongue;
+      mesh.isPickable = false;
+    }
+    this.tongue.setEnabled(false);
+    for (const mesh of [...this.root.getChildMeshes(), barrel, this.tongueStem, this.tongueTip])
+      mesh.renderingGroupId = GHOST_GROUP + 1;
+  }
+
+  // A tongue out across the view: `tongue` is how far into sticking one out the player is (null
+  // out of one, or with the view off their eyes) and `spec` their look's. It comes up from the
+  // mouth under the eyes to where its tip is, straight ahead.
+  lick(tongue: number | null, spec: Tongue | null): void {
+    const out = spec ? tongueOut(spec, tongue) : 0;
+    this.tongue.setEnabled(out > 0);
+    if (!spec || out <= 0) return;
+    const length = spec.lips + spec.reach * out;
+    this.tongue.position.set(0, -spec.mouth, 0);
+    this.tongueStem.scaling.z = length;
+    this.tongueTip.position.z = length;
   }
 
   // A strike's swing across the view: `strike` is how far into one the player is (null out of one,
@@ -283,7 +334,7 @@ export class Viewmodel {
   setGhost(ghost: boolean): void {
     if (ghost === this.ghost) return;
     this.ghost = ghost;
-    for (const node of [this.root, this.bat]) seeThrough(node, ghost);
+    for (const node of [this.root, this.bat, this.tongue]) seeThrough(node, ghost);
   }
 
   fire(): void {

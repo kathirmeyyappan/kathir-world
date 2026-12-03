@@ -1,5 +1,6 @@
 import type { AvatarId } from './avatars';
 import type { DragonState } from './dragon';
+import type { Eaten } from './eating';
 import type { GearState } from './gear';
 import type { ItemAction, ItemState } from './items';
 
@@ -35,6 +36,7 @@ export interface PlayerState {
   backflip: boolean; // in the jump taken out of a crouch, until it lands or something else moves it
   strike: number | null; // seconds into a strike (avatars.ts `Strike`), 0 on the tick of the press; null out of one
   tongue: number | null; // seconds since the tongue was stuck out (avatars.ts `Tongue`), 0 on the tick of the press; null with it in
+  eaten: Eaten | null; // on a tongue, in a mouth or an egg, or just out of one (eating.ts); null otherwise
   // A float (avatars.ts `Float`): whether it is floating, and the seconds it has floated since it last stood.
   floating: boolean;
   floated: number;

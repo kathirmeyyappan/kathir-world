@@ -124,6 +124,8 @@ function tongueStats(id: AvatarId): Ability[] {
       use: 'X',
       stats: [
         { label: 'Reach', value: `${num(tongue.reach)} m` },
+        { label: 'Catches within', value: `${num(tongue.radius)} m` },
+        { label: 'Swallow', value: `${num(tongue.swallow)} s` },
         { label: 'Time between licks', value: `${num(tongue.out + tongue.back)} s` },
       ],
     },

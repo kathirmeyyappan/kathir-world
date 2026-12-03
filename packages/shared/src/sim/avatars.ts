@@ -106,12 +106,16 @@ export interface Strike {
 }
 
 // A tongue: what the tongue action is, for a look with one to stick out (walker.ts). It shoots out
-// of the mouth the way the look goes whatever else the body is doing, and comes back.
+// of the mouth the way the look goes whatever else the body is doing, and comes back, with the
+// first body on foot its tip touches, who is swallowed and laid in an egg (eating.ts).
 export interface Tongue {
+  mouth: number; // metres under the eyes its mouth is
+  lips: number; // metres out of there, the way the look goes, its lips are
   reach: number; // metres past the lips its tip gets
   radius: number; // metres round its tip it catches within
   out: number; // seconds from the press to its full length
   back: number; // seconds from there until it's in again, and can be stuck out again
+  swallow: number; // seconds from catching someone until they're laid
 }
 
 // A float: what holding the float action coming down is, for a look that has one (walker.ts). Its
@@ -318,7 +322,7 @@ const LOOKS = {
     jump: 1.5,
     // His flutter: kicked up out of a fall, 2 m over the top of his jump held from there.
     float: { seconds: 1, speed: 2, pull: 15, brake: 8 },
-    tongue: { reach: 1, radius: 1, out: 0.12, back: 0.3 },
+    tongue: { mouth: 0.7, lips: 0.45, reach: 1, radius: 1, out: 0.12, back: 0.3, swallow: 0.8 },
   },
   spongebob: {
     id: 'spongebob',
@@ -687,8 +691,8 @@ const MOVE_HELP: Record<Exclude<keyof Moves, 'walk' | 'jump'>, MoveHelp | null> 
   },
   float: { help: '{hold float} in the air to float' },
   tongue: {
-    help: '{tongue} to stick out your tongue',
-    legend: { control: 'tongue', does: 'lick', climbing: true },
+    help: '{tongue} to stick out your tongue and eat whoever it touches',
+    legend: { control: 'tongue', does: 'eat', climbing: true },
   },
 };
 

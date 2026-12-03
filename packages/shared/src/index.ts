@@ -17,6 +17,7 @@ export * from './sim/walker';
 export * from './sim/dragon';
 export * from './sim/cubes';
 export * from './sim/combat';
+export * from './sim/eating';
 export * from './sim/rewind';
 export * from './sim/health';
 export * from './sim/items';

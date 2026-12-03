@@ -116,7 +116,7 @@ const BODY_FROM = 0.35; // the way out past which the body is drawn: the camera 
 export class View {
   mode: ViewMode = 'third'; // every life starts in third person; Z toggles it, and nothing keeps it
   // The body is watched from the boom whatever the mode: its player lies dead with nothing over the
-  // view to say so, and sees it for themselves.
+  // view, or is eaten (sim/eating.ts).
   watching = false;
   private reach = 1; // how far along its way out the boom is, 0 at the eyes to 1 at its length
 

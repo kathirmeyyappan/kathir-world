@@ -49,7 +49,10 @@ export const WALKER: ClassSpec = {
   keysApart: false,
   fits: () => true,
   enter() {},
-  exit: endMoves,
+  exit: (p) => {
+    endMoves(p);
+    p.eaten = null;
+  },
   step(p, input, dt, structures) {
     const from = { x: p.pos.x, z: p.pos.z };
     const landing = stepWalker(p, input, dt, structures);

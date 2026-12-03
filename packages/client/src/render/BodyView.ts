@@ -353,6 +353,7 @@ export class BodyView {
       backflip: false,
       strike: null,
       tongue: null,
+      eaten: null,
       floating: false,
       climb: null,
       chilled: shown.chilled,
