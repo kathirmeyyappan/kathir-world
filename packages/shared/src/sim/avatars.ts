@@ -322,7 +322,7 @@ const LOOKS = {
     jump: 1.5,
     // His flutter: kicked up out of a fall, 2 m over the top of his jump held from there.
     float: { seconds: 1, speed: 2, pull: 15, brake: 8 },
-    tongue: { mouth: 0.7, lips: 0.45, reach: 3, radius: 1, out: 0.12, back: 0.3, swallow: 0.8 },
+    tongue: { mouth: 0.7, lips: 0.45, reach: 4.5, radius: 1, out: 0.12, back: 0.3, swallow: 0.8 },
   },
   spongebob: {
     id: 'spongebob',
