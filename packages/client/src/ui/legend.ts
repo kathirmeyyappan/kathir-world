@@ -2,7 +2,15 @@
 // class has a board of its own (the record makes a new class say what its controls are), and a
 // board may change with the body's state, as a walker's does on a ladder, where left and right go
 // round it. Driving a kart, whatever the body, the controls drive it.
-import { classOf, controlName, moveControls, type Control, type PlayerClass, type PlayerState } from '@world/shared';
+import {
+  captive,
+  classOf,
+  controlName,
+  moveControls,
+  type Control,
+  type PlayerClass,
+  type PlayerState,
+} from '@world/shared';
 
 export interface LegendCell {
   keys: string[];
@@ -25,12 +33,14 @@ const COMMON: LegendCell[] = [
   cell(['mouse'], 'mouse'),
 ];
 
-// A look's own moves come after the jump; on a ladder, only those that work there.
+// A look's own moves come after the jump; on a ladder, only those that work there; eaten
+// (sim/eating.ts), the keys only break the egg.
 const BOARDS: Record<PlayerClass, (p: PlayerState) => LegendCell[]> = {
   walker: (p) => {
     const moves = moveControls(p.avatar)
       .filter((move) => !p.climb || move.climbing)
       .map(({ control, does }) => cell([control], does));
+    if (captive(p)) return [cell(['move'], 'break out')];
     return p.climb
       ? [
           cell(['forward', 'back'], 'climb'),

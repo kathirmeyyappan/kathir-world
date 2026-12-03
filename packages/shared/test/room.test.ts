@@ -13,6 +13,7 @@ import {
   MAX_HEARTS,
   poundOf,
   strikeOf,
+  EGG,
   NAMED_COLORS,
   MAX_BOTS,
   MAX_PITCH,
@@ -1867,6 +1868,52 @@ test('a strike: a windup after the press its blow lands once on whoever on foot 
     ['strike'],
     "a kill by it is the strike's, whatever is in the other hand",
   );
+});
+
+test('a tongue: the first body on foot its tip touches is carried into the mouth and laid behind in an egg, which holds its player until their keys break it, and is spared a while after', () => {
+  const room = new Room('eat', { seed: 3, structures: new Structures([]) });
+  const ids = ['alice', 'bob', 'carol'].map((name) => room.join(name, link())!);
+  const [alice, bob, carol] = ids.map((id) => room.players.find((p) => p.id === id)!);
+  room.receive(ids[0], { t: 'chat', text: '/yoshi' });
+  // Alice faces +z: bob stands 2 m in front of her, carol as far behind.
+  alice.pos = { x: 0, y: EYE_HEIGHT, z: 0 };
+  bob.pos = { x: 0, y: EYE_HEIGHT, z: 2 };
+  carol.pos = { x: 0, y: EYE_HEIGHT, z: -2.5 };
+  const stage = (): string | null => bob.eaten?.in ?? null;
+  const lick = () => room.receive(ids[0], { t: 'input', f: frame(0, ['tongue']) });
+  const walking = (id: string) => room.receive(id, { t: 'input', f: { ...frame(0, ['shoot']), my: 1 } });
+  lick();
+  room.step();
+  for (let i = 0; i < 4 && stage() === null; i++) tick(room);
+  assert.deepEqual(bob.eaten && [bob.eaten.in, 'by' in bob.eaten && bob.eaten.by], ['mouth', ids[0]]);
+  assert.equal(carol.eaten, null, 'nobody behind her is caught');
+  for (let i = 0; i < 12; i++) tick(room);
+  assert.ok(Math.hypot(bob.pos.x - alice.pos.x, bob.pos.z - alice.pos.z) < 0.6, 'carried to her mouth');
+  while (stage() === 'mouth') tick(room);
+  assert.equal(stage(), 'egg');
+  assert.ok(bob.pos.z < alice.pos.z, 'laid behind her');
+  // In the egg his keys move nothing and fire nothing, whatever he holds, until it has held him
+  // long enough and they've been held long enough.
+  room.receive(ids[1], { t: 'chat', text: '/gun' });
+  for (let i = 0; i < 30; i++) tick(room);
+  const at = { ...bob.pos };
+  for (let i = 0; i < Math.round(EGG.least * TICK_RATE) - 35; i++) {
+    walking(ids[1]);
+    room.step();
+  }
+  assert.equal(stage(), 'egg', 'held however he mashes');
+  assert.deepEqual(bob.pos, at);
+  assert.equal(alice.hearts, MAX_HEARTS, 'and his gun fires nothing');
+  for (let i = 0; i < 12 && stage() === 'egg'; i++) {
+    walking(ids[1]);
+    room.step();
+  }
+  assert.equal(stage(), 'out', 'out as soon as it lets him');
+  bob.pos = { x: 0, y: EYE_HEIGHT, z: 2 };
+  lick();
+  room.step();
+  for (let i = 0; i < 6; i++) tick(room);
+  assert.equal(stage(), 'out', 'and not caught again yet');
 });
 
 // A room on an empty world with `names` in it, each standing where given, facing +z.

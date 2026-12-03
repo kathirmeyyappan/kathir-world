@@ -9,6 +9,7 @@ import { AVATARS, type Appearance } from '../avatars';
 import { classOf } from '../classes';
 import type { Structures } from '../collision';
 import { EYE_HEIGHT, STEP_UP, TICK_RATE } from '../constants';
+import { captive } from '../eating';
 import type { GearState } from '../gear';
 import type { ItemState } from '../items';
 import { takeLook } from '../player';
@@ -355,7 +356,7 @@ export class Garage {
     const closing = (k.vel.x - p.vx) * n.x + (k.vel.z - p.vz) * n.z;
     const hearts = Math.max(under && k.vel.y < -DROP_SPEED ? DROP_DAMAGE : 0, impactDamage(closing));
     if (hearts === 0) {
-      if (k.driver === null && !p.bot && !keep.left.has(p.id)) this.getIn(p, k);
+      if (k.driver === null && !p.bot && !captive(p) && !keep.left.has(p.id)) this.getIn(p, k);
       return;
     }
     keep.struck.set(p.id, this.tick);

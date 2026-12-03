@@ -14,6 +14,7 @@ import type { RemotePlayer } from '../../net/Interpolation';
 import type { Engine } from '../Engine';
 import type { Seat } from '../vehicles/Seat';
 import { centreOf, createShadowBlob, Gait, placeShadow, seeThrough, type Avatar } from './common';
+import { Egg } from './Egg';
 import { HeldItems } from './HeldItems';
 import { HitFlash } from './HitFlash';
 import { smooth } from './motion';
@@ -177,6 +178,7 @@ export class WalkerAvatar implements Avatar {
   private readonly joints: Joints;
   private readonly stands: Idle; // its idle, with its breath in metres
   protected lean = 0; // radians it leans back, sat in a kart
+  private readonly egg: Egg; // what it's drawn in, eaten
   readonly color?: string;
 
   constructor(
@@ -203,6 +205,7 @@ export class WalkerAvatar implements Avatar {
     this.shadow.parent = this.root;
     this.shadow.position.y = 0.02;
     this.joints = jointsOf(this.root, this.figure);
+    this.egg = new Egg(engine, id);
     const idle = { ...STANDING, ...this.figure.idle };
     this.stands = { ...idle, breath: idle.breath * this.height };
   }
@@ -233,7 +236,11 @@ export class WalkerAvatar implements Avatar {
     // Every frame it's a ghost, since what it carries comes and goes; and once more as it stops.
     if (p.ghost || this.ghost) seeThrough(this.root, p.ghost);
     this.ghost = p.ghost;
-    this.root.setEnabled(true);
+    // Eaten, it's drawn in toward its middle, and not at all in the egg that's drawn for it.
+    const size = this.egg.update(p, feetY, dt);
+    this.root.scaling.setAll(size);
+    this.root.position.y += ((1 - size) * this.height) / 2;
+    this.root.setEnabled(size > 0);
   }
 
   // On the ground or in the air: the legs swing with the stride and the arms against them, the
@@ -562,9 +569,11 @@ export class WalkerAvatar implements Avatar {
 
   hide(): void {
     this.root.setEnabled(false);
+    this.egg.hide();
   }
 
   dispose(): void {
+    this.egg.dispose();
     this.root.dispose(false, true);
     this.figure.dispose?.();
   }

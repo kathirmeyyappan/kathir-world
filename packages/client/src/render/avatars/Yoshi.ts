@@ -9,7 +9,7 @@
 // His model has a tongue of two bones, bound stuck out its whole length, which is kept shrunk away
 // into his head, as the game keeps it, until he sticks it out (sim/avatars.ts `Tongue`).
 import { Matrix, Quaternion, Vector3, type TransformNode } from '@babylonjs/core';
-import { tongueOf } from '@world/shared';
+import { tongueOf, tongueOut } from '@world/shared';
 import type { JointedSpec, Style } from './Jointed';
 import { pose } from './motion';
 import { YOSHI_CLIPS } from './yoshiClips';
@@ -55,8 +55,7 @@ export const YOSHI: JointedSpec = {
     tongue.scaling.setAll(TUCKED);
     tongue.rotationQuaternion = Quaternion.Identity();
     return (p) => {
-      const t = p.tongue;
-      const out = t === null ? 0 : t < TONGUE.out ? t / TONGUE.out : Math.max(0, 1 - (t - TONGUE.out) / TONGUE.back);
+      const out = tongueOut(TONGUE, p.tongue);
       const thick = Math.max(TUCKED, Math.min(1, out * 4));
       tongue.scaling.set(thick, thick, Math.max(TUCKED, out * OUT));
       jaw.rotation.x = GAPE * Math.min(1, out * 4);

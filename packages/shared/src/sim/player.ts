@@ -5,6 +5,7 @@ import { MAX_PITCH } from './constants';
 import { AVATARS, type AvatarId } from './avatars';
 import { classOf, heartsOf, lifeOf } from './classes';
 import type { Structures } from './collision';
+import { stepEaten } from './eating';
 import { ITEMS, createItem, nextFuel, type ItemState } from './items';
 import type { InputFrame, PlayerState, Vec3 } from './types';
 import { WORLD_STRUCTURES } from './world';
@@ -29,6 +30,7 @@ export function createPlayer(id: string, name: string, color: string, spawn: Vec
     backflip: false,
     strike: null,
     tongue: null,
+    eaten: null,
     floating: false,
     floated: 0,
     climb: null,
@@ -66,6 +68,7 @@ export function clonePlayer(p: PlayerState): PlayerState {
     pos: { ...p.pos },
     climb: p.climb && { ...p.climb },
     pound: p.pound && { ...p.pound },
+    eaten: p.eaten && { ...p.eaten },
     item: p.item && { ...p.item },
     gear: p.gear && { ...p.gear },
     dragon: p.dragon && {
@@ -154,9 +157,11 @@ export function stepPlayer(
   structures: Structures = WORLD_STRUCTURES,
 ): number {
   if (input) takeLook(p, input);
-  stepItem(p, input, dt);
+  const keys = stepEaten(p, input, dt);
+  stepItem(p, keys, dt);
   p.walk = 0; // a class that walks sets it
-  const step = () => classOf(p.avatar).step(p, input, dt, structures);
+  if (p.eaten?.in === 'mouth') return 0; // carried there by the Room (eating.ts)
+  const step = () => classOf(p.avatar).step(p, keys, dt, structures);
   const landing = p.ghost ? structures.throughDoors(step) : step();
   p.boost = Math.max(0, p.boost - dt);
   p.chilled = Math.max(0, p.chilled - dt);

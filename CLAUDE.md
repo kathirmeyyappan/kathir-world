@@ -972,8 +972,8 @@ and throws a walker back (its `knock`), a kill by it announced with `item: 'stri
 `recover` later it can be swung again; Tung Tung Tung Sahur's bat is the one there is; with a `tongue`, the `tongue` action (X, or the touch
 TONGUE button) sticks its tongue out the way it looks, wherever it stands and whatever it holds,
 `PlayerState.tongue`, the seconds into it: `out` to its `reach` past the lips and `back` in again,
-when it can be stuck out again; it touches nothing in the world, so the Room does nothing with it
-(its `radius` is what its tip will catch within); Yoshi's is the one there is; with a `float`, the `float` action (the jump
+when it can be stuck out again; the first body on foot within its `radius` of its tip, in its
+sight, it eats (Eating, below); Yoshi's is the one there is; with a `float`, the `float` action (the jump
 key held, which the touch JUMP button holds too) taken up coming down holds the fall, `PlayerState.floating`:
 its fall is turned toward the float's `speed` (at once, or at its `pull`, and with a `brake` the
 harder the faster it falls, so any fall is turned in under half a second), a slow sink for Peach
@@ -1241,6 +1241,38 @@ until it has a mark of its own: a picture of them or of something of theirs, cut
 (`scripts/marks/`, with what it is and where it's from beside its row in `scripts/emblems.py`), and
 drawn there only where there's no picture to go off. A new
 one is a row in `LIVERIES` and, with a mark of its own, its emblem's picture; nothing that wears a livery has to know the look.
+
+## Eating
+
+A tongue eats (`sim/eating.ts`): the first body on foot any of whose hit shape comes within the
+tongue's `radius` of its tip (`tongueTip`: out of its `mouth`, under the eyes, the way the look
+goes), with nothing between it and the eyes, is caught, and from then is `PlayerState.eaten`, one
+field through three states. In a `mouth`: carried on the tip as the tongue comes in and held at the
+lips, put there by the Room every tick, until the tongue's `swallow` seconds after the catch, when
+it's laid (or let go where it is, if whoever caught it has died, left, got into a kart or been eaten
+themselves). In an `egg`: laid a little behind whoever ate it, where a body fits, else where they
+stand, and popped out and up (`EGG.pop`, a `throwWalker`), spotted in their colour. Out of it (`out`)
+for `EGG.spared` seconds, free, and not to be caught again yet, so nobody is kept in eggs. A tongue
+holds one body at a time, and a kart's driver, a dragon and a ghost are never caught.
+
+A body in a mouth or an egg is `captive`: `stepEaten`, which `stepPlayer` runs for the Room and the
+client's prediction alike, lets go of its keys, so it walks, jumps, fires, scopes and swings nothing,
+and the Room takes no click, no action and no kart of it (`applyActions`, `use`, `Garage.runInto`).
+Its look is still its own. In a mouth it isn't stepped at all; in an egg it's stepped as a body with
+no keys held, so the egg falls, slides on ice, is thrown by whatever throws a body and is hurt by
+whatever hurts one, a fall and the ground past the edge among them, and dying in it ends it. The
+egg holds `EGG.least` seconds whatever its player does, breaks once their movement keys have been
+held `EGG.mash` seconds in it, and by itself at `EGG.most`, which is all a bot that stands still has.
+The Room's part is one call a tick (`stepEating`, on its `bodies`, after everyone's own step);
+nothing of it is a message, every client reading `eaten` off the snapshots.
+
+On the client an eaten body is its avatar's to draw (`render/avatars/Egg.ts`, which every figure on
+foot has): on the tongue it's drawn in toward its middle, in the mouth not at all, and laid, as an
+egg (a lathe of a few hundred triangles under a picture painted on the client in the spots' colour,
+nothing fetched) that swells out as it's laid and rocks for as long as its player's keys are held,
+its shell flying apart as they come out. Their own view watches it from the boom whatever the mode
+(`View.watching`), the line under the hearts says how to get out (`ui/Condition.ts`), and the legend
+is that key alone.
 
 ## Player classes
 
