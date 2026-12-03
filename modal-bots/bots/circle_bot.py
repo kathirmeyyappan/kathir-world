@@ -5,8 +5,8 @@ far off it walks straight at them. Where no ring has ground ahead it turns back 
 where neither way has it slides along the edge; held at the tightest ring by a wall, it turns back.
 A turn back lasts a few seconds at the least, and then it goes clockwise again once that way has
 ground ahead, so two circling each other find their orbit again. A ladder it walks into it jumps
-off. It reads the solids and the bodies, not the ground map, which is most of the memory a bot's
-maps take."""
+off. Laid in an egg, it holds its keys until it breaks out. It reads the solids and the bodies, not
+the ground map, which is most of the memory a bot's maps take."""
 
 from __future__ import annotations
 
@@ -120,6 +120,9 @@ async def run_circle_bot(
                             item=message.data["item"],
                             headshot=message.data["headshot"],
                         )
+                    continue
+                controls.struggle(state.me.eaten == "egg")
+                if state.me.captive:
                     continue
 
                 target = state.nearest_player()

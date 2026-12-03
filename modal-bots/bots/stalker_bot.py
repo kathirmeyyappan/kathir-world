@@ -1,4 +1,5 @@
-"""Stand still and turn to face the nearest person (never another bot), as Tung Tung Tung Sahur."""
+"""Stand still and turn to face the nearest person (never another bot), as Tung Tung Tung Sahur.
+Laid in an egg, it holds its keys until it breaks out."""
 
 from __future__ import annotations
 
@@ -75,6 +76,9 @@ async def run_stalker_bot(
                             item=message.data["item"],
                             headshot=message.data["headshot"],
                         )
+                    continue
+                controls.struggle(me.eaten == "egg")
+                if me.captive:
                     continue
 
                 target = state.nearest_player(people_only=True)

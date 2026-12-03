@@ -1262,7 +1262,10 @@ Its look is still its own. In a mouth it isn't stepped at all; in an egg it's st
 no keys held, so the egg falls, slides on ice, is thrown by whatever throws a body and is hurt by
 whatever hurts one, a fall and the ground past the edge among them, and dying in it ends it. The
 egg holds `EGG.least` seconds whatever its player does, breaks once their movement keys have been
-held `EGG.mash` seconds in it, and by itself at `EGG.most`, which is all a bot that stands still has.
+held `EGG.mash` seconds in it, and by itself at `EGG.most`. A bot holds them too
+(`controls.struggle`): every bot called from chat from the moment it's laid, and a fighter after a
+wait its skill sets, the best out as soon as an egg lets anyone and the least about when it would
+have broken anyway.
 The Room's part is one call a tick (`stepEating`, on its `bodies`, after everyone's own step);
 nothing of it is a message, every client reading `eaten` off the snapshots.
 
@@ -2068,6 +2071,7 @@ controls.shoot(False)
 controls.scope(True)
 controls.thrust(True)               # hold a worn jetpack's lift (after /jetpack)
 controls.run(True)                  # hold the run: the walk 60% faster, except scoped
+controls.struggle(me.eaten == "egg")  # hold the movement keys, whatever move says: out of an egg
 controls.drive(gas=1, steer=-0.4, drift=True)  # a kart's keys, held, for a bot sat in one
 controls.get_out()                  # one frame of the key that gets a driver out of their kart
 controls.read_cube(cube_or_id)
@@ -2150,6 +2154,10 @@ protocol.
   looks down, and `look_at` aims in 3D. An avatar's own eyes (`AVATARS[id].eye`;
   `bodies.eye_of(player)`) may sit higher or lower, and its wearer looks and shoots from there, so aim
   from `bodies.eye_of(me)`.
+- `Player.eaten` is `"mouth"`, `"egg"` or `"out"` for someone a tongue caught (see Eating), and
+  `Player.captive` true through the first two, when the Room takes none of their keys but the
+  movement keys that work at the egg: a bot sets `controls.struggle` by it on every snapshot and
+  decides nothing else until it's out, somewhere else than it was caught.
 - `Player.hearts`, `Player.kills` and `Player.deaths` are the scoreboard; a person's `Player.dead`
   is true until the Room brings them back, a bot's until its seat is dropped.
 - Snapshots carry the floating pickups (`state.pickups`); walking into a heart below full health

@@ -62,6 +62,13 @@ class Player:
     ghost: bool
     riding: str | None  # the kart they're driving, sat in its seat; None on foot
     climbing: bool = False  # on a ladder, which a walk straight into one takes hold of
+    # Eaten by a tongue (sim/eating.ts): in its "mouth", laid in an "egg", or just "out" of one.
+    eaten: str | None = None
+
+    @property
+    def captive(self) -> bool:
+        """In a mouth or an egg, where its keys do nothing but work at the egg."""
+        return self.eaten in ("mouth", "egg")
 
 
 @dataclass(frozen=True, slots=True)
@@ -220,6 +227,7 @@ def player(data: Mapping[str, Any]) -> Player:
         ghost=data["ghost"],
         riding=data["riding"],
         climbing=data.get("climb") is not None,
+        eaten=data["eaten"]["in"] if data.get("eaten") else None,
     )
 
 
