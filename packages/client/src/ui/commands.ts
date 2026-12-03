@@ -16,6 +16,7 @@ import {
   botArguments,
   parseCommand,
   refusal,
+  type Family,
   type GameState,
 } from '@world/shared';
 
@@ -34,51 +35,90 @@ export interface Group {
   rows: Row[];
 }
 
+// A part of the card its bar jumps to: commands of one kind, in groups.
+export interface Section {
+  title: string;
+  groups: Group[];
+}
+
+// The skins menu's groups, in this order.
+const FAMILIES: Record<Family, string> = {
+  mario: 'mario',
+  spongebob: 'spongebob',
+  dragon: 'dragons',
+  other: 'other',
+  standard: 'standard',
+};
+const COLOR: Row = {
+  name: '/[color]',
+  shortcuts: [],
+  note: 'change your color',
+  tap: '/',
+  needsArgs: true,
+  like: '/red',
+};
+
 const COMPLETIONS = 8; // offered at most: typing more narrows them
 
-export function commandGroups(): Group[] {
-  // Skins: the default look last, so the ones you'd actually try come first.
-  const skins = AVATAR_IDS.filter((id) => AVATARS[id].command && !AVATARS[id].hidden).sort(
-    (a, b) => Number(a === 'standard') - Number(b === 'standard'),
-  );
+export function commandSections(): Section[] {
+  const skins = AVATAR_IDS.filter((id) => AVATARS[id].command && !AVATARS[id].hidden);
+  const family = (f: Family): Row[] =>
+    skins.filter((id) => AVATARS[id].family === f).map((id) => command(AVATARS[id].command ?? id, AVATARS[id].blurb));
   const items = ITEM_IDS.filter((id) => !ITEMS[id].own);
   return [
     {
-      title: 'equip item',
-      rows: [
-        ...items.map((id) => command(id, ITEMS[id].blurb)),
-        ...GEAR_IDS.map((id) => command(id, GEAR[id].blurb)),
-        command('unequip', 'put away your weapon and gear'),
-      ],
-    },
-    { title: 'vehicle', rows: KART_IDS.map((id) => command(KARTS[id].command, KARTS[id].blurb)) },
-    {
-      title: 'bot commands',
-      rows: [
-        ...BOT_IDS.map((id) => ({
-          ...command(BOTS[id].playerName, BOTS[id].blurb),
-          args: nobreak(botArguments(id)),
-          tap: `/${BOTS[id].playerName} `,
-          needsArgs: true,
-        })),
-        command('kill-bots', 'every bot in the room drops dead'),
+      title: 'items',
+      groups: [
+        {
+          title: 'equip',
+          rows: [
+            ...items.map((id) => command(id, ITEMS[id].blurb)),
+            ...GEAR_IDS.map((id) => command(id, GEAR[id].blurb)),
+            command('unequip', 'put away your weapon and gear'),
+          ],
+        },
+        { title: 'vehicle', rows: KART_IDS.map((id) => command(KARTS[id].command, KARTS[id].blurb)) },
       ],
     },
     {
-      title: 'wear skin',
-      rows: [
-        ...skins.map((id) => command(AVATARS[id].command ?? id, AVATARS[id].blurb)),
-        { name: '/[color]', shortcuts: [], note: 'change your color', tap: '/', needsArgs: true, like: '/red' },
+      title: 'skins',
+      groups: (Object.keys(FAMILIES) as Family[]).map((f) => ({
+        title: FAMILIES[f],
+        rows: [...family(f), ...(f === 'standard' ? [COLOR] : [])],
+      })),
+    },
+    {
+      title: 'summon bots',
+      groups: [
+        {
+          title: 'bots',
+          rows: BOT_IDS.map((id) => ({
+            ...command(BOTS[id].playerName, BOTS[id].blurb),
+            args: nobreak(botArguments(id)),
+            tap: `/${BOTS[id].playerName} `,
+            needsArgs: true,
+          })),
+        },
+        { title: 'clear', rows: [command('kill-bots', 'every bot in the room drops dead')] },
       ],
     },
     {
       title: 'other',
-      rows: [
-        command('speedy', 'run faster for a bit'),
-        { ...command('teleport', 'jump straight to a spot'), args: 'x y z', tap: '/teleport ', needsArgs: true },
+      groups: [
+        {
+          title: 'move',
+          rows: [
+            command('speedy', 'run faster for a bit'),
+            { ...command('teleport', 'jump straight to a spot'), args: 'x y z', tap: '/teleport ', needsArgs: true },
+          ],
+        },
       ],
     },
   ];
+}
+
+export function commandRows(): Row[] {
+  return commandSections().flatMap((section) => section.groups.flatMap((group) => group.rows));
 }
 
 // Why a row's command is refused of the player (`me`, null before they're in the world) as the
