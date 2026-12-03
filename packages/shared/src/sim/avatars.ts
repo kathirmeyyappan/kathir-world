@@ -54,8 +54,12 @@ export interface Hitbox {
   head: number;
 }
 
+// Where a look comes from, which the commands menu groups skins by.
+export type Family = 'standard' | 'mario' | 'spongebob' | 'dragon' | 'other';
+
 interface Look {
   id: AvatarId;
+  family: Family;
   blurb: string; // one plain line for the commands menu
   command: string | null; // the chat command that switches a person to it (the menu lists it); null: bots only
   hidden?: boolean; // the menu leaves its command out: a look you have to know about
@@ -167,6 +171,7 @@ const HEAVY_POUND: Pound = { ...SM64_MOVES.pound, damage: 2.5, reach: 4 };
 const LOOKS = {
   standard: {
     id: 'standard',
+    family: 'standard',
     class: 'walker',
     item: null,
     regen: false,
@@ -179,6 +184,7 @@ const LOOKS = {
   },
   mario: {
     id: 'mario',
+    family: 'mario',
     class: 'walker',
     item: null,
     regen: false,
@@ -192,6 +198,7 @@ const LOOKS = {
   },
   luigi: {
     id: 'luigi',
+    family: 'mario',
     class: 'walker',
     item: null,
     regen: false,
@@ -205,6 +212,7 @@ const LOOKS = {
   },
   wario: {
     id: 'wario',
+    family: 'mario',
     class: 'walker',
     item: null,
     regen: false,
@@ -219,6 +227,7 @@ const LOOKS = {
   },
   waluigi: {
     id: 'waluigi',
+    family: 'mario',
     class: 'walker',
     item: null,
     regen: false,
@@ -233,6 +242,7 @@ const LOOKS = {
   },
   peach: {
     id: 'peach',
+    family: 'mario',
     class: 'walker',
     item: null,
     regen: false,
@@ -247,6 +257,7 @@ const LOOKS = {
   },
   daisy: {
     id: 'daisy',
+    family: 'mario',
     class: 'walker',
     item: null,
     regen: false,
@@ -261,6 +272,7 @@ const LOOKS = {
   },
   spongebob: {
     id: 'spongebob',
+    family: 'spongebob',
     class: 'walker',
     item: null,
     regen: false,
@@ -273,6 +285,7 @@ const LOOKS = {
   },
   patrick: {
     id: 'patrick',
+    family: 'spongebob',
     class: 'walker',
     item: null,
     regen: false,
@@ -285,6 +298,7 @@ const LOOKS = {
   },
   krabs: {
     id: 'krabs',
+    family: 'spongebob',
     class: 'walker',
     item: null,
     regen: false,
@@ -297,6 +311,7 @@ const LOOKS = {
   },
   squidward: {
     id: 'squidward',
+    family: 'spongebob',
     class: 'walker',
     item: null,
     regen: false,
@@ -309,6 +324,7 @@ const LOOKS = {
   },
   gary: {
     id: 'gary',
+    family: 'spongebob',
     class: 'walker',
     item: null,
     regen: false,
@@ -322,6 +338,7 @@ const LOOKS = {
   },
   plankton: {
     id: 'plankton',
+    family: 'spongebob',
     class: 'walker',
     item: null,
     regen: false,
@@ -335,6 +352,7 @@ const LOOKS = {
   },
   sandy: {
     id: 'sandy',
+    family: 'spongebob',
     class: 'walker',
     item: null,
     regen: false,
@@ -347,6 +365,7 @@ const LOOKS = {
   },
   puff: {
     id: 'puff',
+    family: 'spongebob',
     class: 'walker',
     item: null,
     regen: false,
@@ -359,6 +378,7 @@ const LOOKS = {
   },
   larry: {
     id: 'larry',
+    family: 'spongebob',
     class: 'walker',
     item: null,
     regen: false,
@@ -371,6 +391,7 @@ const LOOKS = {
   },
   sahur: {
     id: 'sahur',
+    family: 'other',
     class: 'walker',
     item: null,
     regen: false,
@@ -391,6 +412,7 @@ const LOOKS = {
   },
   mike: {
     id: 'mike',
+    family: 'other',
     class: 'walker',
     item: null,
     regen: false,
@@ -403,6 +425,7 @@ const LOOKS = {
   },
   sulley: {
     id: 'sulley',
+    family: 'other',
     class: 'walker',
     item: null,
     regen: false,
@@ -415,6 +438,7 @@ const LOOKS = {
   },
   elizabeth: {
     id: 'elizabeth',
+    family: 'other',
     class: 'walker',
     item: null,
     regen: false,
@@ -427,6 +451,7 @@ const LOOKS = {
   },
   'light-dragon': {
     id: 'light-dragon',
+    family: 'dragon',
     class: 'asian-dragon',
     item: 'firebreath',
     regen: true,
@@ -454,6 +479,7 @@ const LOOKS = {
   // between them telescoped as the game carries it.
   colgera: {
     id: 'colgera',
+    family: 'dragon',
     class: 'asian-dragon',
     item: 'frostbreath',
     regen: false,
