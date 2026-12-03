@@ -8,6 +8,7 @@ Jointed.ts) from a rip of the character's model, unpacked into a folder:
     python packages/client/scripts/jointed-model.py waluigi path/to/Waluigi
     python packages/client/scripts/jointed-model.py peach path/to/Peach
     python packages/client/scripts/jointed-model.py daisy path/to/Daisy
+    python packages/client/scripts/jointed-model.py yoshi path/to/Yoshi
 
 A rip is the character's own model in Collada (<name>.dae): a body and a face skinned over a rig of
 34 joints (a hip the legs hang from by a knee and a foot, two joints of spine, a head with its cap,
@@ -18,6 +19,11 @@ ends in a number that differs from rip to rip, which is dropped), and any other 
 through as it is; the ones here are Mystie's rips at the Models Resource (CHARACTERS says
 which game each is from). The pupils are meshes of their own floating over the face, for the game
 to move; the face's texture has the eyes painted in already, so they are left out.
+
+Yoshi's is on the same rig from the hips to the fingers, with a tail off his hips, a jaw (the rig's
+Mouth) and a snout (Nose, which the head here takes) on his head, and a tongue of two joints from
+the back of his mouth, which the rip binds stuck out its whole length: the game shrinks it away
+into his head, as Yoshi.ts does until it's wanted.
 
 This folds the rig onto the jointed body's bones (Jointed.ts: every joint a body moves on its own
 walking, running and jumping), each vertex keeping the weights it had on each bone's joints so the
@@ -67,18 +73,25 @@ BONES: tuple[tuple[str, str], ...] = (
     ("shinR", "KneeR"),
     ("footR", "FootR"),
 )
-# Bones only some rigs have, after the rest: what hangs off a body and moves by itself (Jointed.ts
-# `SoftBone`). Peach's skirt and Daisy's are three rings down from the hips, and Peach's ponytail
-# three joints back from her head. Daisy's hair has the first of those alone, for the flicks at its
-# ends: a bone nothing moves, which keeps them out of what is measured as her head.
-SOFT: tuple[tuple[str, str], ...] = (
+# Bones only some rigs have, after the rest, which no clip turns (Jointed.ts `OwnBone`). What hangs
+# off a body and moves by itself: Peach's skirt and Daisy's are three rings down from the hips, and
+# Peach's ponytail three joints back from her head. Daisy's hair has the first of those alone, for
+# the flicks at its ends: a bone nothing moves, which keeps them out of what is measured as her
+# head. Yoshi's tail is one joint off his hips. And what a look moves itself: Yoshi's jaw, and the
+# two joints of his tongue.
+OWN: tuple[tuple[str, str], ...] = (
     ("skirt1", "Skirt1"),
     ("skirt2", "Skirt2"),
     ("skirt3", "Skirt3"),
     ("hair1", "Hair1"),
     ("hair2", "Hair2"),
     ("hair3", "Hair3"),
+    ("tail", "Tail"),
+    ("jaw", "Mouth"),
+    ("tongue1", "Tongue1"),
+    ("tongue2", "Tongue2"),
 )
+TONGUE = ("tongue1", "tongue2")
 TORSO = ("hips", "spine", "chest")
 PALM = ("HandR", "Finger1R", "Thumb1R")  # a held item goes at their middle
 MESHES = ("Body__m_Body", "Body__m_Eye")  # the body and the face; the rest are the pupils
@@ -92,6 +105,7 @@ class Character:
     game: str  # the game the rip is of
     height: float  # metres, feet to the top of the cap
     texture_size: int = 512  # px: the body's texture is scaled down to this on its long side
+    own: tuple[str, ...] = ()  # the bones of OWN its rig has
 
 
 # Mario stands as tall as the standard body, and the rest as tall beside him as their models are
@@ -102,8 +116,9 @@ CHARACTERS = {
     "luigi": Character("Luigi", "Mario Kart 8", 2.2),
     "wario": Character("Wario", "Mario Kart 8", 2.2),
     "waluigi": Character("Waluigi", "Mario Kart 8", 3.1),
-    "peach": Character("Peach", "Mario Kart 8", 2.5),
-    "daisy": Character("Daisy", "Mario Kart 8", 2.4),
+    "peach": Character("Peach", "Mario Kart 8", 2.5, own=("skirt1", "skirt2", "skirt3", "hair1", "hair2", "hair3")),
+    "daisy": Character("Daisy", "Mario Kart 8", 2.4, own=("skirt1", "skirt2", "skirt3", "hair1")),
+    "yoshi": Character("Yoshi", "Mario Kart 8", 1.9, own=("tail", "jaw", "tongue1", "tongue2")),
 }
 
 
@@ -196,8 +211,7 @@ def main(name: str, folder: str) -> None:
     # Each mesh in the pose it was bound in, with the joints' own places there: the rig's nodes are
     # left as the game last posed them (sat down, in these), so the bind pose is the one to read.
     geometries = {g.get("id"): g for g in doc.iter(f"{NS}geometry")}
-    rigged = {bare(node.get("sid")) for node in doc.iter(f"{NS}node")}
-    bones = BONES + tuple(soft for soft in SOFT if soft[1] in rigged)
+    bones = BONES + tuple(own for own in OWN if own[0] in character.own)
     bone_names = [bone for bone, _ in bones]
     parts = []
     pivots: dict[str, np.ndarray] = {}
@@ -359,6 +373,15 @@ def main(name: str, folder: str) -> None:
         )
         print("hem:", np.round(hem, 3))
 
+    # A tongue, bound stuck straight out ahead: how far ahead of its first joint the lips are (the
+    # front of the jaw), and how far its tip.
+    tongue = None
+    if "tongue1" in bone_names:
+        flesh = posed[np.isin(order[:, 0], [bone_names.index(b) for b in TONGUE])]
+        lips = posed[order[:, 0] == bone_names.index("jaw")][:, 2].max()
+        tongue = np.array([lips, flesh[:, 2].max()]) - pivots["tongue1"][2]
+        print("tongue:", np.round(tongue, 3))
+
     regions = [
         textured(Image.open(rip / part["picture"]).convert("RGB"), uv, span, character.texture_size)
         for part, span in zip(parts, spans)
@@ -392,6 +415,14 @@ def main(name: str, folder: str) -> None:
             if hem is not None
             else []
         ),
+        *(
+            [
+                "// `tongue` is the tongue's, stuck straight out ahead as the model has it: metres ahead of its first",
+                "// bone that the lips are, and that its tip is.",
+            ]
+            if tongue is not None
+            else []
+        ),
         f"export const {name.upper()}_MODEL = {{",
         f"  height: {character.height},",
         f"  hand: {vec(palm)},",
@@ -402,6 +433,7 @@ def main(name: str, folder: str) -> None:
         f"  skull: {{ at: {vec(skull_at)}, cell: {RELIEF_CELL}, across: {relief.shape[1]}, far: '{b64(np.round(relief * 1000).astype('<i2'))}' }},",
         f"  mitt: '{b64(np.round(grip * 1000).astype('<i2'))}',",
         *([f"  hem: {vec(hem)},"] if hem is not None else []),
+        *([f"  tongue: {vec(tongue)},"] if tongue is not None else []),
         "  bones: {",
         *(f"    {bone}: {vec(pivots[bone])}," for bone in bone_names),
         "  },",

@@ -19,6 +19,7 @@ export type AvatarId =
   | 'waluigi'
   | 'peach'
   | 'daisy'
+  | 'yoshi'
   | 'spongebob'
   | 'patrick'
   | 'krabs'
@@ -269,6 +270,20 @@ const LOOKS = {
     jump: 1.3,
     ...SM64_MOVES,
     float: { seconds: 3, sink: 0.4 },
+  },
+  yoshi: {
+    id: 'yoshi',
+    family: 'mario',
+    class: 'walker',
+    item: null,
+    regen: false,
+    blurb: 'become yoshi',
+    command: 'yoshi',
+    hidden: true,
+    eye: 1.68,
+    hitbox: { top: 1.9, radius: 0.5, head: 0.75 }, // a little under Mario, as their models stand; the head everything over the shoulders
+    walk: 8.5,
+    jump: 1.6,
   },
   spongebob: {
     id: 'spongebob',

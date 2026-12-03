@@ -80,10 +80,13 @@ export type JointedBone =
   | 'legR'
   | 'shinR'
   | 'footR';
-// Bones only some models have, which no clip or pose turns: they move by themselves (soft.ts). A
-// skirt's rings, from the hips down, and a tail of hair's links, from the head.
-export type SoftBone = 'skirt1' | 'skirt2' | 'skirt3' | 'hair1' | 'hair2' | 'hair3';
-type RigBone = JointedBone | SoftBone;
+// Bones only some models have, which no clip or pose turns. Some move by themselves (soft.ts): a
+// skirt's rings, from the hips down, and a tail of hair's links, from the head. The rest are their
+// look's to move (`JointedSpec.parts`): a tail off the hips, a jaw, and a tongue's two links from
+// the back of the mouth.
+export type OwnBone =
+  'skirt1' | 'skirt2' | 'skirt3' | 'hair1' | 'hair2' | 'hair3' | 'tail' | 'jaw' | 'tongue1' | 'tongue2';
+type RigBone = JointedBone | OwnBone;
 const SKIRT = ['skirt1', 'skirt2', 'skirt3'] as const;
 const HAIR = ['hair1', 'hair2', 'hair3'] as const;
 const PARENTS: Record<RigBone, RigBone | null> = {
@@ -93,6 +96,10 @@ const PARENTS: Record<RigBone, RigBone | null> = {
   hair1: 'head',
   hair2: 'hair1',
   hair3: 'hair2',
+  tail: 'hips',
+  jaw: 'head',
+  tongue1: 'head',
+  tongue2: 'tongue1',
   hips: null,
   spine: 'hips',
   chest: 'spine',
@@ -118,7 +125,7 @@ const PARENTS: Record<RigBone, RigBone | null> = {
 // A model on this rig, standing in a T-pose: its arms straight out to the sides, its legs straight down.
 export interface JointedModel extends SkinnedModel<JointedBone> {
   readonly bones: Readonly<Record<JointedBone, readonly number[]>> &
-    Readonly<Partial<Record<SoftBone, readonly number[]>>>;
+    Readonly<Partial<Record<OwnBone, readonly number[]>>>;
   // A skirt's hem, with a skirt's bones: metres it reaches to a side, ahead and behind, and below the skirt's top.
   readonly hem?: readonly number[];
   readonly sole: readonly number[]; // metres a shoe's toe reaches ahead of its ankle, and its heel behind it
@@ -195,6 +202,9 @@ export interface JointedSpec {
   // With a tail of hair's bones: the way each of its links runs as the hair is dressed, from the
   // head to its tip, by the way the head faces: ahead of it (z) and up (soft.ts `Tail`).
   tail?: readonly (readonly [number, number, number])[];
+  // What the look moves itself, made from the bones of its own it asks for: run on every frame
+  // after the frame's pose.
+  parts?: (bone: (name: OwnBone) => TransformNode) => (p: RemotePlayer, pose: Pose) => void;
 }
 
 // The share of its full walk under which a body walks and over which it runs, the stride between
@@ -819,6 +829,7 @@ class Rig {
           spec.tail.map(([x, y, z]) => new Vector3(x, y, z).normalize()),
         )
       : null;
+    const parts = spec.parts?.((bone) => skin.node(bone));
     this.figure = {
       armR: { node: armR, grip, reach: at('handR').subtract(at('armR')).normalize() },
       back: { node: chest, at: skin.offset('chest', model.back) },
@@ -831,10 +842,11 @@ class Rig {
       bob: 0,
       lie: { onto: 'back', height: model.lie },
       extra:
-        skirt || tail
-          ? () => {
+        skirt || tail || parts
+          ? (p, pose) => {
               skirt?.update();
               tail?.update();
+              parts?.(p, pose);
             }
           : undefined,
       dispose: () => skin.dispose(),
