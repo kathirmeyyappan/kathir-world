@@ -20,11 +20,16 @@ export function skinChoices(flying = false): Choice[] {
     const { title } = CHARACTERS[id];
     choices.push({ value: id, label: title, note: `/${command}` });
     for (const name of Object.keys(colours).slice(1))
-      choices.push({ value: id + IN + name, label: `${title} (${name})`, note: `/${name}-${command}` });
+      choices.push({ value: id + IN + name, label: `${titled(name)} ${title}`, note: `/${name}-${command}` });
   }
   for (const name of Object.keys(NAMED_COLORS))
     choices.push({ value: COLOR + name, label: `${name[0].toUpperCase()}${name.slice(1)}`, note: `/${name}` });
   return choices;
+}
+
+// A colour's name as a label has it: "light-blue" as "Light Blue".
+function titled(name: string): string {
+  return name.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
 // The name of a color a player wears, if it's one of NAMED_COLORS.

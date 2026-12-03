@@ -127,7 +127,7 @@ function inColours(id: AvatarId): Row[] {
   if (!word) return [];
   return Object.keys(colours)
     .slice(1)
-    .map((name) => command(`${name}-${word}`, `in ${name}`));
+    .map((name) => command(`${name}-${word}`, `become ${name.replace(/-/g, ' ')} ${word}`));
 }
 
 export function commandRows(): Row[] {
