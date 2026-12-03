@@ -16,14 +16,17 @@ import type { RemotePlayer } from '../../net/Interpolation';
 import type { Engine } from '../Engine';
 import { perScene } from '../perScene';
 import type { Seat } from '../vehicles/Seat';
+import type { Saddle } from './Saddle';
 
 export interface Avatar {
   readonly id: string;
   readonly kind: AvatarId;
   readonly color?: string; // the player's colour it is painted in, when it is: a change means a new body
   // Draws them as `p` is: `step` is where they are in their stride (Footsteps.phase), and `seat` the
-  // seat of the kart they drive, as it's drawn this frame, while they drive one.
-  update(p: RemotePlayer, step: number, seat: Seat | null): void;
+  // seat of the kart they drive or the saddle of whoever they ride, as it's drawn this frame, while
+  // they do.
+  update(p: RemotePlayer, step: number, seat: Seat | Saddle | null): void;
+  readonly saddle?: Saddle | null; // where a rider sits on it, as it was last drawn: a look with a saddle
   flash(): void; // took a hit: blink red
   fire(): void; // shot a tap weapon: muzzle flash
   scaleWeapons(factor: number): void; // its guns drawn this much bigger: the player's own body

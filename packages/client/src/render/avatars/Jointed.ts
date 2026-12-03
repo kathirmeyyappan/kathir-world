@@ -22,6 +22,7 @@ import type { RemotePlayer } from '../../net/Interpolation';
 import type { Engine } from '../Engine';
 import { Sparkles } from '../Sparkles';
 import type { Seat } from '../vehicles/Seat';
+import type { Saddle } from './Saddle';
 import {
   ARMS,
   CLIP_BONES,
@@ -228,6 +229,12 @@ export interface JointedSpec {
   // With a tail of hair's bones: the way each of its links runs as the hair is dressed, from the
   // head to its tip, by the way the head faces: ahead of it (z) and up (soft.ts `Tail`).
   tail?: readonly (readonly [number, number, number])[];
+  // With a saddle (sim/avatars.ts `Saddle`): the point of its hips that carries it (`at`, metres
+  // from their pivot); the metres across its back there, which a rider's legs go down either side
+  // of; how it moves `carrying` a rider, in its style's clips' place; and how a jointed `rider`
+  // sits it meanwhile, a clip for each of those it carries with, as long and played in step (the
+  // hips from sat at rest, in the carrier's frame).
+  saddle?: { at: Vector3; width: number; neck: number; carrying: Style['clips']; rider: Style['clips'] };
   // What the look moves itself, made from the bones of its own it asks for: run on every frame
   // after the frame's pose.
   parts?: (bone: (name: OwnBone) => TransformNode) => (p: RemotePlayer, pose: Pose) => void;
@@ -286,6 +293,7 @@ const CLIMB_TILT = 0.05; // radians its hips tip with that
 // before it waits; and m/s backing up over which it looks round behind to.
 const SAT_HIPS = 0.35;
 const KART_EASE = 0.12;
+const CARRY_EASE = 0.2; // seconds a body takes to settle into how it carries a rider, and out of it
 const KART_SETTLE = 0.3;
 const WAIT_AFTER = 1;
 const STOPPED = 0.5;
@@ -319,10 +327,56 @@ const GETS_UP = 0.5; // the share of a ground pound's landing after which it's o
 const OVER_HIPS = CLIP_BONES.indexOf('spine'); // the first of the bones over the hips, which run on to the legs
 const HEAD_AT = turnAt(CLIP_BONES.indexOf('head')); // where the head's turn is in a clip's moment
 
+// A style's clips, decoded.
+type Clips = Record<Exclude<keyof Style['clips'], Moves>, Clip> & Record<Moves, Clip | null>;
+
+function decoded(raw: Style['clips']): Clips {
+  return {
+    idle: clip(raw.idle),
+    walk: clip(raw.walk),
+    run: clip(raw.run),
+    jump: clip(raw.jump),
+    fall: clip(raw.fall),
+    land: clip(raw.land),
+    leap: raw.leap ? clip(raw.leap) : null,
+    pound: raw.pound ? clip(raw.pound) : null,
+    pounded: raw.pounded ? clip(raw.pounded) : null,
+    double: raw.double ? clip(raw.double) : null,
+    doubleFall: raw.doubleFall ? clip(raw.doubleFall) : null,
+    triple: raw.triple ? clip(raw.triple) : null,
+    crouch: raw.crouch ? clip(raw.crouch) : null,
+    crawl: raw.crawl ? clip(raw.crawl) : null,
+    backflip: raw.backflip ? clip(raw.backflip) : null,
+    float: raw.float ? clip(raw.float) : null,
+    tongue: raw.tongue ? clip(raw.tongue) : null,
+    die: raw.die ? clip(raw.die) : null,
+  };
+}
+
+// What a frame's moment on foot leaves for whatever is laid over it.
+interface Mixed {
+  grip: number; // how closed its hands are
+  striding: number; // how much of its stride it's in
+  sat: number; // how far it's sat in a crouch
+  own: number; // how much of the body a ground pound has
+  flipping: boolean; // in a somersault
+  turning: boolean; // or turning over into a ground pound
+}
+
 export class JointedAvatar extends WalkerAvatar {
   private readonly rig: Rig;
   private readonly style: Style;
-  private readonly clips: Record<Exclude<keyof Style['clips'], Moves>, Clip> & Record<Moves, Clip | null>;
+  private readonly clips: Clips;
+  // With a saddle: its clips carrying a rider and the rider's (JointedSpec.saddle), the clips it
+  // last played, its moment the frame before, and the moment it changed from one set to the other
+  // at, that long ago.
+  private readonly carrying: Clips | null = null;
+  private readonly rider: Clips | null = null;
+  private playing: Clips;
+  private readonly before = motion();
+  private readonly from = motion();
+  private changed = Infinity;
+  private readonly mixed: Mixed = { grip: 0, striding: 0, sat: 0, own: 0, flipping: false, turning: false };
   private readonly out = motion();
   private readonly other = motion();
   private readonly third = motion();
@@ -386,26 +440,12 @@ export class JointedAvatar extends WalkerAvatar {
         this.sparkles?.set(on, UNDER.copyFrom(this.root.position).addInPlaceFromFloats(0, SPARKLES_UP, 0));
       };
     }
-    this.clips = {
-      idle: clip(raw.idle),
-      walk: clip(raw.walk),
-      run: clip(raw.run),
-      jump: clip(raw.jump),
-      fall: clip(raw.fall),
-      land: clip(raw.land),
-      leap: raw.leap ? clip(raw.leap) : null,
-      pound: raw.pound ? clip(raw.pound) : null,
-      pounded: raw.pounded ? clip(raw.pounded) : null,
-      double: raw.double ? clip(raw.double) : null,
-      doubleFall: raw.doubleFall ? clip(raw.doubleFall) : null,
-      triple: raw.triple ? clip(raw.triple) : null,
-      crouch: raw.crouch ? clip(raw.crouch) : null,
-      crawl: raw.crawl ? clip(raw.crawl) : null,
-      backflip: raw.backflip ? clip(raw.backflip) : null,
-      float: raw.float ? clip(raw.float) : null,
-      tongue: raw.tongue ? clip(raw.tongue) : null,
-      die: raw.die ? clip(raw.die) : null,
-    };
+    this.clips = this.playing = decoded(raw);
+    if (spec.saddle && this.saddle) {
+      this.carrying = decoded(spec.saddle.carrying);
+      this.rider = decoded(spec.saddle.rider);
+      this.saddle.riding = motion();
+    }
     const chain = chainOf(kind);
     const third = jumpVelocityOf(kind) * Math.sqrt((chain?.rise ?? 1) ** 2);
     this.flip = FLIP_SHARE * ((2 * third) / GRAVITY);
@@ -434,7 +474,7 @@ export class JointedAvatar extends WalkerAvatar {
   // walker turns it); with something to aim, its hips turned toward the way its feet go.
   protected override walk(p: RemotePlayer, feetY: number, step: number, dt: number): Pose {
     const walked = super.walk(p, feetY, step, dt);
-    const { style, clips, out, other, third } = this;
+    const { style, out } = this;
     const pace = p.walk / walkSpeedOf(this.kind);
     const speed = Math.hypot(this.velX, this.velZ);
     const armed = p.item !== null;
@@ -451,6 +491,47 @@ export class JointedAvatar extends WalkerAvatar {
     const backward = Math.abs(aside) > BACKPEDAL;
     const hips = Math.max(-SIDESTEP, Math.min(SIDESTEP, backward ? wrap(aside + Math.PI) : aside));
 
+    // With a rider on its back it moves as it carries one, eased from how it was moving, and back.
+    const ridden = p.mounted?.as === 'steed' && this.carrying && this.rider && this.saddle?.riding;
+    const clips = ridden ? this.carrying! : this.clips;
+    if (clips !== this.playing) {
+      this.playing = clips;
+      this.from.set(this.before);
+      this.changed = 0;
+    }
+    const { grip, striding, sat, own, flipping, turning } = this.mix(clips, p, feetY, step, dt, backward);
+    this.changed += dt;
+    if (this.changed < CARRY_EASE) blend(out, this.from, out, smooth(this.changed / CARRY_EASE));
+    if (this.carrying) this.before.set(out);
+
+    const off = wrap(p.yaw - this.facing);
+    const looks = flipping ? 0 : headShare(off) * (1 - own);
+    const head = Math.max(-HEAD_LIMIT, Math.min(HEAD_LIMIT, off)) * looks;
+    // A waddle: over the right foot as it comes down, the stride's start, and over the left at its middle.
+    const rock = (style.waddle ?? 0) * striding * Math.cos(Math.PI * step);
+    this.rig.play(out, grip, this.bank + rock, armed ? hips * striding : 0, head, p.pitch * style.follow * looks);
+    // Sat in a crouch its hands are on its head, which the clip's arms reach only on the body it
+    // was drawn for.
+    if (sat > 0) this.rig.clasp(sat);
+    // On its feet its hands rest on its skirt, if it has one; in the air its arms are the clip's own.
+    this.rig.drape((1 - smooth(this.airborne)) * (1 - smooth(this.crouching)) * (1 - own), !armed);
+    if (!turning && !flipping) this.arm(p);
+    // Its rider's moment: the rider's clips, where its own have got to.
+    if (ridden) {
+      this.mix(this.rider!, p, feetY, step, 0, backward);
+      ridden.set(out);
+    }
+    return walked;
+  }
+
+  // The frame's moment on foot of `clips`, into `out`: its idle, its walk or run where its stride
+  // has got to (`step`, run `backward`), its jump, its fall and its landing, and the moves of its
+  // look's, each blended into the next, `dt` on from the last (none, for another set of clips at
+  // the same moment).
+  private mix(clips: Clips, p: RemotePlayer, feetY: number, step: number, dt: number, backward: boolean): Mixed {
+    const { style, out, other, third } = this;
+    const pace = p.walk / walkSpeedOf(this.kind);
+
     // Standing, into its stride as it gets going: the walk or the run, or between them, at the
     // point in the stride the feet have got to (run backward, a stride is the same one reversed).
     this.moving = eased(this.moving, p.grounded && pace > 0.02 ? 1 : 0, dt, EASE_MOVING);
@@ -458,9 +539,9 @@ export class JointedAvatar extends WalkerAvatar {
     if (striding < 1) {
       const through = this.stood / clips.idle.seconds;
       sample(out, clips.idle, through, true);
-      // Mostly it only breathes: the head is held where the idle starts, ahead, but for one time
-      // through in `glance`, which starts and ends there too.
-      if (Math.floor(through) % style.glance !== style.glance - 1) out.set(this.ahead, HEAD_AT);
+      // Mostly it only breathes: the head is held where its own idle starts, ahead, but for one
+      // time through in `glance`, which starts and ends there too.
+      if (clips === this.clips && Math.floor(through) % style.glance !== style.glance - 1) out.set(this.ahead, HEAD_AT);
     }
     let grip = GRIP_IDLE;
     if (striding > 0) {
@@ -584,19 +665,14 @@ export class JointedAvatar extends WalkerAvatar {
       );
     }
 
-    const off = wrap(p.yaw - this.facing);
-    const looks = flipping ? 0 : headShare(off) * (1 - own);
-    const head = Math.max(-HEAD_LIMIT, Math.min(HEAD_LIMIT, off)) * looks;
-    // A waddle: over the right foot as it comes down, the stride's start, and over the left at its middle.
-    const rock = (style.waddle ?? 0) * striding * Math.cos(Math.PI * step);
-    this.rig.play(out, grip, this.bank + rock, armed ? hips * striding : 0, head, p.pitch * style.follow * looks);
-    // Sat in a crouch its hands are on its head, which the clip's arms reach only on the body it
-    // was drawn for.
-    if (sat > 0) this.rig.clasp(sat);
-    // On its feet its hands rest on its skirt, if it has one; in the air its arms are the clip's own.
-    this.rig.drape((1 - smooth(this.airborne)) * (1 - smooth(this.crouching)) * (1 - own), !armed);
-    if (!turning && !flipping) this.arm(p);
-    return walked;
+    const { mixed } = this;
+    mixed.grip = grip;
+    mixed.striding = striding;
+    mixed.sat = sat;
+    mixed.own = own;
+    mixed.flipping = flipping !== null;
+    mixed.turning = turning;
+    return mixed;
   }
 
   // On a ladder, where the walker has put the body: each fist and foot on a rung of it, going up
@@ -623,6 +699,29 @@ export class JointedAvatar extends WalkerAvatar {
     rig.apply(held);
     this.arm(p);
     return posed;
+  }
+
+  // Astride a saddle, where the walker has put it: sat as the body that carries it has its rider
+  // sit this frame (`Saddle.riding`), or with nothing said as it stands, its hips on the saddle,
+  // its head to the look, its feet no lower than the saddle lets them hang and a skirt lying over it.
+  protected override astride(saddle: Saddle, p: RemotePlayer): Pose {
+    this.mount(saddle);
+    this.moving = this.airborne = this.impact = this.bank = 0;
+    const { rig, out } = this;
+    out.set(saddle.riding ?? this.rest);
+    rig.sit(out, 0);
+    const off = wrap(p.yaw - this.facing);
+    const looks = headShare(off);
+    rig.play(
+      out,
+      GRIP_RUN,
+      0,
+      0,
+      Math.max(-HEAD_LIMIT, Math.min(HEAD_LIMIT, off)) * looks,
+      p.pitch * this.style.follow * looks,
+    );
+    rig.straddle(saddle);
+    return { phase: this.gait.phase, effort: 0, on: 'saddle' };
   }
 
   // In a kart, where the walker has put it, driving as Mario Kart 8 has it drive: at the wheel,
@@ -770,6 +869,7 @@ class Rig {
   private readonly hipsAt: Vector3; // the hips' pivot, standing
   private readonly bones: TransformNode[]; // the bones a clip turns, in a clip's order
   private gripped = -1; // how closed `play` last left the hands, none yet
+  private astride: Saddle | null = null; // the saddle `straddle` last fitted it to
   private readonly thigh: number; // metres, hip to knee
   private readonly shin: number; // knee to ankle
   private readonly ankle: number; // metres the ankle stands off the ground
@@ -883,6 +983,7 @@ class Rig {
     this.figure = {
       armR: { node: armR, grip, reach: at('handR').subtract(at('armR')).normalize() },
       back: { node: chest, at: skin.offset('chest', model.back) },
+      saddle: spec.saddle && { node: skin.node('hips'), ...spec.saddle },
       materials: [skin.material],
       color: AVATARS[kind].colours ? color : undefined,
       shadow: spec.shadow,
@@ -895,7 +996,7 @@ class Rig {
       extra:
         skirt || tail || parts
           ? (p, pose) => {
-              skirt?.update();
+              skirt?.update(pose.on === 'saddle' ? this.astride : null);
               tail?.update();
               parts?.(p, pose);
             }
@@ -1119,14 +1220,58 @@ class Rig {
     return low + (high - low) * (r - row);
   }
 
-  // Moves the hips of `m` onto `seat`, whose frame is the body's: their pivot SAT_HIPS of a thigh
-  // over the middle of the seat's top, or back from it as far as keeps the trunk behind the steering
-  // wheel's middle (a belly the wheel would be lost in), the clip's own movement from sitting kept.
+  // Moves the hips of `m` onto `seat`, whose frame is the body's: over the middle of the seat's top,
+  // or back from it as far as keeps the trunk behind the steering wheel's middle (a belly the wheel
+  // would be lost in).
   seat(seat: Seat, m: Motion): void {
+    this.sit(m, Math.min(0, seat.hub.z - this.front));
+  }
+
+  // Moves the hips of `m`, which has them from sat at rest, onto a seat the body stands at the
+  // middle of the top of: their pivot SAT_HIPS of a thigh over it and `ahead` metres ahead of it,
+  // the clip's own movement kept.
+  sit(m: Motion, ahead: number): void {
     const leg = this.thigh + this.shin;
     m[0] -= this.hipsAt.x / leg;
     m[1] += (SAT_HIPS * this.thigh - this.hipsAt.y) / leg;
-    m[2] += (Math.min(0, seat.hub.z - this.front) - this.hipsAt.z) / leg;
+    m[2] += (ahead - this.hipsAt.z) / leg;
+  }
+
+  // Fits the frame's pose to `saddle`, which the body stands on the middle of: each knee bent as far
+  // past the pose as keeps its sole no lower than the saddle lets a foot hang, the foot left turned
+  // as the pose has it (a leg longer than the one a clip was drawn on), and a skirt draped over it.
+  straddle(saddle: Saddle): void {
+    this.astride = saddle;
+    const floor = -saddle.drop;
+    const hips = this.skin.node('hips');
+    const turn = hips.rotationQuaternion!;
+    for (const [l, s, f] of [LEFT_LEG, RIGHT_LEG]) {
+      const leg = this.skin.node(l);
+      const shin = this.skin.node(s);
+      const foot = this.skin.node(f);
+      turn.multiplyToRef(leg.rotationQuaternion!, THIGH);
+      THIGH.multiplyToRef(shin.rotationQuaternion!, SHIN);
+      // The knee, and from it the ankle, in the body's frame.
+      shin.position.rotateByQuaternionToRef(THIGH, KNEE);
+      foot.position.rotateByQuaternionToRef(SHIN, ANKLE);
+      const up = floor + this.ankle - (hips.position.y + leg.position.rotateByQuaternionToRef(turn, HIP).y + KNEE.y);
+      if (ANKLE.y >= up) continue;
+      // The knee's hinge, and the way the ankle goes round it as the knee bends.
+      Vector3.CrossToRef(KNEE, ANKLE, HINGE);
+      if (HINGE.lengthSquared() < 1e-6) Vector3.RightReadOnly.rotateByQuaternionToRef(turn, HINGE);
+      HINGE.normalize();
+      Vector3.CrossToRef(HINGE, ANKLE, STEP);
+      if (STEP.y <= 0) continue;
+      const bent = Math.acos(Math.max(-1, Math.min(1, Vector3.Dot(KNEE, ANKLE) / (this.thigh * this.shin))));
+      const most = Math.atan2(STEP.y, ANKLE.y);
+      const reach = Math.hypot(STEP.y, ANKLE.y);
+      const by = Math.min(most - Math.acos(Math.min(1, up / reach)), Math.max(0, KNEE_SHUT - bent));
+      Quaternion.RotationAxisToRef(HINGE, by, A);
+      SHIN.multiplyToRef(foot.rotationQuaternion!, FOOT);
+      A.multiplyToRef(SHIN, SHIN);
+      within(THIGH, SHIN, shin);
+      within(SHIN, FOOT, foot);
+    }
   }
 
   // Closes each fist on its grip (`grips` in the body's frame, left then right), `left` and `right`
@@ -1279,6 +1424,9 @@ const HAND = new Quaternion();
 const INTO = new Matrix(); // from the world into the chest's frame
 const LEFT_ARM = ['armL', 'forearmL', 'handL', 'fingersL', 'thumbL'] as const;
 const RIGHT_ARM = ['armR', 'forearmR', 'handR', 'fingersR', 'thumbR'] as const;
+const LEFT_LEG = ['legL', 'shinL', 'footL'] as const;
+const RIGHT_LEG = ['legR', 'shinR', 'footR'] as const;
+const KNEE_SHUT = 2.4; // radians a knee bends at the most
 const CLASP_CLEAR = 0.02; // metres a hand resting on the head is held off it
 const CLASP_REACH = 0.97; // the share of its length, shoulder to wrist, an arm reaches to lay a hand by the head
 // The right hand, which the model holds palm down, turned about the arm's length to thumb up.
@@ -1289,6 +1437,7 @@ const CHEST = new Quaternion();
 const HEAD = new Quaternion();
 const THIGH = new Quaternion();
 const SHIN = new Quaternion();
+const FOOT = new Quaternion();
 const A = new Quaternion();
 const B = new Quaternion();
 const HIP = new Vector3();

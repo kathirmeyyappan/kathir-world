@@ -13,6 +13,7 @@ import {
   poundOf,
   strikeOf,
   tongueOf,
+  saddleOf,
   walkSpeedOf,
   type Pound,
 } from './avatars';
@@ -60,10 +61,11 @@ export const WALKER: ClassSpec = {
     return landing;
   },
   aim: (p) => lookDirection(p.yaw, p.pitch),
-  // Sat in a kart, from the seat up.
+  // Sat in a kart or on a saddle (mounts.ts), from the seat up.
   hitShape: (p) => {
     const box = AVATARS[p.avatar].hitbox;
-    return { kind: 'capsule', eye: p.pos, box: p.riding ? { ...box, top: box.top * SEATED } : box };
+    const sat = p.riding || p.mounted?.as === 'rider';
+    return { kind: 'capsule', eye: p.pos, box: sat ? { ...box, top: box.top * SEATED } : box };
   },
   // Under the feet.
   lies: (p, structures) => [
@@ -146,8 +148,9 @@ export function stepWalker(p: PlayerState, input: InputFrame | null, dt: number,
     p.boost > 0 ? SPEEDY_MULTIPLIER : 1,
     !p.scoped && !p.crouch && input?.actions.includes('run') ? RUN_MULTIPLIER : 1,
   );
+  const ridden = p.mounted?.as === 'steed' ? saddleOf(p.avatar) : null; // mounts.ts
   const speed =
-    walkSpeedOf(p.avatar) *
+    (ridden?.walk ?? walkSpeedOf(p.avatar)) *
     fast *
     (p.scoped ? SCOPED_SPEED_MULTIPLIER : 1) *
     (p.chilled > 0 ? CHILLED_SPEED_MULTIPLIER : 1) *
@@ -169,7 +172,7 @@ export function stepWalker(p: PlayerState, input: InputFrame | null, dt: number,
   if (pound && p.pound) return stepPound(p, p.pound, pound, grounded, dt, structures);
   // Holding forward at a ladder's face, on the ground or coming down past it, takes hold of it; and
   // backing onto one from beside its top, holding back, takes hold of its far face, to climb down.
-  if (input && input.my !== 0 && !p.dead && p.vy <= 0) {
+  if (input && input.my !== 0 && !p.dead && p.vy <= 0 && !ridden) {
     const backing = input.my < 0;
     const hold = structures.ladderAt(p.pos.x, p.pos.z, p.pos.y - EYE_HEIGHT, p.yaw, backing);
     if (hold && takeHold(p, backing ? { ...hold, side: flipped(hold.side) } : hold, structures, backing))

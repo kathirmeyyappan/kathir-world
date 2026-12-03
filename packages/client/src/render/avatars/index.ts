@@ -7,6 +7,7 @@ import { AVATARS, type Appearance, type AvatarId, type ItemAction } from '@world
 import type { RemotePlayer } from '../../net/Interpolation';
 import type { Engine } from '../Engine';
 import type { Seat } from '../vehicles/Seat';
+import type { Saddle } from './Saddle';
 import { bodyBuilder, type BodySpec } from './Body';
 import { begin, type Fetch } from '../fetchOnce';
 import { DragonAvatar } from './Dragon';
@@ -180,7 +181,11 @@ class Pending implements Avatar {
     return this.arrived ? this.body?.color : undefined;
   }
 
-  update(p: RemotePlayer, step: number, seat: Seat | null): void {
+  get saddle(): Saddle | null {
+    return (this.arrived && this.body?.saddle) || null;
+  }
+
+  update(p: RemotePlayer, step: number, seat: Seat | Saddle | null): void {
     this.body?.update(p, step, seat);
   }
   flash(): void {

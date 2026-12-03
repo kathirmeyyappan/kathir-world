@@ -51,6 +51,7 @@ export function createPlayer(id: string, name: string, color: string, spawn: Vec
     dragon: null,
     avatarLocked: false,
     riding: null,
+    mounted: null,
     hearts: heartsOf('standard'),
     kills: 0,
     deaths: 0,
@@ -69,6 +70,7 @@ export function clonePlayer(p: PlayerState): PlayerState {
     climb: p.climb && { ...p.climb },
     pound: p.pound && { ...p.pound },
     eaten: p.eaten && { ...p.eaten },
+    mounted: p.mounted && { ...p.mounted },
     item: p.item && { ...p.item },
     gear: p.gear && { ...p.gear },
     dragon: p.dragon && {

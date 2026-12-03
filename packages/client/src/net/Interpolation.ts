@@ -13,6 +13,7 @@ import {
   type DragonState,
   type Kart,
   type Eaten,
+  type Mounted,
 } from '@world/shared';
 
 interface Snapshot {
@@ -23,9 +24,11 @@ interface Snapshot {
   karts: Map<string, Kart>;
 }
 
-// What was sampled: everyone else, the cubes, the pickups and the karts.
+// What was sampled: everyone else, the cubes, the pickups and the karts, and the player's own body
+// as the Room has it, for one moved by someone else's keys (a ridden one's, sim/mounts.ts).
 export interface Sampled {
   players: RemotePlayer[];
+  me: RemotePlayer | null;
   cubes: CubeSnapshot[];
   pickups: PickupSnapshot[];
   karts: Kart[];
@@ -65,6 +68,7 @@ export interface RemotePlayer {
   avatar: AvatarId;
   dragon: DragonState | null; // a dragon's body, its spine drawn between snapshots like the head
   riding: string | null; // the kart they're driving (sim/vehicles/garage.ts), if any
+  mounted: Mounted | null; // riding someone or ridden (sim/mounts.ts)
   bot: boolean;
   // Standing on something (a floor, a stair, a deck): the sim zeroes vy whenever a walker is on the
   // ground, so this is the server's own answer rather than a guess from the drawn height. A dragon
@@ -106,7 +110,7 @@ export class Interpolation {
   }
 
   sample(now: number, exclude: string): Sampled {
-    if (this.buffer.length === 0) return { players: [], cubes: [], pickups: [], karts: [] };
+    if (this.buffer.length === 0) return { players: [], me: null, cubes: [], pickups: [], karts: [] };
     // Never behind the tick last drawn. Each snapshot resets the clock as it arrives, so a late one
     // sets it back from where it had run to; drawn, that steps every body back along its path, which
     // a walker reads as turning round, so it holds until the clock catches up. Held to the tick
@@ -131,52 +135,13 @@ export class Interpolation {
     this.viewTick = older.tick + span * t;
 
     const players: RemotePlayer[] = [];
+    let me: RemotePlayer | null = null;
     for (const [id, b] of newer.players) {
-      if (id === exclude) continue;
       // A new body (sim/types.ts `body`) is somewhere else: nothing is drawn between it and the last.
       const was = older.players.get(id);
-      const a = was && was.body === b.body ? was : b;
-      players.push({
-        id,
-        name: b.name,
-        color: b.color,
-        x: lerp(a.pos.x, b.pos.x, t),
-        y: lerp(a.pos.y, b.pos.y, t),
-        z: lerp(a.pos.z, b.pos.z, t),
-        yaw: lerpAngle(a.yaw, b.yaw, t),
-        pitch: lerp(a.pitch, b.pitch, t),
-        facing: lerpAngle(a.facing, b.facing, t),
-        reading: b.reading,
-        item: b.item?.id ?? null,
-        firing: b.firing,
-        gear: b.gear?.id ?? null,
-        thrusting: b.thrusting,
-        walk: b.walk,
-        leap: b.leap,
-        hop: b.hop,
-        pound: b.pound?.stage ?? null,
-        poundHeight: b.pound ? b.pound.from - b.pos.y : 0,
-        crouch: b.crouch,
-        backflip: b.backflip,
-        strike: b.strike,
-        tongue: b.tongue,
-        eaten: b.eaten,
-        floating: b.floating,
-        climb: b.climb,
-        chilled: b.chilled > 0,
-        dead: b.dead,
-        ghost: b.ghost,
-        body: b.body,
-        avatar: b.avatar,
-        dragon: b.dragon && {
-          ...b.dragon,
-          head: lerpUnit(a.dragon?.head, b.dragon.head, t),
-          spine: lerpSpine(a.dragon?.spine, b.dragon.spine, t),
-        },
-        riding: b.riding,
-        bot: b.bot,
-        grounded: b.vy === 0 && !b.dragon && !b.climb && (!b.pound || b.pound.stage === 'land'),
-      });
+      const drawn = drawnAs(b, was && was.body === b.body ? was : b, t);
+      if (id === exclude) me = drawn;
+      else players.push(drawn);
     }
     const cubes: CubeSnapshot[] = [];
     for (const [id, b] of newer.cubes) {
@@ -211,13 +176,60 @@ export class Interpolation {
         wheel: lerp(a.wheel, b.wheel, t),
       });
     }
-    return { players, cubes, pickups, karts };
+    return { players, me, cubes, pickups, karts };
   }
 
   // The newest word on kart `id`, if there is one.
   latestKart(id: string): Kart | undefined {
     return this.buffer[this.buffer.length - 1]?.karts.get(id);
   }
+}
+
+// A body as it's drawn: `b` as the sim has it, `t` of the way there from `a`, the same body a
+// snapshot earlier (itself, with none).
+export function drawnAs(b: PlayerState, a: PlayerState = b, t = 1): RemotePlayer {
+  return {
+    id: b.id,
+    name: b.name,
+    color: b.color,
+    x: lerp(a.pos.x, b.pos.x, t),
+    y: lerp(a.pos.y, b.pos.y, t),
+    z: lerp(a.pos.z, b.pos.z, t),
+    yaw: lerpAngle(a.yaw, b.yaw, t),
+    pitch: lerp(a.pitch, b.pitch, t),
+    facing: lerpAngle(a.facing, b.facing, t),
+    reading: b.reading,
+    item: b.item?.id ?? null,
+    firing: b.firing,
+    gear: b.gear?.id ?? null,
+    thrusting: b.thrusting,
+    walk: b.walk,
+    leap: b.leap,
+    hop: b.hop,
+    pound: b.pound?.stage ?? null,
+    poundHeight: b.pound ? b.pound.from - b.pos.y : 0,
+    crouch: b.crouch,
+    backflip: b.backflip,
+    strike: b.strike,
+    tongue: b.tongue,
+    eaten: b.eaten,
+    floating: b.floating,
+    climb: b.climb,
+    chilled: b.chilled > 0,
+    dead: b.dead,
+    ghost: b.ghost,
+    body: b.body,
+    avatar: b.avatar,
+    dragon: b.dragon && {
+      ...b.dragon,
+      head: lerpUnit(a.dragon?.head, b.dragon.head, t),
+      spine: lerpSpine(a.dragon?.spine, b.dragon.spine, t),
+    },
+    riding: b.riding,
+    mounted: b.mounted,
+    bot: b.bot,
+    grounded: b.vy === 0 && !b.dragon && !b.climb && (!b.pound || b.pound.stage === 'land'),
+  };
 }
 
 // Between two spines point for point; the newer one alone when they aren't the same body.

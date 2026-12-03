@@ -363,6 +363,7 @@ export class BodyView {
       avatar: shown.avatar,
       dragon: body,
       riding: null,
+      mounted: null,
       bot: false,
       grounded: !dragon,
     };

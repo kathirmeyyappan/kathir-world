@@ -184,6 +184,9 @@ async def run_sniper_bot(
                 if me.dead:
                     stop.set()  # as circle_bot: lie there until the room drops the corpse
                     continue
+                if me.mounted == "steed":
+                    controls.get_out()  # ridden (sim/mounts.ts), its rifle is put away: it throws its rider off
+                    continue
                 if (me.item is None or me.item.id != "sniper") and state.tick - rifle_asked >= RIFLE_RETRY_TICKS:
                     rifle_asked = state.tick
                     await controls.command("sniper")
