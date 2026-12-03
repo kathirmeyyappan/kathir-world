@@ -21,7 +21,7 @@ from pathlib import Path
 
 import bfres
 import numpy as np
-from clips import BONES, CLIENT, Carrier, Frame, written
+from clips import BONES, CLIENT, Carrier, Frame, quaternion, turn, written
 
 FPS = 60
 # The source's bone each of the jointed body's takes, and for the ones a T-pose turns, the bone
@@ -66,6 +66,7 @@ class Clip:
     last: int
     every: int = 2  # every how many of them are kept
     stride: bool = False  # a walk's cycle: turned round to start as the right foot comes down
+    waist: bool = False  # played from the waist up, over hips doing something else: their lean is the spine's
 
 
 CLIPS = {
@@ -82,6 +83,8 @@ CLIPS = {
     "land": Clip("Land", 5, 26),
     # His flutter: a cycle of the kicks that carry him up, from the thick of it.
     "float": Clip("JumpFlap", 32, 48, 1),
+    # Sticking his tongue out: the lunge that throws it, from standing to leant right over it.
+    "tongue": Clip("EatStart", 3, 11, 1, waist=True),
 }
 
 
@@ -118,6 +121,10 @@ def main(path: str) -> None:
             left = left < left.min() + DOWN
             other = next(k for k in range(1, len(frames)) if left[k] and not left[k - 1])
             print(f"{name}: right foot down on frame {clip.first + start}, left {other / len(frames):.2f} of the way on")
+        if clip.waist:
+            for _, turns, _ in frames:
+                turns[1] = quaternion(turn(turns[0]) @ turn(turns[1]))
+                turns[0] = (0, 0, 0, 1)
         lines += written(name, frames[:: clip.every], FPS / clip.every)
     lines += ["} as const;", ""]
     out = CLIENT / "src/render/avatars/yoshiClips.ts"

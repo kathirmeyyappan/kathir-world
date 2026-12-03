@@ -122,6 +122,7 @@ export const ABILITIES: Record<AbilityId, string> = {
   float: 'Float',
   chain: 'Triple jump',
   strike: 'Bat',
+  tongue: 'Tongue',
 };
 
 export const CHARACTERS: Record<AvatarId, Entry> = {

@@ -37,6 +37,7 @@ import {
   poundOf,
   poundPower,
   strikeOf,
+  tongueOf,
   crouchOf,
   floatOf,
   itemStats,
@@ -593,6 +594,7 @@ export class Game {
     if (self && floatOf(self.avatar) && this.input.isDown('float')) actions.push('float');
     if (self && poundOf(self.avatar) && this.input.wasPressed('pound')) actions.push('pound');
     if (self && strikeOf(self.avatar) && this.input.wasPressed('strike')) actions.push('strike');
+    if (self && tongueOf(self.avatar) && this.input.wasPressed('tongue')) actions.push('tongue');
     return actions;
   }
 
@@ -1052,10 +1054,11 @@ export class Game {
   }
 
   // What the touch button for a look's own moves does where the player is: BAT for a look with a
-  // strike, anywhere; else CROUCH on the ground, lit while crouched, and POUND in the air, off a
+  // strike and TONGUE for one with a tongue, anywhere; else CROUCH on the ground, lit while crouched, and POUND in the air, off a
   // ladder and out of a pound; null for a look with none there.
   private ownMove(self: PlayerState): MobileActionState['move'] {
     if (strikeOf(self.avatar)) return { control: 'strike', on: false };
+    if (tongueOf(self.avatar)) return { control: 'tongue', on: false };
     if (self.pound || self.climb) return null;
     if (isGrounded(self)) return crouchOf(self.avatar) ? { control: 'crouch', on: self.crouch } : null;
     return poundOf(self.avatar) ? { control: 'pound', on: false } : null;
@@ -1764,6 +1767,7 @@ export class Game {
         crouch: self.crouch,
         backflip: self.backflip,
         strike: self.strike,
+        tongue: self.tongue,
         floating: self.floating,
         climb: self.climb,
         chilled: self.chilled > 0,

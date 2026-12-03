@@ -84,6 +84,7 @@ interface Moves {
   crouch?: Crouch;
   strike?: Strike;
   float?: Float;
+  tongue?: Tongue;
 }
 
 // A strike: what the strike action is, for a look that carries something to hit with in its free
@@ -98,6 +99,15 @@ export interface Strike {
   // The throw it gives a walker it lands on (walker.ts `throwWalker`): away from the body at
   // `speed` m/s and up at `lift`, with `grip` m/s² of the keys left to them until they land.
   knock: { speed: number; lift: number; grip: number };
+}
+
+// A tongue: what the tongue action is, for a look with one to stick out (walker.ts). It shoots out
+// of the mouth the way the look goes whatever else the body is doing, and comes back.
+export interface Tongue {
+  reach: number; // metres past the lips its tip gets
+  radius: number; // metres round its tip it catches within
+  out: number; // seconds from the press to its full length
+  back: number; // seconds from there until it's in again, and can be stuck out again
 }
 
 // A float: what holding the float action coming down is, for a look that has one (walker.ts). Its
@@ -295,6 +305,7 @@ const LOOKS = {
     jump: 1.6,
     // His flutter: kicked up out of a fall, 2 m over the top of his jump held from there.
     float: { seconds: 1, speed: 2, pull: 15 },
+    tongue: { reach: 1, radius: 1, out: 0.12, back: 0.3 },
   },
   spongebob: {
     id: 'spongebob',
@@ -590,6 +601,12 @@ export function strikeOf(avatar: AvatarId): Strike | null {
   return (look.class === 'walker' && look.strike) || null;
 }
 
+// A look's tongue, if it has one.
+export function tongueOf(avatar: AvatarId): Tongue | null {
+  const look: AvatarSpec = AVATARS[avatar];
+  return (look.class === 'walker' && look.tongue) || null;
+}
+
 // A look's float, if it has one.
 export function floatOf(avatar: AvatarId): Float | null {
   const look: AvatarSpec = AVATARS[avatar];
@@ -641,6 +658,10 @@ const MOVE_HELP: Record<Exclude<keyof Moves, 'walk' | 'jump'>, MoveHelp | null> 
     legend: { control: 'strike', does: 'swing the bat', climbing: true },
   },
   float: { help: '{hold float} in the air to float' },
+  tongue: {
+    help: '{tongue} to stick out your tongue',
+    legend: { control: 'tongue', does: 'lick', climbing: true },
+  },
 };
 
 // The help of each move a look has, in the order they're listed.

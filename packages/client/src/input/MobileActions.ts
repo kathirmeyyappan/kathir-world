@@ -1,7 +1,7 @@
 // Touch replacements for the keyboard and mouse actions: one context button that selects when the
 // crosshair is on a cube and fires when holding a weapon, a scope button that only exists for items
 // that can scope, a swap button on a ladder, a button for a look's own move where it stands (a
-// crouch on the ground, a pound in the air, a strike), and buttons for the chat and the commands.
+// crouch on the ground, a pound in the air, a strike, a tongue), and buttons for the chat and the commands.
 // Each is named by its control (the shared package's `CONTROLS`). Plain DOM, only mounted on touch
 // devices. The Game tells it what's true each frame; it never reads game state itself.
 import { ITEMS, type Control, type ItemId } from '@world/shared';
@@ -16,7 +16,7 @@ export interface MobileActionState {
   climbing: boolean; // on a ladder: SWAP goes round to its other face
   driving: boolean; // in a kart: OUT gets out of it, and there's no SELECT, its corner being the pedals' (a tap on the view opens a cube)
   kept: boolean; // the room's game keeps a driver in their kart: no OUT
-  move: { control: 'crouch' | 'pound' | 'strike'; on: boolean } | null; // a look's own move where it stands, and whether it's on
+  move: { control: 'crouch' | 'pound' | 'strike' | 'tongue'; on: boolean } | null; // a look's own move where it stands, and whether it's on
 }
 
 export interface MobileActionHandlers {

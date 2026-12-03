@@ -28,6 +28,7 @@ export function createPlayer(id: string, name: string, color: string, spawn: Vec
     crouch: false,
     backflip: false,
     strike: null,
+    tongue: null,
     floating: false,
     floated: 0,
     climb: null,

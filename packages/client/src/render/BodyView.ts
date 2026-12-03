@@ -352,6 +352,7 @@ export class BodyView {
       crouch: false,
       backflip: false,
       strike: null,
+      tongue: null,
       floating: false,
       climb: null,
       chilled: shown.chilled,

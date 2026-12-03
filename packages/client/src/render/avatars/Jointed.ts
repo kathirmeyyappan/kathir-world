@@ -14,6 +14,7 @@ import {
   crouchOf,
   jumpVelocityOf,
   poundOf,
+  tongueOf,
   walkSpeedOf,
   type AvatarId,
 } from '@world/shared';
@@ -153,7 +154,18 @@ export interface JointedModel extends SkinnedModel<JointedBone> {
 
 // The clips only a look with the move has.
 type Moves =
-  'leap' | 'pound' | 'pounded' | 'double' | 'doubleFall' | 'triple' | 'crouch' | 'crawl' | 'backflip' | 'float' | 'die';
+  | 'leap'
+  | 'pound'
+  | 'pounded'
+  | 'double'
+  | 'doubleFall'
+  | 'triple'
+  | 'crouch'
+  | 'crawl'
+  | 'backflip'
+  | 'float'
+  | 'tongue'
+  | 'die';
 
 // How a character moves: its clips, and the few numbers round them.
 export interface Style {
@@ -180,6 +192,9 @@ export interface Style {
     crawl?: RawClip;
     backflip?: RawClip;
     float?: RawClip; // a float (sim/avatars.ts `Float`): held up in the air, or kicking its way up, looped
+    // Sticking its tongue out (sim/avatars.ts `Tongue`): the lunge behind it, played through the
+    // tongue's way out and held while it's out; the hips and legs are left to whatever else it does.
+    tongue?: RawClip;
     // Dying where it stands, played once and held at its end, where it lies. A body without one
     // goes over in the walker's leap and lies as `dead` has it.
     die?: RawClip;
@@ -301,6 +316,7 @@ const FIST = 0.05; // metres a fist's middle is from the palm's, on the palm's s
 const FLIP_SHARE = 0.9; // the share of a triple jump's flight on the flat its somersault takes
 const POUND_IN = 0.07; // seconds a ground pound takes to pull the body into its turn
 const GETS_UP = 0.5; // the share of a ground pound's landing after which it's on its feet, and eases into what it does next
+const OVER_HIPS = CLIP_BONES.indexOf('spine'); // the first of the bones over the hips, which run on to the legs
 const HEAD_AT = turnAt(CLIP_BONES.indexOf('head')); // where the head's turn is in a clip's moment
 
 export class JointedAvatar extends WalkerAvatar {
@@ -387,6 +403,7 @@ export class JointedAvatar extends WalkerAvatar {
       crawl: raw.crawl ? clip(raw.crawl) : null,
       backflip: raw.backflip ? clip(raw.backflip) : null,
       float: raw.float ? clip(raw.float) : null,
+      tongue: raw.tongue ? clip(raw.tongue) : null,
       die: raw.die ? clip(raw.die) : null,
     };
     const chain = chainOf(kind);
@@ -552,6 +569,20 @@ export class JointedAvatar extends WalkerAvatar {
       own = 1 - smooth((through - GETS_UP) / (1 - GETS_UP));
     }
     if (own > 0) blend(out, out, third, own);
+
+    // Its tongue stuck out: everything over the hips lunges behind it, and settles as it comes back.
+    const tongue = tongueOf(this.kind);
+    if (clips.tongue && tongue && p.tongue !== null) {
+      sample(third, clips.tongue, p.tongue / tongue.out, false);
+      blend(
+        out,
+        out,
+        third,
+        smooth(p.tongue / tongue.out) * (1 - smooth((p.tongue - tongue.out) / tongue.back)),
+        OVER_HIPS,
+        LEGS,
+      );
+    }
 
     const off = wrap(p.yaw - this.facing);
     const looks = flipping ? 0 : headShare(off) * (1 - own);
