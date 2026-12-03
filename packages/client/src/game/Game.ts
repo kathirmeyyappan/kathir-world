@@ -23,10 +23,10 @@ import {
   lookVector,
   movesHelp,
   WORLD_STRUCTURES,
+  TOYS,
+  middleOf,
   ROAD_PADS,
   ROAD_RAISED,
-  PINEAPPLE_HORN,
-  Structures,
   actionHelp,
   say,
   classOf,
@@ -60,6 +60,7 @@ import {
   type PlayerClass,
   type PlayerState,
   type ServerMessage,
+  type ToyId,
   type Track,
   type Vec3,
   EYE_HEIGHT,
@@ -75,6 +76,7 @@ import {
 } from '@world/shared';
 import { Footsteps } from '../audio/Footsteps';
 import { Driving } from './Driving';
+import { TOY_PLAYS } from './toys';
 import { Rescuers } from '../render/lakitu/Rescuers';
 import { Starter } from '../render/lakitu/Starter';
 import {
@@ -167,14 +169,6 @@ const SNAP_DISTANCE = 3;
 const PING_INTERVAL_MS = 2000;
 const START_INTRO_LATE_MS = 6000; // how long the intro of the look a player comes in as may take to arrive and still be said
 const HOVER_RANGE = 400; // sky objects can be read from anywhere
-// The foghorn alarm clock in SpongeBob's bedroom sounds at a click on it, for the player who clicked.
-const HORN = new Structures([PINEAPPLE_HORN]);
-const HORN_REACH = 8; // metres along the look from the eye to the clock
-const HORN_SLACK = 0.3; // metres short of it the rooms' boxes cut from the clock may stop the look
-const HORN_AT: Vec3 = { x: PINEAPPLE_HORN.x, y: PINEAPPLE_HORN.y + PINEAPPLE_HORN.h / 2, z: PINEAPPLE_HORN.z };
-// Metres from the clock's middle past which no look within reach can land on it: the reach and the
-// furthest corner of its box.
-const HORN_NEAR = HORN_REACH + Math.hypot(PINEAPPLE_HORN.w, PINEAPPLE_HORN.h, PINEAPPLE_HORN.d) / 2;
 const EYE_EASE = 0.25; // seconds the camera takes to settle at a new avatar's eye height and view
 const CEILING_GAP = 0.15; // metres the camera keeps under a lintel or ceiling the body passes beneath
 // A smaller body sees wider and a bigger one narrower, by its stature to this power: Mike's view
@@ -259,7 +253,6 @@ export class Game {
   // What a click uses, under the crosshair within reach: a door (sim/doors.ts).
   private hoveredUse: string | null = null;
   private introduced = false; // the look the player came into this body as has said its intro
-  private hoveredHorn = false; // the bedroom's foghorn is under the crosshair within reach
   private use: string | null = null; // a door clicked since the last input frame
   private readonly driving: Driving;
   private readonly rescuers: Rescuers;
@@ -523,7 +516,6 @@ export class Game {
     onTap(canvas, () => {
       if (this.isBlocked()) return;
       if (this.hoveredUse) this.use = this.hoveredUse;
-      if (this.hoveredHorn) this.sfx.play('boat-horn', HORN_AT);
     });
 
     conn.onMessage((m) => this.handle(m));
@@ -558,11 +550,9 @@ export class Game {
   private itemActions(): ItemAction[] {
     const mouse = this.input.fireHeld;
     if (mouse && !this.mouseWasHeld) {
-      // A press on a door uses it, one on the foghorn sounds it, and one on a cube selects it; none
-      // is a shot.
+      // A press on a door or a toy uses it, and one on a cube selects it; neither is a shot.
       if (this.hoveredUse) this.use = this.hoveredUse;
-      if (this.hoveredHorn) this.sfx.play('boat-horn', HORN_AT);
-      this.mouseFiring = !this.hovered && !this.hoveredUse && !this.hoveredHorn;
+      this.mouseFiring = !this.hovered && !this.hoveredUse;
     }
     if (!mouse) this.mouseFiring = false;
     this.mouseWasHeld = mouse;
@@ -828,6 +818,9 @@ export class Game {
         WORLD_STRUCTURES.setDoor(m.id, m.open);
         this.models.setDoor(m.id, m.open);
         return;
+      case 'toy':
+        this.setOff(m.id);
+        return;
       case 'boom':
         blast(this.engine, new Vector3(m.at.x, m.at.y, m.at.z));
         this.sfx.play(KART_SOUNDS.boom, m.at);
@@ -952,6 +945,16 @@ export class Game {
   }
 
   // Frost comes and goes for the sim (so prediction slides where the server does) and the eye alike.
+  // A toy set off: its sound from where it stands, and what it shows if that's near enough to see.
+  private setOff(id: ToyId): void {
+    const toy = TOYS.get(id);
+    if (!toy) return;
+    const at = middleOf(toy);
+    this.sfx.soon(TOY_PLAYS[toy.id].sound, at);
+    if (Vector3.Distance(this.camera.position, new Vector3(at.x, at.y, at.z)) < SIGHT)
+      TOY_PLAYS[toy.id].show(this.engine);
+  }
+
   private setFrost(cells: FrostCell[], on: boolean): void {
     for (const cell of cells) {
       WORLD_STRUCTURES.frost.set(cell, on);
@@ -1790,26 +1793,17 @@ export class Game {
     );
   }
 
-  // Whether the look (o, d) lands on the foghorn within reach with nothing in the way. HORN stands
-  // the clock on the world's ground like any Structures, so a look landing on that ground first is
-  // no look at the clock.
-  private hornAt(o: Vec3, d: Vec3): boolean {
-    if (Math.hypot(o.x - HORN_AT.x, o.y - HORN_AT.y, o.z - HORN_AT.z) > HORN_NEAR) return false;
-    const hit = HORN.touch(o, d, HORN_REACH);
-    return hit?.piece === 0 && WORLD_STRUCTURES.raycast(o, d, hit.t) >= hit.t - HORN_SLACK;
-  }
-
   private updateHover(): void {
-    // A door in reach of the look is used by a click; say so while the crosshair is on one.
+    // A door or a toy in reach of the look is used by a click; say so while the crosshair is on one.
     const me = this.prediction?.state;
     const look = lookVector(this.aim.yaw, this.aim.pitch);
-    const door = me && !this.dead && !me.ghost ? WORLD_STRUCTURES.doorAt(me.pos, look, DOOR_REACH) : null;
-    const tap = IS_TOUCH ? 'tap' : 'click';
-    this.hitNotice.prompt(door ? `${tap} to ${WORLD_STRUCTURES.isOpen(door) ? 'shut' : 'open'} the door` : null);
-    this.hoveredUse = door;
-    const horn = !!me && !this.dead && !door && this.hornAt(me.pos, lookVector(this.aim.yaw, this.aim.pitch));
-    if (horn && !this.hoveredHorn) this.sfx.want('boat-horn');
-    this.hoveredHorn = horn;
+    const uses = !!me && !this.dead && !me.ghost;
+    const door = uses ? WORLD_STRUCTURES.doorAt(me.pos, look, DOOR_REACH) : null;
+    const toy = uses && !door ? (TOYS.at(WORLD_STRUCTURES, me.pos, look)?.id ?? null) : null;
+    const does = door ? `${WORLD_STRUCTURES.isOpen(door) ? 'shut' : 'open'} the door` : toy && TOY_PLAYS[toy].click;
+    this.hitNotice.prompt(does ? `${IS_TOUCH ? 'tap' : 'click'} to ${does}` : null);
+    if (toy && toy !== this.hoveredUse) this.sfx.want(TOY_PLAYS[toy].sound);
+    this.hoveredUse = door ?? toy;
     let nextCube: CubeMesh | null = null;
     let nextSky: SkyObject | null = null;
     let nextFrame: HungFrame | null = null;
@@ -1842,7 +1836,7 @@ export class Game {
     if (nextFrame) this.frameBubble.hover(nextFrame.frame.show.line, nextFrame.above);
     else if (this.hoveredFrame) this.frameBubble.release();
     this.hoveredFrame = nextFrame;
-    this.hud.setCrosshairHot(!!nextCube || !!nextSky || !!nextFrame || horn);
+    this.hud.setCrosshairHot(!!nextCube || !!nextSky || !!nextFrame || !!toy);
   }
 
   // Exposed for the end-to-end test.
