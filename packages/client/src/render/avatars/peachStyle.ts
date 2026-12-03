@@ -8,4 +8,5 @@ import { SM64_STYLE } from './sm64';
 export const PEACH_STYLE: Style = {
   ...SM64_STYLE,
   clips: { ...SM64_STYLE.clips, ...PEACH_CLIPS },
+  sparkles: true,
 };

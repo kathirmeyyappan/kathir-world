@@ -1,8 +1,9 @@
 // Yoshi: 1.9 m of him, a little under Mario as Mario Kart 8's models stand (yoshiModel.ts, made by
 // scripts/jointed-model.py), a jointed body (Jointed.ts) on Mario's rig from the hips to the fingers.
 // On foot he moves as Super Mario Odyssey moves him (yoshiClips.ts, made by scripts/yoshi-clips.py):
-// bobbing where he stands, a rocking walk, a run leant into, and a jump to his full height. Worn
-// with /yoshi; his hit capsule is AVATARS.yoshi.hitbox.
+// bobbing where he stands, a rocking walk, a run leant into, a jump to his full height, and the
+// kicking that carries him up through his flutter (his float). Worn with /yoshi; his hit capsule is
+// AVATARS.yoshi.hitbox.
 // In a kart he drives as Mario Kart 8 Deluxe has him drive (yoshiKartClips.ts, made by
 // scripts/kart-clips.py).
 // His model has a tongue of two bones, bound stuck out its whole length, which is kept shrunk away

@@ -2,7 +2,7 @@
 // expected to have (none, until its recording is added); the rest only some have: a jump, a long
 // jump, a hit, a kill, a kart's boost, dying, and a theme of its own. Each line but the jump is a
 // list of takes, one picked each time. Anything a row leaves out is the sound every body makes there.
-import { floatOf, poundOf, strikeOf, type AvatarId } from '@world/shared';
+import { poundOf, strikeOf, type AvatarId } from '@world/shared';
 import type { SoundId } from './Sfx';
 
 // A look's own music, looped for as long as someone wears it (Game.ts `music`). To its wearer it's
@@ -33,6 +33,7 @@ export interface Voice {
   // that killed them. Sent for as a player takes the look (Sfx.want), so only who can die as it
   // fetches it.
   death?: SoundId[];
+  shimmer?: SoundId; // its float (sim/avatars.ts `Float`), looped for as long as it lasts: silent unless given
   twirl?: SoundId; // its ground pound turning over in the air (sim/avatars.ts `Pound`): the whirl every look makes unless given
   // Its theme, sent for as its own player takes the look (Sfx.want), with the death.
   theme?: Theme;
@@ -85,6 +86,7 @@ export const VOICES: Record<AvatarId, Voice> = {
     kill: ['peach-kill-1', 'peach-kill-2'],
     boost: ['peach-enter', 'peach-jump-3', 'peach-leap-1', 'peach-leap-2'],
     death: ['mario-death'],
+    shimmer: 'float-sparkle',
   },
   // As Peach, the swoosh for her first jump.
   daisy: {
@@ -95,6 +97,7 @@ export const VOICES: Record<AvatarId, Voice> = {
     kill: ['daisy-kill-1', 'daisy-kill-2'],
     boost: ['daisy-jump-3', 'daisy-leap-1', 'daisy-leap-2'],
     death: ['mario-death'],
+    shimmer: 'float-sparkle',
   },
   yoshi: { enter: [] },
   waluigi: {
@@ -190,7 +193,7 @@ export function swingOf(avatar: AvatarId): MoveSound | null {
 
 // A float's shimmer (sim/avatars.ts `Float`), looped for as long as the float lasts.
 export function shimmerOf(avatar: AvatarId): SoundId | null {
-  return floatOf(avatar) ? 'float-sparkle' : null;
+  return VOICES[avatar].shimmer ?? null;
 }
 
 // The whirl of a look's ground pound turning over: its own, or the one every look makes; null for a

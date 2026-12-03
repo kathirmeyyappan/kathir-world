@@ -21,6 +21,7 @@ import {
   CHILLED_SPEED_MULTIPLIER,
   CLIMB_SHARE,
   EYE_HEIGHT,
+  GRAVITY,
   Ground,
   LADDER_GAP,
   LADDER_GIRTH,
@@ -81,6 +82,7 @@ import {
   type AvatarId,
   crouchOf,
   floatOf,
+  jumpVelocityOf,
   walkSpeedOf,
   type ItemAction,
 } from '@world/shared';
@@ -438,30 +440,36 @@ test('a crouch: held on the ground it crawls, a jump out of it is a backflip hig
   assert.ok(p.leap && !p.backflip, 'a jump out of a crawl is a long jump');
 });
 
-test('a float: held coming down it sinks slowly for its seconds, then falls, and landing gives it back', () => {
+test('a float: held coming down it sinks slowly for its seconds, then falls, and landing gives it back; one that climbs tops its jump', () => {
   const p = createPlayer('a', 'a', '#fff', { x: 0, y: EYE_HEIGHT, z: 0 });
   becomeAvatar(p, 'peach');
   const float = floatOf('peach')!;
   let seq = 0;
   // A jump with the float held throughout: the seconds it floats, and how fast it sinks while it does.
-  const flight = (): { floated: number; sink: number } => {
+  const flight = (): { floated: number; sink: number; top: number } => {
     let floated = 0;
     let sink = 0;
+    let top = 0;
     stepPlayer(p, frame(++seq, { jump: true, actions: ['float'] }), TICK_DT);
     while (!isGrounded(p)) {
       const y = p.pos.y;
       stepPlayer(p, frame(++seq, { actions: ['float'] }), TICK_DT);
+      top = Math.max(top, p.pos.y - EYE_HEIGHT);
       if (!p.floating) continue;
       floated += TICK_DT;
       sink = Math.max(sink, (y - p.pos.y) / TICK_DT);
     }
-    return { floated, sink };
+    return { floated, sink, top };
   };
   // Out of the jump its float runs out well above the floor, and it falls the rest of the way.
   const first = flight();
   assert.ok(Math.abs(first.floated - float.seconds) < 2 * TICK_DT, 'it floats its seconds');
-  assert.ok(first.sink <= float.sink + 1e-9, 'sinking no faster than a float does');
+  assert.ok(first.sink <= -float.speed + 1e-9, 'sinking no faster than a float does');
   assert.ok(Math.abs(flight().floated - float.seconds) < 2 * TICK_DT, 'and has them all again after landing');
+  // Yoshi's climbs, well over the top of his jump.
+  becomeAvatar(p, 'yoshi');
+  const fluttered = flight().top;
+  assert.ok(fluttered > jumpVelocityOf('yoshi') ** 2 / (2 * GRAVITY) + 1.5, 'a float that climbs tops its jump');
 });
 
 test('/speedy boost multiplies movement and wears off; holding the run does too; a scope slows it and stops jumps; a chill halves it and wears off', () => {

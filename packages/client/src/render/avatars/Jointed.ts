@@ -179,12 +179,13 @@ export interface Style {
     crouch?: RawClip;
     crawl?: RawClip;
     backflip?: RawClip;
-    float?: RawClip; // a float (sim/avatars.ts `Float`): held up in the air, looped
+    float?: RawClip; // a float (sim/avatars.ts `Float`): held up in the air, or kicking its way up, looped
     // Dying where it stands, played once and held at its end, where it lies. A body without one
     // goes over in the walker's leap and lies as `dead` has it.
     die?: RawClip;
   };
-  flutter?: number; // strides a second its legs run on at in the air: a scuttle
+  scuttle?: number; // strides a second its legs run on at in the air
+  sparkles?: boolean; // whether its float gives off sparkles under it (Sparkles.ts)
   landSpeed: number; // m/s of fall that lands all the way into the landing's crouch
   dead: BodyPose; // lying on its back
   follow: number; // the share of the look's pitch the head takes
@@ -235,7 +236,7 @@ const FLOAT_SECONDS = 0.2; // seconds it takes to settle into a float, and to dr
 const DIE_IN = 0.15; // seconds it takes to go from whatever it was doing into its dying
 const CROUCH_SECONDS = 0.15; // seconds it takes to sink into a crouch, and to rise out of one
 const EASE_DIRECTION = 0.09; // seconds its stride takes to come round to a new way of going
-const EASE_KICKING = 0.15; // seconds its legs take to stop fluttering as a jet takes its weight, and to start again
+const EASE_KICKING = 0.15; // seconds its legs take to stop scuttling as a jet takes its weight, and to start again
 const EASE_BANK = 0.15; // seconds it takes to lean into a turn, and to come back up out of one
 const MAX_BANK = 0.3; // radians it leans into the sharpest turn
 // Facing its look with its feet going another way, its hips turn toward the way they're going by
@@ -330,7 +331,7 @@ export class JointedAvatar extends WalkerAvatar {
   private moving = 0; // how much of its stride it's in, the rest standing
   private airborne = 0; // how far into its pose in the air it is: 0 on the ground, 1 well off it
   private aloft = 0; // seconds since it left the ground
-  private kicking = 1; // how much of its flutter its legs have in the air: none under a jet's thrust
+  private kicking = 1; // how much of its scuttle its legs have in the air: none under a jet's thrust
   private leaping = 0; // how far into its long jump's pose it is, of its poses in the air
   private floating = 0; // and into its float's
   private sparkles: Sparkles | null = null; // what a float gives off under it, once it has floated
@@ -360,7 +361,7 @@ export class JointedAvatar extends WalkerAvatar {
     this.rig = rig!;
     this.style = spec.style;
     const raw = spec.style.clips;
-    if (raw.float) {
+    if (spec.style.sparkles) {
       const extra = this.figure.extra;
       this.figure.extra = (p, pose) => {
         extra?.(p, pose);
@@ -506,8 +507,8 @@ export class JointedAvatar extends WalkerAvatar {
       if (p.hop === 2 && clips.doubleFall) sample(third, clips.doubleFall, this.falling, false);
       else sample(third, clips.fall, this.aloft / clips.fall.seconds, true);
       blend(other, other, third, down);
-      if (style.flutter && this.kicking > 0.001) {
-        sample(third, clips.run, this.aloft * style.flutter, true);
+      if (style.scuttle && this.kicking > 0.001) {
+        sample(third, clips.run, this.aloft * style.scuttle, true);
         blend(other, other, third, this.kicking, LEGS);
       }
       // A long jump is its own way through the air, takeoff to landing.

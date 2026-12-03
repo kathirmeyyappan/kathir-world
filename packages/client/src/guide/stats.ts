@@ -156,7 +156,7 @@ function floatStats(id: AvatarId): Ability[] {
       use: 'hold Space in the air',
       stats: [
         { label: 'Time', value: `${num(float.seconds)} s` },
-        { label: 'Sink speed', value: `${num(float.sink)} m/s` },
+        { label: float.speed < 0 ? 'Sink speed' : 'Climb speed', value: `${num(Math.abs(float.speed))} m/s` },
       ],
     },
   ];
