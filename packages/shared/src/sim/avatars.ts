@@ -167,9 +167,9 @@ const SM64_MOVES = {
 } satisfies Partial<Moves>;
 
 // The colours Yoshi comes in, Mario Kart 8's nine, each the colour of the spots on its egg there
-// (scripts/kart-model.py prints them).
+// (scripts/kart-model.py prints them), but his own green, the lime that game paints his kart.
 const YOSHI_COLOURS = {
-  green: '#41b200',
+  green: '#8ca800',
   red: '#ff1000',
   blue: '#4432a2',
   'light-blue': '#55c0ff',
