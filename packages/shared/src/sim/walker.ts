@@ -232,7 +232,11 @@ export function stepWalker(p: PlayerState, input: InputFrame | null, dt: number,
   const afloat = float !== null && floats && !grounded && !push && !p.dead && !p.leap && p.floated < float.seconds;
   p.floating = afloat && (p.floating || p.vy <= 0);
   const turned =
-    !p.floating || !float ? -Infinity : float.pull ? Math.min(float.speed, p.vy + float.pull * dt) : float.speed;
+    !p.floating || !float
+      ? -Infinity
+      : float.pull
+        ? Math.min(float.speed, p.vy + Math.max(float.pull, (float.brake ?? 0) * (float.speed - p.vy)) * dt)
+        : float.speed;
   if (p.floating && float) {
     if (turned >= float.speed) p.floated += dt;
     p.backflip = false;

@@ -122,7 +122,8 @@ export interface Tongue {
 export interface Float {
   seconds: number;
   speed: number; // m/s it's held to: sinking under 0, climbing over it
-  pull?: number; // m/s² its fall is turned toward that at: at once unless given
+  pull?: number; // m/s² its fall is turned toward that at, at the least: at once unless given
+  brake?: number; // m/s² more for each m/s its fall is off that speed, where that's more than the pull
 }
 
 // A crouch: what holding the crouch action on the ground is, for a look that has one (walker.ts).
@@ -317,7 +318,7 @@ const LOOKS = {
     walk: 8,
     jump: 1.5,
     // His flutter: kicked up out of a fall, 2 m over the top of his jump held from there.
-    float: { seconds: 1, speed: 2, pull: 15 },
+    float: { seconds: 1, speed: 2, pull: 15, brake: 8 },
     tongue: { reach: 1, radius: 1, out: 0.12, back: 0.3 },
   },
   spongebob: {

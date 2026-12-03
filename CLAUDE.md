@@ -975,10 +975,11 @@ TONGUE button) sticks its tongue out the way it looks, wherever it stands and wh
 when it can be stuck out again; it touches nothing in the world, so the Room does nothing with it
 (its `radius` is what its tip will catch within); Yoshi's is the one there is; with a `float`, the `float` action (the jump
 key held, which the touch JUMP button holds too) taken up coming down holds the fall, `PlayerState.floating`:
-its fall is turned toward the float's `speed` (at once, or at its `pull`), a slow sink for Peach
+its fall is turned toward the float's `speed` (at once, or at its `pull`, and with a `brake` the
+harder the faster it falls, so any fall is turned in under half a second), a slow sink for Peach
 and a climb for Yoshi, whose flutter it is and carries him 2 m over the top of his jump, the
 highest anyone gets, for as long as it's held, up to `seconds` between one landing and the next
-(`floated`, counted once the fall has come round to that speed, so a long fall is braked first and
+(`floated`, counted once the fall has come round to that speed, so a fall is braked first and
 floated after), and a long jump and a ground pound don't float; a look whose style says so
 (`Style.sparkles`) is given a few sparkles
 under the body, `render/Sparkles.ts`, and one with a `shimmer` in `VOICES` that sound for as long as it lasts,
