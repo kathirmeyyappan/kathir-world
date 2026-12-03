@@ -215,17 +215,19 @@ export function stepWalker(p: PlayerState, input: InputFrame | null, dt: number,
   const ceiling = structures.ceilingAt(p.pos.x, p.pos.z, p.pos.y + CAPSULE_TOP);
   if (push) p.leap = p.backflip = false;
   if (push) p.hop = 0;
-  // A float holds a fall: with its action held coming down, and float left, it only sinks.
+  // A float holds a fall: taken up with its action held coming down, and float left, it's turned
+  // toward the float's own speed, and kept there for as long as the action is held.
   const float = floatOf(p.avatar);
   const floats = input ? input.actions.includes('float') : p.floating;
-  p.floating =
-    float !== null && floats && !grounded && !push && !p.dead && !p.leap && p.vy <= 0 && p.floated < float.seconds;
+  const afloat = float !== null && floats && !grounded && !push && !p.dead && !p.leap && p.floated < float.seconds;
+  p.floating = afloat && (p.floating || p.vy <= 0);
+  const turned =
+    !p.floating || !float ? -Infinity : float.pull ? Math.min(float.speed, p.vy + float.pull * dt) : float.speed;
   if (p.floating) {
     p.floated += dt;
     p.backflip = false;
   }
-  p.vy -= GRAVITY * (p.leap ? (leapOf(p.avatar)?.float ?? 1) : 1) * dt;
-  if (p.floating && float) p.vy = Math.max(p.vy, -float.sink);
+  p.vy = Math.max(turned, p.vy - GRAVITY * (p.leap ? (leapOf(p.avatar)?.float ?? 1) : 1) * dt);
   if (push) p.vy = thrust(p.vy, push, dt);
   p.pos.y += p.vy * dt;
   if (p.pos.y + CAPSULE_TOP > ceiling) {

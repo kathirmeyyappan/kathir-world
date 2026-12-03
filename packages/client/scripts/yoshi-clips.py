@@ -80,6 +80,8 @@ CLIPS = {
     "jump": Clip("Jump", 8, 40),
     "fall": Clip("Fall", 28, 28),
     "land": Clip("Land", 5, 26),
+    # His flutter: a cycle of the kicks that carry him up, from the thick of it.
+    "float": Clip("JumpFlap", 32, 48, 1),
 }
 
 

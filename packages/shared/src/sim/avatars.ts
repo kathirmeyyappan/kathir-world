@@ -100,12 +100,14 @@ export interface Strike {
   knock: { speed: number; lift: number; grip: number };
 }
 
-// A float: what holding the float action coming down is, for a look that has one (walker.ts). It
-// stops falling and sinks slowly, for as long as the action is held and it has float left: it has
-// `seconds` of it between one landing and the next. A long jump and a ground pound don't float.
+// A float: what holding the float action coming down is, for a look that has one (walker.ts). Its
+// fall is held to a speed of its own, a slow sink (Peach's) or a climb (Yoshi's flutter), for as
+// long as the action is held and it has float left: it has `seconds` of it between one landing and
+// the next. A long jump and a ground pound don't float.
 export interface Float {
   seconds: number;
-  sink: number; // m/s it comes down at
+  speed: number; // m/s it's held to: sinking under 0, climbing over it
+  pull?: number; // m/s² its fall is turned toward that at: at once unless given
 }
 
 // A crouch: what holding the crouch action on the ground is, for a look that has one (walker.ts).
@@ -262,7 +264,7 @@ const LOOKS = {
     walk: 7,
     jump: 1.3,
     ...SM64_MOVES,
-    float: { seconds: 3, sink: 0.4 },
+    float: { seconds: 3, speed: -0.4 },
   },
   daisy: {
     id: 'daisy',
@@ -276,7 +278,7 @@ const LOOKS = {
     walk: 7,
     jump: 1.3,
     ...SM64_MOVES,
-    float: { seconds: 3, sink: 0.4 },
+    float: { seconds: 3, speed: -0.4 },
   },
   yoshi: {
     id: 'yoshi',
@@ -291,6 +293,8 @@ const LOOKS = {
     colours: YOSHI_COLOURS,
     walk: 8,
     jump: 1.6,
+    // His flutter: kicked up out of a fall, 2 m over the top of his jump held from there.
+    float: { seconds: 1, speed: 2, pull: 15 },
   },
   spongebob: {
     id: 'spongebob',

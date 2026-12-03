@@ -970,10 +970,14 @@ takes `damage` off everyone with any of their hit shape within `reach` of the mi
 and within `arc` of the way it faces, level whatever its pitch (`combat.ts` `findStrikeHits`),
 and throws a walker back (its `knock`), a kill by it announced with `item: 'strike'`, and
 `recover` later it can be swung again; Tung Tung Tung Sahur's bat is the one there is; with a `float`, the `float` action (the jump
-key held, which the touch JUMP button holds too) coming down holds the fall, `PlayerState.floating`:
-it sinks at `sink` for as long as it's held, up to `seconds` between one landing and the next
-(`floated`), and a long jump and a ground pound don't float; the client gives it a few sparkles
-under the body, `render/Sparkles.ts`, and a faint shimmer for as long as it lasts, a loop of `Footsteps`) and a builder in `packages/client/src/render/avatars/` (`LOOKS` in `index.ts`, a dynamic `import()` of its module,
+key held, which the touch JUMP button holds too) taken up coming down holds the fall, `PlayerState.floating`:
+its fall is turned toward the float's `speed` (at once, or at its `pull`), a slow sink for Peach
+and a climb for Yoshi, whose flutter it is and carries him 2 m over the top of his jump, the
+highest anyone gets, for as long as it's held, up to `seconds` between one landing and the next
+(`floated`), and a long jump and a ground pound don't float; a look whose style says so
+(`Style.sparkles`) is given a few sparkles
+under the body, `render/Sparkles.ts`, and one with a `shimmer` in `VOICES` that sound for as long as it lasts,
+a loop of `Footsteps`) and a builder in `packages/client/src/render/avatars/` (`LOOKS` in `index.ts`, a dynamic `import()` of its module,
 which the compiler asks for). Everyone on foot is a `Figure` (`render/avatars/Walker.ts`): the
 builder makes the avatar's parts under the base node and says which plays which role (what tips
 with the look, a head, the legs, the free arm, the weapon arm with its grip and the way it reaches
@@ -1078,7 +1082,7 @@ skirt; her hair is short, so it has no tail. Yoshi (`Yoshi.ts`, `hidden` until h
 on that rig from the hips to the fingers, and on foot moves as Super Mario Odyssey moves him
 (`yoshiClips.ts`, baked by `scripts/yoshi-clips.py` from his file in that game, which `scripts/bfres.py`
 reads as it does a Mario Kart 8 Deluxe driver's: standing, his walk and run, his jump, fall and
-landing, and none of Mario's), with a tail, a jaw and a tongue
+landing, and the kicks of his flutter, and none of Mario's), with a tail, a jaw and a tongue
 of his own, the tongue bound stuck out its whole length and kept shrunk away into his head.
 
 A look can come in colours: its row's `colours` (`sim/avatars.ts`), each by name with the colour

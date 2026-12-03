@@ -9,7 +9,7 @@ import { LUIGI_KART_CLIPS } from './luigiKartClips';
 import { LUIGI_MODEL } from './luigiModel';
 import { SM64_STYLE } from './sm64';
 
-export const LUIGI_STYLE: Style = { ...SM64_STYLE, flutter: 3 };
+export const LUIGI_STYLE: Style = { ...SM64_STYLE, scuttle: 3 };
 
 export const LUIGI: JointedSpec = {
   kind: 'luigi',

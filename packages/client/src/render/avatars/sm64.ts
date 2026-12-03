@@ -1,6 +1,6 @@
 // How Mario's family moves unless one of them says otherwise: Super Mario 64's own animations of
 // Mario (sm64Clips.ts, made by scripts/sm64-clips.py) and the numbers round them. A character's
-// style is this with its own over it: a number or two (Luigi's flutter, Wario's arms and waddle),
+// style is this with its own over it: a number or two (Luigi's scuttle, Wario's arms and waddle),
 // or clips of its own wherever it moves its own way (Peach).
 import type { Style } from './Jointed';
 import { pose } from './motion';
