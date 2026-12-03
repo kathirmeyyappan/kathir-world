@@ -8,7 +8,7 @@ import { Color3, MeshBuilder, StandardMaterial, TransformNode, Vector3 } from '@
 import type { Engine } from '../Engine';
 import { SANDY_MODEL } from './sandyModel';
 import { SkinnedBody } from './skinned';
-import type { Figure } from './Walker';
+import { LIVELY, type Figure } from './Walker';
 
 const LEG_SWING = 0.7; // radians each way at a full-speed walk
 const AIR_LEGS = 0.4;
@@ -87,6 +87,7 @@ export function buildSandy(engine: Engine, id: string, base: TransformNode): Fig
     airLegs: AIR_LEGS,
     armSwing: ARM_SWING,
     armsDown: ARMS_DOWN,
+    idle: LIVELY,
     bob: BOB,
     // On her back she lies on her suit, as far up as its back is behind her, not propped on the
     // helmet or the tail, which reach further back.

@@ -3,6 +3,7 @@
 // (Body.ts): the cone is head and body in one. Worn with /patrick; its hit capsule is
 // AVATARS.patrick.hitbox.
 import type { BodySpec } from './Body';
+import { LIVELY } from './Walker';
 import { PATRICK_MODEL } from './patrickModel';
 
 export const PATRICK: BodySpec = {
@@ -12,6 +13,7 @@ export const PATRICK: BodySpec = {
   legSwing: 0.55,
   armSwing: 0.4,
   armsDown: 0.6,
+  idle: LIVELY,
   bob: 0.04,
   follow: 0.35,
   // His arm ends in a point with no hand on it: the point is in the item's handle, its body on top.

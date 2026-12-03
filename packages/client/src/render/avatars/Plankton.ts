@@ -6,7 +6,7 @@
 import type { Seat } from '../vehicles/Seat';
 import type { BodySpec } from './Body';
 import { PLANKTON_MODEL } from './planktonModel';
-import { hang, WalkerAvatar, type Pose } from './Walker';
+import { hang, LIVELY, WalkerAvatar, type Pose } from './Walker';
 
 const ARMS_DOWN = 1.2; // radians: the model holds his arms straight out
 // On the steering wheel: radians a second his stride runs at with the kart standing, and more for
@@ -53,6 +53,7 @@ export const PLANKTON: BodySpec = {
   legSwing: 0.7,
   armSwing: 0.5,
   armsDown: ARMS_DOWN,
+  idle: LIVELY,
   bob: 0.006,
   follow: 0.3,
   // The guns and packs were made for a person, a dozen times his height.

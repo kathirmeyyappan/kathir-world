@@ -3,6 +3,7 @@
 // scripts/avatar-model.py), a Body (Body.ts): the shell is head and body in one, and the claws are
 // its arms. Worn with /krabs; its hit capsule is AVATARS.krabs.hitbox.
 import type { BodySpec } from './Body';
+import { LIVELY } from './Walker';
 import { KRABS_MODEL } from './krabsModel';
 
 export const KRABS: BodySpec = {
@@ -14,6 +15,7 @@ export const KRABS: BodySpec = {
   legSwing: 0.35,
   armSwing: 0.1,
   armsDown: 0.7,
+  idle: LIVELY,
   bob: 0.015,
   sway: 0.06,
   follow: 0.3,

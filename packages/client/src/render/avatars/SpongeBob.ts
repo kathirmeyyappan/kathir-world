@@ -2,6 +2,7 @@
 // low-poly model (spongebobModel.ts, made by scripts/avatar-model.py), a Body (Body.ts): the
 // sponge is head and body in one. Worn with /spongebob; its hit capsule is AVATARS.spongebob.hitbox.
 import type { BodySpec } from './Body';
+import { LIVELY } from './Walker';
 import { SPONGEBOB_MODEL } from './spongebobModel';
 
 export const SPONGEBOB: BodySpec = {
@@ -11,6 +12,7 @@ export const SPONGEBOB: BodySpec = {
   legSwing: 0.6,
   armSwing: 0.5,
   armsDown: 0.6,
+  idle: LIVELY,
   bob: 0.03,
   follow: 0.3,
   // His hand is open, palm down as the model holds it: aiming, it's turned thumb up, and an item's

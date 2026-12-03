@@ -7,7 +7,7 @@ import { TransformNode, Vector3 } from '@babylonjs/core';
 import type { Engine } from '../Engine';
 import { LARRY_MODEL } from './larryModel';
 import { SkinnedBody } from './skinned';
-import type { Figure } from './Walker';
+import { LIVELY, type Figure } from './Walker';
 
 const LEG_SWING = 0.6; // radians each way at a full-speed walk
 const AIR_LEGS = 0.35;
@@ -70,6 +70,7 @@ export function buildLarry(engine: Engine, id: string, base: TransformNode): Fig
     airLegs: AIR_LEGS,
     armSwing: ARM_SWING,
     armsDown: ARMS_DOWN,
+    idle: LIVELY,
     bob: BOB,
     // On his back he lies on his shell, as far up as it is behind him; the tail, which reaches
     // further back, lies out to one side.

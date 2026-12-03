@@ -988,7 +988,7 @@ and never in the air, dead, on a ladder or in a kart: it breathes (the body risi
 height, so one set of numbers suits every size, and the arms easing out), rocks from foot to foot
 over a few breaths (its `rock`), and on one breath in four its head (a figure with a `head`) looks
 aside and back over its turn to the look, as a jointed body's idle does, so it never hides where
-the player looks. It costs a few sines a frame on transforms the walk sets anyway. A figure's
+the player looks. It costs a few sines a frame on transforms the walk sets anyway. SpongeBob's cast stand as `LIVELY`, bigger, as cartoons do. A figure's
 `idle` gives only what of it differs, a facet it can't have or that its `extra` already does set
 to 0 (Tung Tung Tung Sahur's log sways on its own and his bat arm is his `extra`'s; Gary has no
 feet to shift onto), so a new figure idles with nothing to do: look at it stood still a few
