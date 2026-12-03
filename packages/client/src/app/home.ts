@@ -9,6 +9,7 @@ import {
   GAME_MODES,
   GAME_MODE_IDS,
   NAMED_COLORS,
+  colourCalled,
   isAvatarId,
   isValidRoomId,
   sanitizeName,
@@ -42,7 +43,7 @@ import { nameColour } from '../render/liveries';
 import { BOOK, GITHUB, pixelSvg } from '../ui/pixelIcons';
 import { Choice } from './Choice';
 import { Picker } from './Picker';
-import { COLOR, skinChoices } from './skins';
+import { choiceOf, skinChoices, skinOf } from './skins';
 
 export interface HomeResult {
   connection: Connection;
@@ -119,7 +120,7 @@ export function showHome(): Promise<HomeResult> {
     audition(take(VOICES[lookOf(value).avatar ?? 'standard'].enter) ?? null);
   });
   const asked = params.has('avatar') || params.has('color');
-  skin.choose(asked ? choiceOf(params.get('avatar'), params.get('color')) : (stored(SKIN_KEY) ?? STANDARD));
+  skin.choose(asked ? choiceOf(avatarOf(params.get('avatar')), params.get('color')) : (stored(SKIN_KEY) ?? STANDARD));
   const stage = new Stage(document.getElementById('home-view')!, skin, () => sanitizeName(nameInput.value));
   const refused = params.get('error');
 
@@ -278,15 +279,11 @@ export function showHome(): Promise<HomeResult> {
 
 // What a dropdown choice joins as.
 function lookOf(value: string): { avatar: AvatarId | null; color: string | null } {
-  if (value === STANDARD) return { avatar: null, color: ROLLED };
-  if (value.startsWith(COLOR)) return { avatar: null, color: value.slice(COLOR.length) };
-  return { avatar: isAvatarId(value) ? value : null, color: null };
+  return value === STANDARD ? { avatar: null, color: ROLLED } : skinOf(value);
 }
 
-// The dropdown choice for a skin, or the standard body in a named color.
-function choiceOf(avatar: string | null, color: string | null): string {
-  if (isAvatarId(avatar) && avatar !== 'standard') return avatar;
-  return color ? COLOR + color : STANDARD;
+function avatarOf(id: string | null): AvatarId | null {
+  return isAvatarId(id) ? id : null;
 }
 
 function stored(key: string): string | null {
@@ -366,11 +363,11 @@ class Stage {
 
   private shown(): Shown {
     const { avatar, color } = lookOf(this.skin.value);
-    const paint = color && Object.hasOwn(NAMED_COLORS, color) ? NAMED_COLORS[color] : UNPAINTED;
+    const named = color && Object.hasOwn(NAMED_COLORS, color) ? NAMED_COLORS[color] : null;
     return {
       name: this.name(),
       avatar: avatar ?? 'standard',
-      color: paint,
+      color: (avatar ? colourCalled(avatar, color) : named) ?? UNPAINTED,
       item: null,
       gear: null,
       chilled: false,

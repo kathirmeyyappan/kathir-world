@@ -64,12 +64,12 @@ export function num(v: number): string {
   return Number.isInteger(v) ? String(v) : v.toFixed(2).replace(/0+$/, '').replace(/\.$/, '');
 }
 
-// With `colour`, the standard body in that colour, whose own command is how to get it.
-export function characterStats(id: AvatarId, colour?: string): Stat[] {
+// With `typed`, the look in a colour, got by that command in its own's place.
+export function characterStats(id: AvatarId, typed?: string): Stat[] {
   const look = AVATARS[id];
   const life = lifeOf(id);
   const rows: Stat[] = [];
-  const command = colour ?? look.command;
+  const command = typed ?? look.command;
   if (command) rows.push({ label: 'Equip', value: `/${command}`, shortcuts: shortcutsOf(command) });
   rows.push({ label: life.sprite === 'crystal' ? 'Crystals' : 'Hearts', value: num(life.hearts) });
   if (look.regen) rows.push({ label: 'Regen', value: `${num(REGEN_RATE)} hearts/s` });

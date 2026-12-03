@@ -30,7 +30,17 @@ import {
   TICK_RATE,
 } from './sim/constants';
 import { TELEPORT_USAGE, parseCommand, type BotCallArgs, type Command } from './commands';
-import { AVATARS, colourOf, eyeOf, ownColour, poundOf, poundPower, strikeOf, type AvatarId } from './sim/avatars';
+import {
+  AVATARS,
+  colourCalled,
+  colourOf,
+  eyeOf,
+  ownColour,
+  poundOf,
+  poundPower,
+  strikeOf,
+  type AvatarId,
+} from './sim/avatars';
 import { classOf, heartsOf } from './sim/classes';
 import { findStrikeHits, resolveFire, strikeCone } from './sim/combat';
 import { frostDisc, sprayFrost } from './sim/frost';
@@ -121,7 +131,9 @@ export interface JoinOptions extends BotPlacement {
   room?: string; // the public room code the client asked for; bots called from here join it
   // A bot's spawn and avatar are honoured as given, its look fixed for the run. A person always
   // spawns at random, in the avatar if it's one on foot they could switch to by command.
-  color?: string; // one of NAMED_COLORS' names, for the standard body; else one of them at random
+  // A colour's name: one of NAMED_COLORS' for the standard body, else one of them at random, or
+  // one of those the avatar comes in, else its own.
+  color?: string;
   made?: boolean; // theirs is the join that made the room, as its host knows it
 }
 
@@ -316,7 +328,8 @@ export class Room {
       state.avatarLocked = true;
     }
     const look = !opts.bot && opts.avatar ? AVATARS[opts.avatar] : null;
-    if (look && look.class === 'walker' && look.command !== null) becomeAvatar(state, look.id, ownColour(look.id));
+    if (look && look.class === 'walker' && look.command !== null)
+      becomeAvatar(state, look.id, colourCalled(look.id, opts.color));
     if (opts.room && !this.publicName) this.publicName = opts.room;
     this.seats.set(id, {
       state,

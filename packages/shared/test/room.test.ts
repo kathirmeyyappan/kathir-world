@@ -1243,6 +1243,8 @@ test('looks: /elizabeth is for good, and /red recolours', () => {
   room.receive(idb, { t: 'chat', text: '/mario' });
   room.receive(idb, { t: 'chat', text: '/standard' });
   assert.equal(bob.color, NAMED_COLORS.red, 'and out of it, back in his own');
+  const idc = room.join('cy', link(), { avatar: 'yoshi', color: 'red' })!;
+  assert.equal(room.players.find((p) => p.id === idc)!.color, red, 'and joined in, in the one asked for');
 });
 
 test('headshots do 2.5x: a gun takes 5 hearts, a scoped sniper to the head is a one-shot kill', () => {

@@ -9,7 +9,7 @@
 // beside the card closes it.
 import { isKey, kbd, nameOf } from '../../input/controls';
 import { IS_TOUCH } from '../../input/touch';
-import { colorName, rememberLook, rememberName } from '../../net/lobby';
+import { rememberLook, rememberName } from '../../net/lobby';
 import { railScroll } from '../scrollRail';
 import { CLOSE, pixelSvg } from '../pixelIcons';
 import { gearIcon } from './gearIcon';
@@ -108,7 +108,7 @@ export class Menu {
   sync(me: Me): void {
     if (this.synced) {
       if (me.name !== this.me.name) rememberName(me.name);
-      if (me.avatar !== this.me.avatar || me.color !== this.me.color) rememberLook(me.avatar, colorName(me.color));
+      if (me.avatar !== this.me.avatar || me.color !== this.me.color) rememberLook(me);
     }
     this.synced = true;
     Object.assign(this.me, me);

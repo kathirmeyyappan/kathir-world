@@ -1084,11 +1084,12 @@ jump, fall, landing and float are Super Smash Bros. Brawl's (`peachClips.ts`, ba
 bones and the animations' keys), and the rest Mario's; what the two bake scripts share, carrying a
 source skeleton's poses onto the jointed body's and writing a clips file, is `scripts/clips.py`.
 Daisy is Peach over again in her own model and voice: Peach's row in the sim, her style and her
-skirt; her hair is short, so it has no tail. Yoshi (`Yoshi.ts`, `hidden` until he's finished) is
+skirt; her hair is short, so it has no tail. Yoshi (`Yoshi.ts`) is
 on that rig from the hips to the fingers, and on foot moves as Super Mario Odyssey moves him
 (`yoshiClips.ts`, baked by `scripts/yoshi-clips.py` from his file in that game, which `scripts/bfres.py`
 reads as it does a Mario Kart 8 Deluxe driver's: standing, his walk and run, his jump, fall and
-landing, and the kicks of his flutter, and none of Mario's), with a tail, a jaw and a tongue
+landing, and the kicks of his flutter; of Mario's he plays only the death, which the script copies
+out of `sm64Clips.ts` into his own file, so he fetches none of the rest), with a tail, a jaw and a tongue
 of his own: the tongue, bound stuck out its whole length, is kept shrunk away into his head until he
 sticks it out, when his look's `parts` stretch it to its reach, turned toward where he looks, drop
 his jaw and his style's `tongue` clip lunges him over it from the waist up (Odyssey's, its hips'
@@ -1102,8 +1103,10 @@ keeps the colour each player goes by apart (`Seat.colour`: their own, or a game'
 `ModeRoom.recolour`), which is what a body is in whenever its look isn't worn in one of its own,
 so a Yoshi keeps his colour on any team and whoever changes out of him is back in theirs. Its
 own command is its own colour and `<colour>-<command>` each of the rest (`lookForCommand`, which
-the Room puts its wearer in with the look, `becomeAvatar`), in a game as in a lobby, and whoever
-joins in it, a bot by `-s` too, is in its own. On the client its figure says it's painted in its
+the Room puts its wearer in with the look, `becomeAvatar`), in a game as in a lobby, each a
+button of its own on the commands card and a choice of its own in the skin dropdowns
+(`app/skins.ts`), and a person joins in the one their `?color=` names (`colourCalled`), else in
+its own, as a bot by `-s` always is. On the client its figure says it's painted in its
 player's colour (`Figure.color`), so a change of colour makes it afresh, in that colour's atlas
 (`atlasOf`, `<id>-<colour>.png`, which the model script writes from that colour's pictures:
 `Character.colours`). Yoshi comes in Mario Kart 8's nine (`YOSHI_COLOURS`: green, red, blue,
@@ -1762,7 +1765,8 @@ tells everyone)
 and the player on the right: a `BodyView` of the chosen skin with the typed name over its head, the name, and a dropdown of every look
 on foot (no dragons) a person can switch to by command (the first, the standard body in a named
 color drawn afresh each load, so the choice is kept but not the color; last, the standard body in each
-named color; a color rides as `?color=`), both kept in localStorage. The skin
+named color; a look that comes in colours is there once in each; a color rides as `?color=`, the
+standard body's or the look's), both kept in localStorage. The skin
 rides the join as `?avatar=` (through the lobby on the launcher), and the Room puts a person in it if
 it's one on foot they could switch to.
 
