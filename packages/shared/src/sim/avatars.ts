@@ -108,7 +108,7 @@ export interface Strike {
 
 // A tongue: what the tongue action is, for a look with one to stick out (walker.ts). It shoots out
 // of the mouth the way the look goes whatever else the body is doing, and comes back, with the
-// first body on foot its tip touches, who is swallowed and laid in an egg (eating.ts).
+// nearest body on foot its tip touches, who is swallowed and laid in an egg (eating.ts).
 export interface Tongue {
   mouth: number; // metres under the eyes its mouth is
   lips: number; // metres out of there, the way the look goes, its lips are

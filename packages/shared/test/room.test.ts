@@ -2076,6 +2076,17 @@ test('a saddle: a person coming down on its back rides it, their keys walking it
   send(ids[0], ['exit']);
   room.step();
   assert.ok(bob.mounted?.as === 'off' && bob.thrown !== null && bob.vy > 0, 'she throws him off');
+  for (let i = 0; i < MOUNT.shaken * TICK_RATE; i++) tick(room);
+  drop();
+  const carolId = room.join('carol', link())!;
+  const carol = room.players.find((p) => p.id === carolId)!;
+  room.receive(carol.id, { t: 'chat', text: '/yoshi' });
+  carol.pos = { x: 0, y: EYE_HEIGHT, z: 2.5 };
+  carol.yaw = Math.PI;
+  room.receive(carol.id, { t: 'input', f: frame(0, ['tongue'], Math.PI) });
+  room.step();
+  for (let i = 0; i < 4 && alice.eaten === null; i++) tick(room);
+  assert.deepEqual([alice.eaten?.in, alice.mounted, bob.mounted], ['mouth', null, null], 'eaten from under him');
 });
 
 // A room on an empty world with `names` in it, each standing where given, facing +z.
