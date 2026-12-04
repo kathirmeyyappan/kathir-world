@@ -1,0 +1,97 @@
+:root {
+  --text: #e6e2da;
+  --dim: #9a948a;
+  --line: rgba(255, 236, 200, 0.14);
+}
+
+body {
+  margin: 0;
+  color: var(--dim);
+  background: #08080a;
+  font:
+    20px/1.25 'VT323',
+    'Courier New',
+    monospace;
+}
+
+#changelog {
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 16px;
+}
+
+h1 {
+  margin: 0 0 12px;
+  color: var(--text);
+  font-size: 28px;
+  font-weight: normal;
+}
+
+.week {
+  padding: 12px 0 16px;
+  border-top: 1px solid var(--line);
+}
+
+h2 {
+  margin: 0;
+  color: #fff;
+  font-size: 24px;
+  font-weight: bold;
+}
+
+h3 {
+  margin: 12px 0 0 16px;
+  font-size: inherit;
+  font-weight: normal;
+}
+
+.feature {
+  color: #e9e0a3;
+}
+
+.bugfix {
+  color: #a9d8ae;
+}
+
+.tweak {
+  color: #c9b6e6;
+}
+
+ul {
+  margin: 2px 0 0 32px;
+  padding: 0;
+  list-style: none;
+}
+
+li {
+  padding-left: 16px;
+  text-indent: -16px;
+}
+
+li::before {
+  content: '- ';
+  white-space: pre;
+}
+
+a {
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+.pr {
+  color: #b3e5fc;
+}
+
+.issue {
+  color: #ef9a9a;
+}
+
+#start {
+  margin: 0;
+  padding: 16px 0 32px;
+  border-top: 1px solid var(--line);
+  text-align: center;
+}
