@@ -951,7 +951,10 @@ export class Room {
         this.killBots(seat);
         return;
       case 'yoshi-party':
-        this.yoshiParty(seat);
+        for (const { colour, spawn } of yoshiParty({ ...me.pos, y: me.pos.y - EYE_HEIGHT }, this.rng)) {
+          const call = { seconds: BOT_DEFAULT_SECONDS, botName: `${colour}-yoshi`, avatar: 'yoshi' as const, colour };
+          this.callBot(seat, 'dumb', { ...call, respawn: false, targets: [] }, spawn);
+        }
         return;
       case 'kart': {
         if (classOf(me.avatar).id !== 'walker') return this.refuse(seat, `not as ${me.avatar}`);
@@ -1029,58 +1032,30 @@ export class Room {
   // bot.
   // People only, and only where the host can reach Modal. There is no bot cap beyond the room's
   // 32 seats.
-  private callBot(seat: Seat, id: BotId, call: BotCallArgs | null): void {
+  private callBot(seat: Seat, id: BotId, call: BotCallArgs | null, at?: Vec3): void {
     const me = seat.state;
     const bot = BOTS[id];
     if (call === null) return this.refuse(seat, `usage: /${bot.playerName} ${botArguments(id)}`);
-    const refused = this.cantCallBots(seat, 1, call.avatar);
-    if (refused !== null) return this.refuse(seat, refused);
-
     const { seconds, targets } = call;
-    const who = call.botName === null ? bot.playerName : `${sanitizeName(call.botName)} (${bot.playerName})`;
+    const name = call.botName === null ? undefined : sanitizeName(call.botName);
+    if (me.bot) return this.refuse(seat, "bots can't call bots");
+    if (!this.spawnBot || !this.publicName) return this.refuse(seat, "bots can't be called in this room");
+    if (this.seats.size >= MAX_PLAYERS) return this.refuse(seat, 'this room is full');
+    if (this.botCount >= MAX_BOTS) return this.refuse(seat, 'this room has enough bots');
+    if (call.avatar && !classOf(call.avatar).bots) return this.refuse(seat, `bots can't be ${call.avatar}`);
+
+    const who = name === undefined ? bot.playerName : `${name} (${bot.playerName})`;
     const after = targets.length > 0 ? ` after ${targets.join(', ')}` : '';
     const again = call.respawn ? ', respawning' : '';
     this.broadcast({ t: 'system', text: `${me.name} called ${who} for ${seconds}s${after}${again}` });
-    const spawn = this.standingSpot(() => this.pointNear(me.pos, 0, CALLED_BOT_RANGE), me.pos.y - EYE_HEIGHT);
-    this.summon(seat, id, call, spawn);
-  }
-
-  // "/yoshi-party": a dumb bot in each of the party's colours of Yoshi, round whoever asked.
-  private yoshiParty(seat: Seat): void {
-    const me = seat.state;
-    const guests = yoshiParty({ ...me.pos, y: me.pos.y - EYE_HEIGHT }, this.rng);
-    const refused = this.cantCallBots(seat, guests.length, 'yoshi');
-    if (refused !== null) return this.refuse(seat, refused);
-    this.broadcast({ t: 'system', text: `${me.name} threw a yoshi party` });
-    for (const { colour, spawn } of guests) {
-      const call = { seconds: BOT_DEFAULT_SECONDS, botName: `${colour}-yoshi`, avatar: 'yoshi' as const, colour };
-      this.summon(seat, 'dumb', { ...call, respawn: false, targets: [] }, spawn);
-    }
-  }
-
-  // Why `seat` can't call `count` bots in `avatar` (null: their own look), or null where it can.
-  // People only, and only where the host can reach Modal.
-  private cantCallBots(seat: Seat, count: number, avatar: AvatarId | null): string | null {
-    if (seat.state.bot) return "bots can't call bots";
-    if (!this.spawnBot || !this.publicName) return "bots can't be called in this room";
-    if (this.seats.size + count > MAX_PLAYERS) return 'this room is full';
-    if (this.botCount + count > MAX_BOTS) return 'this room has enough bots';
-    if (avatar && !classOf(avatar).bots) return `bots can't be ${avatar}`;
-    return null;
-  }
-
-  // Asks the host to start the bot `call` asks for, its feet at `spawn`.
-  private summon(seat: Seat, id: BotId, call: BotCallArgs, spawn: Vec3): void {
-    if (!this.spawnBot || !this.publicName) return;
-    const bot = BOTS[id];
-    const name = call.botName === null ? undefined : sanitizeName(call.botName);
     const joinsAs = name ?? bot.playerName;
     if (call.respawn) this.respawning.set(joinsAs, (this.respawning.get(joinsAs) ?? 0) + 1);
+    const spawn = at ?? this.standingSpot(() => this.pointNear(me.pos, 0, CALLED_BOT_RANGE), me.pos.y - EYE_HEIGHT);
     const named = name === undefined ? {} : { name };
     const dressed = call.avatar === null ? {} : { avatar: call.avatar, ...(call.colour && { color: call.colour }) };
     const req = botRequest(
-      { bot: id, room: this.publicName, seconds: call.seconds, caller: seat.state.name, spawn, ...named, ...dressed },
-      call.targets,
+      { bot: id, room: this.publicName, seconds, caller: me.name, spawn, ...named, ...dressed },
+      targets,
     );
     this.spawnBot(req).catch((err: unknown) => {
       this.log(`bot ${id} for ${this.id}: ${err instanceof Error ? err.message : String(err)}`);
