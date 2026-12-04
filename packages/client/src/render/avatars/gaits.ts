@@ -8,6 +8,9 @@ import type { SoundId } from '../../audio/Sfx';
 
 export interface GaitSpec {
   stride: number; // metres between footfalls, at any speed: a slow walk steps slowly
+  // Past `past` m/s, the share of its speed over that which goes into longer steps and the rest
+  // into quicker ones: a body whose stride, played much faster, stops reading as steps.
+  lengthens?: { past: number; share: number };
   // A footfall: one of the thuds, a different one each time; a bar of the avatar's own sounds,
   // played round in order; or a loop that runs for as long as it moves along the ground.
   steps: 'thuds' | { bar: SoundId[] } | { loop: SoundId };
@@ -23,6 +26,9 @@ export const GAITS: Record<AvatarId, GaitSpec | null> = {
   wario: { stride: 1.7, steps: 'thuds', pitch: 0.85, crawl: 0.65 }, // short legs under a heavy body
   peach: { stride: 2.8, steps: 'thuds', pitch: 1.25, crawl: 1.1 }, // her walk about as fast as its clip was drawn: unhurried, light on her feet
   daisy: { stride: 2.7, steps: 'thuds', pitch: 1.25, crawl: 1.05 }, // Peach's walk on legs a little shorter
+  // Short legs going quickly: seven steps a second at his walk, as Odyssey has him run, and little
+  // quicker at a run or carrying a rider.
+  yoshi: { stride: 1.2, steps: 'thuds', pitch: 1.05, lengthens: { past: 8, share: 0.85 } },
   waluigi: { stride: 2.8, steps: 'thuds', pitch: 0.95, crawl: 2.1 }, // legs twice Mario's: long steps
   spongebob: { stride: 2.3, steps: { bar: ['squeak-1', 'squeak-2', 'squeak-3', 'squeak-4'] }, pitch: 1.05 }, // high, low, high, low
   patrick: { stride: 2.6, steps: 'thuds', pitch: 0.9 },
@@ -42,3 +48,10 @@ export const GAITS: Record<AvatarId, GaitSpec | null> = {
   'light-dragon': null,
   colgera: null,
 };
+
+// The metres between `gait`'s footfalls at `speed` m/s.
+export function strideOf(gait: GaitSpec, speed: number): number {
+  const { stride, lengthens } = gait;
+  if (!lengthens || speed <= lengthens.past) return stride;
+  return stride * (1 + lengthens.share * (speed / lengthens.past - 1));
+}

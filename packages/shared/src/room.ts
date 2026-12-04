@@ -30,9 +30,21 @@ import {
   TICK_RATE,
 } from './sim/constants';
 import { TELEPORT_USAGE, parseCommand, type BotCallArgs, type Command } from './commands';
-import { AVATARS, eyeOf, poundOf, poundPower, strikeOf, type AvatarId } from './sim/avatars';
+import {
+  AVATARS,
+  colourCalled,
+  colourOf,
+  eyeOf,
+  ownColour,
+  poundOf,
+  poundPower,
+  strikeOf,
+  type AvatarId,
+} from './sim/avatars';
 import { classOf, heartsOf } from './sim/classes';
 import { findStrikeHits, resolveFire, strikeCone } from './sim/combat';
+import { captive, stepEating } from './sim/eating';
+import { paired, part, stepMounts, stepPaired } from './sim/mounts';
 import { frostDisc, sprayFrost } from './sim/frost';
 import { PositionHistory, rewindTick } from './sim/rewind';
 import {
@@ -75,6 +87,8 @@ import type { CubeState, InputFrame, PlayerState, Vec3 } from './sim/types';
 import { Structures } from './sim/collision';
 import { STRUCTURES } from './content/structures';
 import { DOOR_DEBOUNCE_SECONDS, DOOR_REACH, lookVector } from './sim/doors';
+import type { Toy, ToyId } from './sim/toys';
+import { TOYS } from './content/toys';
 import { Garage } from './sim/vehicles/garage';
 import { courseOf, type Track } from './sim/tracks';
 import { KARTS } from './sim/vehicles/karts';
@@ -108,6 +122,9 @@ interface Seat {
   diedTick: number | null;
   outSteps: number; // steps taken stood on the ground past the edge, one heart lost every OUT_OF_BOUNDS_STEPS
   state: PlayerState;
+  // The colour its player goes by: their own, or the one the room's game gives them. Their body is
+  // in it unless its look is worn in a colour of its own (avatars.ts `colours`).
+  colour: string;
   link: ClientLink;
   queue: InputFrame[];
   owed: number; // ticks held waiting for a late frame, not yet made up (INPUT_WAIT_TICKS)
@@ -118,7 +135,9 @@ export interface JoinOptions extends BotPlacement {
   room?: string; // the public room code the client asked for; bots called from here join it
   // A bot's spawn and avatar are honoured as given, its look fixed for the run. A person always
   // spawns at random, in the avatar if it's one on foot they could switch to by command.
-  color?: string; // one of NAMED_COLORS' names, for the standard body; else one of them at random
+  // A colour's name: one of NAMED_COLORS' for the standard body, else one of them at random, or
+  // one of those the avatar comes in, else its own.
+  color?: string;
   made?: boolean; // theirs is the join that made the room, as its host knows it
 }
 
@@ -157,6 +176,7 @@ export class Room {
   private readonly spawnBot?: BotSpawner;
   private publicName: string | null = null; // the room code clients asked for, learnt at the first join
   private readonly doorSwung = new Map<string, number>(); // the tick each door last swung
+  private readonly toySetOff = new Map<ToyId, number>(); // the tick each toy was last set off
   private timer: unknown = null;
   private nextPlayerId = 1;
 
@@ -195,6 +215,13 @@ export class Room {
         this.rebody(seat, at);
         seat.state.ghost = true;
         return seat.state;
+      },
+      recolour: (player, colour) => {
+        const seat = this.seats.get(player.id)!;
+        const was = seat.colour;
+        if (seat.state.color === was) seat.state.color = colour;
+        seat.colour = colour;
+        return was;
       },
       kartOf: (player) => this.garage.list.find((k) => k.id === player.riding) ?? null,
       dropBots: () => this.dropBots(),
@@ -302,14 +329,16 @@ export class Room {
     const state = this.newBody(id, name, color, at, !!opts.bot);
     state.ghost = ghost;
     if (opts.bot && opts.avatar) {
-      becomeAvatar(state, opts.avatar);
+      becomeAvatar(state, opts.avatar, ownColour(opts.avatar));
       state.avatarLocked = true;
     }
     const look = !opts.bot && opts.avatar ? AVATARS[opts.avatar] : null;
-    if (look && look.class === 'walker' && look.command !== null) becomeAvatar(state, look.id);
+    if (look && look.class === 'walker' && look.command !== null)
+      becomeAvatar(state, look.id, colourCalled(look.id, opts.color));
     if (opts.room && !this.publicName) this.publicName = opts.room;
     this.seats.set(id, {
       state,
+      colour: color,
       link,
       queue: [],
       owed: 0,
@@ -515,6 +544,16 @@ export class Room {
       seat.held = frame.actions;
       return;
     }
+    if (captive(me)) {
+      seat.held = frame.actions;
+      return;
+    }
+    if (me.mounted && paired(me)) {
+      const other = this.seats.get(me.mounted.with)?.state;
+      if (pressed('exit') && other) part(me, other);
+      seat.held = frame.actions;
+      return;
+    }
     const cls = classOf(me.avatar);
     for (const action of Object.keys(cls.actions) as ItemAction[])
       if (pressed(action) && !me.dead && this.tick - seat.lastActTick >= cls.actionTicks) {
@@ -544,6 +583,7 @@ export class Room {
         pos: was?.pos ?? p.pos,
         dragon: was ? was.dragon : p.dragon,
         riding: p.riding,
+        mounted: p.mounted,
         player: p,
       };
     });
@@ -581,18 +621,33 @@ export class Room {
     if (on.length || off.length) this.broadcast({ t: 'frost', on, off });
   }
 
-  // A click on a door within reach swings it the other way, for everyone, a second click hard on
-  // the first being the same click; and an empty kart used from beside it is got into.
+  // What a click uses: a door, a toy, or an empty kart, got into from beside it.
   private use(seat: Seat, id: string): void {
     const me = seat.state;
-    if (me.dead || me.ghost) return;
-    if (!this.structures.doorIds.includes(id)) return this.garage.board(me, id);
+    if (me.dead || me.ghost || captive(me) || me.mounted?.as === 'steed') return;
+    if (this.structures.doorIds.includes(id)) return this.swing(me, id);
+    const toy = TOYS.get(id);
+    if (toy) return this.setOff(me, toy);
+    this.garage.board(me, id);
+  }
+
+  // A click on a door within reach swings it the other way, for everyone, a second click hard on
+  // the first being the same click.
+  private swing(me: PlayerState, id: string): void {
     if (this.tick - (this.doorSwung.get(id) ?? -Infinity) < DOOR_DEBOUNCE_SECONDS * TICK_RATE) return;
     if (this.structures.doorAt(me.pos, lookVector(me.yaw, me.pitch), DOOR_REACH) !== id) return;
     const open = !this.structures.isOpen(id);
     this.structures.setDoor(id, open);
     this.doorSwung.set(id, this.tick);
     this.broadcast({ t: 'door', id, open, by: me.id });
+  }
+
+  // A click on a toy within reach sets it off, for everyone, once it has rested from the last.
+  private setOff(me: PlayerState, toy: Toy): void {
+    if (this.tick - (this.toySetOff.get(toy.id) ?? -Infinity) < toy.rest * TICK_RATE) return;
+    if (TOYS.at(this.structures, me.pos, lookVector(me.yaw, me.pitch)) !== toy) return;
+    this.toySetOff.set(toy.id, this.tick);
+    this.broadcast({ t: 'toy', id: toy.id });
   }
 
   // Takes hearts off `victim`, for a shot by `by.shooter` (or their `move`: a ground pound, a
@@ -632,11 +687,15 @@ export class Room {
   // What the end of a step does: a ground pound landing this tick goes off, then a landing at
   // `speed` m/s hurts by its speed, so a pound from high enough to kill its player still lands.
   private land(seat: Seat, speed: number): void {
-    const me = seat.state;
     this.pound(seat);
+    this.fall(seat.state, speed);
+    this.outOfBounds(seat);
+  }
+
+  // What a landing at `speed` m/s costs whoever came down with it.
+  private fall(me: PlayerState, speed: number): void {
     const damage = fallDamage(speed);
     if (damage > 0 && !me.dead) this.damage(me, damage, null);
-    this.outOfBounds(seat);
   }
 
   // A body on foot stood on the ground past the edge (ground.ts) bleeds hearts there.
@@ -710,6 +769,17 @@ export class Room {
       const held = rulesOf(game).held(game, seat.state.id, this.tick);
       return this.garage.drive(seat.state, frame, TICK_DT, held);
     }
+    // A rider's step is their steed's, whose landing is the fall of them both; a steed's own moves
+    // nothing.
+    const mounted = seat.state.mounted;
+    if (mounted && paired(seat.state)) {
+      const steed = mounted.as === 'rider' ? this.seats.get(mounted.with) : undefined;
+      const landed = stepPaired(seat.state, steed?.state ?? null, frame, TICK_DT, this.structures);
+      if (!steed) return;
+      this.land(steed, landed);
+      this.fall(seat.state, landed);
+      return;
+    }
     const struck = seat.state.strike;
     const landing = stepPlayer(seat.state, frame, TICK_DT, this.structures);
     if (seat.state.ghost) return;
@@ -751,6 +821,8 @@ export class Room {
       }
       seat.queue.splice(0, n);
     }
+    stepEating(this.bodies, this.structures);
+    stepMounts(this.players, TICK_DT);
     const { blows, booms } = this.garage.step(this.bodies);
     for (const blow of blows) {
       const victim = this.seats.get(blow.victim)?.state;
@@ -816,6 +888,13 @@ export class Room {
       (command.name === 'avatar' && AVATARS[command.avatar].class !== 'walker') || command.name === 'teleport';
     if (me.riding && (kit || command.name === 'unequip' || unseated))
       return this.refuse(seat, "you're driving: get out first (E)");
+    if (paired(me) && (kit || command.name === 'unequip' || unseated))
+      return this.refuse(
+        seat,
+        me.mounted?.as === 'rider'
+          ? "you're riding: get off first (E)"
+          : "you're being ridden: shake them off first (E)",
+      );
     switch (command.name) {
       case 'speedy':
         if (!classOf(me.avatar).kit) return this.refuse(seat, `not as ${me.avatar}`);
@@ -833,15 +912,20 @@ export class Room {
         this.unequip(seat);
         return;
       case 'avatar':
-        if (this.become(seat, command.avatar))
-          this.broadcast({ t: 'system', text: `${me.name} is now ${command.avatar}` });
+        if (this.become(seat, command.avatar, command.color))
+          this.broadcast({
+            t: 'system',
+            text: `${me.name} is now ${[colourOf(me), me.avatar].filter(Boolean).join(' ')}`,
+          });
         return;
-      case 'color':
+      case 'color': {
         // A colour is the standard body's, so it brings its wearer back to that body.
-        if (!this.become(seat, 'standard', true)) return;
-        me.color = NAMED_COLORS[command.color];
+        const colour = NAMED_COLORS[command.color];
+        if (!this.become(seat, 'standard', colour)) return;
+        seat.colour = colour;
         this.broadcast({ t: 'system', text: `${me.name} is now ${command.color}` });
         return;
+      }
       case 'bot':
         this.callBot(seat, command.bot, command.call);
         return;
@@ -866,15 +950,16 @@ export class Room {
     }
   }
 
-  // Switches `seat` to `avatar`, or tells them why not. `again` lets the look they have pass, for
-  // a colour.
-  private become(seat: Seat, avatar: AvatarId, again = false): boolean {
-    const why = this.cantBecome(seat.state, avatar, again);
+  // Switches `seat` to `avatar`, in `color` where one is asked for, else in the colour its player
+  // goes by, or tells them why not.
+  private become(seat: Seat, avatar: AvatarId, color: string | null = null): boolean {
+    const colour = color ?? seat.colour;
+    const why = this.cantBecome(seat.state, avatar, colour);
     if (why) {
       this.refuse(seat, why);
       return false;
     }
-    becomeAvatar(seat.state, avatar);
+    becomeAvatar(seat.state, avatar, colour);
     this.storm(seat);
     return true;
   }
@@ -908,9 +993,9 @@ export class Room {
 
   // A bot's look can't be changed, the dead stay what they died as, and a new class needs room
   // for its body.
-  private cantBecome(me: PlayerState, avatar: AvatarId, again: boolean): string | null {
+  private cantBecome(me: PlayerState, avatar: AvatarId, color: string): string | null {
     if (me.avatarLocked) return `you're ${me.avatar} for good`;
-    if (me.avatar === avatar && !again) return `you're already ${avatar}`;
+    if (me.avatar === avatar && color === me.color) return `you're already ${avatar}`;
     const to = classOf(avatar);
     if (to === classOf(me.avatar)) return null;
     if (me.dead) return "not while you're dead";

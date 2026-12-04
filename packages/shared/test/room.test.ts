@@ -13,6 +13,11 @@ import {
   MAX_HEARTS,
   poundOf,
   strikeOf,
+  EGG,
+  MOUNT,
+  paired,
+  saddleOf,
+  saddleSeat,
   NAMED_COLORS,
   MAX_BOTS,
   MAX_PITCH,
@@ -40,6 +45,8 @@ import {
   wall,
   dragonShape,
   PINEAPPLE_DOOR,
+  PINEAPPLE_HORN,
+  middleOf,
   PINEAPPLE_PLACEMENT,
   botRequest,
   BOT_LEVELS,
@@ -473,6 +480,8 @@ test("a shootout: the teams start apart indoors in their colours; a kill of the 
     [idb, idd],
   ]);
   const own = [ida, idb, idc, idd].map((id) => player(id).color);
+  const pink = AVATARS.yoshi.colours!.pink;
+  room.receive(idd, { t: 'chat', text: '/pink-yoshi' });
   room.receive(ida, { t: 'settings', change: { clock: 60 } });
   room.receive(ida, { t: 'game', do: 'start' });
   while (game().phase !== 'playing') room.step();
@@ -481,8 +490,11 @@ test("a shootout: the teams start apart indoors in their colours; a kill of the 
 
   assert.deepEqual(
     [ida, idb, idc, idd].map((id) => player(id).color),
-    [TEAMS[0], TEAMS[1], TEAMS[0], TEAMS[1]].map((team) => team.colour),
+    [TEAMS[0].colour, TEAMS[1].colour, TEAMS[0].colour, pink],
+    "a look worn in a colour of its own keeps it, whatever the team's",
   );
+  room.receive(idd, { t: 'chat', text: '/standard' });
+  assert.equal(player(idd).color, TEAMS[1].colour, "and out of it, its player is in their team's");
   const roomOf = (id: string) =>
     INDOOR_ROOMS.findIndex((r) => {
       const { x, y, z } = player(id).pos;
@@ -1224,6 +1236,22 @@ test('looks: /elizabeth is for good, and /red recolours', () => {
   assert.equal(ann.avatar, 'standard', 'a look chosen on joining is changed like any other');
   room.receive(idb, { t: 'chat', text: '/constructor' });
   assert.deepEqual(b.inbox.at(-1), { t: 'refused', text: 'unknown command /constructor' });
+
+  const { green, red } = AVATARS.yoshi.colours!;
+  room.receive(idb, { t: 'chat', text: '/red-yoshi' });
+  assert.deepEqual([bob.avatar, bob.color], ['yoshi', red], 'a look that comes in colours, in one of them');
+  assert.ok(a.inbox.some((m) => m.t === 'system' && m.text === 'bob is now red yoshi'));
+  room.receive(idb, { t: 'chat', text: '/yoshi' });
+  assert.deepEqual([bob.avatar, bob.color], ['yoshi', green], 'and by its own command, in its own');
+  room.receive(idb, { t: 'chat', text: '/green-yoshi' });
+  assert.deepEqual(b.inbox.at(-1), { t: 'refused', text: "you're already yoshi" });
+  room.receive(ida, { t: 'chat', text: '/yoshi' });
+  assert.equal(ann.color, green, "its wearer's colour is one of its own");
+  room.receive(idb, { t: 'chat', text: '/mario' });
+  room.receive(idb, { t: 'chat', text: '/standard' });
+  assert.equal(bob.color, NAMED_COLORS.red, 'and out of it, back in his own');
+  const idc = room.join('cy', link(), { avatar: 'yoshi', color: 'red' })!;
+  assert.equal(room.players.find((p) => p.id === idc)!.color, red, 'and joined in, in the one asked for');
 });
 
 test('headshots do 2.5x: a gun takes 5 hearts, a scoped sniper to the head is a one-shot kill', () => {
@@ -1364,6 +1392,38 @@ test("a click on the house's door within reach swings it for everyone, once a sw
   alice.ghost = true;
   use(5);
   assert.equal(swings().length, 2, "a ghost's click swings nothing");
+});
+
+test("a click on the bedroom's foghorn within reach sets it off for everyone, once it has rested", () => {
+  const room = new Room('toy', { seed: 4 });
+  const a = link();
+  const b = link();
+  const ida = room.join('alice', a)!;
+  room.join('bob', b);
+  const alice = room.players.find((p) => p.id === ida)!;
+  const horn = middleOf(PINEAPPLE_HORN);
+  // Standing `away` metres in front of the horn, looking at its middle.
+  const use = (away: number) => {
+    const yaw = PINEAPPLE_PLACEMENT.yaw;
+    alice.pos = { x: horn.x + Math.sin(yaw) * away, y: horn.y, z: horn.z + Math.cos(yaw) * away };
+    room.receive(ida, { t: 'input', f: frame(0, [], yaw + Math.PI, PINEAPPLE_HORN.id) });
+    room.step();
+  };
+  const heard = () => b.inbox.filter((m) => m.t === 'toy');
+
+  use(PINEAPPLE_HORN.reach + 2);
+  assert.equal(heard().length, 0, 'out of reach: nothing');
+  use(2.5);
+  assert.deepEqual(heard(), [{ t: 'toy', id: PINEAPPLE_HORN.id }], 'in reach: it sounds, for everyone');
+  use(2.5);
+  assert.equal(heard().length, 1, 'while it rests, a click does nothing');
+  for (let i = 0; i < PINEAPPLE_HORN.rest * TICK_RATE; i++) room.step();
+  alice.ghost = true;
+  use(2.5);
+  assert.equal(heard().length, 1, "a ghost's click sets nothing off");
+  alice.ghost = false;
+  use(2.5);
+  assert.equal(heard().length, 2, 'rested: it sounds again');
 });
 
 test('a tap weapon fires once per press however long the key is held', () => {
@@ -1854,6 +1914,100 @@ test('a strike: a windup after the press its blow lands once on whoever on foot 
     ['strike'],
     "a kill by it is the strike's, whatever is in the other hand",
   );
+});
+
+test('a tongue: the first body on foot its tip touches is carried into the mouth and laid behind in an egg, which holds its player until their keys break it, and is spared a while after', () => {
+  const room = new Room('eat', { seed: 3, structures: new Structures([]) });
+  const ids = ['alice', 'bob', 'carol'].map((name) => room.join(name, link())!);
+  const [alice, bob, carol] = ids.map((id) => room.players.find((p) => p.id === id)!);
+  room.receive(ids[0], { t: 'chat', text: '/yoshi' });
+  // Alice faces +z: bob stands 2 m in front of her, carol as far behind.
+  alice.pos = { x: 0, y: EYE_HEIGHT, z: 0 };
+  bob.pos = { x: 0, y: EYE_HEIGHT, z: 2 };
+  carol.pos = { x: 0, y: EYE_HEIGHT, z: -2.5 };
+  const stage = (): string | null => bob.eaten?.in ?? null;
+  const lick = () => room.receive(ids[0], { t: 'input', f: frame(0, ['tongue']) });
+  const walking = (id: string) => room.receive(id, { t: 'input', f: { ...frame(0, ['shoot']), my: 1 } });
+  lick();
+  room.step();
+  for (let i = 0; i < 4 && stage() === null; i++) tick(room);
+  assert.deepEqual(bob.eaten && [bob.eaten.in, 'by' in bob.eaten && bob.eaten.by], ['mouth', ids[0]]);
+  assert.equal(carol.eaten, null, 'nobody behind her is caught');
+  for (let i = 0; i < 13; i++) tick(room);
+  assert.ok(Math.hypot(bob.pos.x - alice.pos.x, bob.pos.z - alice.pos.z) < 0.6, 'carried to her mouth');
+  while (stage() === 'mouth') tick(room);
+  assert.equal(stage(), 'egg');
+  assert.ok(bob.pos.z < alice.pos.z, 'laid behind her');
+  // In the egg his keys move nothing and fire nothing, whatever he holds, until it has held him
+  // long enough and they've been held long enough.
+  room.receive(ids[1], { t: 'chat', text: '/gun' });
+  for (let i = 0; i < 30; i++) tick(room);
+  const at = { ...bob.pos };
+  for (let i = 0; i < Math.round(EGG.least * TICK_RATE) - 35; i++) {
+    walking(ids[1]);
+    room.step();
+  }
+  assert.equal(stage(), 'egg', 'held however he mashes');
+  assert.deepEqual(bob.pos, at);
+  assert.equal(alice.hearts, MAX_HEARTS, 'and his gun fires nothing');
+  for (let i = 0; i < 12 && stage() === 'egg'; i++) {
+    walking(ids[1]);
+    room.step();
+  }
+  assert.equal(stage(), 'out', 'out as soon as it lets him');
+  bob.pos = { x: 0, y: EYE_HEIGHT, z: 2 };
+  lick();
+  room.step();
+  for (let i = 0; i < 6; i++) tick(room);
+  assert.equal(stage(), 'out', 'and not caught again yet');
+});
+
+test('a saddle: a person coming down on its back rides it, their keys walking it at its ridden walk with both their hands empty, a fall hurting them both, until they get off or, the ride settled, are thrown off', () => {
+  const room = new Room('ride', { seed: 3, structures: new Structures([]) });
+  const ids = ['alice', 'bob'].map((name) => room.join(name, link())!);
+  const [alice, bob] = ids.map((id) => room.players.find((p) => p.id === id)!);
+  room.receive(ids[0], { t: 'chat', text: '/yoshi' });
+  room.receive(ids[1], { t: 'chat', text: '/gun' });
+  const saddle = saddleOf('yoshi')!;
+  // Bob comes down over her back, where a jump onto her would bring him.
+  const drop = () => {
+    alice.pos = { x: 0, y: EYE_HEIGHT, z: 0 };
+    alice.facing = 0;
+    bob.pos = { x: 0, y: EYE_HEIGHT + saddle.up + 0.6, z: -saddle.back };
+    bob.vy = -1;
+    for (let i = 0; i < 10 && bob.mounted?.as !== 'rider'; i++) tick(room);
+  };
+  const send = (id: string, actions: ItemAction[], my = 0) =>
+    room.receive(id, { t: 'input', f: { ...frame(0, actions), my } });
+  drop();
+  assert.deepEqual([bob.mounted?.as, alice.mounted?.as, bob.item], ['rider', 'steed', null]);
+  for (let i = 0; i < TICK_RATE; i++) {
+    send(ids[0], [], -1); // her own keys move nothing
+    send(ids[1], ['shoot'], 1);
+    room.step();
+  }
+  assert.ok(Math.abs(alice.pos.z - saddle.walk) < 0.5, `walked a second at her ridden walk: ${alice.pos.z}`);
+  assert.deepEqual(bob.pos, saddleSeat(alice, saddle), 'and him on her back');
+  assert.equal(alice.hearts, MAX_HEARTS, 'his gun put away');
+  send(ids[1], ['exit']);
+  room.step();
+  assert.deepEqual([bob.mounted?.as, alice.mounted, bob.item?.id], ['off', null, 'gun'], 'he gets off');
+  drop();
+  assert.equal(bob.mounted?.as, 'off', 'and is not taken straight back on');
+  for (let i = 0; i < MOUNT.off * TICK_RATE; i++) tick(room);
+  drop();
+  send(ids[0], ['exit']);
+  room.step();
+  assert.ok(paired(bob), 'she can not throw him off yet');
+  alice.pos.y += 40;
+  for (let i = 0; i < MOUNT.settle * TICK_RATE; i++) tick(room);
+  assert.ok(
+    alice.hearts < MAX_HEARTS && bob.hearts === alice.hearts,
+    `the fall hurt both: ${alice.hearts}, ${bob.hearts}`,
+  );
+  send(ids[0], ['exit']);
+  room.step();
+  assert.ok(bob.mounted?.as === 'off' && bob.thrown !== null && bob.vy > 0, 'she throws him off');
 });
 
 // A room on an empty world with `names` in it, each standing where given, facing +z.

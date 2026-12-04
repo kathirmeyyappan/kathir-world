@@ -165,7 +165,7 @@ Room's `bodies`, everyone but the ghosts: pounds, storms, karts and pickups reac
 shots and strikes pass through a ghost (`combat.ts` `spared`, which the client's crosshair and aim
 ask the same). What a ghost does comes to nothing: its step lands on nothing and swings at nobody
 (`Room.advance`), its shot is seen and reaches no one, no kart and no frost (`applyActions`;
-`resolveFire` for the client's crosshair), it swings no door (`use`) and no door stops it
+`resolveFire` for the client's crosshair), it swings no door and sets off no toy (`use`) and no door stops it
 (`Structures.throughDoors`, taken in `stepPlayer`, so prediction agrees), and `damage` turns it
 away whatever got that far, so nothing can kill one into a player's body. What it may ask for is a
 table of its own (`GHOST_ALLOWS`: no kart), in place of the game's, since it isn't playing
@@ -266,8 +266,9 @@ on it.
 
 As the game begins (`Shootout.begin`) the rooms indoors (`INDOOR_ROOMS`, `content/regions.ts`) are
 shuffled and dealt round the teams, each player starts in one of their team's (`startsAt`), and
-takes the team's colour as their own (`PlayerState.color`, which paints a standard body and rides
-with whatever is made out in their name), their own kept for the lobby. The Room tells the mode of
+takes the team's colour as the one they go by (`ModeRoom.recolour`: it paints a standard body and
+rides with whatever is made out in their name, and a look worn in a colour of its own, a Yoshi,
+keeps that), their own kept for the lobby. The Room tells the mode of
 every death (`GameMode.died`, from its one `damage`), and the referee keeps each team's points
 (`ShootoutState.points`, `POINTS`) while the game is being played. A player's team is their side
 (`Rules.side`, null in the lobby), which is how the client knows a teammate's kill for friendly

@@ -7,6 +7,7 @@
 // (render/avatars/gaits.ts) sets its stride, what its steps are and how heavy it sounds, and paces
 // its limbs too (phase); a gait of thuds takes them from whatever is underfoot (sim/surfaces.ts).
 import {
+  chainOf,
   EYE_HEIGHT,
   GRAVITY,
   STEP_UP,
@@ -16,7 +17,7 @@ import {
   type Structures,
   type Vec3,
 } from '@world/shared';
-import { GAITS } from '../render/avatars/gaits';
+import { GAITS, strideOf } from '../render/avatars/gaits';
 import type { Sfx, SoundId } from './Sfx';
 import { shimmerOf, take, VOICES } from './voices';
 
@@ -44,6 +45,9 @@ const LANDINGS: { from: number; sound: SoundId }[] = [
 // float, with a whole float's length of it still to run, so no two floats sound alike and none comes
 // round to its start.
 const SHIMMER_FROM = 3;
+// Who says a float's cry (Voice.flutter), for the player `id`: its own speaker, so the float's end
+// stops that cry and no other line of theirs.
+const fluttering = (id: string) => `${id}:flutter`;
 
 interface Walker {
   at: Vec3;
@@ -57,6 +61,7 @@ interface Walker {
   peak: number; // highest they've been this time in the air
   falling: number; // fastest downward speed this time in the air, m/s, when it's known
   shimmer: number | null; // seconds into its shimmer a float took it up at; null out of a float
+  floating: boolean; // in a float when last seen
 }
 
 export class Footsteps {
@@ -119,15 +124,17 @@ export class Footsteps {
           peak: p.pos.y,
           falling: 0,
           shimmer: null,
+          floating: p.floating,
         });
         continue;
       }
       const at = p.self ? null : p.pos;
       const level = p.self ? SELF : 1;
       const rate = gait.pitch;
-      // A crawl has a stride of its own; a change of stride keeps how far through it the body is.
+      // A crawl has a stride of its own, and a gait's can lengthen with its speed; a change of
+      // stride keeps how far through it the body is.
       const crawl = p.crouch ? (gait.crawl ?? null) : null;
-      const stride = crawl ?? gait.stride;
+      const stride = crawl ?? strideOf(gait, p.walk);
       w.walked *= stride / w.stride;
       w.stride = stride;
       const across = Math.hypot(p.pos.x - w.at.x, p.pos.z - w.at.z);
@@ -142,6 +149,13 @@ export class Footsteps {
       const shimmer = p.floating ? shimmerOf(p.avatar) : null;
       w.shimmer = shimmer ? (w.shimmer ?? Math.random() * SHIMMER_FROM) : null;
       if (shimmer && w.shimmer !== null) loops.push({ key: p.id, id: shimmer, at, elapsed: w.shimmer });
+      // And is cried through, by a look with a cry for it, from its start to its end.
+      if (p.floating !== w.floating) {
+        w.floating = p.floating;
+        const cry = take(VOICES[p.avatar].flutter);
+        if (cry && p.floating) this.sfx.play(cry, at, { level, by: fluttering(p.id) });
+        else if (cry) this.sfx.hush(fluttering(p.id));
+      }
 
       if (!p.grounded) {
         if (wasGrounded) {
@@ -164,7 +178,9 @@ export class Footsteps {
           const voice = VOICES[p.avatar];
           const own =
             (p.leap ? take(voice.leap) : undefined) ??
-            voice.jump?.[Math.min(voice.jump.length, p.backflip ? 3 : Math.max(1, p.hop)) - 1];
+            (chainOf(p.avatar)
+              ? voice.jump?.[Math.min(voice.jump.length, p.backflip ? 3 : Math.max(1, p.hop)) - 1]
+              : take(voice.jump));
           if (!own || !this.sfx.play(own, at, { level, by: p.id })) this.sfx.play('jump', at, { level });
           w.liftedFrom = null;
         } else if (down > 0) w.liftedFrom = null; // going down first: they stepped off something

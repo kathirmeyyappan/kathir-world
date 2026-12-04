@@ -12,6 +12,8 @@ import {
   leapOf,
   poundOf,
   strikeOf,
+  tongueOf,
+  saddleOf,
   walkSpeedOf,
   type Pound,
 } from './avatars';
@@ -48,7 +50,10 @@ export const WALKER: ClassSpec = {
   keysApart: false,
   fits: () => true,
   enter() {},
-  exit: endMoves,
+  exit: (p) => {
+    endMoves(p);
+    p.eaten = null;
+  },
   step(p, input, dt, structures) {
     const from = { x: p.pos.x, z: p.pos.z };
     const landing = stepWalker(p, input, dt, structures);
@@ -56,10 +61,11 @@ export const WALKER: ClassSpec = {
     return landing;
   },
   aim: (p) => lookDirection(p.yaw, p.pitch),
-  // Sat in a kart, from the seat up.
+  // Sat in a kart or on a saddle (mounts.ts), from the seat up.
   hitShape: (p) => {
     const box = AVATARS[p.avatar].hitbox;
-    return { kind: 'capsule', eye: p.pos, box: p.riding ? { ...box, top: box.top * SEATED } : box };
+    const sat = p.riding || p.mounted?.as === 'rider';
+    return { kind: 'capsule', eye: p.pos, box: sat ? { ...box, top: box.top * SEATED } : box };
   },
   // Under the feet.
   lies: (p, structures) => [
@@ -93,7 +99,7 @@ function turnBody(p: PlayerState, from: { x: number; z: number }, dt: number, st
 }
 
 // Out of whatever move the body was in: off a ladder, out of a jump's chain, a pound, a crouch, a
-// float and a strike.
+// float and a strike, its tongue back in.
 function endMoves(p: PlayerState): void {
   p.climb = null;
   p.leap = false;
@@ -103,6 +109,7 @@ function endMoves(p: PlayerState): void {
   p.crouch = p.backflip = p.floating = false;
   p.floated = 0;
   p.strike = null;
+  p.tongue = null;
 }
 
 // Standing on the floor or on a structure's top: eyes no higher than EYE_HEIGHT above it.
@@ -122,6 +129,13 @@ export function stepWalker(p: PlayerState, input: InputFrame | null, dt: number,
     if (!strike || p.dead || p.strike >= strike.windup + strike.recover) p.strike = null;
   }
   if (strike && p.strike === null && !p.dead && input?.actions.includes('strike')) p.strike = 0;
+  // A tongue is out from its press until it's back in, whatever else the body does, as a strike is.
+  const tongue = tongueOf(p.avatar);
+  if (p.tongue !== null) {
+    p.tongue += dt;
+    if (!tongue || p.dead || p.tongue >= tongue.out + tongue.back) p.tongue = null;
+  }
+  if (tongue && p.tongue === null && !p.dead && input?.actions.includes('tongue')) p.tongue = 0;
   // A look with a crouch is in it for as long as the action is held with its feet down (a tick
   // with no frame keeps what the last one held).
   const crouch = crouchOf(p.avatar);
@@ -134,8 +148,9 @@ export function stepWalker(p: PlayerState, input: InputFrame | null, dt: number,
     p.boost > 0 ? SPEEDY_MULTIPLIER : 1,
     !p.scoped && !p.crouch && input?.actions.includes('run') ? RUN_MULTIPLIER : 1,
   );
+  const ridden = p.mounted?.as === 'steed' ? saddleOf(p.avatar) : null; // mounts.ts
   const speed =
-    walkSpeedOf(p.avatar) *
+    (ridden?.walk ?? walkSpeedOf(p.avatar)) *
     fast *
     (p.scoped ? SCOPED_SPEED_MULTIPLIER : 1) *
     (p.chilled > 0 ? CHILLED_SPEED_MULTIPLIER : 1) *
@@ -157,7 +172,7 @@ export function stepWalker(p: PlayerState, input: InputFrame | null, dt: number,
   if (pound && p.pound) return stepPound(p, p.pound, pound, grounded, dt, structures);
   // Holding forward at a ladder's face, on the ground or coming down past it, takes hold of it; and
   // backing onto one from beside its top, holding back, takes hold of its far face, to climb down.
-  if (input && input.my !== 0 && !p.dead && p.vy <= 0) {
+  if (input && input.my !== 0 && !p.dead && p.vy <= 0 && !ridden) {
     const backing = input.my < 0;
     const hold = structures.ladderAt(p.pos.x, p.pos.z, p.pos.y - EYE_HEIGHT, p.yaw, backing);
     if (hold && takeHold(p, backing ? { ...hold, side: flipped(hold.side) } : hold, structures, backing))
@@ -215,17 +230,24 @@ export function stepWalker(p: PlayerState, input: InputFrame | null, dt: number,
   const ceiling = structures.ceilingAt(p.pos.x, p.pos.z, p.pos.y + CAPSULE_TOP);
   if (push) p.leap = p.backflip = false;
   if (push) p.hop = 0;
-  // A float holds a fall: with its action held coming down, and float left, it only sinks.
+  // A float holds a fall: taken up with its action held coming down, and float left, it's turned
+  // toward the float's own speed, and kept there for as long as the action is held. A fall still
+  // coming round to that speed spends none of the float.
   const float = floatOf(p.avatar);
   const floats = input ? input.actions.includes('float') : p.floating;
-  p.floating =
-    float !== null && floats && !grounded && !push && !p.dead && !p.leap && p.vy <= 0 && p.floated < float.seconds;
-  if (p.floating) {
-    p.floated += dt;
+  const afloat = float !== null && floats && !grounded && !push && !p.dead && !p.leap && p.floated < float.seconds;
+  p.floating = afloat && (p.floating || p.vy <= 0);
+  const turned =
+    !p.floating || !float
+      ? -Infinity
+      : float.pull
+        ? Math.min(float.speed, p.vy + Math.max(float.pull, (float.brake ?? 0) * (float.speed - p.vy)) * dt)
+        : float.speed;
+  if (p.floating && float) {
+    if (turned >= float.speed) p.floated += dt;
     p.backflip = false;
   }
-  p.vy -= GRAVITY * (p.leap ? (leapOf(p.avatar)?.float ?? 1) : 1) * dt;
-  if (p.floating && float) p.vy = Math.max(p.vy, -float.sink);
+  p.vy = Math.max(turned, p.vy - GRAVITY * (p.leap ? (leapOf(p.avatar)?.float ?? 1) : 1) * dt);
   if (push) p.vy = thrust(p.vy, push, dt);
   p.pos.y += p.vy * dt;
   if (p.pos.y + CAPSULE_TOP > ceiling) {

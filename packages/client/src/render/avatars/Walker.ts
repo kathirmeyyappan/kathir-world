@@ -2,20 +2,31 @@
 // what it holds, falling, climbing a ladder (squared up to the rungs, stepping them with its legs
 // and reaching up with its free hand, its weapon arm following the look, and swinging round the
 // ladder on the hand holding it when its climber changes face), sat driving a kart (its hands on
-// the grips, turning with the wheel) and lying dead. An avatar is a Figure: a builder makes its
+// the grips, turning with the wheel), sat astride someone it rides and lying dead. An avatar is a Figure: a builder makes its
 // parts under the base node and says which plays each role and the numbers its walk takes, so a
 // new way of moving is written here once and a new avatar is parts and numbers. Each phase (walk,
-// climb, sit, lie, aim) is a protected method: an avatar that moves by a rule of its own in one of
+// climb, sit, astride, lie, aim) is a protected method: an avatar that moves by a rule of its own in one of
 // them (a sidestep, a slither, tentacles wrapping the rungs, running on the steering wheel) extends
 // WalkerAvatar and overrides that phase, keeping the rest. The dragon is its own class (Dragon.ts).
 import { Matrix, Mesh, Quaternion, StandardMaterial, TransformNode, Vector3, VertexBuffer } from '@babylonjs/core';
-import { AVATARS, EYE_HEIGHT, GOING, GRAVITY, WORLD_STRUCTURES, walkSpeedOf, type AvatarId } from '@world/shared';
+import {
+  AVATARS,
+  EYE_HEIGHT,
+  GOING,
+  GRAVITY,
+  WORLD_STRUCTURES,
+  saddleOf,
+  walkSpeedOf,
+  type AvatarId,
+} from '@world/shared';
 import type { RemotePlayer } from '../../net/Interpolation';
 import type { Engine } from '../Engine';
-import type { Seat } from '../vehicles/Seat';
+import { Seat } from '../vehicles/Seat';
 import { centreOf, createShadowBlob, Gait, placeShadow, seeThrough, type Avatar } from './common';
+import { Egg } from './Egg';
 import { HeldItems } from './HeldItems';
 import { HitFlash } from './HitFlash';
+import { Saddle } from './Saddle';
 import { smooth } from './motion';
 
 export const RUNG = 0.3; // metres between a ladder's rungs (render/Structures.ts)
@@ -55,7 +66,14 @@ const SIT_ROLL = 0.12;
 // A trick in a kart: the share of its height a body is thrown up out of the seat at the top of it,
 // standing; and its hands up over its head there, this far out to their sides for each up.
 const TRICK_LEAP = 0.25;
+// Astride a saddle: radians the legs are out ahead of straight down at the least, and out to their
+// sides at the least and the most; and metres they clear the back under it by.
+const ASTRIDE_AHEAD = 0.45;
+const ASTRIDE_SPLAY = [0.25, 1.1] as const;
+const ASTRIDE_CLEAR = 0.06;
 const HANDS_OUT = 0.35;
+// The share of a saddle's height over its body's feet that a rider's feet may hang under it.
+const SADDLE_DROP = 0.65;
 // Standing idle: seconds a breath takes, breaths a weight shift onto one foot and back takes, and
 // the first breath in every GLANCE_EVERY the head looks aside and back.
 const BREATH = 3.6;
@@ -84,7 +102,9 @@ export interface Idle {
   shift: number; // radians the body (its `rock`) rocks over onto one foot, then the other
   glance: number; // radians the head looks aside on a glance, over the look: only a figure with a `head`
 }
-const STANDING: Idle = { breath: 0.01, arms: 0.08, shift: 0.035, glance: 0.6 };
+const STANDING: Idle = { breath: 0.008, arms: 0.06, shift: 0.03, glance: 0.6 };
+// SpongeBob's cast: cartoon bodies, which breathe and rock bigger.
+export const LIVELY: Partial<Idle> = { breath: 0.016, arms: 0.1, shift: 0.05 };
 
 // How a dead body lies.
 export interface Lie {
@@ -113,6 +133,17 @@ export interface Figure {
   armR: Arm & { grip: TransformNode; hold?: Vector3; roll?: number };
   rock?: TransformNode; // what rocks to each side with the stride: the base unless given
   back: { node: TransformNode; at: Vector3 }; // where a tank and the gear hang
+  // For a look with a saddle (sim/avatars.ts `Saddle`): the point of the body it's carried on (`at`,
+  // in `node`'s frame), which it stays level over however the body leans, and the metres across its
+  // back there, which a rider's legs go down either side of. `crown` is the top of the saddle as
+  // it's drawn, a point of the part of the body it's drawn on, which leans with that part.
+  saddle?: {
+    node: TransformNode;
+    at: Vector3;
+    width: number;
+    neck: number;
+    crown: { node: TransformNode; at: Vector3 };
+  };
   materials: StandardMaterial[]; // the skin, flashed by a hit
   shadow: number; // metres across
   itemScale?: { weapons: number; packs: number }; // items drawn this much of their size, on a body far from a person's
@@ -120,6 +151,7 @@ export interface Figure {
   airLegs: number; // radians the legs are held apart in the air
   armSwing: number; // radians the arms swing each way at a full-speed walk
   armsDown?: number; // radians the arms hang in toward the body from where the model holds them
+  seat?: number; // metres over its feet that it sits a saddle on, for a trunk that hangs under its legs' pivots
   bob: number; // metres the body rises mid-stride
   sway?: number; // radians the body rocks to each side with the stride
   bend?: number; // radians the weapon arm stays below the look holding an item: an elbow bent, the item still along the look
@@ -132,13 +164,14 @@ export interface Figure {
 export interface Pose {
   phase: number; // the stride's, radians (Gait)
   effort: number; // how big the steps are, 0 to 1 (Gait): 0 on a ladder or in a kart
-  on: 'foot' | 'ladder' | 'kart'; // what it's on: its feet (in the air too), a ladder, or a kart's seat
+  on: 'foot' | 'ladder' | 'kart' | 'saddle'; // what it's on: its feet (in the air too), a ladder, a kart's seat, or the saddle of someone it rides
 }
 
 // Where a figure's joints are as it's built, standing, in its root's frame: what sitting it down
 // is worked out from.
 interface Joints {
   hips: number; // metres its hips (the legs' pivots) are over its feet, as long as its legs; 0 with no legs: it sits on its bottom
+  legs: number[]; // metres each leg's pivot is to the right of its middle, in the figure's order
   shoulders: [Vector3, Vector3] | null; // with two arms, each one's pivot, left then right
   arm: number; // metres from a shoulder to its hand
   front: number; // metres its trunk reaches ahead of its hips, with two arms: what a steering wheel has to clear
@@ -175,7 +208,11 @@ export class WalkerAvatar implements Avatar {
   private readonly joints: Joints;
   private readonly stands: Idle; // its idle, with its breath in metres
   protected lean = 0; // radians it leans back, sat in a kart
+  private splayed = false; // its legs are out to its sides, astride a saddle
+  private readonly egg: Egg; // what it's drawn in, eaten
   readonly color?: string;
+  readonly saddle: Saddle | null = null;
+  private readonly saddled = new Vector3(); // the middle of its saddle's top from the point that carries it, in the body's frame
 
   constructor(
     engine: Engine,
@@ -201,11 +238,20 @@ export class WalkerAvatar implements Avatar {
     this.shadow.parent = this.root;
     this.shadow.position.y = 0.02;
     this.joints = jointsOf(this.root, this.figure);
+    const saddle = saddleOf(kind);
+    const on = this.figure.saddle;
+    if (saddle && on) {
+      this.saddle = new Saddle(on.width, on.neck);
+      fresh(on.node, this.root);
+      Vector3.TransformCoordinatesToRef(on.at, on.node.getWorldMatrix(), this.saddled);
+      this.saddled.set(-this.saddled.x, saddle.up - this.saddled.y, -saddle.back - this.saddled.z);
+    }
+    this.egg = new Egg(engine, id);
     const idle = { ...STANDING, ...this.figure.idle };
     this.stands = { ...idle, breath: idle.breath * this.height };
   }
 
-  update(p: RemotePlayer, step: number, seat: Seat | null): void {
+  update(p: RemotePlayer, step: number, seat: Seat | Saddle | null): void {
     const now = performance.now() / 1000;
     const dt = this.drawn === null ? 0 : Math.min(0.1, now - this.drawn);
     this.drawn = now;
@@ -213,12 +259,18 @@ export class WalkerAvatar implements Avatar {
     this.hitFlash.update(p.chilled);
     const feetY = p.y - EYE_HEIGHT;
     this.watch(p, feetY, now);
+    if (this.splayed && !(seat instanceof Saddle)) {
+      for (const leg of this.figure.legs ?? []) leg.node.rotation.z = 0;
+      this.splayed = false;
+    }
     const pose =
       p.climb && !p.dead
         ? this.climb(p, feetY, dt)
-        : seat && !p.dead
-          ? this.sit(seat, dt)
-          : this.walk(p, feetY, step, dt);
+        : !seat || p.dead
+          ? this.walk(p, feetY, step, dt)
+          : seat instanceof Seat
+            ? this.sit(seat, dt)
+            : this.astride(seat, p);
     if (p.dead) {
       this.gone = this.dead ? this.gone + dt : this.stood > 0 ? 0 : Infinity;
       this.lie();
@@ -226,12 +278,17 @@ export class WalkerAvatar implements Avatar {
     this.dead = p.dead;
     this.figure.extra?.(p, pose);
     this.items.update(p);
-    this.shadow.setEnabled(pose.on !== 'kart');
+    this.saddleUp();
+    this.shadow.setEnabled(pose.on === 'foot' || pose.on === 'ladder');
     placeShadow(this.shadow, p, feetY);
     // Every frame it's a ghost, since what it carries comes and goes; and once more as it stops.
     if (p.ghost || this.ghost) seeThrough(this.root, p.ghost);
     this.ghost = p.ghost;
-    this.root.setEnabled(true);
+    // Eaten, it's drawn in toward its middle, and not at all in the egg that's drawn for it.
+    const size = this.egg.update(p, feetY, dt);
+    this.root.scaling.setAll(size);
+    this.root.position.y += ((1 - size) * this.height) / 2;
+    this.root.setEnabled(size > 0);
   }
 
   // On the ground or in the air: the legs swing with the stride and the arms against them, the
@@ -391,6 +448,72 @@ export class WalkerAvatar implements Avatar {
       }
     }
     return { phase: this.gait.phase, effort: 0, on: 'kart' };
+  }
+
+  // Astride the saddle of someone it rides: sat on the middle of it (its `seat`, or its hips),
+  // whatever of its trunk is then in the body ahead, upright and facing their way, a leg
+  // down each side of the back under it, out as far as clears it and ahead as far as keeps its
+  // foot no lower than the saddle lets one hang, its arms down at its sides as it stands, leant
+  // back from the seat as far as the body under it rears, its legs staying down; its head turns to
+  // the look, as it does on foot.
+  protected astride(saddle: Saddle, p: RemotePlayer): Pose {
+    const f = this.figure;
+    const { hips, legs } = this.joints;
+    this.mount(saddle);
+    this.root.rotation.x = -saddle.rear;
+    const seat = f.seat ?? hips * (1 - SIT_RISE);
+    this.base.position.set(0, -seat, 0);
+    if (f.rock && f.rock !== this.base) f.rock.rotation.z = 0;
+    const down = hips - seat + saddle.drop;
+    (f.legs ?? []).forEach((leg, i) => {
+      const out = (saddle.width / 2 + ASTRIDE_CLEAR - Math.abs(legs[i])) / Math.max(hips, 1e-3);
+      const splay = Math.min(ASTRIDE_SPLAY[1], Math.max(ASTRIDE_SPLAY[0], Math.asin(Math.min(1, Math.max(0, out)))));
+      const ahead = Math.acos(Math.min(1, Math.max(0, down) / Math.max(hips * Math.cos(splay), 1e-3)));
+      leg.node.rotation.x = saddle.rear - Math.max(ASTRIDE_AHEAD, ahead);
+      leg.node.rotation.z = Math.sign(legs[i]) * splay;
+      if (leg.foot) leg.foot.node.rotation.x = 0;
+    });
+    this.splayed = true;
+    if (f.tilt) f.tilt.node.rotation.x = p.pitch * f.tilt.follow;
+    const off = wrap(p.yaw - this.facing);
+    if (f.head) f.head.rotation.y = clamp(off, HEAD_LIMIT) * headShare(off);
+    const armsDown = f.armsDown ?? 0;
+    if (f.armL) {
+      hang(f.armL.node);
+      f.armL.node.rotation.set(0, 0, armsDown);
+    }
+    hang(f.armR.node);
+    f.armR.node.rotation.set(0, 0, -armsDown);
+    return { phase: this.gait.phase, effort: 0, on: 'saddle' };
+  }
+
+  // Puts the body at `saddle`, upright and facing the way the body under it does.
+  protected mount(saddle: Saddle): void {
+    this.held = null;
+    this.swing = 0;
+    this.turn = 0;
+    this.facing = saddle.yaw;
+    hang(this.root);
+    this.root.position.copyFrom(saddle.at);
+    this.root.rotation.set(0, saddle.yaw, 0);
+    this.base.rotation.set(0, 0, 0);
+    this.base.position.set(0, 0, 0);
+  }
+
+  // Its own saddle, where its body has it this frame.
+  private saddleUp(): void {
+    const on = this.figure.saddle;
+    if (!this.saddle || !on) return;
+    fresh(on.node, this.root);
+    const { x, y, z } = this.saddled;
+    const sin = Math.sin(this.facing);
+    const cos = Math.cos(this.facing);
+    Vector3.TransformCoordinatesToRef(on.at, on.node.getWorldMatrix(), this.saddle.at);
+    this.saddle.at.addInPlaceFromFloats(x * cos + z * sin, y, z * cos - x * sin);
+    fresh(on.crown.node, this.root);
+    Vector3.TransformCoordinatesToRef(on.crown.at, on.crown.node.getWorldMatrix(), this.saddle.crown);
+    this.saddle.yaw = this.facing;
+    this.saddle.drop = SADDLE_DROP * (this.saddle.at.y - this.root.position.y);
   }
 
   // Metres a trick throws the body up out of `seat`, as far through it as the trick is.
@@ -560,9 +683,11 @@ export class WalkerAvatar implements Avatar {
 
   hide(): void {
     this.root.setEnabled(false);
+    this.egg.hide();
   }
 
   dispose(): void {
+    this.egg.dispose();
     this.root.dispose(false, true);
     this.figure.dispose?.();
   }
@@ -601,17 +726,17 @@ const UNDO = new Quaternion();
 const HAND = new Quaternion();
 const AXES = new Matrix();
 
-// Points an arm straight out of the body's front at `elevation` radians above level.
 // Where `figure`'s joints are, standing as it's built at `root`, which nothing has moved yet.
 function jointsOf(root: TransformNode, figure: Figure): Joints {
   const at = (node: TransformNode) => {
     fresh(node, root);
     return node.getAbsolutePivotPoint().clone();
   };
-  const legs = (figure.legs ?? []).map((leg) => at(leg.node));
-  const hips = legs.length ? legs.reduce((sum, leg) => sum + leg.y, 0) / legs.length : 0;
+  const pivots = (figure.legs ?? []).map((leg) => at(leg.node));
+  const hips = pivots.length ? pivots.reduce((sum, leg) => sum + leg.y, 0) / pivots.length : 0;
+  const legs = pivots.map((leg) => leg.x);
   const { armL, armR } = figure;
-  if (!armL) return { hips, shoulders: null, arm: 0, front: 0 };
+  if (!armL) return { hips, legs, shoulders: null, arm: 0, front: 0 };
   const shoulders: Joints['shoulders'] = [at(armL.node), at(armR.node)];
   // The trunk's front: the furthest ahead of the vertices of everything but the limbs, between the
   // hips' height and the shoulders'.
@@ -632,7 +757,7 @@ function jointsOf(root: TransformNode, figure: Figure): Joints {
       if (TOP.y > hips && TOP.y < shoulders[1].y) front = Math.max(front, TOP.z);
     }
   }
-  return { hips, shoulders, arm: Vector3.Distance(shoulders[1], at(armR.grip)), front };
+  return { hips, legs, shoulders, arm: Vector3.Distance(shoulders[1], at(armR.grip)), front };
 }
 
 // Works out the world matrices from `root` down to `node`, each from its parent's as it's posed

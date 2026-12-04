@@ -18,8 +18,8 @@ import { CROWN, GHOST, KNIFE, ROBOT, SKULL, pixelSvg } from './pixelIcons';
 import { cap, capped, isKey } from '../input/controls';
 import { IS_TOUCH } from '../input/touch';
 import { roomLink } from '../net/lobby';
-import { commandGroups, completionsOf, type Row } from './commands';
-import type { Listed } from './emblem';
+import { commandRows, completionsOf, type Row } from './commands';
+import { emblemBadge, type Listed } from './emblem';
 import type { LegendCell } from './legend';
 import { nameColour } from '../render/liveries';
 
@@ -82,7 +82,7 @@ export class Hud {
   private itemHintItem = ''; // the item the hint is for, whose drawing starts its life over on touch
   private readonly chatInput = document.getElementById('chat-input') as HTMLInputElement;
   private readonly completionsEl = document.getElementById('chat-completions')!;
-  private readonly rows = commandGroups().flatMap((g) => g.rows);
+  private readonly rows = commandRows();
   private completions: Row[] = []; // as listed, top down: the best match last, nearest the box
   private picked = -1; // the completion the arrows are on, or none
   private readonly sent = loadHistory();
@@ -609,10 +609,9 @@ function rosterRow(p: RosterEntry, mine: boolean, master: boolean): HTMLLIElemen
   li.classList.toggle('me', mine);
   li.classList.toggle('dead', p.dead); // dimmed, with no hearts to show
   li.classList.toggle('ghost', p.ghost); // a ghost's mark where its hearts would be: it has none
-  const dot = document.createElement('span');
-  dot.className = 'dot';
-  dot.style.background = p.color;
-  li.append(dot);
+  const badge = emblemBadge(p.appearance);
+  badge.style.color = p.color; // its ring
+  li.append(badge);
   if (p.bot) li.append(pixelSvg(ROBOT, 'robot'));
   if (master) li.append(pixelSvg(CROWN, 'crown'));
   li.append(document.createTextNode(p.name + (mine ? ' (you)' : '')));

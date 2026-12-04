@@ -16,6 +16,27 @@ Babylon.js multiplayer 3D playground. `packages/shared` is the pure sim + protoc
   changes, edit the source and re-render the PNG with headless Chromium at 2x (a 1560 px viewport,
   `deviceScaleFactor: 2`, full page).
 
+## Changelog
+
+world.kathirm.com/changelog/ is written from `changelog.csv`, at the repo's root, as the client is
+built (`renderChangelog` in `packages/client/src/changelog/render.ts`, called by the `changelog`
+plugin in `vite.config.ts`), so a row merged to main is on the page with that deploy and the page
+is served whole. A row is `date,type,content,prs,issues`: the day as `YYYY-MM-DD`; `feature`,
+`bugfix` or `tweak`; one bullet's worth of words (in double quotes if it has a comma); and the pull
+requests and the issues it cites, numbers with a space between, either list empty. The page lists
+rows by week from its Sunday, newest first, a section to each type a week has, and the build fails
+on a row it can't read.
+
+- **Ask, every PR.** In the chat, with every PR you open, ask Kathir whether it gets a line in the
+  changelog. Many don't: one line often cites several PRs, and plenty of changes need none, so
+  never add a row because a PR exists.
+- **The content is Kathir's, always.** A row's content is written by him, or offered by you in the
+  chat and approved by him there, and goes into the file exactly as he gave or approved it. Never
+  put words of your own in `changelog.csv`, never reword his, and never add or edit a row he hasn't
+  asked for. No exceptions: a row not vetted by him doesn't merge.
+- Append the row at the end, in the PR it describes (opened first, so its own number can be cited)
+  or in the last of the PRs it cites. A row's PRs may be from days before its date.
+
 ## Writing for the long run
 
 Write each change as if the code had been designed with it in mind from the start, not patched to
@@ -173,7 +194,9 @@ anything that can wait off the path everyone pays:
   (`LOOKS` and `wantLook` in `render/avatars/index.ts`), so a look's cost is paid only by the
   clients that meet it. Until a look on foot is here the player keeps the body they had, or has none
   drawn (where that was a dragon, or for someone first seen in it), never a look they aren't
-  wearing; a dragon rises and roars at once and its body fills in as it lands.
+  wearing; a dragon rises and roars at once and its body fills in as it lands. A look that comes
+  in colours (Yoshi's nine) has an atlas a colour, 70 to 100 KB each, and only the one it's seen
+  worn in is fetched (`atlasOf`).
 - A kart's files (its model's parts and pictures, about 110 KB for the Standard Kart) are fetched
   as its command is pointed at or sent, or else the first time a kart of that model is drawn
   (`wantKart` in `render/vehicles/KartMesh.ts`); every livery is the same picture painted on the
@@ -253,6 +276,7 @@ was settled. As they stand:
 | --- | --- | --- | --- |
 | `NEAR` | 25 m | 25 m | an interior wanted whatever's in view |
 | `SIGHT`, `SCOPED_SIGHT` | 125 m | 560 m | the fog nine tenths thick (`BASE_FOG_DENSITY` and `SCOPED_FOG_SCALE` are worked out from them); an interior wanted through an open opening in view (scoped, within the scope's circle and a little round it) |
+| `TOY_SHOWN` (`game/toys.ts`) | 20 m | 20 m | what a toy set off shows (the foghorn's bubbles) drawn; inside `NEAR`, so its room is always there |
 | `CRISP_RANGE` | 45 m | 45 m | a wall frame's picture drawn crisp rather than as a texture |
 | `LET_GO`, `FORGET` | 200 m, 30 s | same | an interior let go, neither seen nor wanted for `FORGET`; past every unscoped fetch, so no line flaps |
 | `REACH`, `SLACK` (`Loader.ts`) | 600 m, 700 m | same | what stands somewhere (a slab chunk, a region, a model's parts) wanted, and let go; past where a scope sees, so nothing is seen go and no rooms inside a shell are seen |
@@ -597,9 +621,22 @@ bunk to the top bunk. A ladder a model draws, like the bunk's, is a `hidden` one
 model's rails with their lean, and the rooms' boxes cut from its rails and rungs are left out
 where a climber's body goes (up its face and over its top), since they were cut a cell round them.
 
-The foghorn alarm clock by that bunk is an easter egg: a click with the look on it within reach
-(`PINEAPPLE_HORN`, a box measured off the model, in `content/pineapple.ts`; `Game.hornAt`) plays
-the boat horn, for the player who clicked alone. Nothing of it reaches the Room.
+The foghorn alarm clock by that bunk is an easter egg, and a toy (`sim/toys.ts`): something
+standing in the world that a click sets off for everyone near, and that is nothing to the game, with
+no state and no collision of its own. A toy is its id (`ToyId`), the box a look has to land on, its
+`reach` along the look and its `rest`, the seconds from being set off until it can be again;
+`content/toys.ts` lists them (`TOYS`), and `TOYS.at` is the toy a look lands on with nothing of the
+structures in the way, which the Room and the client both ask. It's used as a door is: the prompt
+under the crosshair says what a click would do, the click sends `InputFrame.use` with the toy's id,
+and the Room (`setOff`), for anyone a door would swing for (so never a ghost, the dead or someone
+eaten), checks the look and the rest and broadcasts `toy`. What it does then is the client's
+(`TOY_PLAYS`, `game/toys.ts`, a row to each toy, which the compiler asks for): its prompt's words,
+its sound, heard from the toy's middle like any sound in the world (sent for as the crosshair first
+comes onto it, and played as it arrives for someone who hears it set off before that), and what it
+shows, drawn only within `TOY_SHOWN` (20 m). The foghorn (`PINEAPPLE_HORN` in `content/pineapple.ts`) sounds
+the boat horn and blows bubbles out of its bell (`render/Bubbles.ts`, from `PINEAPPLE_HORN_MOUTH`,
+measured off the model). A new toy is a name in `ToyId`, its row where it stands, listed in
+`content/toys.ts`, and its row in `TOY_PLAYS`. Bots know nothing of toys.
 
 ### Surfaces and frost
 
@@ -967,11 +1004,21 @@ wherever it stands, `PlayerState.strike`, the seconds into it: `windup` after th
 takes `damage` off everyone with any of their hit shape within `reach` of the middle of its body
 and within `arc` of the way it faces, level whatever its pitch (`combat.ts` `findStrikeHits`),
 and throws a walker back (its `knock`), a kill by it announced with `item: 'strike'`, and
-`recover` later it can be swung again; Tung Tung Tung Sahur's bat is the one there is; with a `float`, the `float` action (the jump
-key held, which the touch JUMP button holds too) coming down holds the fall, `PlayerState.floating`:
-it sinks at `sink` for as long as it's held, up to `seconds` between one landing and the next
-(`floated`), and a long jump and a ground pound don't float; the client gives it a few sparkles
-under the body, `render/Sparkles.ts`, and a faint shimmer for as long as it lasts, a loop of `Footsteps`) and a builder in `packages/client/src/render/avatars/` (`LOOKS` in `index.ts`, a dynamic `import()` of its module,
+`recover` later it can be swung again; Tung Tung Tung Sahur's bat is the one there is; with a `tongue`, the `tongue` action (X, or the touch
+TONGUE button) sticks its tongue out the way it looks, wherever it stands and whatever it holds,
+`PlayerState.tongue`, the seconds into it: `out` to its `reach` past the lips and `back` in again,
+when it can be stuck out again; the first body on foot within its `radius` of its tip, in its
+sight, it eats (Eating, below); Yoshi's is the one there is; with a `float`, the `float` action (the jump
+key held, which the touch JUMP button holds too) taken up coming down holds the fall, `PlayerState.floating`:
+its fall is turned toward the float's `speed` (at once, or at its `pull`, and with a `brake` the
+harder the faster it falls, so any fall is turned in under half a second), a slow sink for Peach
+and a climb for Yoshi, whose flutter it is and carries him 2 m over the top of his jump, the
+highest anyone gets, for as long as it's held, up to `seconds` between one landing and the next
+(`floated`, counted once the fall has come round to that speed, so a fall is braked first and
+floated after), and a long jump and a ground pound don't float; a look whose style says so
+(`Style.sparkles`) is given a few sparkles
+under the body, `render/Sparkles.ts`, and one with a `shimmer` in `VOICES` that sound for as long as it lasts,
+a loop of `Footsteps`) and a builder in `packages/client/src/render/avatars/` (`LOOKS` in `index.ts`, a dynamic `import()` of its module,
 which the compiler asks for). Everyone on foot is a `Figure` (`render/avatars/Walker.ts`): the
 builder makes the avatar's parts under the base node and says which plays which role (what tips
 with the look, a head, the legs, the free arm, the weapon arm with its grip and the way it reaches
@@ -988,7 +1035,7 @@ and never in the air, dead, on a ladder or in a kart: it breathes (the body risi
 height, so one set of numbers suits every size, and the arms easing out), rocks from foot to foot
 over a few breaths (its `rock`), and on one breath in four its head (a figure with a `head`) looks
 aside and back over its turn to the look, as a jointed body's idle does, so it never hides where
-the player looks. It costs a few sines a frame on transforms the walk sets anyway. A figure's
+the player looks. It costs a few sines a frame on transforms the walk sets anyway. SpongeBob's cast stand as `LIVELY`, bigger, as cartoons do. A figure's
 `idle` gives only what of it differs, a facet it can't have or that its `extra` already does set
 to 0 (Tung Tung Tung Sahur's log sways on its own and his bat arm is his `extra`'s; Gary has no
 feet to shift onto), so a new figure idles with nothing to do: look at it stood still a few
@@ -1072,9 +1119,37 @@ jump, fall, landing and float are Super Smash Bros. Brawl's (`peachClips.ts`, ba
 bones and the animations' keys), and the rest Mario's; what the two bake scripts share, carrying a
 source skeleton's poses onto the jointed body's and writing a clips file, is `scripts/clips.py`.
 Daisy is Peach over again in her own model and voice: Peach's row in the sim, her style and her
-skirt; her hair is short, so it has no tail.
+skirt; her hair is short, so it has no tail. Yoshi (`Yoshi.ts`) is
+on that rig from the hips to the fingers, and on foot moves as Super Mario Odyssey moves him
+(`yoshiClips.ts`, baked by `scripts/yoshi-clips.py` from his file in that game, which `scripts/bfres.py`
+reads as it does a Mario Kart 8 Deluxe driver's: standing, his walk and run, his jump, fall and
+landing, and the kicks of his flutter; of Mario's he plays only the death, which the script copies
+out of `sm64Clips.ts` into his own file, so he fetches none of the rest), with a tail, a jaw and a tongue
+of his own: the tongue, bound stuck out its whole length, is kept shrunk away into his head until he
+sticks it out, when his look's `parts` stretch it to its reach, turned toward where he looks, drop
+his jaw and his style's `tongue` clip lunges him over it from the waist up (Odyssey's, its hips'
+lean given to the spine, `yoshi-clips.py` `waist`), whatever his legs are doing.
 
-A model may carry bones no clip or pose turns (`SoftBone`, the model script's `SOFT`), which move
+A look can come in colours: its row's `colours` (`sim/avatars.ts`), each by name with the colour
+it is, its own first. Whoever wears it is in one of them, which rides where every player's
+colour does (`PlayerState.color`, an `Appearance`), so nothing else on the wire says it:
+`colourOf` names which of its colours that is. It's the look's, never its player's: the Room
+keeps the colour each player goes by apart (`Seat.colour`: their own, or a game's team's,
+`ModeRoom.recolour`), which is what a body is in whenever its look isn't worn in one of its own,
+so a Yoshi keeps his colour on any team and whoever changes out of him is back in theirs. Its
+own command is its own colour and `<colour>-<command>` each of the rest (`lookForCommand`, which
+the Room puts its wearer in with the look, `becomeAvatar`), in a game as in a lobby, each a
+button of its own on the commands card and a choice of its own in the skin dropdowns
+(`app/skins.ts`), and a person joins in the one their `?color=` names (`colourCalled`), else in
+its own, as a bot by `-s` always is. On the client its figure says it's painted in its
+player's colour (`Figure.color`), so a change of colour makes it afresh, in that colour's atlas
+(`atlasOf`, `<id>-<colour>.png`, which the model script writes from that colour's pictures:
+`Character.colours`). Yoshi comes in Mario Kart 8's nine (`YOSHI_COLOURS`: green, red, blue,
+light-blue, yellow, pink, black, white, orange), so `/yoshi` is green and `/red-yoshi` red.
+
+A model may carry bones no clip or pose turns (`OwnBone`, the model script's `OWN`, a character's
+`own` there). Some are their look's to move (`JointedSpec.parts`, made from the bones it asks for
+and run after the frame's pose: Yoshi's tongue). The rest move
 by themselves after the frame's pose (`render/avatars/soft.ts`, run as the figure's `extra`).
 Peach's skirt (`Skirt`: three rings down from the hips, with the model's `hem`) is a stiff bell
 that hangs straight down the body's frame however the hips lean, its hem carried level only as far
@@ -1094,7 +1169,8 @@ stands so the body's stepped travel never yanks it: it hangs down her back, swin
 and a start, and trails a run a little.
 
 Its walk is a row in `GAITS` (`render/avatars/gaits.ts`): the metres between its footfalls, which pace
-its step sounds and its limbs alike (and, for a look that crouches, its `crawl`, the metres between
+its step sounds and its limbs alike (longer the faster it goes for a look whose row `lengthens`,
+`strideOf`: Yoshi's, so his run and his run under a rider are longer steps, hardly quicker ones; and, for a look that crouches, its `crawl`, the metres between
 its hands coming down, each a shuffle, quieter and lower than a step), what a footfall sounds like (the thuds, a bar of its own
 sounds, or a loop) and the sounds' pitch; the swing of its limbs is the renderer's. Ask for each
 when adding one. What it says in its own voice is its row in `VOICES` (`audio/voices.ts`), which
@@ -1109,13 +1185,15 @@ arrives (let go if that takes over `LATE_MS`), so a client pays for the intros i
 others. Adding one is its file (mono mp3, levelled to the others' loudness), a `lazy` row in
 `SOUNDS` and its name in the look's `enter`. The rest only some looks have: its sounds
 for a jump in the swoosh's place (`jump`, by where the jump is in a chain of them: the first, the
-second, the third, the last one given serving the rest), and the takes it picks from on a long jump, at a hit (heard by
+second, the third, the last one given serving the rest; a look with no chain picks any of them
+each jump), its cry through a float (`flutter`, Yoshi's, said as the float begins and stopped as
+it ends), and the takes it picks from on a long jump, at a hit (heard by
 everyone near, never before the last cry has run out nor within `CRY_GAP_MS` of it; its own player
 hears it over the hurt sound, which sounds at every hit whatever the look, so a spray's run of
 hits, fire's and ice's, is a hurt sound at each and a cry at a time) and a moment after a kill (`Game.say`);
 its `boost`, what it cries as the kart it drives begins a boost (a drift's, a trick's or a boost
 pad's), heard by everyone near and held off like a hit's cry while its last cry sounds (`Game.cry`,
-so two boosts a moment apart are one cry): takes borrowed from its other lines (none unless given), each
+so two boosts a moment apart are one cry): takes of its own or borrowed from its other lines (none unless given), each
 played at the one volume (`BOOST_CRY`) whichever line it's from, since the lines' recordings are level and it's only their volumes that differ (an
 intro's is over twice a jump's), and sent for as the look is first seen driving; and its `death`,
 which its own player alone hears over the death screen (cut to its ten seconds; the respawn ends
@@ -1149,7 +1227,7 @@ and a hard one, the two guns, a tentacle's light plop and its heavy one), and a 
 cries and theme, each set to carry across the world, stay out of them.
 
 Craft a character with love: look at it in every state before the PR, and put the shots in it.
-Standing and idling, walking, holding and aiming each weapon, firing, hit, dead, on a ladder; from the front,
+Standing and idling, walking, holding and aiming each weapon, firing, hit, dead, on a ladder, astride a Yoshi; from the front,
 the side and behind; and your own body in third person. The model's bind pose decides how the arms
 hang (`armsDown`) and where the palm is (`model.hand`), and a held gun has to sit in the hand with
 its barrel along the look: the weapon arm is turned from its `reach` (shoulder to hand as the model
@@ -1157,7 +1235,11 @@ holds it) to the look, and the grip at its hand turned so the barrel runs that w
 
 Audit every look in every state, up close: standing, idling a few breaths, walking, each weapon held and aimed up and
 down, firing, hit, dying, dead, on a ladder with and without an item, driving a kart with the
-wheel straight and full over, and any move of its own. A
+wheel straight and full over, riding a Yoshi (stood, walking, running, in a jump and a flutter:
+sat on him, never stood on him or behind him; a trunk bigger than he is may take him in, but
+nothing of him comes out its far side; none of its own limbs through itself, its feet off the
+ground; see Riding), and any move of its own. A look with a saddle of its own is
+audited ridden too, under a small rider, a tall one and one in a skirt. A
 sheet of the whole body hides what's wrong at a hand, so look at the hand itself from the front,
 the side, behind and above for each weapon: a weapon is held by its handle (`HANDLE` in
 `render/Weapons.ts`, whose middle `HeldItems` puts at the hand's grip), so the handle is in the hand
@@ -1179,12 +1261,11 @@ wears its dropper's as they appeared when they dropped it (see Karts; `Appearanc
 the colour, which is what the Room keeps and sends of it), and the heart a dead body leaves is
 its player's (`render/Pickups.ts`: the heart in the primary, the emblem on a disc a hair off each
 face, sent for as the body is seen dead and left off until it's here). Its primary is also the
-colour a player goes by wherever they're named or marked: the roster's dot, the name over their
-head, their pin at the screen's edge, their mark on the maps and their name in the chat all read
+colour a player goes by wherever they're named or marked: the ring round their emblem on the
+roster, the name over their head, their pin at the screen's edge, their mark on the maps and their name in the chat all read
 `nameColour`, which lightens one too dark to read on the dark those are drawn over. And its emblem
-stands before their name, a tiny round badge, wherever players are listed to be picked from or
-ranked: a menu's board of them (a game's teams, its racers) and a leaderboard whose lines are
-players (`ui/emblem.ts`, from `emblemAddress`). The Mario family's are Mario Kart 8's,
+stands before their name, a tiny round badge, wherever players are listed: the roster, a menu's
+board of them (a game's teams, its racers) and a leaderboard whose lines are players (`ui/emblem.ts`, from `emblemAddress`). The Mario family's are Mario Kart 8's,
 the colours and the emblems `scripts/kart-model.py` takes from the Standard Kart's rip. The rest
 are made here, their emblems drawn by `scripts/emblems.py` (a row each in its `EMBLEMS`: the
 disc's colour and its mark, a picture or one drawn there). Every look has one (`liveryOf`): a
@@ -1193,13 +1274,116 @@ for a look with no row (the standard body among them), is its wearer's colour ov
 default emblem, the game's initials on a white disc, the K over the W on a diagonal. Their
 picture has them in a key red (`INK`) that the client paints over with the livery's primary as
 it's drawn (`emblemPixels`, with a dark line round the letters so a pale primary still shows), so one picture serves every colour, and whatever keeps an emblem
-as drawn keeps it by `emblemKey`. Elizabeth's row is her white over the orange of her feet, and
+as drawn keeps it by `emblemKey`. A row can be worked out from how its wearer appears: Yoshi's
+is his wearer's colour over his egg's white, under the egg of the colour he's drawn in, Mario
+Kart 8's (`scripts/kart-model.py` writes the nine and prints their colours). Elizabeth's row is her white over the orange of her feet, and
 the site's logo, which is her, on a dark disc. Every other look's row is two colours off its
 own model, what most of it is and what it wears or is marked with, under the default emblem
 until it has a mark of its own: a picture of them or of something of theirs, cut out of its background
 (`scripts/marks/`, with what it is and where it's from beside its row in `scripts/emblems.py`), and
 drawn there only where there's no picture to go off. A new
 one is a row in `LIVERIES` and, with a mark of its own, its emblem's picture; nothing that wears a livery has to know the look.
+
+## Eating
+
+A tongue eats (`sim/eating.ts`): the first body on foot any of whose hit shape comes within the
+tongue's `radius` of its tip (`tongueTip`: out of its `mouth`, under the eyes, the way the look
+goes), with nothing between it and the eyes, is caught, and from then is `PlayerState.eaten`, one
+field through three states. In a `mouth`: carried on the tip as the tongue comes in and held at the
+lips, put there by the Room every tick, until the tongue's `swallow` seconds after the catch, when
+it's laid (or let go where it is, if whoever caught it has died, left, got into a kart or been eaten
+themselves). In an `egg`: laid a little behind whoever ate it, where a body fits, else where they
+stand, and popped out and up (`EGG.pop`, a `throwWalker`), spotted in their colour. Out of it (`out`)
+for `EGG.spared` seconds, free, and not to be caught again yet, so nobody is kept in eggs. A tongue
+holds one body at a time, and a kart's driver, a dragon and a ghost are never caught.
+
+A body in a mouth or an egg is `captive`: `stepEaten`, which `stepPlayer` runs for the Room and the
+client's prediction alike, lets go of its keys, so it walks, jumps, fires, scopes and swings nothing,
+and the Room takes no click, no action and no kart of it (`applyActions`, `use`, `Garage.runInto`).
+Its look is still its own. In a mouth it isn't stepped at all; in an egg it's stepped as a body with
+no keys held, so the egg falls, slides on ice, is thrown by whatever throws a body and is hurt by
+whatever hurts one, a fall and the ground past the edge among them, and dying in it ends it. The
+egg holds `EGG.least` seconds whatever its player does, breaks once their movement keys have been
+held `EGG.mash` seconds in it, and by itself at `EGG.most`, which is all a bot that stands still has;
+a fighter with the wits holds them (`Player.eaten`, `fighter_bot.py`).
+The Room's part is one call a tick (`stepEating`, on its `bodies`, after everyone's own step);
+nothing of it is a message, every client reading `eaten` off the snapshots.
+
+On the client an eaten body is its avatar's to draw (`render/avatars/Egg.ts`, which every figure on
+foot has): on the tongue it's drawn in toward its middle, in the mouth not at all, and laid, as an
+egg (Super Mario Galaxy 2's, 600 triangles, written by `scripts/egg-model.py` into a chunk of its
+own, 8 KB, sent for as a body is first seen on a tongue, with no egg drawn until it's here; under a
+picture painted on the client in the spots' colour; as tall as the body in it, all but, and never
+under 1.5 m) that swells out as it's laid and rocks for as long as its player's keys are held,
+its shell flying apart as they come out. Their own view watches it from the boom whatever the mode
+(`View.watching`), the line under the hearts says how to get out (`ui/Condition.ts`), and the legend
+is that key alone. What's heard of it is `TONGUE_SOUNDS` (`audio/voices.ts`), all `lazy` and sent for as
+a look with a tongue is first seen worn: the tongue going out, from whoever stuck it out, and from
+whoever it catches (flat to themselves) the catch, the swallow as they're laid, the egg worked at
+for as long as their keys are held, and it breaking (`Game.licking`, `Game.eating`).
+
+## Riding
+
+A look with a `saddle` (its row in `AVATARS`; Yoshi's is the one there is) is ridden
+(`sim/mounts.ts`): a person on foot who comes down on its back, their feet falling within the
+saddle's `reach` of it (`saddleSeat`: `up` over the steed's feet and `back` from its middle), is sat
+there, and from then the two are a pair, `PlayerState.mounted` on each (`as` a `rider` or a
+`steed`, `with` the other). Running into it does nothing, a bot never mounts, and a body dead, a
+ghost, in a kart, eaten or on a ladder neither rides nor is ridden. What each held and wore is put
+away (`kept`) until they part, and kit is refused meanwhile. The rider's frames move the steed's
+body as their own (`stepPaired`, which the Room and the rider's prediction both run): its look, its
+jump and flutter, its tongue, the run, at the saddle's `walk` in its own walk's place (10 m/s,
+16 run), and the rider is sat on the saddle every tick; the steed's own frames move nothing, only
+its look and its exit. Either ends it with the exit action (E, the touch OUT button; `part`): the
+rider hops off, or the steed, once the ride is `MOUNT.settle` (3 s) old, throws them off its tail
+(`canPart`, which the hint, the legend and the OUT button ask too, so a steed is offered E only
+once it works), and that back doesn't take them on again for `MOUNT.off` or `MOUNT.shaken` seconds
+(`as: 'off'`). A pair either of whom can no longer be in
+one (dead, gone, a new body, another look, eaten) is parted where they are (`stepMounts`, the
+Room's one call a tick, after everyone's own step), so a steed that dies drops its rider. Each is
+hit as its own body, the rider from the seat up (`SEATED`, as in a kart), so where a shot lands
+says who it hurts; a landing is the fall of them both (`room.ts` `fall`).
+
+On the client the rider is one more thing its player's prediction carries (`Prediction` steps the
+steed with them, as it does a kart), their view is their steed's, watched from the boom
+(`MOUNT_VIEW`, `View.watching`) as the standard body sat there would be, whatever their own size
+and field of view (`riderBoom`, `game/View.ts`), so the pair sits in one place on screen whoever
+rides, as a kart does, and the steed's own view is carried with its body. The hint bar
+and the legend say how each gets the other off (`MOUNT_HINTS`, `legendOf`), the rider's legend is
+the steed's moves, and on touch OUT stands where a kart's does. Getting on is said in the log
+("ann mounted bob", to everyone) and heard
+(`mountSound`, `audio/voices.ts`: `lazy`, sent for as a look with a saddle is first seen worn). A
+body is drawn on a `Saddle` (`render/avatars/Saddle.ts`) as it is on a kart's `Seat`: every figure
+on foot has `astride` (`Walker.ts`: sat on the middle of the saddle, by its hips or, for a trunk
+that hangs under its legs' pivots, by its `Figure.seat`, a leg down each side of the back under
+it, its arms down at its sides as it stands; a big trunk is sat there all the same, the steed's
+head out ahead of it, since what of the steed is inside its rider is hidden and sat back or up it
+reads as stood on it), steeds are drawn before riders, and the saddle is the steed's
+avatar's to place each frame (`Figure.saddle`: a point of the body it's carried on, which it stays
+level over however the body leans, and its `crown`, the top of the saddle as it's drawn, which
+leans with the part of the body it's drawn on: Yoshi's shell is on his spine). Plankton, too small
+to sit astride one, stands on its crown (`Plankton.ts`). A rider's feet hang no lower than the saddle's `drop`, most of
+the way to the ground under its steed, so legs longer than the steed's are held ahead (a figure's)
+or bent at the knee (a jointed body's, `Rig.straddle`) and never stand on the floor. A skirt is
+draped over the saddle (`Skirt.draped`, `soft.ts`): hung upright, drawn in and carried back as far
+as rests its front short of the saddle's `neck`, where the steed's body rises ahead, its hem most
+of the way down to where feet hang, and the legs folded astride under it out of sight
+(`Skirt.straddle`); its wearer's hips ride `DRAPE_RISE` over the saddle, so the steed's back and
+tail are under the bell and not at its narrow top, at a run as stood (look from behind). Yoshi and a jointed rider move as Super Mario Galaxy 2 has the two of
+them (`JointedSpec.saddle`, `yoshiRideClips.ts`): ridden, Yoshi plays his `carrying` clips in his
+style's place (stood leant forward under his rider and looking about, his walk and run, his jump,
+fall, landing and flutter, his tongue), eased in and out as he's mounted and left, and hands his
+rider the same moment of the `rider` clips (`Saddle.riding`), so the two play in step, the rider's
+hips moved by the leg the clips were drawn on (`RIDER_LEG`) and not their own, so long legs
+bounce no further than Mario's. A steed's head has to stay out of whoever is sat behind it: the
+saddle says how far its chest has reared from how it stands under a rider (`Saddle.rear`, in a
+jump or a flutter), a figure leans back from the seat by as much, its legs staying down
+(`astride`; a jointed rider's clips lean it), and the steed's head is held to `HEAD_BACK` past
+where it is stood (`Jointed.ts` `lowered`). Both are
+baked by `scripts/ride-clips.py` from the game's own files, which `scripts/j3d.py` reads (its
+archives, a model's joints and an animation's keys): the game stands Mario on a joint of Yoshi's
+hips, which is the point the saddle is carried on (`SADDLE_ON`, `Yoshi.ts`), and each of the
+rider's frames is turned as that joint is on Yoshi's.
 
 ## Player classes
 
@@ -1727,7 +1911,9 @@ labels over heads and the bots follow; a name is only a name, giving its player 
 is a page load through `roomLink` (`net/lobby.ts`), the link an invite is, with the player's name and
 skin on it.
 
-The home screen (`app/home.ts`) is the room on the left (a JOIN tab, the default, with JOIN GLOBAL over a code and, under it, a button for each public room running, with its code, its game mode and how many people and bots are in it (`publicRooms` in `net/lobby.ts`: the lobby's `GET /rooms`, which asks each public room's server for its own, or in dev the room server's; asked again every 15 s while the form is up), and a CREATE tab, which makes a room public (`?public=1`, kept and handed on as the game mode is) unless PRIVATE is picked, joined by its code alone;
+The home screen (`app/home.ts`) has under its title a line of news (`.home-news` in `index.html`:
+"new:", a one-liner that is Kathir's to give, as a changelog row's content is, and the link to the
+changelog), and is the room on the left (a JOIN tab, the default, with JOIN GLOBAL over a code and, under it, a button for each public room running, with its code, its game mode and how many people and bots are in it (`publicRooms` in `net/lobby.ts`: the lobby's `GET /rooms`, which asks each public room's server for its own, or in dev the room server's; asked again every 15 s while the form is up), and a CREATE tab, which makes a room public (`?public=1`, kept and handed on as the game mode is) unless PRIVATE is picked, joined by its code alone;
 the lobby, or Node in dev, turns away a create on a running room and a join on none, back to home
 with `?error=`; global is always there to join, and so never anyone's to create; the CREATE tab
 picks the room's game mode from a row of them all (`app/Choice.ts`) with the picked mode's line under it, `GAME_MODES` in the shared
@@ -1737,7 +1923,8 @@ tells everyone)
 and the player on the right: a `BodyView` of the chosen skin with the typed name over its head, the name, and a dropdown of every look
 on foot (no dragons) a person can switch to by command (the first, the standard body in a named
 color drawn afresh each load, so the choice is kept but not the color; last, the standard body in each
-named color; a color rides as `?color=`), both kept in localStorage. The skin
+named color; a look that comes in colours is there once in each; a color rides as `?color=`, the
+standard body's or the look's), both kept in localStorage. The skin
 rides the join as `?avatar=` (through the lobby on the launcher), and the Room puts a person in it if
 it's one on foot they could switch to.
 

@@ -5,6 +5,7 @@ import { MAX_PITCH } from './constants';
 import { AVATARS, type AvatarId } from './avatars';
 import { classOf, heartsOf, lifeOf } from './classes';
 import type { Structures } from './collision';
+import { stepEaten } from './eating';
 import { ITEMS, createItem, nextFuel, type ItemState } from './items';
 import type { InputFrame, PlayerState, Vec3 } from './types';
 import { WORLD_STRUCTURES } from './world';
@@ -28,6 +29,8 @@ export function createPlayer(id: string, name: string, color: string, spawn: Vec
     crouch: false,
     backflip: false,
     strike: null,
+    tongue: null,
+    eaten: null,
     floating: false,
     floated: 0,
     climb: null,
@@ -48,6 +51,7 @@ export function createPlayer(id: string, name: string, color: string, spawn: Vec
     dragon: null,
     avatarLocked: false,
     riding: null,
+    mounted: null,
     hearts: heartsOf('standard'),
     kills: 0,
     deaths: 0,
@@ -65,6 +69,8 @@ export function clonePlayer(p: PlayerState): PlayerState {
     pos: { ...p.pos },
     climb: p.climb && { ...p.climb },
     pound: p.pound && { ...p.pound },
+    eaten: p.eaten && { ...p.eaten },
+    mounted: p.mounted && { ...p.mounted },
     item: p.item && { ...p.item },
     gear: p.gear && { ...p.gear },
     dragon: p.dragon && {
@@ -83,8 +89,8 @@ export function clonePlayer(p: PlayerState): PlayerState {
 // of hearts in the same class keeps the share of a full one it had (Gary's five at half are a
 // walker's ten at half), so a change of skin is no heal; any other starts its life full (crystals
 // are whole, one to a weak point, and a new class is a new body). The look's own item is held for
-// good, and put down when the look is left.
-export function becomeAvatar(p: PlayerState, avatar: AvatarId): void {
+// good, and put down when the look is left. In `color` where one is given.
+export function becomeAvatar(p: PlayerState, avatar: AvatarId, color: string | null = null): void {
   const from = classOf(p.avatar);
   const to = classOf(avatar);
   const hadOwn = AVATARS[p.avatar].item !== null;
@@ -93,6 +99,7 @@ export function becomeAvatar(p: PlayerState, avatar: AvatarId): void {
   const hearts = (id: AvatarId) => lifeOf(id).sprite === 'heart';
   const share = to === from && hearts(p.avatar) && hearts(avatar) ? p.hearts / heartsOf(p.avatar) : 1;
   p.avatar = avatar;
+  if (color) p.color = color;
   if (newLife && !p.dead) p.hearts = heartsOf(avatar) * share;
   if (to !== from) from.exit(p);
   if (changed) to.enter(p);
@@ -152,9 +159,11 @@ export function stepPlayer(
   structures: Structures = WORLD_STRUCTURES,
 ): number {
   if (input) takeLook(p, input);
-  stepItem(p, input, dt);
+  const keys = stepEaten(p, input, dt);
+  stepItem(p, keys, dt);
   p.walk = 0; // a class that walks sets it
-  const step = () => classOf(p.avatar).step(p, input, dt, structures);
+  if (p.eaten?.in === 'mouth') return 0; // carried there by the Room (eating.ts)
+  const step = () => classOf(p.avatar).step(p, keys, dt, structures);
   const landing = p.ghost ? structures.throughDoors(step) : step();
   p.boost = Math.max(0, p.boost - dt);
   p.chilled = Math.max(0, p.chilled - dt);

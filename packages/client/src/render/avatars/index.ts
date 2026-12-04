@@ -3,10 +3,11 @@
 // however many looks there are. The Game makes a player's body with `createAvatar` whenever their
 // look or colour changes.
 import type { Vector3 } from '@babylonjs/core';
-import { AVATARS, type AvatarId, type ItemAction } from '@world/shared';
+import { AVATARS, type Appearance, type AvatarId, type ItemAction } from '@world/shared';
 import type { RemotePlayer } from '../../net/Interpolation';
 import type { Engine } from '../Engine';
 import type { Seat } from '../vehicles/Seat';
+import type { Saddle } from './Saddle';
 import { bodyBuilder, type BodySpec } from './Body';
 import { begin, type Fetch } from '../fetchOnce';
 import { DragonAvatar } from './Dragon';
@@ -14,7 +15,7 @@ import { DRAGONS, type DragonAvatarId } from './dragons';
 import { buildElizabeth } from './Elizabeth';
 import { JointedAvatar, type JointedSpec } from './Jointed';
 import { buildStandard } from './Standard';
-import { skinTexture, type AtlasName } from './skinned';
+import { atlasOf, skinTexture, type AtlasName } from './skinned';
 import { WalkerAvatar, type Build } from './Walker';
 import type { Avatar } from './common';
 
@@ -29,7 +30,7 @@ type Make = (engine: Engine, id: string, kind: AvatarId, color: string) => Avata
 // (Dragon.ts). One that `load`s its maker has it in a chunk of its own (a dynamic import of its
 // builder, model and the clips only it uses), and its body waits for that and its atlases, the body
 // its player had standing in meanwhile (`Pending`).
-type Look = { atlases: readonly AtlasName[] } & (
+type Look = { atlases: (who: Appearance) => readonly AtlasName[] } & (
   | { make: Make; model?: () => Promise<unknown> } // a dragon's model (dragons.ts)
   | { load: () => Promise<Make> }
 );
@@ -46,40 +47,42 @@ const jointed =
   (engine, id, kind, color) =>
     new JointedAvatar(engine, id, kind, spec, color);
 
-const inChunk = (make: Make): Look => ({ make, atlases: [] });
+const inChunk = (make: Make): Look => ({ make, atlases: () => [] });
 // A look on foot drawn from a model, from its module: a jointed body, a trunk on two arms and two
 // legs (Body.ts), or a builder of its own. Every one is painted by its atlas but Tung Tung Tung
-// Sahur, painted in its vertices.
-const ofJointed = (kind: AvatarId, spec: () => Promise<JointedSpec>): Look => ({
+// Sahur, painted in its vertices; a jointed body by its atlas in the colour it's worn in.
+const ofJointed = (spec: () => Promise<JointedSpec>): Look => ({
   load: () => spec().then(jointed),
-  atlases: [kind],
+  atlases: (who) => [atlasOf(who)],
 });
 const ofBody = (kind: AvatarId, spec: () => Promise<BodySpec>): Look => ({
   load: () => spec().then((s) => walker(bodyBuilder(s), s.avatar)),
-  atlases: [kind],
+  atlases: () => [kind],
 });
 const ofBuild = (kind: AvatarId, build: () => Promise<Build>, atlas = true): Look => ({
   load: () => build().then(walker),
-  atlases: atlas ? [kind] : [],
+  atlases: () => (atlas ? [kind] : []),
 });
 // A dragon skin is the dragon (Dragon.ts) in that skin's look (dragons.ts).
 const ofDragon = (kind: DragonAvatarId): Look => {
   const look = DRAGONS[kind];
   return {
-    make: (engine, id) => new DragonAvatar(engine, id, kind, look, wantLook(engine, kind).then(look.model)),
-    atlases: look.glow ? [kind, `${kind}-glow`] : [kind],
+    make: (engine, id, avatar, color) =>
+      new DragonAvatar(engine, id, kind, look, wantLook(engine, { avatar, color }).then(look.model)),
+    atlases: () => (look.glow ? [kind, `${kind}-glow`] : [kind]),
     model: look.model,
   };
 };
 
 const LOOKS: Record<AvatarId, Look> = {
   standard: inChunk(walker(buildStandard)),
-  mario: ofJointed('mario', () => import('./Mario').then((m) => m.MARIO)),
-  luigi: ofJointed('luigi', () => import('./Luigi').then((m) => m.LUIGI)),
-  wario: ofJointed('wario', () => import('./Wario').then((m) => m.WARIO)),
-  waluigi: ofJointed('waluigi', () => import('./Waluigi').then((m) => m.WALUIGI)),
-  peach: ofJointed('peach', () => import('./Peach').then((m) => m.PEACH)),
-  daisy: ofJointed('daisy', () => import('./Daisy').then((m) => m.DAISY)),
+  mario: ofJointed(() => import('./Mario').then((m) => m.MARIO)),
+  luigi: ofJointed(() => import('./Luigi').then((m) => m.LUIGI)),
+  wario: ofJointed(() => import('./Wario').then((m) => m.WARIO)),
+  waluigi: ofJointed(() => import('./Waluigi').then((m) => m.WALUIGI)),
+  peach: ofJointed(() => import('./Peach').then((m) => m.PEACH)),
+  daisy: ofJointed(() => import('./Daisy').then((m) => m.DAISY)),
+  yoshi: ofJointed(() => import('./Yoshi').then((m) => m.YOSHI)),
   spongebob: ofBody('spongebob', () => import('./SpongeBob').then((m) => m.SPONGEBOB)),
   patrick: ofBody('patrick', () => import('./Patrick').then((m) => m.PATRICK)),
   krabs: ofBody('krabs', () => import('./Krabs').then((m) => m.KRABS)),
@@ -109,23 +112,24 @@ function atlas(scene: Engine['scene'], name: AtlasName): Fetch<void> {
   return begin(mine, name, () => new Promise<void>((done) => void skinTexture(scene, name, done)));
 }
 
-// Sends for a look's files (its maker, its atlases in this scene, a dragon's model), resolving with
-// its maker once they're all here. Call as soon as the look is likely to be wanted.
-export function wantLook(engine: Engine, kind: AvatarId): Promise<Make> {
-  const look = LOOKS[kind];
-  const painting = look.atlases.map((name) => atlas(engine.scene, name).promise);
+// Sends for the files of a look as `who` wears it (its maker, its atlases in this scene, a dragon's
+// model), resolving with its maker once they're all here. Call as soon as the look is likely to be
+// wanted.
+export function wantLook(engine: Engine, who: Appearance): Promise<Make> {
+  const look = LOOKS[who.avatar];
+  const painting = look.atlases(who).map((name) => atlas(engine.scene, name).promise);
   if ('make' in look) return Promise.all([...painting, look.model?.()]).then(() => look.make);
-  const maker = begin(makers, kind, look.load).promise;
+  const maker = begin(makers, who.avatar, look.load).promise;
   return Promise.all([maker, ...painting]).then(() => maker);
 }
 
 // The maker of a body that can be drawn now: one made at once, or one whose chunk and atlases are
 // here; null while they're on their way.
-function readyMaker(engine: Engine, kind: AvatarId): Make | null {
-  const look = LOOKS[kind];
+function readyMaker(engine: Engine, who: Appearance): Make | null {
+  const look = LOOKS[who.avatar];
   if ('make' in look) return look.make;
-  const maker = begin(makers, kind, look.load);
-  const painted = look.atlases.every((name) => atlas(engine.scene, name).done);
+  const maker = begin(makers, who.avatar, look.load);
+  const painted = look.atlases(who).every((name) => atlas(engine.scene, name).done);
   return maker.done && painted ? (maker.value ?? null) : null;
 }
 
@@ -138,7 +142,7 @@ export function createAvatar(
   p: { id: string; color: string; avatar: AvatarId },
   was: Avatar | null = null,
 ): Avatar {
-  const make = readyMaker(engine, p.avatar);
+  const make = readyMaker(engine, p);
   const keep = !make && was && AVATARS[was.kind].class === 'walker' ? was : null;
   if (was !== keep) was?.dispose();
   return make ? make(engine, p.id, p.avatar, p.color) : new Pending(engine, p, keep);
@@ -159,7 +163,7 @@ class Pending implements Avatar {
     this.id = p.id;
     this.kind = p.avatar;
     this.body = standIn;
-    wantLook(engine, p.avatar)
+    wantLook(engine, p)
       .then((make) => {
         if (this.gone) return;
         const body = make(engine, p.id, p.avatar, p.color);
@@ -177,7 +181,11 @@ class Pending implements Avatar {
     return this.arrived ? this.body?.color : undefined;
   }
 
-  update(p: RemotePlayer, step: number, seat: Seat | null): void {
+  get saddle(): Saddle | null {
+    return (this.arrived && this.body?.saddle) || null;
+  }
+
+  update(p: RemotePlayer, step: number, seat: Seat | Saddle | null): void {
     this.body?.update(p, step, seat);
   }
   flash(): void {

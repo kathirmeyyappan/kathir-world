@@ -10,7 +10,7 @@ import { TransformNode, Vector3 } from '@babylonjs/core';
 import type { Engine } from '../Engine';
 import { SkinnedBody } from './skinned';
 import { SQUIDWARD_MODEL } from './squidwardModel';
-import type { Figure, Leg } from './Walker';
+import { LIVELY, type Figure, type Leg } from './Walker';
 
 const LEG_SWING = 0.3; // radians each way a tentacle swings from the hip at a full-speed walk
 const AIR_LEGS = 0.15;
@@ -83,6 +83,7 @@ export function buildSquidward(engine: Engine, id: string, base: TransformNode):
     armSwing: ARM_SWING,
     bob: BOB,
     sway: SWAY,
+    idle: LIVELY,
     lie: { onto: 'back', height: SQUIDWARD_MODEL.lie, legs: DEAD_LEGS, arms: DEAD_ARMS, head: DEAD_HEAD },
     dispose: () => skin.dispose(),
   };

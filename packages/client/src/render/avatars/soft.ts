@@ -1,7 +1,8 @@
-// What hangs off a jointed body and moves by itself (Jointed.ts `SoftBone`): a skirt, which keeps
+// What hangs off a jointed body and moves by itself (Jointed.ts `OwnBone`): a skirt, which keeps
 // itself over the legs under it, and a tail of hair, which hangs and swings. Neither is in a clip:
 // each is worked out after the frame's pose, from where that pose has put the body.
 import { Quaternion, Vector3, type TransformNode } from '@babylonjs/core';
+import type { Saddle } from './Saddle';
 
 // A skirt's hem as its model has it, in metres: how far it reaches from the skirt's middle to each
 // side, ahead and behind, and how far below the top of the skirt it is.
@@ -63,6 +64,21 @@ const SHORTEST = 0.4; // the share of its length a skirt is gathered to at the l
 const GOES_OVER = 0.9;
 const GONE_OVER = 1.6;
 const SKIRT_EASE = 0.09; // seconds a skirt takes to follow the legs: stiff cloth, a moment behind them
+// Draped over a saddle: how many times its own width and depth it's drawn in to, the share of
+// the way down to where a rider's feet hang that its hem does, and the metres over the saddle its
+// wearer's hips ride, which puts what's under it below the narrow top of the bell.
+const DRAPE_WIDE = 1.2;
+const DRAPE_DEEP = 0.9;
+const DRAPE_HANGS = 0.6;
+export const DRAPE_RISE = 0.13;
+// Under a skirt draped over a saddle: metres a knee is held out from the back under it, the most a
+// thigh is out to its side for that (the sine of it), metres an ankle is kept over the hem, and
+// radians a thigh is ahead of straight down and a knee bends at the most.
+const KNEE_CLEAR = 0.1;
+const MAX_SPLAY = 0.8;
+const ANKLE_OVER = 0.15;
+const THIGH_AHEAD = 0.85;
+const KNEE_FOLDS = 2.4;
 
 // A skirt: a stiff bell hung from the hips, its top ring's bone with a ring halfway down and the
 // hem's under it. It hangs straight down the body's frame however the hips lean, until they go
@@ -72,7 +88,8 @@ const SKIRT_EASE = 0.09; // seconds a skirt takes to follow the legs: stiff clot
 // than the hem can be carried the whole skirt tips after them; and it is gathered up short of the
 // floor when the hips come down. What it can't cover it holds in: a knee or an ankle out past the
 // cloth as it has come to hang (a leg quicker than the skirt, or two further apart than it
-// spreads) is turned back in under it, which nobody sees but for the foot at the hem.
+// spreads) is turned back in under it, which nobody sees but for the foot at the hem. Sat astride
+// a saddle it's draped over it (`draped`), the legs astride under it (`straddle`).
 export class Skirt {
   private readonly ahead: number; // radians from straight down its hem reaches, ahead, behind and to a side
   private readonly behind: number;
@@ -105,7 +122,8 @@ export class Skirt {
 
   private readonly top: TransformNode;
 
-  update(): void {
+  // `saddle`: what the body sits astride this frame, if anything.
+  update(saddle: Saddle | null): void {
     const now = performance.now() / 1000;
     const dt = this.drawn === null ? Infinity : Math.min(0.1, now - this.drawn);
     this.drawn = now;
@@ -141,8 +159,13 @@ export class Skirt {
         left = Math.min(left, side - room);
       }
     }
-    const fore = fitted(back, front, this.behind, this.ahead, MAX_SHIFT + MAX_TIP);
-    const side = fitted(left, right, this.across, this.across, MAX_LEAN);
+    const { fore, side, floor } = saddle
+      ? this.draped(saddle)
+      : {
+          fore: fitted(back, front, this.behind, this.ahead, MAX_SHIFT + MAX_TIP),
+          side: fitted(left, right, this.across, this.across, MAX_LEAN),
+          floor: 0,
+        };
     const k = 1 - Math.exp((-3 * dt) / SKIRT_EASE);
     this.fore += (fore.turn - this.fore) * k;
     this.aside += (side.turn - this.aside) * k;
@@ -150,7 +173,8 @@ export class Skirt {
     this.wide += (side.spread - this.wide) * k;
     // How far down it reaches as it lies: tipped right over, it lies along the legs and needs no gathering.
     const reach = this.hem.drop * Math.max(LIES_FLAT, Math.cos(Math.abs(this.fore)));
-    const length = Math.max(SHORTEST, Math.min(1, (TOP.y + this.base.position.y) / reach)) * (1 - turned) + turned;
+    const length =
+      Math.max(SHORTEST, Math.min(1, (TOP.y + this.base.position.y - floor) / reach)) * (1 - turned) + turned;
     this.length += (length - this.length) * k;
     // Hung in its frame, whatever the hips are doing. The top ring, which most of the bell is on,
     // leans a share of the way after the legs and takes the spread, so the cloth over the knees
@@ -176,7 +200,23 @@ export class Skirt {
         (node.rotationQuaternion ??= new Quaternion()),
       );
     });
-    this.tuck(hips);
+    if (!saddle || !this.straddle(saddle, hips)) this.tuck(hips);
+  }
+
+  // How it hangs over `saddle`, whose top the body stands on the middle of: its hem as far under
+  // the saddle as `floor`, drawn in, and carried back as far as rests its front short of the neck
+  // that rises ahead, so it lies over the back and down the flanks of what's ridden. TOP is the
+  // skirt's, as `update` has it.
+  private draped(saddle: Saddle): { fore: Fit; side: Fit; floor: number } {
+    const floor = -DRAPE_HANGS * saddle.drop;
+    const down =
+      this.hem.drop * Math.max(SHORTEST, Math.min(1, (TOP.y + this.base.position.y - floor) / this.hem.drop));
+    const turn = Math.atan2(saddle.neck - TOP.z - this.hem.ahead * DRAPE_DEEP, down);
+    return {
+      fore: { turn: Math.max(-MAX_SHIFT, Math.min(MAX_SHIFT, turn)), spread: DRAPE_DEEP },
+      side: { turn: 0, spread: DRAPE_WIDE },
+      floor,
+    };
   }
 
   // Where a palm's middle at `palm` (the frame the hips stand in) has to be to lie on the cloth
@@ -200,6 +240,36 @@ export class Skirt {
     else to.set(to.x / inside, to.y, to.z / inside);
     to.addInPlace(STEP);
     return true;
+  }
+
+  // The legs under a skirt draped over `saddle`, astride it and out of sight: each thigh ahead, down
+  // and out as far as takes its knee clear of the back under it, and its shin folded back from
+  // there as far as keeps the ankle inside the hem; the foot level. The higher the hips are held
+  // off the saddle the less of that it takes, and false where it takes none: the legs hang.
+  private straddle(saddle: Saddle, hips: Quaternion): boolean {
+    const hem = -DRAPE_HANGS * saddle.drop + ANKLE_OVER;
+    let folded = false;
+    for (const [thigh, shin, foot] of this.legs) {
+      thigh.position.rotateByQuaternionToRef(hips, JOINT).addInPlace(this.hips.position);
+      const side = Math.sign(thigh.position.x);
+      const out = (saddle.width / 2 + KNEE_CLEAR - Math.abs(JOINT.x)) / shin.position.length();
+      const splay = Math.asin(Math.max(0, Math.min(MAX_SPLAY, out)));
+      const reach = shin.position.length() * Math.cos(splay);
+      // How much of the shin's length the knee is over the hem, the thigh `ahead`.
+      const over = (ahead: number) =>
+        (JOINT.y + this.base.position.y - reach * Math.cos(ahead) - hem) / foot.position.length();
+      const fold = 1 - Math.max(0, Math.min(1, over(THIGH_AHEAD)));
+      if (fold <= 0) continue;
+      folded = true;
+      const ahead = THIGH_AHEAD * fold;
+      const hang = Math.max(Math.cos(KNEE_FOLDS - ahead), Math.min(1, over(ahead)));
+      Quaternion.RotationYawPitchRollToRef(0, -ahead, side * splay, TURN);
+      hips.conjugateToRef((thigh.rotationQuaternion ??= new Quaternion())).multiplyInPlace(TURN);
+      Quaternion.RotationYawPitchRollToRef(0, Math.acos(hang), 0, BENT);
+      TURN.conjugateToRef((shin.rotationQuaternion ??= new Quaternion())).multiplyInPlace(BENT);
+      BENT.conjugateToRef((foot.rotationQuaternion ??= new Quaternion()));
+    }
+    return folded;
   }
 
   // Radians of cloth kept clear round a joint `down` metres under the top of the skirt: one down at
@@ -254,17 +324,18 @@ function within(value: number, low: number, high: number): number {
   return low > high ? (low + high) / 2 : Math.max(low, Math.min(high, value));
 }
 
+// How far a skirt's hem is carried one way (radians from straight down), and how many times its own
+// reach it spreads that way.
+interface Fit {
+  turn: number;
+  spread: number;
+}
+
 // How far a skirt's hem is carried, and how many times its own reach it spreads, to hold everything
 // between the angles `low` and `high` (from straight down) when it reaches `under` below and `over`
 // above: nowhere while they fit as it hangs, the least that fits them, and where nothing does,
 // centred on them and spread to cover.
-function fitted(
-  low: number,
-  high: number,
-  under: number,
-  over: number,
-  most: number,
-): { turn: number; spread: number } {
+function fitted(low: number, high: number, under: number, over: number, most: number): Fit {
   const least = high - over;
   const greatest = low + under;
   if (least <= greatest)

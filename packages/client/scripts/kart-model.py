@@ -8,7 +8,7 @@ A body rip is the body as an OBJ (<name>.obj, MK8's units scaled by OBJ_UNIT, y 
 +z): the body itself (material `m_Body`), its steering wheel among its pieces, and the emblem decal
 on its nose (`m_Body.002`); with its albedo once for each driver (bodyk_*_<driver>_alb.png), alike
 but for the two colours it's painted in, and the drivers' emblems (Emblems/<Name>.png, a badge
-filling each). A tire rip
+filling each; Yoshi's once for each colour he comes in). A tire rip
 is its tires as Collada files in MK8's own units, the kart's four in TireK_<set>.dae (each a mesh
 with its axle along x), with their albedo (Tire_<set>_Alb.png).
 
@@ -22,8 +22,9 @@ It writes each driver's emblem as the rip has it, for every kart and whatever el
 what the client needs to put it together and drive it (where each tire stands, the wheel's
 middle, the axis it turns round and the grips on it, the seat, where a driver's right foot rests,
 where its exhaust pipes end and the way they point, and where an emblem's picture goes on its
-patch), and prints each driver's two colours, for its row in LIVERIES, and the box the sim drives
-the kart as, for its row in KARTS (sim/vehicles/karts.ts).
+patch), and prints each driver's two colours, for its row in LIVERIES, the colour of each of
+Yoshi's emblems, for his colours (sim/avatars.ts `YOSHI_COLOURS`), and the box the sim drives the
+kart as, for its row in KARTS (sim/vehicles/karts.ts).
 
 The kart is sized against its drivers as MK8 sizes it, and then a tenth bigger (ROOM), so Mario
 sits in it with room: MK8_METRES is the scale that stands MK8's Mario his 2 m (jointed-model.py).
@@ -70,6 +71,20 @@ DRIVERS = {
     "daisy": ("dsy", "Daisy"),
 }
 
+# The emblems of a driver who comes in colours, one a colour (its file's name, and the rip's name
+# for it: the rip calls his blue purple and his light blue blue). His kart is painted to his colour.
+YOSHIS = {
+    "yoshi": "Yoshi",
+    "yoshi-red": "Yoshi (Red)",
+    "yoshi-blue": "Yoshi (Purple)",
+    "yoshi-light-blue": "Yoshi (Blue)",
+    "yoshi-yellow": "Yoshi (Yellow)",
+    "yoshi-pink": "Yoshi (Pink)",
+    "yoshi-black": "Yoshi (Black)",
+    "yoshi-white": "Yoshi (White)",
+    "yoshi-orange": "Yoshi (Orange)",
+}
+
 
 def whitened(emblem: Image.Image) -> Image.Image:
     """An emblem brightened so its disc, the commonest opaque grey, is white: the rip's are dimmed."""
@@ -80,6 +95,29 @@ def whitened(emblem: Image.Image) -> Image.Image:
     disc = colours[counts.argmax()]
     pixels[..., :3] *= 255 / np.maximum(disc, 1)
     return Image.fromarray(np.clip(pixels, 0, 255).round().astype(np.uint8), "RGBA")
+
+
+def spots(emblem: Image.Image) -> str:
+    """The colour of an egg emblem's spots: the commonest on it that's neither its white nor its black line."""
+    pixels = np.asarray(emblem).reshape(-1, 4).astype(int)
+    opaque = pixels[pixels[:, 3] > 250][:, :3]
+    colours, counts = np.unique(opaque, axis=0, return_counts=True)
+    marked = (colours.min(axis=1) < 224) & (colours.max(axis=1) > 32)
+    return "#" + "".join(f"{v:02x}" for v in colours[marked][counts[marked].argmax()])
+
+
+def write_emblems(body_dir: Path) -> dict[str, str]:
+    """Every emblem written as the client draws it, and the colour of each of Yoshi's."""
+    emblems = CLIENT / "public" / "assets" / "textures" / "emblems"
+    emblems.mkdir(parents=True, exist_ok=True)
+    yoshis = {}
+    for file, name in [*((driver, name) for driver, (_, name) in DRIVERS.items()), *YOSHIS.items()]:
+        emblem = whitened(Image.open(body_dir / "Emblems" / f"{name}.png").convert("RGBA"))
+        emblem = emblem.resize((EMBLEM_TEXTURE,) * 2, Image.Resampling.LANCZOS)
+        emblem.save(emblems / f"{file}.png", optimize=True)
+        if file in YOSHIS:
+            yoshis[file] = spots(emblem)
+    return yoshis
 
 
 def read_obj(path: Path) -> dict[str, tuple[np.ndarray, np.ndarray]]:
@@ -311,11 +349,7 @@ def main(kart_id: str, body_dir: Path, tire_dir: Path) -> None:
 
     albedos = {d: Image.open(next(body_dir.glob(f"bodyk_*_{code}_alb.png"))) for d, (code, _) in DRIVERS.items()}
     colours = paint(albedos, body_pos, body_uv, out)
-    emblems = CLIENT / "public" / "assets" / "textures" / "emblems"
-    emblems.mkdir(parents=True, exist_ok=True)
-    for driver, (_, name) in DRIVERS.items():
-        emblem = whitened(Image.open(body_dir / "Emblems" / f"{name}.png").convert("RGBA"))
-        emblem.resize((EMBLEM_TEXTURE,) * 2, Image.Resampling.LANCZOS).save(emblems / f"{driver}.png", optimize=True)
+    yoshis = write_emblems(body_dir)
     Image.open(tire_dir / f"Tire_{tire_set}_Alb.png").convert("RGB").save(out / "tire.png", optimize=True)
 
     side = float(hi[0])  # the body's side: it's even about the middle
@@ -360,6 +394,9 @@ def main(kart_id: str, body_dir: Path, tire_dir: Path) -> None:
     print("the drivers' rows in LIVERIES (render/liveries.ts):")
     for driver, (primary, secondary) in colours.items():
         print(f"  {driver}: {{ primary: '{primary}', secondary: '{secondary}', emblem: '{driver}' }},")
+    print("Yoshi's colours (sim/avatars.ts YOSHI_COLOURS):")
+    for file, colour in yoshis.items():
+        print(f"  {file}: '{colour}'")
     print(
         f"its row's body in KARTS: {{ width: {width * ROOM:.2f}, length: {length * ROOM:.2f}, "
         f"height: {height * ROOM:.2f}, seat: {{ y: {seat[1] * ROOM:.2f}, z: {seat[2] * ROOM:.2f} }} }}"

@@ -352,6 +352,8 @@ export class BodyView {
       crouch: false,
       backflip: false,
       strike: null,
+      tongue: null,
+      eaten: null,
       floating: false,
       climb: null,
       chilled: shown.chilled,
@@ -361,6 +363,7 @@ export class BodyView {
       avatar: shown.avatar,
       dragon: body,
       riding: null,
+      mounted: null,
       bot: false,
       grounded: !dragon,
     };

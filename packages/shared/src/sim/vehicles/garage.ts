@@ -9,6 +9,8 @@ import { AVATARS, type Appearance } from '../avatars';
 import { classOf } from '../classes';
 import type { Structures } from '../collision';
 import { EYE_HEIGHT, STEP_UP, TICK_RATE } from '../constants';
+import { captive } from '../eating';
+import { paired } from '../mounts';
 import type { GearState } from '../gear';
 import type { ItemState } from '../items';
 import { takeLook } from '../player';
@@ -332,7 +334,7 @@ export class Garage {
   board(p: PlayerState, id: string): void {
     const k = this.karts.get(id);
     if (!k || k.driver !== null || p.dead || p.riding || classOf(p.avatar).id !== 'walker') return;
-    if (touching(k, p, BOARD_REACH)) this.getIn(p, k);
+    if (!paired(p) && touching(k, p, BOARD_REACH)) this.getIn(p, k);
   }
 
   // `p`, on foot, against kart `k`: pushed out of it, and hurt by how fast the two closed on each
@@ -355,7 +357,7 @@ export class Garage {
     const closing = (k.vel.x - p.vx) * n.x + (k.vel.z - p.vz) * n.z;
     const hearts = Math.max(under && k.vel.y < -DROP_SPEED ? DROP_DAMAGE : 0, impactDamage(closing));
     if (hearts === 0) {
-      if (k.driver === null && !p.bot && !keep.left.has(p.id)) this.getIn(p, k);
+      if (k.driver === null && !p.bot && !captive(p) && !paired(p) && !keep.left.has(p.id)) this.getIn(p, k);
       return;
     }
     keep.struck.set(p.id, this.tick);

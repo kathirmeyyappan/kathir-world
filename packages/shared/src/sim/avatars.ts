@@ -19,6 +19,7 @@ export type AvatarId =
   | 'waluigi'
   | 'peach'
   | 'daisy'
+  | 'yoshi'
   | 'spongebob'
   | 'patrick'
   | 'krabs'
@@ -35,7 +36,8 @@ export type AvatarId =
   | 'light-dragon'
   | 'colgera';
 
-// How a player appears: the look they wear and their colour, which the standard body is drawn in.
+// How a player appears: the look they wear and the colour they wear it in, which is the one they
+// go by (the standard body is drawn in it) unless it's one of those the look comes in.
 // What's made out in their name (a kart they drop) keeps it as it was then.
 export interface Appearance {
   avatar: AvatarId;
@@ -54,11 +56,18 @@ export interface Hitbox {
   head: number;
 }
 
+// Where a look comes from, which the commands menu groups skins by.
+export type Family = 'standard' | 'mario' | 'spongebob' | 'dragon' | 'other';
+
 interface Look {
   id: AvatarId;
+  family: Family;
   blurb: string; // one plain line for the commands menu
   command: string | null; // the chat command that switches a person to it (the menu lists it); null: bots only
   hidden?: boolean; // the menu leaves its command out: a look you have to know about
+  // The colours it comes in, by name, its own first: whoever wears it has one of them as theirs
+  // (`colourOf`), and each but its own has a command, "<colour>-<command>".
+  colours?: Readonly<Record<string, string>>;
   // Metres from the feet to its eyes: where its wearer looks from, and where their shots leave. The
   // body everyone moves with has its eyes at EYE_HEIGHT, and `pos` stays that point.
   eye: number;
@@ -79,6 +88,8 @@ interface Moves {
   crouch?: Crouch;
   strike?: Strike;
   float?: Float;
+  tongue?: Tongue;
+  saddle?: Saddle;
 }
 
 // A strike: what the strike action is, for a look that carries something to hit with in its free
@@ -95,12 +106,38 @@ export interface Strike {
   knock: { speed: number; lift: number; grip: number };
 }
 
-// A float: what holding the float action coming down is, for a look that has one (walker.ts). It
-// stops falling and sinks slowly, for as long as the action is held and it has float left: it has
-// `seconds` of it between one landing and the next. A long jump and a ground pound don't float.
+// A tongue: what the tongue action is, for a look with one to stick out (walker.ts). It shoots out
+// of the mouth the way the look goes whatever else the body is doing, and comes back, with the
+// first body on foot its tip touches, who is swallowed and laid in an egg (eating.ts).
+export interface Tongue {
+  mouth: number; // metres under the eyes its mouth is
+  lips: number; // metres out of there, the way the look goes, its lips are
+  reach: number; // metres past the lips its tip gets
+  radius: number; // metres round its tip it catches within
+  out: number; // seconds from the press to its full length
+  back: number; // seconds from there until it's in again, and can be stuck out again
+  swallow: number; // seconds from catching someone until they're laid
+}
+
+// A saddle: a look with one is ridden by whoever on foot comes down on its back (mounts.ts), who
+// sits there and moves it as their own body until either of them gets the other off.
+export interface Saddle {
+  walk: number; // m/s it walks ridden, in its own walk's place
+  up: number; // metres over its feet its rider sits
+  back: number; // metres behind its middle
+  reach: number; // metres across the floor from there that feet coming down land on it
+}
+
+// A float: what holding the float action coming down is, for a look that has one (walker.ts). Its
+// fall is held to a speed of its own, a slow sink (Peach's) or a climb (Yoshi's flutter), for as
+// long as the action is held and it has float left: it has `seconds` of it between one landing and
+// the next, counted from when its fall has come round to that speed. A long jump and a ground pound
+// don't float.
 export interface Float {
   seconds: number;
-  sink: number; // m/s it comes down at
+  speed: number; // m/s it's held to: sinking under 0, climbing over it
+  pull?: number; // m/s² its fall is turned toward that at, at the least: at once unless given
+  brake?: number; // m/s² more for each m/s its fall is off that speed, where that's more than the pull
 }
 
 // A crouch: what holding the crouch action on the ground is, for a look that has one (walker.ts).
@@ -161,12 +198,27 @@ const SM64_MOVES = {
   crouch: { crawl: 0.3, flip: 1.5 },
 } satisfies Partial<Moves>;
 
+// The colours Yoshi comes in, Mario Kart 8's nine, each the colour of the spots on its egg there
+// (scripts/kart-model.py prints them), but his own green, the lime that game paints his kart.
+const YOSHI_COLOURS = {
+  green: '#8ca800',
+  red: '#ff1000',
+  blue: '#4432a2',
+  'light-blue': '#55c0ff',
+  yellow: '#ffc406',
+  pink: '#ff518a',
+  black: '#303130',
+  white: '#bac4c4',
+  orange: '#ff6a00',
+};
+
 // Wario's and Waluigi's pound: heavier than the brothers', it lands harder and wider.
 const HEAVY_POUND: Pound = { ...SM64_MOVES.pound, damage: 2.5, reach: 4 };
 
 const LOOKS = {
   standard: {
     id: 'standard',
+    family: 'standard',
     class: 'walker',
     item: null,
     regen: false,
@@ -179,6 +231,7 @@ const LOOKS = {
   },
   mario: {
     id: 'mario',
+    family: 'mario',
     class: 'walker',
     item: null,
     regen: false,
@@ -186,12 +239,13 @@ const LOOKS = {
     command: 'mario',
     eye: 1.56,
     hitbox: { top: 2.0, radius: 0.5, head: 0.85 }, // as tall as the standard body; the head, cap and all, is 0.8 m across and everything over the shoulders
-    walk: 8,
+    walk: 8.5,
     jump: 1.45,
     ...SM64_MOVES,
   },
   luigi: {
     id: 'luigi',
+    family: 'mario',
     class: 'walker',
     item: null,
     regen: false,
@@ -199,12 +253,13 @@ const LOOKS = {
     command: 'luigi',
     eye: 1.74,
     hitbox: { top: 2.2, radius: 0.45, head: 0.9 }, // a tenth taller than Mario, as their models stand, and narrower: a head 0.66 m across
-    walk: 8,
+    walk: 8.5,
     jump: 1.6,
     ...SM64_MOVES,
   },
   wario: {
     id: 'wario',
+    family: 'mario',
     class: 'walker',
     item: null,
     regen: false,
@@ -219,6 +274,7 @@ const LOOKS = {
   },
   waluigi: {
     id: 'waluigi',
+    family: 'mario',
     class: 'walker',
     item: null,
     regen: false,
@@ -233,6 +289,7 @@ const LOOKS = {
   },
   peach: {
     id: 'peach',
+    family: 'mario',
     class: 'walker',
     item: null,
     regen: false,
@@ -243,10 +300,11 @@ const LOOKS = {
     walk: 7,
     jump: 1.3,
     ...SM64_MOVES,
-    float: { seconds: 3, sink: 0.4 },
+    float: { seconds: 3, speed: -0.4 },
   },
   daisy: {
     id: 'daisy',
+    family: 'mario',
     class: 'walker',
     item: null,
     regen: false,
@@ -257,10 +315,29 @@ const LOOKS = {
     walk: 7,
     jump: 1.3,
     ...SM64_MOVES,
-    float: { seconds: 3, sink: 0.4 },
+    float: { seconds: 3, speed: -0.4 },
+  },
+  yoshi: {
+    id: 'yoshi',
+    family: 'mario',
+    class: 'walker',
+    item: null,
+    regen: false,
+    blurb: 'become yoshi',
+    command: 'yoshi',
+    eye: 1.68,
+    hitbox: { top: 1.9, radius: 0.5, head: 0.75 }, // a little under Mario, as their models stand; the head everything over the shoulders
+    colours: YOSHI_COLOURS,
+    walk: 8,
+    jump: 1.5,
+    // His flutter: kicked up out of a fall, 2 m over the top of his jump held from there.
+    float: { seconds: 1, speed: 2, pull: 15, brake: 8 },
+    tongue: { mouth: 0.7, lips: 0.45, reach: 4.5, radius: 1, out: 0.12, back: 0.3, swallow: 0.8 },
+    saddle: { walk: 10, up: 0.95, back: 0.2, reach: 2 },
   },
   spongebob: {
     id: 'spongebob',
+    family: 'spongebob',
     class: 'walker',
     item: null,
     regen: false,
@@ -273,6 +350,7 @@ const LOOKS = {
   },
   patrick: {
     id: 'patrick',
+    family: 'spongebob',
     class: 'walker',
     item: null,
     regen: false,
@@ -285,6 +363,7 @@ const LOOKS = {
   },
   krabs: {
     id: 'krabs',
+    family: 'spongebob',
     class: 'walker',
     item: null,
     regen: false,
@@ -297,6 +376,7 @@ const LOOKS = {
   },
   squidward: {
     id: 'squidward',
+    family: 'spongebob',
     class: 'walker',
     item: null,
     regen: false,
@@ -309,6 +389,7 @@ const LOOKS = {
   },
   gary: {
     id: 'gary',
+    family: 'spongebob',
     class: 'walker',
     item: null,
     regen: false,
@@ -317,11 +398,12 @@ const LOOKS = {
     eye: 0.5, // his eyes, on stalks at the front of his body
     hitbox: { top: 0.65, radius: 0.4, head: 0.2 }, // a 0.63 m snail, 0.75 m from shell to eyes, with the eyes as the head
     walk: 5,
-    jump: 0.3,
+    jump: 0.2,
     life: { hearts: 5, row: 5, sprite: 'heart' }, // half a walker's: a snail's a small target
   },
   plankton: {
     id: 'plankton',
+    family: 'spongebob',
     class: 'walker',
     item: null,
     regen: false,
@@ -335,6 +417,7 @@ const LOOKS = {
   },
   sandy: {
     id: 'sandy',
+    family: 'spongebob',
     class: 'walker',
     item: null,
     regen: false,
@@ -347,6 +430,7 @@ const LOOKS = {
   },
   puff: {
     id: 'puff',
+    family: 'spongebob',
     class: 'walker',
     item: null,
     regen: false,
@@ -359,6 +443,7 @@ const LOOKS = {
   },
   larry: {
     id: 'larry',
+    family: 'spongebob',
     class: 'walker',
     item: null,
     regen: false,
@@ -371,6 +456,7 @@ const LOOKS = {
   },
   sahur: {
     id: 'sahur',
+    family: 'other',
     class: 'walker',
     item: null,
     regen: false,
@@ -378,7 +464,7 @@ const LOOKS = {
     command: 'tung',
     eye: 2.67,
     hitbox: { top: 3.2, radius: 0.55, head: 0.95 }, // a 0.7 m log; the head is the face, chin up
-    walk: 8,
+    walk: 6,
     jump: 1,
     strike: {
       damage: 2,
@@ -391,6 +477,7 @@ const LOOKS = {
   },
   mike: {
     id: 'mike',
+    family: 'other',
     class: 'walker',
     item: null,
     regen: false,
@@ -403,6 +490,7 @@ const LOOKS = {
   },
   sulley: {
     id: 'sulley',
+    family: 'other',
     class: 'walker',
     item: null,
     regen: false,
@@ -415,6 +503,7 @@ const LOOKS = {
   },
   elizabeth: {
     id: 'elizabeth',
+    family: 'other',
     class: 'walker',
     item: null,
     regen: false,
@@ -427,6 +516,7 @@ const LOOKS = {
   },
   'light-dragon': {
     id: 'light-dragon',
+    family: 'dragon',
     class: 'asian-dragon',
     item: 'firebreath',
     regen: true,
@@ -454,6 +544,7 @@ const LOOKS = {
   // between them telescoped as the game carries it.
   colgera: {
     id: 'colgera',
+    family: 'dragon',
     class: 'asian-dragon',
     item: 'frostbreath',
     regen: false,
@@ -553,6 +644,18 @@ export function strikeOf(avatar: AvatarId): Strike | null {
   return (look.class === 'walker' && look.strike) || null;
 }
 
+// A look's tongue, if it has one.
+export function tongueOf(avatar: AvatarId): Tongue | null {
+  const look: AvatarSpec = AVATARS[avatar];
+  return (look.class === 'walker' && look.tongue) || null;
+}
+
+// A look's saddle, if it has one.
+export function saddleOf(avatar: AvatarId): Saddle | null {
+  const look: AvatarSpec = AVATARS[avatar];
+  return (look.class === 'walker' && look.saddle) || null;
+}
+
 // A look's float, if it has one.
 export function floatOf(avatar: AvatarId): Float | null {
   const look: AvatarSpec = AVATARS[avatar];
@@ -604,6 +707,11 @@ const MOVE_HELP: Record<Exclude<keyof Moves, 'walk' | 'jump'>, MoveHelp | null> 
     legend: { control: 'strike', does: 'swing the bat', climbing: true },
   },
   float: { help: '{hold float} in the air to float' },
+  tongue: {
+    help: '{tongue} to stick out your tongue and eat whoever it touches',
+    legend: { control: 'tongue', does: 'eat', climbing: true },
+  },
+  saddle: null,
 };
 
 // The help of each move a look has, in the order they're listed.
@@ -634,4 +742,37 @@ export function climbSpeedOf(avatar: AvatarId): number {
 // The avatar a chat command word ("tung") switches a person to, if any.
 export function avatarForCommand(word: string): AvatarId | null {
   return AVATAR_IDS.find((id) => AVATARS[id].command === word) ?? null;
+}
+
+// A look's own colour, of those it comes in: null for a look that comes in none.
+export function ownColour(avatar: AvatarId): string | null {
+  return Object.values(AVATARS[avatar].colours ?? {})[0] ?? null;
+}
+
+// The colour a look is worn in by whoever asks for the one called `name`: that one of those it
+// comes in, or its own where it comes in none called that; null for a look that comes in none.
+export function colourCalled(avatar: AvatarId, name: string | null | undefined): string | null {
+  const colours = AVATARS[avatar].colours ?? {};
+  return name && Object.hasOwn(colours, name) ? colours[name] : ownColour(avatar);
+}
+
+// The look a chat command word switches a person to, if any, and the colour the word asks for: a
+// look's own command ("yoshi") its own colour, and "<colour>-<command>" ("red-yoshi") that one of
+// a look that comes in colours; null for a look that comes in none, which leaves its wearer's.
+export function lookForCommand(word: string): { avatar: AvatarId; color: string | null } | null {
+  const avatar = avatarForCommand(word);
+  if (avatar) return { avatar, color: ownColour(avatar) };
+  for (const id of AVATAR_IDS) {
+    const { command, colours } = AVATARS[id];
+    const colour = command && word.endsWith(`-${command}`) ? word.slice(0, -command.length - 1) : null;
+    if (colour && colours && Object.hasOwn(colours, colour)) return { avatar: id, color: colours[colour] };
+  }
+  return null;
+}
+
+// The name of the colour someone's look is drawn in, where it's another of those the look comes in
+// than its own. Null in its own, and for a look that comes in none.
+export function colourOf(who: Appearance): string | null {
+  const colours = AVATARS[who.avatar].colours ?? {};
+  return Object.keys(colours).find((name, i) => i > 0 && colours[name] === who.color) ?? null;
 }

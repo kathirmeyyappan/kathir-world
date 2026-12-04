@@ -6,7 +6,7 @@ import { TransformNode, Vector3 } from '@babylonjs/core';
 import type { Engine } from '../Engine';
 import { PUFF_MODEL } from './puffModel';
 import { SkinnedBody } from './skinned';
-import type { Figure } from './Walker';
+import { LIVELY, type Figure } from './Walker';
 
 const LEG_SWING = 0.6; // radians each way at a full-speed walk
 const AIR_LEGS = 0.3;
@@ -63,6 +63,7 @@ export function buildPuff(engine: Engine, id: string, base: TransformNode): Figu
     airLegs: AIR_LEGS,
     armSwing: ARM_SWING,
     armsDown: ARMS_DOWN,
+    idle: LIVELY,
     bob: BOB,
     sway: SWAY,
     lie: { onto: 'back', height: LIES, legs: DEAD_LEGS, arms: DEAD_ARMS },

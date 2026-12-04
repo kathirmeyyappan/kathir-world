@@ -13,7 +13,7 @@ import {
   Vector3,
   VertexData,
 } from '@babylonjs/core';
-import type { AvatarId } from '@world/shared';
+import { colourOf, type Appearance, type AvatarId } from '@world/shared';
 import type { Engine } from '../Engine';
 
 const GLOW = 0.3; // how much the skin lights itself, so it reads in the dark like the other avatars
@@ -45,7 +45,7 @@ export class SkinnedBody<B extends string> {
     engine: Engine,
     name: string,
     model: Omit<SkinnedModel<B>, 'bones'> & { readonly bones: Readonly<Partial<Record<B, readonly number[]>>> },
-    avatar: AvatarId,
+    atlas: AtlasName,
     parents: Readonly<Record<B, B | null>>,
     root: TransformNode,
   ) {
@@ -67,7 +67,7 @@ export class SkinnedBody<B extends string> {
       this.parts.set(name, { node, pivot });
     });
 
-    this.material = skinMaterial(scene, name, avatar);
+    this.material = skinMaterial(scene, name, atlas);
     this.mesh = new Mesh(`${name}-mesh`, scene);
     vertexData(model).applyToMesh(this.mesh);
     this.mesh.material = this.material;
@@ -102,8 +102,16 @@ export class SkinnedBody<B extends string> {
   }
 }
 
-// A look's atlas, or its glow atlas (what shines on it in the dark), by file name.
-export type AtlasName = AvatarId | `${AvatarId}-glow`;
+// A look's atlas, its atlas in another of the colours it comes in, or its glow atlas (what shines
+// on it in the dark), by file name.
+export type AtlasName = AvatarId | `${AvatarId}-${string}`;
+
+// The atlas a look is painted by on someone who appears as `who`: its own, or worn in another of
+// the colours it comes in (AVATARS' `colours`), that colour's (<id>-<colour>.png).
+export function atlasOf(who: Appearance): AtlasName {
+  const colour = colourOf(who);
+  return colour ? `${who.avatar}-${colour}` : who.avatar;
+}
 
 // An avatar's atlas (public/assets/textures/avatars/<name>.png), sampled nearest like the world's
 // textures; glTF texture coordinates run down the image, so it isn't flipped on load. Fetched once a
@@ -119,7 +127,7 @@ export function skinTexture(scene: Engine['scene'], avatar: AtlasName, done: (()
 // the texture and caps the sum, so a bright skin comes out all but unshaded); a skin with a glow
 // atlas (<id>-glow.png: what shines on it in the dark, with a share of its own paint baked in) adds
 // that as light itself, uncapped, so its eyes bloom.
-export function skinMaterial(scene: Engine['scene'], name: string, avatar: AvatarId, glow = false): StandardMaterial {
+export function skinMaterial(scene: Engine['scene'], name: string, avatar: AtlasName, glow = false): StandardMaterial {
   const image = skinTexture(scene, avatar);
   const material = new StandardMaterial(`${name}-skin`, scene);
   material.diffuseTexture = image;

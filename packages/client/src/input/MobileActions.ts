@@ -1,7 +1,7 @@
 // Touch replacements for the keyboard and mouse actions: one context button that selects when the
 // crosshair is on a cube and fires when holding a weapon, a scope button that only exists for items
 // that can scope, a swap button on a ladder, a button for a look's own move where it stands (a
-// crouch on the ground, a pound in the air, a strike), and buttons for the chat and the commands.
+// crouch on the ground, a pound in the air, a strike, a tongue), and buttons for the chat and the commands.
 // Each is named by its control (the shared package's `CONTROLS`). Plain DOM, only mounted on touch
 // devices. The Game tells it what's true each frame; it never reads game state itself.
 import { ITEMS, type Control, type ItemId } from '@world/shared';
@@ -14,9 +14,9 @@ export interface MobileActionState {
   scoped: boolean;
   canFire: boolean; // false for a scope-only weapon that isn't scoped
   climbing: boolean; // on a ladder: SWAP goes round to its other face
-  driving: boolean; // in a kart: OUT gets out of it, and there's no SELECT, its corner being the pedals' (a tap on the view opens a cube)
-  kept: boolean; // the room's game keeps a driver in their kart: no OUT
-  move: { control: 'crouch' | 'pound' | 'strike'; on: boolean } | null; // a look's own move where it stands, and whether it's on
+  driving: boolean; // in a kart: there's no SELECT, its corner being the pedals' (a tap on the view opens a cube)
+  out: boolean; // OUT ends something: gets a driver out of a kart they may leave, or parts a rider and the body they ride
+  move: { control: 'crouch' | 'pound' | 'strike' | 'tongue'; on: boolean } | null; // a look's own move where it stands, and whether it's on
 }
 
 export interface MobileActionHandlers {
@@ -65,7 +65,7 @@ export class MobileActions {
     this.scope.classList.toggle('hidden', !canScope);
     this.scope.classList.toggle('on', state.scoped);
     this.swap?.classList.toggle('hidden', !state.climbing);
-    this.out?.classList.toggle('hidden', !state.driving || state.kept);
+    this.out?.classList.toggle('hidden', !state.out);
     if (this.pound) {
       this.pound.classList.toggle('hidden', !state.move);
       this.pound.classList.toggle('on', !!state.move?.on);

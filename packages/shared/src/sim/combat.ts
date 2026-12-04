@@ -13,6 +13,7 @@ import type { DragonState } from './dragon';
 import { capsuleFeetY, isHeadshot } from './health';
 import type { ItemSpec } from './items';
 import { lookDirection } from './look';
+import type { Mounted } from './mounts';
 import type { Vec3 } from './types';
 import { WORLD_STRUCTURES } from './world';
 
@@ -27,6 +28,7 @@ export interface Target {
   avatar: AvatarId;
   dragon: Pick<DragonState, 'spine' | 'risen' | 'shattered'> | null;
   riding: string | null; // sat in a kart (vehicles/garage.ts): only what stands out of the seat is hit
+  mounted: Pick<Mounted, 'as'> | null; // a rider (mounts.ts) is sat too
 }
 
 export interface Shooter {
@@ -159,6 +161,15 @@ function sphereInCone(o: Vec3, d: Vec3, c: Vec3, r: number, range: number, halfA
   const cos = (lx * d.x + ly * d.y + lz * d.z) / dist;
   const angle = Math.acos(Math.max(-1, Math.min(1, cos)));
   return angle <= halfAngle + Math.asin(Math.min(1, r / dist));
+}
+
+// Whether any of `shape` is within `r` of `c`.
+export function touches(shape: HitShape, c: Vec3, r: number): boolean {
+  if (shape.kind === 'spheres')
+    return shape.spheres.some((s) => Math.hypot(s.x - c.x, s.y - c.y, s.z - c.z) <= s.r + r);
+  const feet = capsuleFeetY(shape.eye.y);
+  const y = Math.max(feet, Math.min(feet + shape.box.top, c.y));
+  return Math.hypot(shape.eye.x - c.x, y - c.y, shape.eye.z - c.z) <= shape.box.radius + r;
 }
 
 export function findHit<T extends Target>(

@@ -2,7 +2,7 @@
 // expected to have (none, until its recording is added); the rest only some have: a jump, a long
 // jump, a hit, a kill, a kart's boost, dying, and a theme of its own. Each line but the jump is a
 // list of takes, one picked each time. Anything a row leaves out is the sound every body makes there.
-import { floatOf, poundOf, strikeOf, type AvatarId } from '@world/shared';
+import { poundOf, saddleOf, strikeOf, tongueOf, type AvatarId } from '@world/shared';
 import type { SoundId } from './Sfx';
 
 // A look's own music, looped for as long as someone wears it (Game.ts `music`). To its wearer it's
@@ -20,19 +20,21 @@ export interface Voice {
   enter: SoundId[];
   // Leaving the ground on a jump, in the swoosh's place: the first of a chain of jumps (sim/avatars.ts
   // `Chain`), then its second and its third, the last one given serving any after it; a backflip
-  // (`Crouch`) sounds as the third.
+  // (`Crouch`) sounds as the third. A look with no chain picks any of them, each jump.
   jump?: SoundId[];
   leap?: SoundId[]; // leaving it on a long jump (sim/avatars.ts `Leap`): the jump's sound unless given
   hurt?: SoundId[]; // taking damage, heard by everyone near
   kill?: SoundId[]; // a moment after killing someone
   // Its cry as the kart it drives begins a boost (sim/vehicles/kart.ts: a drift's, a trick's or a
-  // boost pad's), heard by everyone near: takes borrowed from its other lines, each played at
-  // BOOST_CRY whichever line it's from; none unless given.
+  // boost pad's), heard by everyone near: takes of its own or borrowed from its other lines, each
+  // played at BOOST_CRY whichever line it's from; none unless given.
   boost?: SoundId[];
   // Its player's own death, heard by them alone: over the death screen, after the sound of the hit
   // that killed them. Sent for as a player takes the look (Sfx.want), so only who can die as it
   // fetches it.
   death?: SoundId[];
+  shimmer?: SoundId; // its float (sim/avatars.ts `Float`), looped for as long as it lasts: silent unless given
+  flutter?: SoundId[]; // its cry as a float begins, stopped as the float ends: none unless given
   twirl?: SoundId; // its ground pound turning over in the air (sim/avatars.ts `Pound`): the whirl every look makes unless given
   // Its theme, sent for as its own player takes the look (Sfx.want), with the death.
   theme?: Theme;
@@ -85,6 +87,7 @@ export const VOICES: Record<AvatarId, Voice> = {
     kill: ['peach-kill-1', 'peach-kill-2'],
     boost: ['peach-enter', 'peach-jump-3', 'peach-leap-1', 'peach-leap-2'],
     death: ['mario-death'],
+    shimmer: 'float-sparkle',
   },
   // As Peach, the swoosh for her first jump.
   daisy: {
@@ -95,6 +98,15 @@ export const VOICES: Record<AvatarId, Voice> = {
     kill: ['daisy-kill-1', 'daisy-kill-2'],
     boost: ['daisy-jump-3', 'daisy-leap-1', 'daisy-leap-2'],
     death: ['mario-death'],
+    shimmer: 'float-sparkle',
+  },
+  yoshi: {
+    enter: ['yoshi-enter', 'yoshi-kill-1'],
+    jump: ['yoshi-jump-1', 'yoshi-jump-2'],
+    hurt: ['yoshi-hurt-1', 'yoshi-hurt-2'],
+    kill: ['yoshi-enter', 'yoshi-kill-1'],
+    boost: ['yoshi-boost-1', 'yoshi-boost-2', 'yoshi-boost-3'],
+    flutter: ['yoshi-flutter-1', 'yoshi-flutter-2'],
   },
   waluigi: {
     enter: ['waluigi-enter', 'waluigi-kill-3'],
@@ -189,7 +201,28 @@ export function swingOf(avatar: AvatarId): MoveSound | null {
 
 // A float's shimmer (sim/avatars.ts `Float`), looped for as long as the float lasts.
 export function shimmerOf(avatar: AvatarId): SoundId | null {
-  return floatOf(avatar) ? 'float-sparkle' : null;
+  return VOICES[avatar].shimmer ?? null;
+}
+
+// What's heard of a tongue (sim/avatars.ts `Tongue`) and of whoever it eats (sim/eating.ts), the
+// same whoever's tongue it is: it stuck `out`, catching someone (`eat`), swallowing them into an
+// egg, and the egg worked at from inside (`struggle`) and broken (`hatch`).
+export const TONGUE_SOUNDS = {
+  out: 'yoshi-tongue',
+  eat: 'yoshi-eat',
+  swallow: 'yoshi-swallow',
+  struggle: 'egg-struggle',
+  hatch: 'egg-break',
+} as const satisfies Record<string, SoundId>;
+
+// A tongue's sounds, for a look with one.
+export function tongueSounds(avatar: AvatarId): typeof TONGUE_SOUNDS | null {
+  return tongueOf(avatar) ? TONGUE_SOUNDS : null;
+}
+
+// What a look with a saddle is heard to say as someone lands on it (sim/mounts.ts).
+export function mountSound(avatar: AvatarId): SoundId | null {
+  return saddleOf(avatar) ? 'yoshi-ride' : null;
 }
 
 // The whirl of a look's ground pound turning over: its own, or the one every look makes; null for a

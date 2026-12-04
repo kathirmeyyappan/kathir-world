@@ -9,11 +9,13 @@ import { Vector3, type UniversalCamera } from '@babylonjs/core';
 import {
   classOf,
   dragonShape,
+  EYE_HEIGHT,
   isDragonAvatar,
   lookDirection,
   MAX_PITCH,
   OUTSIDE_HEIGHT,
   reach,
+  SEATED,
   type AvatarId,
   type AvatarsOf,
   type PlayerClass,
@@ -43,6 +45,9 @@ export const VIEWS: Record<PlayerClass, { boom: Boom; fov: number }> = {
 // its middle, low and far enough back that all of it shows, tires on the ground, with room under
 // them), and how wide it's seen.
 export const KART_VIEW = { back: 5.6, up: 1.45, fov: VIEWS.walker.fov };
+// A rider and the body they ride (the shared package's sim/mounts.ts) are both watched from
+// straight behind and above, far enough back that the two of them show whole.
+export const MOUNT_VIEW: Boom = { back: 5.2, right: 0, up: 1.2 };
 // A boost as its driver sees it, by how far into one their kart is (its `rush`, 0 to 1): the view
 // opens out until, at the full of one, `wide` times as much of the world lies across the screen,
 // and the camera closes in on the kart until it's drawn `near` times its size. So the kart stands
@@ -57,6 +62,12 @@ export const DRAGON_BOOMS: Record<AvatarsOf<'asian-dragon'>, Boom> = {
 
 function grown(boom: Boom, size: number): Boom {
   return { back: boom.back * size, right: boom.right * size, up: boom.up * size };
+}
+
+// The boom behind a rider whose eyes are `seated` metres over the saddle: MOUNT_VIEW as the
+// standard body sat there has it, whatever their size, so the pair sits in one place on screen.
+export function riderBoom(seated: number): Boom {
+  return { ...MOUNT_VIEW, up: MOUNT_VIEW.up + EYE_HEIGHT * SEATED - seated };
 }
 
 // The boom behind the driver of a kart `size` times its model's, their eyes `seated` metres over
@@ -116,7 +127,7 @@ const BODY_FROM = 0.35; // the way out past which the body is drawn: the camera 
 export class View {
   mode: ViewMode = 'third'; // every life starts in third person; Z toggles it, and nothing keeps it
   // The body is watched from the boom whatever the mode: its player lies dead with nothing over the
-  // view to say so, and sees it for themselves.
+  // view, or is eaten (sim/eating.ts).
   watching = false;
   private reach = 1; // how far along its way out the boom is, 0 at the eyes to 1 at its length
 

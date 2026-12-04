@@ -86,7 +86,7 @@ class Controls:
 
     def get_out(self) -> None:
         """One frame of the key that gets a driver out of their kart, where the room's game lets
-        them out."""
+        them out, and that throws off whoever rides this body."""
         self._exit = True
 
     def jump(self) -> None:

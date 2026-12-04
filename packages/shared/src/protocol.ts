@@ -4,6 +4,7 @@ import type { FrostCell } from './sim/frost';
 import type { Appearance } from './sim/avatars';
 import { isItemAction, type ItemAction, type ItemId } from './sim/items';
 import type { PickupKind } from './sim/pickups';
+import type { ToyId } from './sim/toys';
 import type { InputFrame, PlayerState, Vec3 } from './sim/types';
 import type { Kart } from './sim/vehicles/garage';
 
@@ -72,6 +73,7 @@ export type ServerMessage =
   | { t: 'shot'; id: string } // someone fired a tap weapon; clients play the effect
   | { t: 'action'; id: string; action: ItemAction } // someone did one of their class's actions (a dragon's roar); clients play it
   | { t: 'door'; id: string; open: boolean; by: string } // someone swung a door; clients swing theirs
+  | { t: 'toy'; id: ToyId } // someone set a toy off (sim/toys.ts); clients play it
   | { t: 'frost'; on: FrostCell[]; off: FrostCell[] } // a spray froze cells or melted them (sim/frost.ts); clients follow
   // Hearts came off: a shot landed, or with no shooter, a fall.
   | { t: 'hit'; shooter: string | null; victim: string; damage: number; headshot: boolean; hearts: number }

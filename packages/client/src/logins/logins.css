@@ -1,0 +1,189 @@
+:root {
+  --text: #e6e2da;
+  --dim: #9a948a;
+  --line: rgba(255, 236, 200, 0.14);
+  --created: #7fd1ae;
+}
+
+body {
+  margin: 0;
+  color: var(--text);
+  background: #08080a;
+  font:
+    20px/1.25 'VT323',
+    'Courier New',
+    monospace;
+}
+
+#logins {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 16px;
+  overflow-x: auto;
+}
+
+h1 {
+  margin: 0 0 12px;
+  font-size: 28px;
+  font-weight: normal;
+}
+
+#filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin-bottom: 12px;
+}
+
+.filter {
+  flex: 1 1 280px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--dim);
+  white-space: nowrap;
+}
+
+.since {
+  flex: 0 0 auto;
+}
+
+.since select {
+  padding: 2px 4px;
+  color: var(--text);
+  background: #18171c;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  font: inherit;
+}
+
+.box {
+  flex: 1;
+  border-radius: 4px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 4px;
+  background: #18171c;
+  border: 1px solid var(--line);
+  cursor: text;
+}
+
+.box:focus-within {
+  border-color: var(--dim);
+}
+
+.box > span {
+  display: contents;
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 2px 0 6px;
+  border-radius: 3px;
+  color: var(--text);
+}
+
+.tag button {
+  padding: 0 4px;
+  color: var(--dim);
+  background: none;
+  border: none;
+  border-radius: 2px;
+}
+
+.tag button:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.box input {
+  flex: 1;
+  min-width: 80px;
+  padding: 0 2px;
+  color: var(--text);
+  background: none;
+  border: none;
+  outline: none;
+  font: inherit;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  white-space: nowrap;
+}
+
+th {
+  color: var(--dim);
+  font-weight: normal;
+  text-align: left;
+}
+
+th,
+td {
+  padding: 2px 16px 2px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.created {
+  color: var(--created);
+}
+
+/* The home screen's room list colours */
+.mode {
+  color: #9aa4b2;
+}
+
+.mode[data-game='racing'] {
+  color: #6bb8ff;
+}
+
+.mode[data-game='shootout'] {
+  color: #ff6b6b;
+}
+
+.global {
+  color: #b3e5fc;
+}
+
+.public {
+  color: #81c784;
+}
+
+.private {
+  color: #e57373;
+}
+
+.desktop {
+  color: #fff176;
+}
+
+.phone,
+.tablet {
+  color: #ba68c8;
+}
+
+.dim {
+  color: var(--dim);
+}
+
+#status {
+  color: var(--dim);
+}
+
+#more {
+  margin-top: 12px;
+}
+
+button {
+  padding: 4px 16px;
+  color: var(--text);
+  background: #18171c;
+  border: 1px solid var(--line);
+  font: inherit;
+  cursor: pointer;
+}

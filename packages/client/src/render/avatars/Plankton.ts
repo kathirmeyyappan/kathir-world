@@ -2,11 +2,13 @@
 // Battle for Bikini Bottom Rehydrated model (planktonModel.ts, made by scripts/avatar-model.py), a
 // Body (Body.ts): his head is most of him. Worn with /plankton; its hit capsule is
 // AVATARS.plankton.hitbox. Far too small to reach a kart's pedals, he drives one standing on top of
-// its steering wheel, running on it.
+// its steering wheel, running on it, and too small to sit astride a saddle, he rides stood on top
+// of it.
 import type { Seat } from '../vehicles/Seat';
+import type { Saddle } from './Saddle';
 import type { BodySpec } from './Body';
 import { PLANKTON_MODEL } from './planktonModel';
-import { hang, WalkerAvatar, type Pose } from './Walker';
+import { hang, LIVELY, WalkerAvatar, type Pose } from './Walker';
 
 const ARMS_DOWN = 1.2; // radians: the model holds his arms straight out
 // On the steering wheel: radians a second his stride runs at with the kart standing, and more for
@@ -20,7 +22,7 @@ const RUN_BOB = 0.012;
 const RUN_LEAN = 0.35;
 
 // He runs on the steering wheel's rim, on its top however it's turned, never getting anywhere, and
-// a trick throws him up off it as the kart twirls under him.
+// a trick throws him up off it as the kart twirls under him. On a saddle he stands on its crown.
 class PlanktonAvatar extends WalkerAvatar {
   private running = 0; // radians into his stride on the wheel
 
@@ -43,6 +45,23 @@ class PlanktonAvatar extends WalkerAvatar {
     if (f.tilt) f.tilt.node.rotation.x = 0;
     return { phase: this.running, effort: 1, on: 'kart' };
   }
+
+  protected override astride(saddle: Saddle): Pose {
+    const f = this.figure;
+    this.mount(saddle);
+    this.root.position.copyFrom(saddle.crown);
+    for (const leg of f.legs ?? []) leg.node.rotation.set(0, 0, 0);
+    for (const [arm, side] of [
+      [f.armL, 1],
+      [f.armR, -1],
+    ] as const) {
+      if (!arm) continue;
+      hang(arm.node);
+      arm.node.rotation.set(0, 0, side * ARMS_DOWN);
+    }
+    if (f.tilt) f.tilt.node.rotation.x = 0;
+    return { phase: this.gait.phase, effort: 0, on: 'saddle' };
+  }
 }
 
 export const PLANKTON: BodySpec = {
@@ -53,6 +72,7 @@ export const PLANKTON: BodySpec = {
   legSwing: 0.7,
   armSwing: 0.5,
   armsDown: ARMS_DOWN,
+  idle: LIVELY,
   bob: 0.006,
   follow: 0.3,
   // The guns and packs were made for a person, a dozen times his height.

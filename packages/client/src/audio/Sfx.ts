@@ -74,6 +74,8 @@ export type SoundId =
   | 'peach-jump-3'
   | 'daisy-jump-2'
   | 'daisy-jump-3'
+  | 'yoshi-jump-1'
+  | 'yoshi-jump-2'
   | 'mario-leap-1'
   | 'mario-leap-2'
   | 'mario-leap-3'
@@ -98,6 +100,8 @@ export type SoundId =
   | 'peach-hurt-1'
   | 'daisy-hurt-1'
   | 'daisy-hurt-2'
+  | 'yoshi-hurt-1'
+  | 'yoshi-hurt-2'
   | 'spongebob-hurt'
   | 'patrick-hurt-1'
   | 'patrick-hurt-2'
@@ -124,6 +128,7 @@ export type SoundId =
   | 'waluigi-kill-3'
   | 'peach-kill-1'
   | 'peach-kill-2'
+  | 'yoshi-kill-1'
   | 'daisy-kill-1'
   | 'daisy-kill-2'
   | 'spongebob-kill-1'
@@ -156,6 +161,7 @@ export type SoundId =
   | 'waluigi-enter'
   | 'peach-enter'
   | 'peach-enter-2'
+  | 'yoshi-enter'
   | 'daisy-enter'
   | 'patrick-enter'
   | 'squidward-enter-1'
@@ -190,6 +196,17 @@ export type SoundId =
   | 'pound-twirl'
   | 'pound-twirl-heavy'
   | 'float-sparkle'
+  | 'yoshi-flutter-1'
+  | 'yoshi-flutter-2'
+  | 'yoshi-boost-1'
+  | 'yoshi-boost-2'
+  | 'yoshi-boost-3'
+  | 'yoshi-tongue'
+  | 'yoshi-eat'
+  | 'yoshi-swallow'
+  | 'egg-struggle'
+  | 'egg-break'
+  | 'yoshi-ride'
   | 'hurt'
   | 'roar-1'
   | 'roar-2'
@@ -281,6 +298,8 @@ const SOUNDS: Record<SoundId, SoundSpec> = {
   'peach-jump-3': { file: 'peach-jump-3.mp3', half: 6, reach: 30, volume: 0.08, lazy: true },
   'daisy-jump-2': { file: 'daisy-jump-2.mp3', half: 6, reach: 30, volume: 0.08, lazy: true },
   'daisy-jump-3': { file: 'daisy-jump-3.mp3', half: 6, reach: 30, volume: 0.08, lazy: true },
+  'yoshi-jump-1': { file: 'yoshi-jump-1.mp3', half: 6, reach: 30, volume: 0.08, lazy: true },
+  'yoshi-jump-2': { file: 'yoshi-jump-2.mp3', half: 6, reach: 30, volume: 0.08, lazy: true },
   'mario-leap-1': { file: 'mario-leap-1.mp3', half: 6, reach: 30, volume: 0.12, lazy: true },
   'mario-leap-2': { file: 'mario-leap-2.mp3', half: 6, reach: 30, volume: 0.12, lazy: true },
   'mario-leap-3': { file: 'mario-leap-3.mp3', half: 6, reach: 30, volume: 0.12, lazy: true },
@@ -305,6 +324,8 @@ const SOUNDS: Record<SoundId, SoundSpec> = {
   'peach-hurt-1': { file: 'peach-hurt-1.mp3', half: 6, reach: 30, volume: 0.25, lazy: true },
   'daisy-hurt-1': { file: 'daisy-hurt-1.mp3', half: 6, reach: 30, volume: 0.25, lazy: true },
   'daisy-hurt-2': { file: 'daisy-hurt-2.mp3', half: 6, reach: 30, volume: 0.25, lazy: true },
+  'yoshi-hurt-1': { file: 'yoshi-hurt-1.mp3', half: 6, reach: 30, volume: 0.25, lazy: true },
+  'yoshi-hurt-2': { file: 'yoshi-hurt-2.mp3', half: 6, reach: 30, volume: 0.25, lazy: true },
   'spongebob-hurt': { file: 'spongebob-hurt.mp3', half: 6, reach: 30, volume: 0.25, lazy: true },
   'patrick-hurt-1': { file: 'patrick-hurt-1.mp3', half: 6, reach: 30, volume: 0.25, lazy: true },
   'patrick-hurt-2': { file: 'patrick-hurt-2.mp3', half: 6, reach: 30, volume: 0.25, lazy: true },
@@ -335,6 +356,7 @@ const SOUNDS: Record<SoundId, SoundSpec> = {
   'waluigi-kill-3': { file: 'waluigi-kill-3.mp3', half: 6, reach: 30, volume: 0.2, lazy: true },
   'peach-kill-1': { file: 'peach-kill-1.mp3', half: 6, reach: 30, volume: 0.2, lazy: true },
   'peach-kill-2': { file: 'peach-kill-2.mp3', half: 6, reach: 30, volume: 0.2, lazy: true },
+  'yoshi-kill-1': { file: 'yoshi-kill-1.mp3', half: 6, reach: 30, volume: 0.2, lazy: true },
   'daisy-kill-1': { file: 'daisy-kill-1.mp3', half: 6, reach: 30, volume: 0.2, lazy: true },
   'daisy-kill-2': { file: 'daisy-kill-2.mp3', half: 6, reach: 30, volume: 0.2, lazy: true },
   'spongebob-kill-1': { file: 'spongebob-kill-1.mp3', half: 6, reach: 30, volume: 0.2, lazy: true },
@@ -363,6 +385,7 @@ const SOUNDS: Record<SoundId, SoundSpec> = {
   'waluigi-enter': { file: 'waluigi-enter.mp3', half: 6, reach: 30, volume: 0.2, lazy: true },
   'peach-enter': { file: 'peach-enter.mp3', half: 6, reach: 30, volume: 0.2, lazy: true },
   'peach-enter-2': { file: 'peach-enter-2.mp3', half: 6, reach: 30, volume: 0.2, lazy: true },
+  'yoshi-enter': { file: 'yoshi-enter.mp3', half: 6, reach: 30, volume: 0.2, lazy: true },
   'daisy-enter': { file: 'daisy-enter.mp3', half: 6, reach: 30, volume: 0.2, lazy: true },
   'patrick-enter': { file: 'patrick-enter.mp3', half: 6, reach: 30, volume: 0.2, lazy: true },
   'squidward-enter-1': { file: 'squidward-enter-1.mp3', half: 6, reach: 30, volume: 0.2, lazy: true },
@@ -388,7 +411,7 @@ const SOUNDS: Record<SoundId, SoundSpec> = {
   'mario-death': { file: 'mario-death.mp3', half: 6, reach: 30, volume: 0.25, fade: 0.4, lazy: true },
   'spongebob-death': { file: 'spongebob-death.mp3', half: 6, reach: 30, volume: 0.25, swell: 0.8, lazy: true },
   'mike-death': { file: 'mike-death.mp3', half: 6, reach: 30, volume: 0.25, swell: 0.15, fade: 0.15, lazy: true },
-  'boat-horn': { file: 'boat-horn.mp3', half: 10, reach: 40, volume: 0.3, lazy: true }, // the foghorn alarm clock in SpongeBob's bedroom, at a click
+  'boat-horn': { file: 'boat-horn.mp3', half: 10, reach: 40, volume: 0.3, lazy: true }, // the foghorn alarm clock in SpongeBob's bedroom, set off (game/toys.ts)
   // A race's start (START_SOUNDS), sent for as Lakitu first comes with the starting lights: a beep
   // as each lamp lights and a longer one, an octave up, as they turn green, heard from where he
   // hangs them by the whole grid.
@@ -448,6 +471,21 @@ const SOUNDS: Record<SoundId, SoundSpec> = {
     fade: 0.25,
     lazy: true,
   }, // a float's shimmer: glints over a hiss, faint, for as long as the float lasts
+  // Yoshi's cry through a flutter (his float), and at a kart's boost (voices.ts `BOOST_CRY`).
+  'yoshi-flutter-1': { file: 'yoshi-flutter-1.mp3', half: 6, reach: 30, volume: 0.12, lazy: true },
+  'yoshi-flutter-2': { file: 'yoshi-flutter-2.mp3', half: 6, reach: 30, volume: 0.12, lazy: true },
+  'yoshi-boost-1': { file: 'yoshi-boost-1.mp3', half: 6, reach: 30, volume: 0.16, lazy: true },
+  'yoshi-boost-2': { file: 'yoshi-boost-2.mp3', half: 6, reach: 30, volume: 0.16, lazy: true },
+  'yoshi-boost-3': { file: 'yoshi-boost-3.mp3', half: 6, reach: 30, volume: 0.16, lazy: true },
+  // A tongue (voices.ts `TONGUE_SOUNDS`): stuck out, catching someone, swallowing them, and the
+  // egg they're laid in worked at from inside and broken.
+  'yoshi-tongue': { file: 'yoshi-tongue.mp3', half: 6, reach: 30, volume: 0.1, lazy: true },
+  'yoshi-eat': { file: 'yoshi-eat.mp3', half: 6, reach: 30, volume: 0.12, lazy: true },
+  'yoshi-swallow': { file: 'yoshi-swallow.mp3', half: 6, reach: 30, volume: 0.14, lazy: true },
+  'egg-struggle': { file: 'egg-struggle.mp3', half: 6, reach: 30, volume: 0.1, lazy: true },
+  'egg-break': { file: 'egg-break.mp3', half: 6, reach: 30, volume: 0.16, lazy: true },
+  // Someone landing on a saddle (voices.ts `mountSound`).
+  'yoshi-ride': { file: 'yoshi-ride.mp3', half: 6, reach: 30, volume: 0.14, lazy: true },
   hurt: { file: 'hurt.mp3', half: 6, reach: 30, volume: 0.3 }, // your own damage, and a corpse poofing
   // A dragon's (the light dragon's own cries): its roars carry across the whole world, faint from
   // the far side, as does the cry it rises out of the ground with; its theme plays from its head,

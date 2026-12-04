@@ -316,6 +316,22 @@ body {
 .home-head {
   grid-area: head;
 }
+/* The latest news in a line under the title, with the way to the changelog. */
+.home-news {
+  font-size: 19px;
+  color: rgba(255, 255, 255, 0.8);
+}
+.home-news strong {
+  color: var(--label);
+}
+.home-news a {
+  color: var(--accent-soft);
+}
+.home-news a:hover,
+.home-news a:focus-visible {
+  outline: none;
+  color: var(--accent);
+}
 /* The guide and the source, side by side under the title: thick pixel buttons with an icon over
    the words, a gap before the way into a room. */
 .home-links {
@@ -919,10 +935,12 @@ body {
 .roster li:not([hidden]) ~ li {
   margin-top: 3px;
 }
-.roster li .dot {
-  width: 8px;
-  height: 8px;
-  display: inline-block;
+/* Their emblem, ringed in the colour they go by. */
+.roster li .emblem {
+  width: 16px;
+  height: 16px;
+  margin: 0 1px;
+  box-shadow: 0 0 0 1.5px currentColor;
 }
 .roster li.me {
   color: var(--accent);
@@ -1477,10 +1495,10 @@ body {
 #hit-notice.note {
   color: rgba(255, 255, 255, 0.8);
 }
-/* What a click does to what the crosshair is on (a door in reach): under the hit notice,
+/* What a click does to what the crosshair is on (a door or a toy in reach): under the hit notice,
    bigger, in a box as the hint bar's is (#item-hint) so it reads as a prompt against anything
    behind it, its words blinking between white and grey the way an old screen's prompt does. */
-#door-prompt {
+#use-prompt {
   position: fixed;
   top: calc(50% + 52px);
   left: 50%;
@@ -1497,7 +1515,7 @@ body {
   white-space: pre;
   display: none;
 }
-#door-prompt.on {
+#use-prompt.on {
   display: block;
   animation: prompt-blink 0.8s steps(1) infinite;
 }
@@ -3233,14 +3251,53 @@ body {
   color: rgba(255, 255, 255, 0.7);
   margin-bottom: 16px;
 }
+/* The bar of the card's sections, each button scrolling the body to its own; the one in view is lit,
+   as the menu's tabs are. */
+#commands .jumps {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+#commands .jumps button {
+  flex: 1;
+  padding: 7px 8px;
+  color: rgba(255, 255, 255, 0.6);
+  background: transparent;
+  border-color: rgba(100, 181, 246, 0.35);
+  box-shadow: none;
+}
+#commands .jumps button:hover {
+  color: #fff;
+  background: rgba(100, 181, 246, 0.12);
+}
+#commands .jumps button.on {
+  color: #05070c;
+  background: var(--accent);
+  border-color: var(--accent);
+  box-shadow: 3px 3px 0 #000;
+}
 #commands .groups {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 28px;
 }
-#commands section h2 {
-  font: 10px var(--pixel);
+#commands .part {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+#commands .part + .part {
+  border-top: 2px solid rgba(100, 181, 246, 0.35);
+  padding-top: 20px;
+}
+#commands .part h2 {
+  font: 14px var(--pixel);
   color: var(--accent);
+  letter-spacing: 2px;
+}
+#commands .part h3 {
+  font: 9px var(--pixel);
+  color: rgba(255, 255, 255, 0.55);
   letter-spacing: 1px;
   margin-bottom: 8px;
 }
@@ -3345,7 +3402,22 @@ body {
     max-width: 92vw;
   }
   #commands .groups {
+    gap: 16px;
+  }
+  #commands .part {
     gap: 10px;
+  }
+  #commands .part + .part {
+    padding-top: 12px;
+  }
+  #commands .jumps {
+    gap: 4px;
+    margin-bottom: 8px;
+  }
+  #commands .jumps button {
+    padding: 6px 2px;
+    font-size: 8px;
+    line-height: 1.4;
   }
   #commands .buttons {
     grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));

@@ -124,6 +124,8 @@ export const ABILITIES: Record<AbilityId, string> = {
   float: 'Float',
   chain: 'Triple jump',
   strike: 'Bat',
+  tongue: 'Tongue',
+  saddle: 'Ridden',
 };
 
 export const CHARACTERS: Record<AvatarId, Entry> = {
@@ -134,6 +136,10 @@ export const CHARACTERS: Record<AvatarId, Entry> = {
   waluigi: plain('Waluigi', 'Most underrated Mario character.'),
   peach: plain('Peach', 'Princess Peach.'),
   daisy: plain('Daisy', 'Princess Daisy.'),
+  yoshi: plain(
+    'Yoshi',
+    'Mario’s dinosaur. Whoever his tongue touches he swallows and lays in an egg, and whoever lands on his back rides him.',
+  ),
   spongebob: plain('SpongeBob SquarePants', 'The one and only SpongeBob SquarePants.'),
   patrick: plain('Patrick Star', 'SpongeBob’s best friend. Is mayonnaise an instrument?'),
   krabs: plain('Eugene Krabs', 'Standing at the concession. Plotting our oppression.'),

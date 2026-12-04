@@ -1,12 +1,14 @@
-"""Reads what kart-clips.py needs of a Mario Kart 8 Deluxe driver's file (romfs/Driver/<Name>.szs):
-a Yaz0-packed Switch BFRES (version 0.5.0.3) holding the driver's models, their skeleton, and its
-skeletal animations, laid out as Switch Toolbox and BfresLibrary read them.
+"""Reads what the clip scripts need of a Switch game's model file: a Yaz0-packed BFRES holding
+models, their skeleton, and its skeletal animations, laid out as Switch Toolbox and BfresLibrary
+read them. Two versions are read: 0.5, a Mario Kart 8 Deluxe driver's (romfs/Driver/<Name>.szs,
+for kart-clips.py), and 0.8, Super Mario Odyssey's, whose file is one of an archive's (a SARC,
+romfs/ObjectData/<Name>.szs, for yoshi-clips.py) and whose skeleton sits 16 bytes further on.
 
 A skeleton's bones each carry their rest transform, and an animation's bones theirs where it moves
 them, each channel a curve of keys or held at its base value: a scale, a rotation (XYZ Euler angles
-in radians, X turned first, then Y, then Z) and a translation, in MK8's units (a tenth of a metre
-or so: Mario stands 15.42 of them). `pose` stands a skeleton at a frame of an animation: every
-bone's transform in the skeleton's frame.
+in radians, X turned first, then Y, then Z) and a translation, in the game's units (a tenth of a
+metre or so in MK8: Mario stands 15.42 of them). `pose` stands a skeleton at a frame of an
+animation: every bone's transform in the skeleton's frame.
 """
 
 from __future__ import annotations
@@ -45,6 +47,22 @@ def yaz0(b: bytes) -> bytes:
             for _ in range(n):
                 out.append(out[-back])
     return bytes(out)
+
+
+def archived(b: bytes) -> dict[str, bytes]:
+    """A SARC archive's files by name."""
+    assert b[:4] == b"SARC", "not a SARC"
+    e = "<" if b[6:8] == b"\xff\xfe" else ">"
+    data_at = struct.unpack_from(e + "I", b, 12)[0]
+    assert b[20:24] == b"SFAT"
+    n = struct.unpack_from(e + "H", b, 26)[0]
+    names_at = 32 + n * 16 + 8
+    files = {}
+    for i in range(n):
+        _, name, start, end = struct.unpack_from(e + "IIII", b, 32 + i * 16)
+        at = names_at + (name & 0xFFFFFF) * 4
+        files[b[at : b.index(b"\0", at)].decode()] = b[data_at + start : data_at + end]
+    return files
 
 
 class Reader:
@@ -160,24 +178,28 @@ def curve(r: Reader, o: int) -> Curve:
 
 
 def read(packed: bytes) -> tuple[list[Bone], dict[str, Animation]]:
-    """A driver's file's skeleton (its body's: the model with the most bones, the rest being the
-    likes of its eyes' pupils) and its skeletal animations by name."""
+    """A file's skeleton (its body's: the model with the most bones, the rest being the likes of
+    its eyes' pupils) and its skeletal animations by name. An archive is read for its one BFRES."""
     b = yaz0(packed) if packed[:4] == b"Yaz0" else packed
+    if b[:4] == b"SARC":
+        (b,) = (file for name, file in archived(b).items() if name.endswith(".bfres"))
     r = Reader(b)
     assert b[:4] == b"FRES", "not a BFRES"
+    assert b[10] in (5, 8), f"version 0.{b[10]}: only 0.5 and 0.8 are read"
+    later = 0x10 if b[10] == 8 else 0  # how much further on version 0.8 keeps a skeleton's and a bone's fields
     models_at, anims_at = r.at(0x28), r.at(0x38)
     n_models, n_anims = r.u16(0xBC), r.u16(0xBE)
 
     skeletons = [r.at(models_at + i * 0x78 + 0x20) for i in range(n_models)]
-    skeleton = max(skeletons, key=lambda o: r.u16(o + 0x3C))
+    skeleton = max(skeletons, key=lambda o: r.u16(o + 0x3C + later))
     assert b[skeleton : skeleton + 4] == b"FSKL"
-    assert r.u32(skeleton + 0x38) & EULER, "a skeleton with quaternions"
-    bones_at, n_bones = r.at(skeleton + 0x18), r.u16(skeleton + 0x3C)
+    assert r.u32(skeleton + 0x38 + later) & EULER, "a skeleton with quaternions"
+    bones_at, n_bones = r.at(skeleton + 0x18), r.u16(skeleton + 0x3C + later)
     bones = []
     for i in range(n_bones):
-        o = bones_at + i * 0x50
-        f = r.floats(o + 0x28, 10)
-        bones.append(Bone(r.name(o), r.i16(o + 0x1A), np.array(f[0:3]), np.array(f[3:6]), np.array(f[7:10])))
+        o = bones_at + i * (0x50 + later)
+        f = r.floats(o + 0x28 + later, 10)
+        bones.append(Bone(r.name(o), r.i16(o + 0x1A + later), np.array(f[0:3]), np.array(f[3:6]), np.array(f[7:10])))
 
     anims = {}
     for k in range(n_anims):

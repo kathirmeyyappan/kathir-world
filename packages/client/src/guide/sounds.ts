@@ -4,9 +4,9 @@
 // its own (GAITS), a dragon's roars and rise (DRAGON_VOICES), and its theme. What every look makes the
 // same (the jump's swoosh, the thuds of a step, the hurt sound) is left out. A new look's sound,
 // or a new move's, is listed here too.
-import type { AvatarId } from '@world/shared';
+import { chainOf, type AvatarId } from '@world/shared';
 import { voiceOf, type SoundId } from '../audio/Sfx';
-import { shimmerOf, swingOf, twirlOf, VOICES } from '../audio/voices';
+import { mountSound, shimmerOf, swingOf, tongueSounds, twirlOf, VOICES } from '../audio/voices';
 import { GAITS } from '../render/avatars/gaits';
 
 export interface Line {
@@ -31,15 +31,30 @@ export function linesOf(avatar: AvatarId): Line[] {
   const twirl = twirlOf(avatar);
   const shimmer = shimmerOf(avatar);
   const swing = swingOf(avatar);
+  const tongue = tongueSounds(avatar);
+  const mount = mountSound(avatar);
   const steps = GAITS[avatar]?.steps;
   return [
     ...takes('Intro', voice.enter),
-    ...(voice.jump ?? [])
-      .map((id, i) => ({ label: JUMPS[i] ?? `Jump ${i + 1}`, id }))
-      .filter((line) => line.id !== SWOOSH),
+    ...(chainOf(avatar)
+      ? (voice.jump ?? [])
+          .map((id, i) => ({ label: JUMPS[i] ?? `Jump ${i + 1}`, id }))
+          .filter((line) => line.id !== SWOOSH)
+      : takes('Jump', voice.jump)),
     ...takes('Long jump', voice.leap),
     ...takes('Ground pound', twirl ? [twirl] : undefined),
     ...takes('Float', shimmer ? [shimmer] : undefined),
+    ...takes('Flutter', voice.flutter),
+    ...(tongue
+      ? [
+          { label: 'Tongue', id: tongue.out },
+          { label: 'Eat', id: tongue.eat },
+          { label: 'Swallow', id: tongue.swallow },
+          { label: 'Egg struggle', id: tongue.struggle },
+          { label: 'Egg break', id: tongue.hatch },
+        ]
+      : []),
+    ...takes('Ridden', mount ? [mount] : undefined),
     ...(swing ? [{ label: 'Bat swing', id: swing.sound, rate: swing.rate }] : []),
     ...(typeof steps === 'object'
       ? 'bar' in steps
