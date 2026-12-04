@@ -1491,6 +1491,26 @@ test('a bot stands where it asks, looking how it asks; a person only chooses a l
   assert.equal(lost.pos.y, 30 + EYE_HEIGHT, 'at the height it asked for, to fall from there');
 });
 
+test('a bot called with --respawn is brought back when it dies, until /kill-bots', async () => {
+  const room = new Room('again', { seed: 4, spawnBot: async () => {} });
+  const ida = room.join('alice', link(), { room: 'again' })!;
+  room.receive(ida, { t: 'chat', text: '/dumb-bot -n lazarus --respawn' });
+  await Promise.resolve();
+  const idl = room.join('lazarus', link(), { bot: true })!;
+  const lazarus = () => room.players.find((p) => p.id === idl)!;
+  Object.assign(lazarus().pos, { x: 0, y: 200, z: 0 }); // a fall it can't live through
+  for (let i = 0; i <= 20 * TICK_RATE; i++) room.step();
+  assert.equal(lazarus().deaths, 1);
+  assert.ok(!lazarus().dead && lazarus().body === 2, 'back in a new body in its own seat');
+  room.receive(ida, { t: 'chat', text: '/kill-bots' });
+  for (let i = 0; i <= 10 * TICK_RATE; i++) room.step();
+  assert.equal(
+    room.players.find((p) => p.id === idl),
+    undefined,
+    '/kill-bots ends it for good',
+  );
+});
+
 test('/kill-bots drops every living bot where it stands, people only', () => {
   const room = new Room('cull', { seed: 4 });
   const a = link();
@@ -1617,7 +1637,10 @@ test('/circle-bot asks the host to start a bot in this room; people only, defaul
   ])
     room.receive(ida, { t: 'chat', text });
   assert.equal(spawned.length, 5, 'no bare words, bad or missing values, wrong flags or repeats');
-  assert.deepEqual(a.inbox.at(-1), { t: 'refused', text: 'usage: /circle-bot -t [seconds] -n [name] -s [skin]' });
+  assert.deepEqual(a.inbox.at(-1), {
+    t: 'refused',
+    text: 'usage: /circle-bot -t [seconds] -n [name] -s [skin] --respawn',
+  });
 
   room.receive(idb, { t: 'chat', text: '/circle-bot' });
   assert.deepEqual(b.inbox.at(-1), { t: 'refused', text: "bots can't call bots" });

@@ -5,7 +5,7 @@ from typing import Any
 
 def player(
     player_id: str = "p1",
-    name: str = "observer",
+    name: str = "bot",
     *,
     hearts: float = 10,
     dead: bool = False,

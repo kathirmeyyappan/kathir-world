@@ -65,8 +65,7 @@ async def run_stalker_bot(
                 if me is None:
                     break
                 if me.dead:
-                    # As circle_bot: stop sending input and lie there until the room drops the corpse.
-                    stop.set()
+                    # As circle_bot: lie there until the room drops the corpse or brings it back.
                     if isinstance(message, Event) and message.t == "kill":
                         shooter = state.players.get(message.data["shooter"])
                         log_death(

@@ -128,6 +128,7 @@ interface Seat {
   link: ClientLink;
   queue: InputFrame[];
   owed: number; // ticks held waiting for a late frame, not yet made up (INPUT_WAIT_TICKS)
+  respawns: boolean; // a bot called with --respawn: brought back from the dead as a person is
 }
 
 export interface JoinOptions extends BotPlacement {
@@ -188,7 +189,7 @@ export class Room {
       publish: () => this.broadcast({ t: 'game', game: this.mode.state }),
       close: (reason) => this.end(reason),
       people: () => this.players.filter((p) => !p.bot),
-      everyone: () => this.players.filter((p) => !p.dead || this.mode.revives(p)),
+      everyone: () => [...this.seats.values()].filter((s) => !s.state.dead || this.revives(s)).map((s) => s.state),
       call: ({ bot, worker }, name, avatar) => {
         if (!this.spawnBot || !this.publicName) return false;
         const call = { bot, room: this.publicName, seconds: BOT_MAX_SECONDS, caller: 'room', name, avatar };
@@ -348,6 +349,7 @@ export class Room {
       held: [],
       diedTick: null,
       outSteps: 0,
+      respawns: state.bot && this.takeRespawning(state.name),
     });
     link.send({
       t: 'welcome',
@@ -424,6 +426,12 @@ export class Room {
     return rulesOf(game).dying(game);
   }
 
+  // Whether someone dead in `seat` is brought back: whoever the room's game revives, and a bot
+  // called with --respawn.
+  private revives(seat: Seat): boolean {
+    return seat.respawns || this.mode.revives(seat.state);
+  }
+
   // A dead person comes back, in a new body somewhere in RESPAWN_AREAS, the one they left buried.
   private respawn(seat: Seat): void {
     this.buryBody(seat.state);
@@ -439,6 +447,7 @@ export class Room {
     this.garage.getOut(was);
     const body = this.newBody(was.id, was.name, was.color, at, was.bot);
     if (classOf(was.avatar).id === 'walker') becomeAvatar(body, was.avatar);
+    body.avatarLocked = was.avatarLocked;
     body.kills = was.kills;
     body.deaths = was.deaths;
     body.lastSeq = was.lastSeq;
@@ -455,7 +464,7 @@ export class Room {
   // dead for good, whose seats go at once.
   private clear(): void {
     for (const [id, seat] of [...this.seats]) {
-      if (!seat.state.dead || this.mode.revives(seat.state)) continue;
+      if (!seat.state.dead || this.revives(seat)) continue;
       this.leave(id);
       seat.link.close?.('dead');
     }
@@ -492,6 +501,7 @@ export class Room {
           .trim()
           .slice(0, MAX_CHAT_LENGTH);
         if (!text) return;
+        this.log(`[${this.id}] ${seat.state.name}: ${text}`);
         const command = parseCommand(text);
         if (command) this.runCommand(seat, command);
         else this.broadcast({ t: 'chat', id, name: seat.state.name, text });
@@ -501,7 +511,7 @@ export class Room {
         this.rename(seat, msg.name);
         return;
       case 'respawn':
-        if (seat.state.dead && this.mode.revives(seat.state) && this.dying.screen) this.respawn(seat);
+        if (seat.state.dead && this.revives(seat) && this.dying.screen) this.respawn(seat);
         return;
       case 'game':
         this.mode.asked(seat.state, msg.do);
@@ -528,7 +538,6 @@ export class Room {
     }
     seat.lastRenameTick = this.tick;
     this.broadcast({ t: 'system', text: `${me.name} is now called ${name}` });
-    this.log(`${me.name} (${me.id}) is now called ${name} in ${this.id}`);
     me.name = name;
   }
 
@@ -794,7 +803,7 @@ export class Room {
     for (const [id, seat] of this.seats) {
       const me = seat.state;
       const lain = seat.diedTick === null ? 0 : this.tick - seat.diedTick;
-      const revived = this.mode.revives(me);
+      const revived = this.revives(seat);
       if (!revived && lain >= BOT_CORPSE_TICKS) {
         this.leave(id);
         seat.link.close?.('dead');
@@ -848,8 +857,28 @@ export class Room {
   }
 
   private broadcast(msg: ServerMessage, except?: string): void {
+    const told = this.told(msg);
+    if (told !== null) this.log(`[${this.id}] ${told}`);
     for (const [id, seat] of this.seats) {
       if (id !== except) seat.link.send(msg);
+    }
+  }
+
+  // The log's line for what the room tells everyone, where it's something a player did or that
+  // happened to them; chat is logged as it's typed.
+  private told(msg: ServerMessage): string | null {
+    const name = (id: string) => this.seats.get(id)?.state.name ?? id;
+    switch (msg.t) {
+      case 'system':
+        return msg.text;
+      case 'kill':
+        return `${name(msg.shooter)} killed ${name(msg.victim)} with ${msg.item}${msg.headshot ? ', headshot' : ''}`;
+      case 'fell':
+      case 'out':
+      case 'crashed':
+        return `${name(msg.victim)} ${msg.t}`;
+      default:
+        return null;
     }
   }
 
@@ -1022,7 +1051,10 @@ export class Room {
 
     const who = name === undefined ? bot.playerName : `${name} (${bot.playerName})`;
     const after = targets.length > 0 ? ` after ${targets.join(', ')}` : '';
-    this.broadcast({ t: 'system', text: `${me.name} called ${who} for ${seconds}s${after}` });
+    const again = call.respawn ? ', respawning' : '';
+    this.broadcast({ t: 'system', text: `${me.name} called ${who} for ${seconds}s${after}${again}` });
+    const joinsAs = name ?? bot.playerName;
+    if (call.respawn) this.respawning.set(joinsAs, (this.respawning.get(joinsAs) ?? 0) + 1);
     const spawn = this.standingSpot(() => this.pointNear(me.pos, 0, CALLED_BOT_RANGE), me.pos.y - EYE_HEIGHT);
     const named = name === undefined ? {} : { name };
     const dressed = call.avatar === null ? {} : { avatar: call.avatar };
@@ -1032,8 +1064,21 @@ export class Room {
     );
     this.spawnBot(req).catch((err: unknown) => {
       this.log(`bot ${id} for ${this.id}: ${err instanceof Error ? err.message : String(err)}`);
+      if (call.respawn) this.takeRespawning(joinsAs);
       this.refuse(seat, `couldn't call ${bot.playerName}`);
     });
+  }
+
+  // Bots called with --respawn that haven't joined yet, by the name each joins as: a bot's join
+  // carries no word of the call, so the first to join under a name takes it.
+  private readonly respawning = new Map<string, number>();
+
+  // Whether a bot joining as `name` was called with --respawn, taking that call if so.
+  private takeRespawning(name: string): boolean {
+    const n = this.respawning.get(name) ?? 0;
+    if (n <= 1) this.respawning.delete(name);
+    else this.respawning.set(name, n - 1);
+    return n > 0;
   }
 
   // "/kill-bots": every living bot drops dead. People only.
@@ -1045,8 +1090,10 @@ export class Room {
   }
 
   // Every living bot drops dead where it stands, as if shot, so each lies as a corpse until its seat
-  // is dropped; a bot's run ends when the room closes its connection. Returns them.
+  // is dropped, called with --respawn or not; a bot's run ends when the room closes its connection.
+  // Returns them.
   private dropBots(): PlayerState[] {
+    for (const seat of this.seats.values()) seat.respawns = false;
     const bots = [...this.seats.values()].filter((s) => s.state.bot && !s.state.dead);
     for (const bot of bots) {
       bot.state.hearts = 0;

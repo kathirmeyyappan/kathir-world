@@ -117,8 +117,8 @@ function sniper(d: Diagram): void {
   d.label([420, 262], ['nobody in sight a while,', 'or hurt: moves to', 'another floor'], { note: true });
 }
 
-// Each bot's diagram, or null for one with nothing to show (the observer only stands there).
-const DRAW: Record<BotId, ((d: Diagram) => void) | null> = { fighter, circle, stalker, observer: null, sniper };
+// Each bot's diagram, or null for one with nothing to show (the dumb bot only stands there).
+const DRAW: Record<BotId, ((d: Diagram) => void) | null> = { fighter, circle, stalker, dumb: null, sniper };
 
 export function botDiagram(bot: BotId, alt: string): HTMLElement[] {
   const draw = DRAW[bot];

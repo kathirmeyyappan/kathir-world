@@ -90,7 +90,7 @@ class Connection:
 async def connect(
     lobby_url: str | None,
     room: str,
-    name: str = "observer",
+    name: str = "bot",
     *,
     direct_url: str | None = None,
     timeout: float = 10,
