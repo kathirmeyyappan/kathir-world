@@ -760,12 +760,38 @@ export function colourCalled(avatar: AvatarId, name: string | null | undefined):
 // look's own command ("yoshi") its own colour, and "<colour>-<command>" ("red-yoshi") that one of
 // a look that comes in colours; null for a look that comes in none, which leaves its wearer's.
 export function lookForCommand(word: string): { avatar: AvatarId; color: string | null } | null {
-  const avatar = avatarForCommand(word);
-  if (avatar) return { avatar, color: ownColour(avatar) };
+  const look = lookCalled(word);
+  return look && { avatar: look.avatar, color: colourCalled(look.avatar, look.colour) };
+}
+
+// A look and the name of the colour it's asked for in (null: its own), by its command ("yoshi",
+// "red-yoshi"), as a bot's skin is asked for.
+export function lookCalled(word: string): Worn | null {
+  return lookIn(word, avatarForCommand);
+}
+
+// A look by its id ("yoshi", "red-yoshi"), as a bot's join names it (`lookName`).
+export function lookNamed(word: string): Worn | null {
+  return lookIn(word, (w) => (isAvatarId(w) ? w : null));
+}
+
+// "red-yoshi": a look's id, with the colour it's worn in before it where one is asked for.
+export function lookName(avatar: AvatarId, colour: string | null | undefined): string {
+  return colour ? `${colour}-${avatar}` : avatar;
+}
+
+export interface Worn {
+  avatar: AvatarId;
+  colour: string | null; // the name of one of the colours it comes in
+}
+
+// The look `base` names a word as, or as "<colour>-<word>" one of the colours it comes in.
+function lookIn(word: string, base: (word: string) => AvatarId | null): Worn | null {
+  const avatar = base(word);
+  if (avatar) return { avatar, colour: null };
   for (const id of AVATAR_IDS) {
-    const { command, colours } = AVATARS[id];
-    const colour = command && word.endsWith(`-${command}`) ? word.slice(0, -command.length - 1) : null;
-    if (colour && colours && Object.hasOwn(colours, colour)) return { avatar: id, color: colours[colour] };
+    for (const colour of Object.keys(AVATARS[id].colours ?? {}))
+      if (word.startsWith(`${colour}-`) && base(word.slice(colour.length + 1)) === id) return { avatar: id, colour };
   }
   return null;
 }

@@ -311,7 +311,7 @@ export const BOT_NOTE = 'Bots run using Modal functions, and will not respawn af
 export const BOT_FLAG_TEXT: Record<BotFlag, string> = {
   time: 'how long it stays, in seconds',
   name: 'what it plays as',
-  skin: 'how it looks: any skin’s command, like elizabeth or tung',
+  skin: 'how it looks: any skin’s command, like elizabeth, tung or red-yoshi',
   target: 'who it goes after: the words up to the next flag, each any part of a name',
   respawn: 'brings it back each time it dies, until its time is up',
 };

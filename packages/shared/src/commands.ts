@@ -1,7 +1,8 @@
 // Chat commands: a message starting with "/" is parsed here and handled by the Room instead of
 // being broadcast. Anyone seated can run them, bots included. Add a command by extending the
 // union and the switch in Room.
-import { avatarForCommand, lookForCommand, type AvatarId } from './sim/avatars';
+import { lookCalled, lookForCommand, type AvatarId } from './sim/avatars';
+import { YOSHI_COLOUR_COUNT, YOSHI_PARTY_SIZE } from './sim/yoshiParty';
 import {
   BOT_DEFAULT_SECONDS,
   BOT_MAX_SECONDS,
@@ -26,6 +27,7 @@ export type Command =
   | { name: 'color'; color: string } // one of NAMED_COLORS' names
   | { name: 'bot'; bot: BotId; call: BotCallArgs | null } // null: the flags didn't parse
   | { name: 'kill-bots' }
+  | { name: 'yoshi-party'; count: number | null } // dumb bots in Yoshi's colours round them (sim/yoshiParty.ts). null: a bad --count
   | { name: 'kart'; kart: KartId } // drops one in front of them (sim/vehicles/garage.ts)
   // Puts their feet at a spot (a walker's alone). null: the coordinates didn't parse.
   | { name: 'teleport'; feet: Vec3 | null }
@@ -67,12 +69,23 @@ export function parseCommand(text: string): Command | null {
   if (look) return { name: 'avatar', ...look };
   if (Object.hasOwn(NAMED_COLORS, normalized)) return { name: 'color', color: normalized };
   if (normalized === 'kill-bots') return { name: 'kill-bots' };
+  if (normalized === 'yoshi-party') return { name: 'yoshi-party', count: partySize(args) };
   if (normalized === 'teleport') return { name: 'teleport', feet: teleportTo(args) };
   const kart = KART_IDS.find((id) => KARTS[id].command === normalized);
   if (kart) return { name: 'kart', kart };
   const bot = botIdFor(normalized);
   if (bot) return botCommand(bot, args);
   return { name: 'unknown', raw };
+}
+
+export const YOSHI_PARTY_USAGE = `usage: /yoshi-party [--count 1-${YOSHI_COLOUR_COUNT}]`;
+
+// "/yoshi-party --count 3": YOSHI_PARTY_SIZE unless given.
+function partySize(args: string[]): number | null {
+  if (args.length === 0) return YOSHI_PARTY_SIZE;
+  const n = Number(args[1]);
+  const ok = args.length === 2 && args[0] === '--count' && Number.isInteger(n) && n >= 1 && n <= YOSHI_COLOUR_COUNT;
+  return ok ? n : null;
 }
 
 export const TELEPORT_USAGE = 'usage: /teleport x y z (metres, y where your feet go)';
@@ -84,12 +97,13 @@ function teleportTo(args: string[]): Vec3 | null {
 }
 
 // What a bot command asked for: how long the bot stays, what it's called (null: its own name), how
-// it looks (null: its own look), whether it's brought back each time it dies, and, for a combat
+// it looks (null: its own look) and in which of its colours (null: its own), whether it's brought back each time it dies, and, for a combat
 // bot, the name substrings it goes after.
 export interface BotCallArgs {
   seconds: number;
   botName: string | null;
   avatar: AvatarId | null;
+  colour: string | null;
   respawn: boolean;
   targets: string[];
 }
@@ -104,6 +118,7 @@ function botCommand(bot: BotId, args: string[]): Command {
     seconds: BOT_DEFAULT_SECONDS,
     botName: null,
     avatar: null,
+    colour: null,
     respawn: false,
     targets: [],
   };
@@ -124,10 +139,13 @@ function botCommand(bot: BotId, args: string[]): Command {
         call.botName = value();
         if (call.botName === null) return bad;
         break;
-      case 'skin':
-        call.avatar = avatarForCommand(commandFor(value() ?? ''));
-        if (call.avatar === null) return bad;
+      case 'skin': {
+        const look = lookCalled(commandFor(value() ?? ''));
+        if (look === null) return bad;
+        call.avatar = look.avatar;
+        call.colour = look.colour;
         break;
+      }
       case 'target':
         for (let word = value(); word !== null; word = value()) call.targets.push(word);
         if (call.targets.length === 0) return bad;

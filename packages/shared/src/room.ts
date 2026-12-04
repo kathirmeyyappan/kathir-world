@@ -29,18 +29,8 @@ import {
   TICK_DT,
   TICK_RATE,
 } from './sim/constants';
-import { TELEPORT_USAGE, parseCommand, type BotCallArgs, type Command } from './commands';
-import {
-  AVATARS,
-  colourCalled,
-  colourOf,
-  eyeOf,
-  ownColour,
-  poundOf,
-  poundPower,
-  strikeOf,
-  type AvatarId,
-} from './sim/avatars';
+import { TELEPORT_USAGE, YOSHI_PARTY_USAGE, parseCommand, type BotCallArgs, type Command } from './commands';
+import { AVATARS, colourCalled, colourOf, eyeOf, poundOf, poundPower, strikeOf, type AvatarId } from './sim/avatars';
 import { classOf, heartsOf } from './sim/classes';
 import { findStrikeHits, resolveFire, strikeCone } from './sim/combat';
 import { captive, stepEating } from './sim/eating';
@@ -64,8 +54,10 @@ import {
   type BotId,
   type BotPlacement,
   type BotRequest,
+  BOT_DEFAULT_SECONDS,
 } from './sim/bots';
 import { defaultBotsFor } from './sim/defaultBots';
+import { yoshiParty } from './sim/yoshiParty';
 import { GEAR, createGear, gearHelp, type GearId } from './sim/gear';
 import { ITEMS, createItem, itemHelp, type Element, type ItemAction, type ItemId, type ItemSpec } from './sim/items';
 import { createCubes, stepCubes } from './sim/cubes';
@@ -136,9 +128,6 @@ export interface JoinOptions extends BotPlacement {
   room?: string; // the public room code the client asked for; bots called from here join it
   // A bot's spawn and avatar are honoured as given, its look fixed for the run. A person always
   // spawns at random, in the avatar if it's one on foot they could switch to by command.
-  // A colour's name: one of NAMED_COLORS' for the standard body, else one of them at random, or
-  // one of those the avatar comes in, else its own.
-  color?: string;
   made?: boolean; // theirs is the join that made the room, as its host knows it
 }
 
@@ -330,7 +319,7 @@ export class Room {
     const state = this.newBody(id, name, color, at, !!opts.bot);
     state.ghost = ghost;
     if (opts.bot && opts.avatar) {
-      becomeAvatar(state, opts.avatar, ownColour(opts.avatar));
+      becomeAvatar(state, opts.avatar, colourCalled(opts.avatar, opts.color));
       state.avatarLocked = true;
     }
     const look = !opts.bot && opts.avatar ? AVATARS[opts.avatar] : null;
@@ -961,6 +950,13 @@ export class Room {
       case 'kill-bots':
         this.killBots(seat);
         return;
+      case 'yoshi-party':
+        if (command.count === null) return this.refuse(seat, YOSHI_PARTY_USAGE);
+        for (const { colour, spawn } of yoshiParty({ ...me.pos, y: me.pos.y - EYE_HEIGHT }, command.count, this.rng)) {
+          const call = { seconds: BOT_DEFAULT_SECONDS, botName: `${colour}-yoshi`, avatar: 'yoshi' as const, colour };
+          this.callBot(seat, 'dumb', { ...call, respawn: false, targets: [] }, spawn);
+        }
+        return;
       case 'kart': {
         if (classOf(me.avatar).id !== 'walker') return this.refuse(seat, `not as ${me.avatar}`);
         const kart = this.garage.drop(me, command.kart, this.seats.size);
@@ -1037,7 +1033,7 @@ export class Room {
   // bot.
   // People only, and only where the host can reach Modal. There is no bot cap beyond the room's
   // 32 seats.
-  private callBot(seat: Seat, id: BotId, call: BotCallArgs | null): void {
+  private callBot(seat: Seat, id: BotId, call: BotCallArgs | null, at?: Vec3): void {
     const me = seat.state;
     const bot = BOTS[id];
     if (call === null) return this.refuse(seat, `usage: /${bot.playerName} ${botArguments(id)}`);
@@ -1055,9 +1051,9 @@ export class Room {
     this.broadcast({ t: 'system', text: `${me.name} called ${who} for ${seconds}s${after}${again}` });
     const joinsAs = name ?? bot.playerName;
     if (call.respawn) this.respawning.set(joinsAs, (this.respawning.get(joinsAs) ?? 0) + 1);
-    const spawn = this.standingSpot(() => this.pointNear(me.pos, 0, CALLED_BOT_RANGE), me.pos.y - EYE_HEIGHT);
+    const spawn = at ?? this.standingSpot(() => this.pointNear(me.pos, 0, CALLED_BOT_RANGE), me.pos.y - EYE_HEIGHT);
     const named = name === undefined ? {} : { name };
-    const dressed = call.avatar === null ? {} : { avatar: call.avatar };
+    const dressed = call.avatar === null ? {} : { avatar: call.avatar, ...(call.colour && { color: call.colour }) };
     const req = botRequest(
       { bot: id, room: this.publicName, seconds, caller: me.name, spawn, ...named, ...dressed },
       targets,

@@ -2288,7 +2288,8 @@ protocol.
   `bot=1`, so `Player.bot` is true for every bot, the roster shows a robot icon, and a room with only
   bots left closes like an empty one (the server disconnects them).
 - A bot may choose where it spawns and how it looks: pass `spawn` (a feet position, `Vec3`) and
-  `avatar` through to `connect`, which puts them on the join URL. The Room honours them for bots only,
+  `avatar` through to `connect`, which puts them on the join URL (`avatar` is a look's id, or
+  `<colour>-<id>` in one of the colours it comes in: `red-yoshi`). The Room honours them for bots only,
   clamping the spot inside the world and standing the bot on anything within a step of it, or
   leaving it in the air there to fall (and take the fall's damage); the avatar is
   fixed for the run. Any avatar whose class takes bots works (`classes.ts`; a dragon's is refused),
@@ -2353,7 +2354,7 @@ isn't already a command (`/circle`, but `/sniper` is the rifle). Flags go in any
 | --- | --- | --- |
 | `-t [seconds]` | all | how long it stays: 300 unless given, up to 3500 |
 | `-n [name]` | all | what it plays as, instead of `<bot>-bot` |
-| `-s [skin]` | all but the stalker | how it looks: any skin's chat command (`elizabeth`, `tung`) |
+| `-s [skin]` | all but the stalker | how it looks: any skin's chat command (`elizabeth`, `tung`, `red-yoshi`) |
 | `--target [name substrings]` | combat | who it goes after: the words up to the next flag, each any part of a name |
 | `--respawn` | all | brought back each time it dies, as a person is, until its time is up or `/kill-bots` |
 
@@ -2362,6 +2363,9 @@ flag, or a missing or bad value gets the usage line instead. The flags are one t
 `packages/shared/src/sim/bots.ts`: `commands.ts` parses it and the usage lines and commands menu are
 written from it, so a new flag is a row there and a case in the parser. Names are taken as given,
 and a name is only a name: nothing about a player comes from what it spells.
+
+`/yoshi-party` calls five dumb bots (`--count N`, up to as many colours as Yoshi has), each a different one of Yoshi's colours picked at random, stood
+evenly round the caller 15 m out (`sim/yoshiParty.ts`); to a game's rules it's a bot command.
 
 `/kill-bots` drops every living bot in the room dead where it stands, with no kill event; each
 corpse is removed like any bot's, `--respawn` or not, which closes its connection and ends its run.
