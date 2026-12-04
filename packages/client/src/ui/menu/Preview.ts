@@ -1,7 +1,6 @@
-// The window at the top of the menu's PLAY tab: the player's own body (BodyView.ts), and the map
-// (Map.ts) in a square in its corner, the two swapping places at a click on the small one. On touch,
-// where the HUD has no minimap, the map starts big.
-import { IS_TOUCH } from '../../input/touch';
+// The window at the top of the menu's PLAY tab: the map (Map.ts) and the player's own body
+// (BodyView.ts), the two swapping places at a click on the one in the small square in the corner. The map
+// starts big.
 import { BodyView } from '../../render/BodyView';
 import type { Minimap } from '../Minimap';
 import { MenuMap } from './Map';
@@ -12,7 +11,7 @@ export class Preview {
   private readonly body = document.createElement('div'); // the view of the body
   private readonly view = new BodyView();
   private readonly map: MenuMap;
-  private mapBig = IS_TOUCH; // the map fills the window and the body is in the corner
+  private mapBig = true; // the map fills the window and the body is in the corner
 
   constructor(minimap: Minimap) {
     this.el.className = 'preview';

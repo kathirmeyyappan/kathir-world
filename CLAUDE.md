@@ -27,9 +27,10 @@ requests and the issues it cites, numbers with a space between, either list empt
 rows by week from its Sunday, newest first, a section to each type a week has, and the build fails
 on a row it can't read.
 
-- **Ask, every PR.** In the chat, with every PR you open, ask Kathir whether it gets a line in the
-  changelog. Many don't: one line often cites several PRs, and plenty of changes need none, so
-  never add a row because a PR exists.
+- **Ask only when it's a game change.** A change players would notice in the game may get a line:
+  ask Kathir in the chat whether it does. Anything else (docs, tooling, a label, a fix to a fix)
+  usually doesn't, so don't ask. Many that do get only their number added to a row that's already
+  there, since one line often cites several PRs, so never add a row because a PR exists.
 - **The content is Kathir's, always.** A row's content is written by him, or offered by you in the
   chat and approved by him there, and goes into the file exactly as he gave or approved it. Never
   put words of your own in `changelog.csv`, never reword his, and never add or edit a row he hasn't
@@ -1778,7 +1779,7 @@ control is a row, and a key or a button moved is that row changed.
 
 ## Menu
 
-The menu (M or Esc, or the gear over the room panel) is `packages/client/src/ui/menu/`, and the rest
+The menu (M or Esc, both on its button in the top-left corner, or the gear over the room panel) is `packages/client/src/ui/menu/`, and the rest
 of the client knows it only by its hooks: `Menu.ts` builds its button and card, has the keyboard
 while it's open and syncs with the player once a frame; the game opens it whenever the pointer is
 let go with nothing else to use the mouse on (Esc, which the browser answers without a key event, a
@@ -1793,7 +1794,8 @@ step it, or under its name in a column too narrow for both) and how each
 draws, a button able
 to come and go, to be greyed, and to warn of what it does and go at a second press
 (`ui/pressTwice.ts`, as every way out of a room warns its room master that leaving closes it); and
-`menu.css` is its look. A tab can come and go (`Tab.shown`) and be the one the menu opens on
+`menu.css` is its look. Its tabs are PLAY, COMMANDS (the commands card's buttons, below, each group a `commands` row,
+pressed as the card's are, `Game.useCommand`), SETTINGS and, in a room with a game, GAME. A tab can come and go (`Tab.shown`) and be the one the menu opens on
 (`Tab.first`): the GAME tab is there in a room with a game, and its room master's menu opens on it
 (see Game modes). A section can come and go too (`Section.shown`): each mode's settings are a
 section of the GAME tab (`modes/index.ts` `MODE_SETTINGS`, the mode's own rows), there in a room of
@@ -1801,8 +1803,8 @@ that mode. What a mode's game has on the HUD while it's played is its to say the
 (`MODE_HUD`: the line over the view, the top right, a leaderboard, the track's map before a race),
 drawn by the shared `ui/GameBanner.ts`, `ui/Scores.ts`, `ui/Results.ts` and `ui/TrackPreview.ts`. A
 new setting is a row in `tabs.ts`, and a new kind of row a type and a case in `rows.ts`. The PLAY
-tab opens on a window (`Preview.ts`) with the player's own body in it and the map in a square in
-its corner (on touch, the other way round), the two swapping places at a click on the small one, and under it the hint to press C
+tab opens on a window (`Preview.ts`) with the map in it and the player's own body in a square in
+its corner, the two swapping places at a click on the small one, and under it the hint to press C
 (which closes the menu and opens the commands, as it would from the world). The body is a second
 `Engine` on a canvas of the card's, built the first time the tab is seen and drawn only while it
 is, where the world's own avatar builders stand the avatar on a floor ruled in metres that fades
