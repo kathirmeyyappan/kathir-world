@@ -1139,8 +1139,8 @@ export class Game {
     this.sfx.play(TONGUE_SOUNDS.out, mine ? null : at, { level: mine ? OWN_MOVE : 1 });
   }
 
-  // A player seen to take a rider on their back (sim/mounts.ts), `at` their eye point: heard as the
-  // rider lands, flat by the two of them.
+  // A player seen to take a rider on their back (sim/mounts.ts), `at` their eye point: said in the
+  // log, and heard as the rider lands, flat by the two of them.
   private mounting(p: { id: string; avatar: AvatarId; mounted: Mounted | null }, at: Vec3): void {
     const rider = p.mounted?.as === 'steed' ? p.mounted.with : null;
     if ((rider !== null) === this.steeds.has(p.id)) return;
@@ -1149,6 +1149,7 @@ export class Game {
       return;
     }
     this.steeds.add(p.id);
+    this.hud.system(`${this.hud.playerName(rider)} mounted ${this.hud.playerName(p.id)}`);
     const sound = mountSound(p.avatar);
     const mine = p.id === this.myId || rider === this.myId;
     if (sound) this.sfx.play(sound, mine ? null : at, { level: mine ? OWN_MOVE : 1 });
