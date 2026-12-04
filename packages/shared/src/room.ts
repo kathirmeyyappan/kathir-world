@@ -99,6 +99,7 @@ const OUT_OF_BOUNDS_STEPS = Math.round(OUT_OF_BOUNDS_SECONDS * TICK_RATE);
 const SPAWN_CUBE_MARGIN = 4;
 const POUND_HEIGHT = 1; // metres over or under where a ground pound lands that its reach goes: a jump clears it
 const CALLED_BOT_RANGE = 50; // metres from the caller, across the floor, that a called bot spawns within
+const CALLED_AHEAD = { ahead: 10, spread: 4 }; // metres: one that lands in front lands within `spread` of the spot `ahead` of its caller
 const SPECTATOR_DISTANCE = 10; // metres from someone in the game, across the floor, that a ghost comes in
 
 export interface ClientLink {
@@ -1051,7 +1052,15 @@ export class Room {
     this.broadcast({ t: 'system', text: `${me.name} called ${who} for ${seconds}s${after}${again}` });
     const joinsAs = name ?? bot.playerName;
     if (call.respawn) this.respawning.set(joinsAs, (this.respawning.get(joinsAs) ?? 0) + 1);
-    const spawn = at ?? this.standingSpot(() => this.pointNear(me.pos, 0, CALLED_BOT_RANGE), me.pos.y - EYE_HEIGHT);
+    const near = bot.ahead
+      ? {
+          ...me.pos,
+          x: me.pos.x + CALLED_AHEAD.ahead * Math.sin(me.yaw),
+          z: me.pos.z + CALLED_AHEAD.ahead * Math.cos(me.yaw),
+        }
+      : me.pos;
+    const within = bot.ahead ? CALLED_AHEAD.spread : CALLED_BOT_RANGE;
+    const spawn = at ?? this.standingSpot(() => this.pointNear(near, 0, within), me.pos.y - EYE_HEIGHT);
     const named = name === undefined ? {} : { name };
     const dressed = call.avatar === null ? {} : { avatar: call.avatar, ...(call.colour && { color: call.colour }) };
     const req = botRequest(

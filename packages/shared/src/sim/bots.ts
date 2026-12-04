@@ -18,6 +18,7 @@ export interface BotSpec {
   worker: BotWorker;
   blurb: string; // one plain line for the commands menu
   look?: AvatarId; // the look it always wears, which then takes no skin
+  ahead?: boolean; // a called one lands in front of its caller (CALLED_AHEAD), else anywhere near them
 }
 
 export const BOT_DEFAULT_SECONDS = 300; // a called bot's stay when the caller doesn't say
@@ -41,19 +42,22 @@ export const BOTS: Record<BotId, BotSpec> = {
     playerName: 'circle-bot',
     worker: 'dumb',
     blurb: 'circles the nearest player, tightening round walls and drops',
+    ahead: true,
   },
   stalker: {
     id: 'stalker',
     playerName: 'stalker-bot',
     worker: 'dumb',
     blurb: 'stands still and turns to watch the nearest person',
+    ahead: true,
     look: 'sahur',
   },
   dumb: {
     id: 'dumb',
     playerName: 'dumb-bot',
     worker: 'dumb',
-    blurb: 'stands where it lands and does nothing at all',
+    blurb: 'bot that does nothing. spawns in front of you.',
+    ahead: true,
   },
 };
 
