@@ -13,6 +13,7 @@ export const PATRICK: BodySpec = {
   legSwing: 0.55,
   armSwing: 0.4,
   armsDown: 0.6,
+  seat: 0.32,
   idle: LIVELY,
   bob: 0.04,
   follow: 0.35,

@@ -22,7 +22,7 @@ import type { RemotePlayer } from '../../net/Interpolation';
 import type { Engine } from '../Engine';
 import { Sparkles } from '../Sparkles';
 import type { Seat } from '../vehicles/Seat';
-import type { Saddle } from './Saddle';
+import { RIDER_LEG, type Saddle } from './Saddle';
 import {
   ARMS,
   CLIP_BONES,
@@ -709,7 +709,7 @@ export class JointedAvatar extends WalkerAvatar {
     this.moving = this.airborne = this.impact = this.bank = 0;
     const { rig, out } = this;
     out.set(saddle.riding ?? this.rest);
-    rig.sit(out, 0);
+    rig.sit(out, 0, saddle.riding ? RIDER_LEG : undefined);
     const off = wrap(p.yaw - this.facing);
     const looks = headShare(off);
     rig.play(
@@ -1229,12 +1229,13 @@ class Rig {
 
   // Moves the hips of `m`, which has them from sat at rest, onto a seat the body stands at the
   // middle of the top of: their pivot SAT_HIPS of a thigh over it and `ahead` metres ahead of it,
-  // the clip's own movement kept.
-  sit(m: Motion, ahead: number): void {
+  // the clip's own movement kept, `unit` metres to each one of it (the body's own leg, as a clip of
+  // its own measures it, unless given).
+  sit(m: Motion, ahead: number, unit = this.thigh + this.shin): void {
     const leg = this.thigh + this.shin;
-    m[0] -= this.hipsAt.x / leg;
-    m[1] += (SAT_HIPS * this.thigh - this.hipsAt.y) / leg;
-    m[2] += (ahead - this.hipsAt.z) / leg;
+    m[0] = (m[0] * unit - this.hipsAt.x) / leg;
+    m[1] = (m[1] * unit + SAT_HIPS * this.thigh - this.hipsAt.y) / leg;
+    m[2] = (m[2] * unit + ahead - this.hipsAt.z) / leg;
   }
 
   // Fits the frame's pose to `saddle`, which the body stands on the middle of: each knee bent as far

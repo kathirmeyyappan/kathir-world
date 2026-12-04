@@ -4,6 +4,10 @@
 import { Vector3 } from '@babylonjs/core';
 import type { Motion } from './clips';
 
+// Metres to one of the hips' movement in `Saddle.riding`: the leg of the body a rider's clips were
+// drawn on (Mario's), so the body under them moves every rider as far, whatever their own legs.
+export const RIDER_LEG = 0.5;
+
 export class Saddle {
   readonly at = new Vector3(); // the middle of the saddle's top, in the world
   yaw = 0; // radians the body under it faces

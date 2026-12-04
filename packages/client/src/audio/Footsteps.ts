@@ -17,7 +17,7 @@ import {
   type Structures,
   type Vec3,
 } from '@world/shared';
-import { GAITS } from '../render/avatars/gaits';
+import { GAITS, strideOf } from '../render/avatars/gaits';
 import type { Sfx, SoundId } from './Sfx';
 import { shimmerOf, take, VOICES } from './voices';
 
@@ -131,9 +131,10 @@ export class Footsteps {
       const at = p.self ? null : p.pos;
       const level = p.self ? SELF : 1;
       const rate = gait.pitch;
-      // A crawl has a stride of its own; a change of stride keeps how far through it the body is.
+      // A crawl has a stride of its own, and a gait's can lengthen with its speed; a change of
+      // stride keeps how far through it the body is.
       const crawl = p.crouch ? (gait.crawl ?? null) : null;
-      const stride = crawl ?? gait.stride;
+      const stride = crawl ?? strideOf(gait, p.walk);
       w.walked *= stride / w.stride;
       w.stride = stride;
       const across = Math.hypot(p.pos.x - w.at.x, p.pos.z - w.at.z);

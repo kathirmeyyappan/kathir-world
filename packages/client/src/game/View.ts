@@ -9,11 +9,13 @@ import { Vector3, type UniversalCamera } from '@babylonjs/core';
 import {
   classOf,
   dragonShape,
+  EYE_HEIGHT,
   isDragonAvatar,
   lookDirection,
   MAX_PITCH,
   OUTSIDE_HEIGHT,
   reach,
+  SEATED,
   type AvatarId,
   type AvatarsOf,
   type PlayerClass,
@@ -60,6 +62,12 @@ export const DRAGON_BOOMS: Record<AvatarsOf<'asian-dragon'>, Boom> = {
 
 function grown(boom: Boom, size: number): Boom {
   return { back: boom.back * size, right: boom.right * size, up: boom.up * size };
+}
+
+// The boom behind a rider whose eyes are `seated` metres over the saddle: MOUNT_VIEW as the
+// standard body sat there has it, whatever their size, so the pair sits in one place on screen.
+export function riderBoom(seated: number): Boom {
+  return { ...MOUNT_VIEW, up: MOUNT_VIEW.up + EYE_HEIGHT * SEATED - seated };
 }
 
 // The boom behind the driver of a kart `size` times its model's, their eyes `seated` metres over

@@ -18,6 +18,7 @@ const ARM_SWING = 0.3;
 const HOLD = new Vector3(-0.17, -0.07, 0.12);
 const ROLL = 0.06; // radians the chest rolls side to side with each stride
 const BOB = 0.04; // metres the body rises mid-stride
+const SEAT = 0.32; // metres over his feet his trunk comes down to between his legs
 const HEAD_FOLLOW = 0.5; // how much of the look's pitch the head takes
 const TAIL_SWAY = 0.25; // radians each way, all the time
 const TAIL_SWAY_MS = 1600;
@@ -69,6 +70,7 @@ export function buildSulley(engine: Engine, id: string, base: TransformNode): Fi
     legSwing: LEG_SWING,
     airLegs: AIR_LEGS,
     armSwing: ARM_SWING,
+    seat: SEAT,
     bob: BOB,
     sway: ROLL,
     lie: { onto: 'back', height: SULLEY_MODEL.lie, legs: DEAD_LEGS, arms: DEAD_ARMS, head: DEAD_HEAD },

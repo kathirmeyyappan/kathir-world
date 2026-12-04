@@ -66,7 +66,7 @@ const GONE_OVER = 1.6;
 const SKIRT_EASE = 0.09; // seconds a skirt takes to follow the legs: stiff cloth, a moment behind them
 // Draped over a saddle: how many times its own width and depth it's drawn in to, and the share of
 // the way down to where a rider's feet hang that its hem does.
-const DRAPE_WIDE = 0.85;
+const DRAPE_WIDE = 1.2;
 const DRAPE_DEEP = 0.6;
 const DRAPE_HANGS = 0.6;
 // Under a skirt draped over a saddle: metres a knee is held out from the back under it, the most a
