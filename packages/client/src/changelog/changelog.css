@@ -81,11 +81,6 @@ a:hover {
   text-decoration: underline;
 }
 
-code {
-  color: var(--text);
-  font: inherit;
-}
-
 .pr {
   color: #b3e5fc;
 }

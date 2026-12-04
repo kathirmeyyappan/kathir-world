@@ -74,8 +74,7 @@ function item(entry: Entry): string {
     ...entry.prs.map((n) => `<a class="pr" href="${REPO}/pull/${n}">#${n}</a>`),
     ...entry.issues.map((n) => `<a class="issue" href="${REPO}/issues/${n}">#${n}</a>`),
   ];
-  const content = escape(entry.content).replace(/`([^`]+)`/g, '<code>$1</code>');
-  return `<li>${content}${refs.length ? ` (${refs.join(', ')})` : ''}</li>`;
+  return `<li>${escape(entry.content)}${refs.length ? ` (${refs.join(', ')})` : ''}</li>`;
 }
 
 function weekOf(sunday: number, entries: Entry[]): string {
