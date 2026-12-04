@@ -231,10 +231,18 @@ export interface JointedSpec {
   tail?: readonly (readonly [number, number, number])[];
   // With a saddle (sim/avatars.ts `Saddle`): the point of its hips that carries it (`at`, metres
   // from their pivot); the metres across its back there, which a rider's legs go down either side
-  // of; how it moves `carrying` a rider, in its style's clips' place; and how a jointed `rider`
+  // of; the top of the saddle drawn on its back (`crown`, metres from its spine's pivot); how it
+  // moves `carrying` a rider, in its style's clips' place; and how a jointed `rider`
   // sits it meanwhile, a clip for each of those it carries with, as long and played in step (the
   // hips from sat at rest, in the carrier's frame).
-  saddle?: { at: Vector3; width: number; neck: number; carrying: Style['clips']; rider: Style['clips'] };
+  saddle?: {
+    at: Vector3;
+    width: number;
+    neck: number;
+    crown: Vector3;
+    carrying: Style['clips'];
+    rider: Style['clips'];
+  };
   // What the look moves itself, made from the bones of its own it asks for: run on every frame
   // after the frame's pose.
   parts?: (bone: (name: OwnBone) => TransformNode) => (p: RemotePlayer, pose: Pose) => void;
@@ -983,7 +991,13 @@ class Rig {
     this.figure = {
       armR: { node: armR, grip, reach: at('handR').subtract(at('armR')).normalize() },
       back: { node: chest, at: skin.offset('chest', model.back) },
-      saddle: spec.saddle && { node: skin.node('hips'), ...spec.saddle },
+      saddle: spec.saddle && {
+        node: skin.node('hips'),
+        at: spec.saddle.at,
+        width: spec.saddle.width,
+        neck: spec.saddle.neck,
+        crown: { node: skin.node('spine'), at: spec.saddle.crown },
+      },
       materials: [skin.material],
       color: AVATARS[kind].colours ? color : undefined,
       shadow: spec.shadow,

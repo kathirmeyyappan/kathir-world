@@ -30,6 +30,7 @@ const SWING = 0.35; // radians his tongue turns from straight out of his mouth, 
 const GAPE = 0.5; // radians his jaw drops with his tongue out
 // Where on his hips Galaxy 2 stands his rider (its MarioPos joint; ride-clips.py prints it).
 const SADDLE_ON = new Vector3(0, 0.246, 0.056);
+const SADDLE_CROWN = new Vector3(0, 0.26, -0.36); // the top of his shell as he leans under a rider, from his spine's pivot
 const AHEAD = Vector3.Forward();
 const LOOK = new Vector3();
 const ROUND = new Vector3();
@@ -56,7 +57,14 @@ export const YOSHI: JointedSpec = {
   style: STYLE,
   kart: YOSHI_KART_CLIPS,
   shadow: 1.2,
-  saddle: { at: SADDLE_ON, width: 0.6, neck: 0.4, carrying: YOSHI_CARRYING_CLIPS, rider: YOSHI_RIDER_CLIPS },
+  saddle: {
+    at: SADDLE_ON,
+    width: 0.6,
+    neck: 0.4,
+    crown: SADDLE_CROWN,
+    carrying: YOSHI_CARRYING_CLIPS,
+    rider: YOSHI_RIDER_CLIPS,
+  },
   // His tongue shoots out of his mouth the way he looks, to its reach, and comes back, his jaw
   // dropped for it and his head brought round to it, so it leaves him under his nose however his
   // lunge has tipped him.

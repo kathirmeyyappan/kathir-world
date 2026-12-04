@@ -1338,7 +1338,9 @@ it, its arms down at its sides as it stands; a big trunk is sat there all the sa
 head out ahead of it, since what of the steed is inside its rider is hidden and sat back or up it
 reads as stood on it), steeds are drawn before riders, and the saddle is the steed's
 avatar's to place each frame (`Figure.saddle`: a point of the body it's carried on, which it stays
-level over however the body leans). A rider's feet hang no lower than the saddle's `drop`, most of
+level over however the body leans, and its `crown`, the top of the saddle as it's drawn, which
+leans with the part of the body it's drawn on: Yoshi's shell is on his spine). Plankton, too small
+to sit astride one, stands on its crown (`Plankton.ts`). A rider's feet hang no lower than the saddle's `drop`, most of
 the way to the ground under its steed, so legs longer than the steed's are held ahead (a figure's)
 or bent at the knee (a jointed body's, `Rig.straddle`) and never stand on the floor. A skirt is
 draped over the saddle (`Skirt.draped`, `soft.ts`): hung upright, drawn in and carried back as far

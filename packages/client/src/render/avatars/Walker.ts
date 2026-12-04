@@ -135,8 +135,15 @@ export interface Figure {
   back: { node: TransformNode; at: Vector3 }; // where a tank and the gear hang
   // For a look with a saddle (sim/avatars.ts `Saddle`): the point of the body it's carried on (`at`,
   // in `node`'s frame), which it stays level over however the body leans, and the metres across its
-  // back there, which a rider's legs go down either side of.
-  saddle?: { node: TransformNode; at: Vector3; width: number; neck: number };
+  // back there, which a rider's legs go down either side of. `crown` is the top of the saddle as
+  // it's drawn, a point of the part of the body it's drawn on, which leans with that part.
+  saddle?: {
+    node: TransformNode;
+    at: Vector3;
+    width: number;
+    neck: number;
+    crown: { node: TransformNode; at: Vector3 };
+  };
   materials: StandardMaterial[]; // the skin, flashed by a hit
   shadow: number; // metres across
   itemScale?: { weapons: number; packs: number }; // items drawn this much of their size, on a body far from a person's
@@ -501,6 +508,8 @@ export class WalkerAvatar implements Avatar {
     const cos = Math.cos(this.facing);
     Vector3.TransformCoordinatesToRef(on.at, on.node.getWorldMatrix(), this.saddle.at);
     this.saddle.at.addInPlaceFromFloats(x * cos + z * sin, y, z * cos - x * sin);
+    fresh(on.crown.node, this.root);
+    Vector3.TransformCoordinatesToRef(on.crown.at, on.crown.node.getWorldMatrix(), this.saddle.crown);
     this.saddle.yaw = this.facing;
     this.saddle.drop = SADDLE_DROP * (this.saddle.at.y - this.root.position.y);
   }
