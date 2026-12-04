@@ -958,10 +958,11 @@ from the boom whatever the view (`View.watching`). Then the Room (`room.ts` `res
 body (`buryBody`: it leaves
 `CORPSE_DROP`, see Regions and pickups) and gives the seat a new one, as whoever comes in is given
 (a full life, nothing held or worn), somewhere in `RESPAWN_AREAS`, in the look they died in
-if it's one on foot (a dragon's rider comes back as the standard body). A bot is never brought back: its
-corpse lies five seconds and its seat is dropped. Whether someone dead is brought back is the
-room's game's to say (`GameMode.revives`): a person always, and a bot a game brought itself until
-that game's lobby is back (see Game modes). A new body is the Room's `rebody`, which a game
+if it's one on foot (a dragon's rider comes back as the standard body). A bot is never brought back, unless it
+was called with `--respawn` (`Seat.respawns`, until `/kill-bots`): its corpse lies five seconds
+and its seat is dropped. Whether anyone else dead is brought back is the room's game's to say
+(`GameMode.revives`): a person always, and a bot a game brought itself until that game's lobby is
+back (see Game modes). A new body is the Room's `rebody`, which a game
 uses too, to put everyone where it starts and back in its lobby (see Game modes): the seat's
 `PlayerState` made afresh with its name, colour and score, and `body` counted one up. Nothing else
 on the wire says it happened: clients read it off the snapshots, a `body` that isn't the one they
@@ -1951,7 +1952,7 @@ played, three photos to a row (`GALLERY` in `guide/content.ts`, `public/assets/g
 same way with the HUD hidden, 1600 × 900 with a 480 × 270 `-thumb`), and the README's Photo Gallery
 shows the same files: a new one goes in both.
 
-A diagram in the guide (each bot's page has one but the observer's, `guide/botDiagrams.ts`, keyed
+A diagram in the guide (each bot's page has one but the dumb bot's, `guide/botDiagrams.ts`, keyed
 by `BotId` so a new bot doesn't build until it has one or a null) shows what something does, seen from above, and is built from the
 marks of `guide/diagram.ts` alone (`Diagram`: the subject, people, other bots, walls, rings, the
 strokes `move`, `detour`, `look`, `turn` and `shot`, a crosshair and labels) on its 640 × 360
@@ -1999,7 +2000,7 @@ interpolation, or visual picking.
 ### Required contract
 
 A bot runs on one of the bots app's two Modal workers, and its signature is what that worker gives
-it. A dumb bot (circle, stalker, observer, the racers) runs on `run_dumb_bot` and satisfies
+it. A dumb bot (circle, stalker, dumb, the racers) runs on `run_dumb_bot` and satisfies
 `DumbBotInvocation` in `modal-bots/bots/__init__.py`; a combat bot (the sniper, the fighter) runs on `run_combat_bot` and satisfies
 `CombatBotInvocation`, which adds `targets`, the parts of player names it goes after (any case;
 empty means every person). Make a bot a combat bot when it takes names from chat. Either kind loads
@@ -2243,12 +2244,13 @@ finally:
         await connection.close(reason=f"{name} complete")
 ```
 
-The observer is intentionally simpler because it never sends input. Use `circle_bot.py` as the
+The dumb bot is simpler still: it never sends input. Use `circle_bot.py` as the
 reference for an active receive loop plus 30 Hz input task. A dead person is brought back in their
-own seat after ten seconds (see Death and respawn); a dead bot never is, unless a game brought it
-and is still on (the fighter asks to be, `controls.respawn()`): its corpse lies five
-seconds, then the Room drops its seat and closes its connection with the reason `dead`, which ends
-its run (stop the input task and keep receiving, as `circle_bot.py` does). A death from `/kill-bots` has no kill event, so react to `state.me.dead`,
+own seat after ten seconds (see Death and respawn); a dead bot never is, unless it was called with
+`--respawn` or a game brought it and is still on (the fighter asks to be, `controls.respawn()`):
+its corpse lies five seconds, then the Room drops its seat and closes its connection with the
+reason `dead`, which ends its run (keep receiving, as `circle_bot.py` does, and carry on if a
+new body comes). A death from `/kill-bots` has no kill event, so react to `state.me.dead`,
 not to the event. A bot that should respawn instead must close, wait for the chosen respawn
 delay, and call `connect` again. Reconnection creates a fresh player ID; there is no resume
 protocol.
@@ -2341,7 +2343,7 @@ Use an isolated room such as `bot-smoke`, not `global`, for automated or manual 
 
 ### Calling bots from chat
 
-`/fighter-bot`, `/sniper-bot`, `/circle-bot`, `/stalker-bot` and `/observer-bot` start a bot in the caller's room, within 50 m
+`/fighter-bot`, `/sniper-bot`, `/circle-bot`, `/stalker-bot` and `/dumb-bot` (which only holds its seat) start a bot in the caller's room, within 50 m
 of them across the floor and at their height: on whatever is there within a step, or in the air to
 fall from, never inside a wall. The sniper ignores the spot and starts indoors, in the tower or a keep. The `-bot` is optional where the bare word
 isn't already a command (`/circle`, but `/sniper` is the rifle). Flags go in any order, each at most once, and each has a long form too
@@ -2353,6 +2355,7 @@ isn't already a command (`/circle`, but `/sniper` is the rifle). Flags go in any
 | `-n [name]` | all | what it plays as, instead of `<bot>-bot` |
 | `-s [skin]` | all but the stalker | how it looks: any skin's chat command (`elizabeth`, `tung`) |
 | `--target [name substrings]` | combat | who it goes after: the words up to the next flag, each any part of a name |
+| `--respawn` | all | brought back each time it dies, as a person is, until its time is up or `/kill-bots` |
 
 So `/sniper-bot -t 120 -n hunter -s tung --target kat bob`. A bare word, an unknown or repeated
 flag, or a missing or bad value gets the usage line instead. The flags are one table, `BOT_FLAGS` in
@@ -2361,7 +2364,7 @@ written from it, so a new flag is a row there and a case in the parser. Names ar
 and a name is only a name: nothing about a player comes from what it spells.
 
 `/kill-bots` drops every living bot in the room dead where it stands, with no kill event; each
-corpse is removed like any bot's, which closes its connection and ends its run.
+corpse is removed like any bot's, `--respawn` or not, which closes its connection and ends its run.
 
 The registry is `bots.ts` (id, player name, worker, blurb), which also fills the commands menu. The
 Room validates (people only, a free seat, host must have a spawner) and calls `RoomOptions.spawnBot`

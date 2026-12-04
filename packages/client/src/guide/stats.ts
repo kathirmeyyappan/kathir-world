@@ -6,6 +6,7 @@ import {
   AVATARS,
   BOT_DEFAULT_SECONDS,
   BOT_FLAGS,
+  botFlagUsage,
   botFlags,
   BOT_MAX_SECONDS,
   CHILL_SECONDS,
@@ -367,6 +368,6 @@ export function botFlagRows(bot: BotId, text: Record<BotFlag, string>): Stat[] {
     const flag = BOT_FLAGS[f];
     const forms = [flag.short, flag.long].filter((s) => s !== null).join(', ');
     const extra = f === 'time' ? `; ${num(BOT_DEFAULT_SECONDS)} unless given, up to ${num(BOT_MAX_SECONDS)}` : '';
-    return { label: `${forms} [${flag.value}]`, value: `${text[f]}${extra}` };
+    return { label: botFlagUsage(forms, f), value: `${text[f]}${extra}` };
   });
 }

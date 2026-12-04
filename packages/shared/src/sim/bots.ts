@@ -6,7 +6,7 @@
 import { isAvatarId, type AvatarId } from './avatars';
 import type { Vec3 } from './types';
 
-export type BotId = 'fighter' | 'sniper' | 'circle' | 'stalker' | 'observer';
+export type BotId = 'fighter' | 'sniper' | 'circle' | 'stalker' | 'dumb';
 
 // The bots app's workers, each with its own arguments. A dumb bot takes only how long to stay; a
 // combat bot takes the names it hunts as well.
@@ -49,9 +49,9 @@ export const BOTS: Record<BotId, BotSpec> = {
     blurb: 'stands still and turns to watch the nearest person',
     look: 'sahur',
   },
-  observer: {
-    id: 'observer',
-    playerName: 'observer-bot',
+  dumb: {
+    id: 'dumb',
+    playerName: 'dumb-bot',
     worker: 'dumb',
     blurb: 'stands where it lands and does nothing at all',
   },
@@ -61,12 +61,12 @@ export const BOTS: Record<BotId, BotSpec> = {
 // usage lines and the commands menu's bot rows are written from here, so a new flag is a row here and its case in
 // the parser. Each has a short form where one's free, a long form, and the workers it works for
 // (`botFlags` narrows that to one bot).
-export type BotFlag = 'time' | 'name' | 'skin' | 'target';
+export type BotFlag = 'time' | 'name' | 'skin' | 'target' | 'respawn';
 
 export interface BotFlagSpec {
   short: string | null; // '-t'; null when only the long form exists
   long: string; // '--time'
-  value: string; // what follows it, for usage lines
+  value: string | null; // what follows it, for usage lines; null for a switch
   workers: BotWorker[];
 }
 
@@ -95,6 +95,12 @@ export const BOT_FLAGS: Record<BotFlag, BotFlagSpec> = {
     value: 'name substrings',
     workers: ['combat'],
   },
+  respawn: {
+    short: null,
+    long: '--respawn',
+    value: null,
+    workers: ['dumb', 'combat'],
+  },
 };
 
 export const BOT_FLAG_IDS = Object.keys(BOT_FLAGS) as BotFlag[];
@@ -111,11 +117,17 @@ export function botFlags(bot: BotId): BotFlag[] {
   return BOT_FLAG_IDS.filter((f) => BOT_FLAGS[f].workers.includes(worker) && !(f === 'skin' && look));
 }
 
-// "-t [seconds] -n [name] -s [skin]": a bot's flags, short forms where they have them.
+// "-t [seconds] -n [name] -s [skin] --respawn": a bot's flags, short forms where they have them.
 export function botArguments(bot: BotId): string {
   return botFlags(bot)
-    .map((f) => `${BOT_FLAGS[f].short ?? BOT_FLAGS[f].long} [${BOT_FLAGS[f].value}]`)
+    .map((f) => botFlagUsage(BOT_FLAGS[f].short ?? BOT_FLAGS[f].long, f))
     .join(' ');
+}
+
+// "-t [seconds]", or "--respawn" for a switch.
+export function botFlagUsage(form: string, flag: BotFlag): string {
+  const { value } = BOT_FLAGS[flag];
+  return value === null ? form : `${form} [${value}]`;
 }
 
 export function isBotId(v: unknown): v is BotId {

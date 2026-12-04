@@ -44,6 +44,7 @@ export const COMMAND_SHORTCUTS: Readonly<
   cb: 'circle-bot',
   fb: 'fighter-bot',
   sb: 'sniper-bot',
+  db: 'dumb-bot',
   wazowski: 'mike',
 };
 
@@ -83,11 +84,13 @@ function teleportTo(args: string[]): Vec3 | null {
 }
 
 // What a bot command asked for: how long the bot stays, what it's called (null: its own name), how
-// it looks (null: its own look), and, for a combat bot, the name substrings it goes after.
+// it looks (null: its own look), whether it's brought back each time it dies, and, for a combat
+// bot, the name substrings it goes after.
 export interface BotCallArgs {
   seconds: number;
   botName: string | null;
   avatar: AvatarId | null;
+  respawn: boolean;
   targets: string[];
 }
 
@@ -97,7 +100,13 @@ export interface BotCallArgs {
 // room answers with the usage line.
 function botCommand(bot: BotId, args: string[]): Command {
   const bad: Command = { name: 'bot', bot, call: null };
-  const call: BotCallArgs = { seconds: BOT_DEFAULT_SECONDS, botName: null, avatar: null, targets: [] };
+  const call: BotCallArgs = {
+    seconds: BOT_DEFAULT_SECONDS,
+    botName: null,
+    avatar: null,
+    respawn: false,
+    targets: [],
+  };
   const given = new Set<BotFlag>();
   for (let i = 0; i < args.length; i++) {
     const flag = botFlagFor(args[i]);
@@ -122,6 +131,9 @@ function botCommand(bot: BotId, args: string[]): Command {
       case 'target':
         for (let word = value(); word !== null; word = value()) call.targets.push(word);
         if (call.targets.length === 0) return bad;
+        break;
+      case 'respawn':
+        call.respawn = true;
         break;
     }
   }

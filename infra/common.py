@@ -19,7 +19,9 @@ room_image = (
     .run_commands("npm ci", "npm run build")
 )
 
-lobby_image = modal.Image.debian_slim(python_version="3.12").uv_pip_install("fastapi[standard]>=0.115")
+lobby_image = modal.Image.debian_slim(python_version="3.12").uv_pip_install(
+    "fastapi[standard]>=0.115", "opentelemetry-api<1.46"
+)
 
 rooms = modal.Dict.from_name(f"{APP_NAME}-rooms", create_if_missing=True)
 
