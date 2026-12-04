@@ -4,7 +4,7 @@ import { AVATARS } from './avatars';
 import type { Vec3 } from './types';
 
 export const YOSHI_PARTY_SIZE = 5;
-export const YOSHI_PARTY_RADIUS = 15; // metres
+export const YOSHI_PARTY_RADIUS = 10; // metres
 export const YOSHI_COLOUR_COUNT = Object.keys(AVATARS.yoshi.colours ?? {}).length;
 
 export interface PartyGuest {

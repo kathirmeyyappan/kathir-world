@@ -68,6 +68,7 @@ import {
   AVATARS,
   colourOf,
   placementFromQuery,
+  YOSHI_PARTY_RADIUS,
   BLAST,
   KARTS,
   RESCUE,
@@ -1493,11 +1494,16 @@ test('a bot stands where it asks, looking how it asks; a person only chooses a l
   assert.equal(lost.pos.y, 30 + EYE_HEIGHT, 'at the height it asked for, to fall from there');
 });
 
-test('a bot called with --respawn is brought back when it dies, until /kill-bots', async () => {
-  const room = new Room('again', { seed: 4, spawnBot: async () => {} });
+test('a dumb bot lands in front of its caller; one called with --respawn is brought back when it dies, until /kill-bots', async () => {
+  const spawned: BotRequest[] = [];
+  const room = new Room('again', { seed: 4, spawnBot: async (req) => void spawned.push(req) });
   const ida = room.join('alice', link(), { room: 'again' })!;
   room.receive(ida, { t: 'chat', text: '/dumb-bot -n lazarus --respawn' });
   await Promise.resolve();
+  const alice = room.players.find((p) => p.id === ida)!;
+  const { spawn } = spawned.at(-1)!;
+  const ahead = { x: alice.pos.x + 10 * Math.sin(alice.yaw), z: alice.pos.z + 10 * Math.cos(alice.yaw) };
+  assert.ok(Math.hypot(spawn!.x - ahead.x, spawn!.z - ahead.z) <= 4, 'a dumb bot lands 10 m in front of its caller');
   const idl = room.join('lazarus', link(), { bot: true })!;
   const lazarus = () => room.players.find((p) => p.id === idl)!;
   Object.assign(lazarus().pos, { x: 0, y: 200, z: 0 }); // a fall it can't live through
@@ -1591,7 +1597,7 @@ test('/yoshi-party calls five dumb bots, each its own colour of Yoshi, evenly ro
   assert.ok(spawned.every((r) => r.bot === 'dumb' && r.name === r.avatar));
   assert.equal(new Set(spawned.map((r) => r.avatar)).size, 5, 'all different colours');
   const angles = spawned.map((r) => {
-    assert.ok(Math.abs(Math.hypot(r.spawn!.x - alice.pos.x, r.spawn!.z - alice.pos.z) - 15) < 1e-9);
+    assert.ok(Math.abs(Math.hypot(r.spawn!.x - alice.pos.x, r.spawn!.z - alice.pos.z) - YOSHI_PARTY_RADIUS) < 1e-9);
     return Math.atan2(r.spawn!.x - alice.pos.x, r.spawn!.z - alice.pos.z);
   });
   for (let i = 1; i < 5; i++)

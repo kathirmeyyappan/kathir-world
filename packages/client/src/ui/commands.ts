@@ -112,7 +112,7 @@ export function commandSections(): Section[] {
           title: 'misc',
           rows: [
             {
-              ...command('yoshi-party', 'five yoshis, each a different colour, in a ring round you'),
+              ...command('yoshi-party', 'spawns yoshis in a ring around you. jump on them to ride.'),
               args: '[--count N]',
             },
             command('speedy', 'run faster for a bit'),

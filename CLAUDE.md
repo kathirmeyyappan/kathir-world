@@ -2346,7 +2346,7 @@ Use an isolated room such as `bot-smoke`, not `global`, for automated or manual 
 
 `/fighter-bot`, `/sniper-bot`, `/circle-bot`, `/stalker-bot` and `/dumb-bot` (which only holds its seat) start a bot in the caller's room, within 50 m
 of them across the floor and at their height: on whatever is there within a step, or in the air to
-fall from, never inside a wall. The sniper ignores the spot and starts indoors, in the tower or a keep. The `-bot` is optional where the bare word
+fall from, never inside a wall. The sniper ignores the spot and starts indoors, in the tower or a keep, and the dumb, circle and stalker bots land within 4 m of the spot 10 m in front of them (their rows' `ahead`, `CALLED_AHEAD`). The `-bot` is optional where the bare word
 isn't already a command (`/circle`, but `/sniper` is the rifle). Flags go in any order, each at most once, and each has a long form too
 (`--time` for `-t`):
 
@@ -2365,7 +2365,7 @@ written from it, so a new flag is a row there and a case in the parser. Names ar
 and a name is only a name: nothing about a player comes from what it spells.
 
 `/yoshi-party` calls five dumb bots (`--count N`, up to as many colours as Yoshi has), each a different one of Yoshi's colours picked at random, stood
-evenly round the caller 15 m out (`sim/yoshiParty.ts`); to a game's rules it's a bot command.
+evenly round the caller 10 m out (`sim/yoshiParty.ts`); to a game's rules it's a bot command.
 
 `/kill-bots` drops every living bot in the room dead where it stands, with no kill event; each
 corpse is removed like any bot's, `--respawn` or not, which closes its connection and ends its run.
