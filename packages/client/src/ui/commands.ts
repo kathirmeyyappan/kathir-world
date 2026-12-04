@@ -108,10 +108,10 @@ export function commandSections(): Section[] {
     {
       title: 'other',
       groups: [
-        { title: 'party', rows: [command('yoshi-party', 'five yoshis, each a different colour, in a ring round you')] },
         {
-          title: 'move',
+          title: 'misc',
           rows: [
+            command('yoshi-party', 'five yoshis, each a different colour, in a ring round you'),
             command('speedy', 'run faster for a bit'),
             { ...command('teleport', 'jump straight to a spot'), args: 'x y z', tap: '/teleport ', needsArgs: true },
           ],
