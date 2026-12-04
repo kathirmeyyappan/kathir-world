@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read # the PR's changed files, for `changes`
   pages: write
   id-token: write
 
@@ -19,6 +20,42 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # What a change can skip. A job is skipped only when every file the change touches is one known
+  # not to reach it, so anything new (a package, a directory, a workflow) runs everything; and
+  # where the files can't be told, or the run was started by hand, everything runs.
+  #  python: the Python tests and the bots' deploy. Neither the bots nor infra nor the room server
+  #          they test against read the client, the changelog or the docs.
+  #  room:   the lobby and Room's deploy. Its container serves the client, so only the docs skip it
+  #          (the image leaves docs/ out, and a Markdown file at the root is read by nothing).
+  # The TypeScript side and Pages run on every change: Prettier checks the Markdown too.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      python: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.python == 'true' }}
+      room: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.room == 'true' }}
+    steps:
+      - name: Checkout
+        if: github.event_name != 'workflow_dispatch'
+        uses: actions/checkout@v4
+
+      - name: Changed files
+        id: filter
+        if: github.event_name != 'workflow_dispatch'
+        continue-on-error: true
+        uses: dorny/paths-filter@v3
+        with:
+          # A file counts when it matches every pattern: when it's outside all of them.
+          predicate-quantifier: every
+          filters: |
+            python:
+              - '!packages/client/**'
+              - '!changelog.csv'
+              - '!docs/**'
+              - '!*.md'
+            room:
+              - '!docs/**'
+              - '!*.md'
+
   # The TypeScript side, on every PR and push: format, lint, typecheck, test and build, and on main
   # the bundle Pages serves.
   node:
@@ -52,6 +89,8 @@ jobs:
   # The Python side, at the same time: the bots and the infra. The bots' contract tests run against
   # a real room server, so it installs the Node dependencies as well.
   python:
+    needs: changes
+    if: needs.changes.outputs.python == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -76,17 +115,21 @@ jobs:
       - name: Test Modal bots
         run: python -m pytest modal-bots/tests infra/tests
 
-  # Passes when both sides have, and fails when either did. Require this check on main to block
-  # merges that fail CI; the deploys wait on it too.
+  # Passes when both sides have (the Python side or skipped because the change can't reach it),
+  # and fails when either did. Require this check on main to block merges that fail CI; the deploys
+  # wait on it too.
   ci:
     # Without this a failed side would skip the job, and a skipped check counts as passed.
     if: ${{ !cancelled() }}
-    needs: [node, python]
+    needs: [changes, node, python]
     runs-on: ubuntu-latest
     steps:
       - name: Both sides passed
         run: |
-          [ "${{ needs.node.result }}" = success ] && [ "${{ needs.python.result }}" = success ]
+          [ "${{ needs.changes.result }}" = success ] && [ "${{ needs.node.result }}" = success ] && {
+            [ "${{ needs.python.result }}" = success ] ||
+            { [ "${{ needs.python.result }}" = skipped ] && [ "${{ needs.changes.outputs.python }}" = false ]; }
+          }
 
   deploy-pages:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -106,9 +149,9 @@ jobs:
 
   # The lobby and the Room: when this is green, players are on the new version.
   deploy-room:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.outputs.room == 'true'
     runs-on: ubuntu-latest
-    needs: ci
+    needs: [ci, changes]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -131,9 +174,9 @@ jobs:
 
   # The bots, with their map of the world, which can take minutes to build.
   deploy-bots:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.outputs.python == 'true'
     runs-on: ubuntu-latest
-    needs: ci
+    needs: [ci, changes]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
