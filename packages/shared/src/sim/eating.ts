@@ -77,7 +77,8 @@ export function stepEaten(p: PlayerState, input: InputFrame | null, dt: number):
 // One tick of the eating among `bodies`, everyone the world can touch, each having taken its own
 // step: whoever is in a mouth is carried on its tongue's tip, laid as an egg `swallow` seconds
 // after being caught, or let go where the mouth is no longer there to hold them; then every tongue
-// that's out with nothing in its mouth catches the first body on foot its tip touches, in its sight.
+// that's out with nothing in its mouth catches the nearest body on foot its tip touches, in its
+// sight.
 export function stepEating(bodies: PlayerState[], structures: Structures): void {
   const full = new Set<string>();
   for (const victim of bodies) {
@@ -100,17 +101,20 @@ export function stepEating(bodies: PlayerState[], structures: Structures): void 
     if (!tongue || eater.tongue === null || eater.dead || captive(eater) || full.has(eater.id)) continue;
     const tip = tongueTip(eater, tongue);
     const eye = eyeOf(eater);
-    const victim = bodies.find(
-      (p) =>
-        p !== eater &&
-        !p.dead &&
-        !p.riding &&
-        (p.mounted?.as === 'off' || p.mounted?.with !== eater.id) && // not its own rider or steed
-        p.eaten === null &&
-        classOf(p.avatar).id === 'walker' &&
-        touches(classOf(p.avatar).hitShape(p), tip, tongue.radius) &&
-        structures.clear(eye, p.pos),
-    );
+    const far = (p: PlayerState) => Math.hypot(p.pos.x - eye.x, p.pos.y - eye.y, p.pos.z - eye.z);
+    const [victim] = bodies
+      .filter(
+        (p) =>
+          p !== eater &&
+          !p.dead &&
+          !p.riding &&
+          (p.mounted?.as === 'off' || p.mounted?.with !== eater.id) && // not its own rider or steed
+          p.eaten === null &&
+          classOf(p.avatar).id === 'walker' &&
+          touches(classOf(p.avatar).hitShape(p), tip, tongue.radius) &&
+          structures.clear(eye, p.pos),
+      )
+      .sort((a, b) => far(a) - far(b));
     if (!victim) continue;
     placeWalker(victim, victim.pos);
     victim.eaten = { in: 'mouth', by: eater.id, t: 0 };

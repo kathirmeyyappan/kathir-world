@@ -43,10 +43,13 @@ section oldest first, and the build fails on a row it can't read.
 Write each change as if the code had been designed with it in mind from the start, not patched to
 fit. When a fix or a feature doesn't fit the shape of the code, reshape the code (rename, split, or
 merge two mechanisms that do the same job) rather than add a special case beside it, and leave each
-file you touch at least as clear as you found it. Keep one mechanism per job: before adding a second
-way to load, cache, register or configure something, extend the first. Prefer a name and a type
-that say what a thing is over a comment that explains a confusing one. If doing it properly is much
-bigger than what was asked, do the targeted change and say what the proper one would be.
+file you touch at least as clear as you found it. A rule does what a player would expect of it, in
+as little code as does that: where it could go either way (which of two bodies a tongue catches),
+it goes the way that reads as right in play (the nearer), never the way the code happens to fall
+(join order). Keep one mechanism per job: before adding a second way to load, cache, register or
+configure something, extend the first. Prefer a name and a type that say what a thing is over a
+comment that explains a confusing one. If doing it properly is much bigger than what was asked, do
+the targeted change and say what the proper one would be.
 
 ## Game modes
 
@@ -1009,7 +1012,7 @@ and throws a walker back (its `knock`), a kill by it announced with `item: 'stri
 `recover` later it can be swung again; Tung Tung Tung Sahur's bat is the one there is; with a `tongue`, the `tongue` action (X, or the touch
 TONGUE button) sticks its tongue out the way it looks, wherever it stands and whatever it holds,
 `PlayerState.tongue`, the seconds into it: `out` to its `reach` past the lips and `back` in again,
-when it can be stuck out again; the first body on foot within its `radius` of its tip, in its
+when it can be stuck out again; the nearest body on foot within its `radius` of its tip, in its
 sight, it eats (Eating, below); Yoshi's is the one there is; with a `float`, the `float` action (the jump
 key held, which the touch JUMP button holds too) taken up coming down holds the fall, `PlayerState.floating`:
 its fall is turned toward the float's `speed` (at once, or at its `pull`, and with a `brake` the
@@ -1288,7 +1291,7 @@ one is a row in `LIVERIES` and, with a mark of its own, its emblem's picture; no
 
 ## Eating
 
-A tongue eats (`sim/eating.ts`): the first body on foot any of whose hit shape comes within the
+A tongue eats (`sim/eating.ts`): the nearest body on foot any of whose hit shape comes within the
 tongue's `radius` of its tip (`tongueTip`: out of its `mouth`, under the eyes, the way the look
 goes), with nothing between it and the eyes, is caught, and from then is `PlayerState.eaten`, one
 field through three states. In a `mouth`: carried on the tip as the tongue comes in and held at the
