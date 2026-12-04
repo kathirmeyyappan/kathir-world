@@ -22,7 +22,7 @@ import type { RemotePlayer } from '../../net/Interpolation';
 import type { Engine } from '../Engine';
 import { Sparkles } from '../Sparkles';
 import type { Seat } from '../vehicles/Seat';
-import type { Saddle } from './Saddle';
+import { RIDER_LEG, type Saddle } from './Saddle';
 import {
   ARMS,
   CLIP_BONES,
@@ -68,7 +68,7 @@ import {
   type BodyPose,
 } from './motion';
 import { atlasOf, bytes, SkinnedBody, type SkinnedModel } from './skinned';
-import { bellOf, Skirt, Tail } from './soft';
+import { bellOf, DRAPE_RISE, Skirt, Tail } from './soft';
 import { fresh, HEAD_LIMIT, headShare, limbLead, rungHeld, WalkerAvatar, type Figure, type Pose } from './Walker';
 
 export type JointedBone =
@@ -231,10 +231,18 @@ export interface JointedSpec {
   tail?: readonly (readonly [number, number, number])[];
   // With a saddle (sim/avatars.ts `Saddle`): the point of its hips that carries it (`at`, metres
   // from their pivot); the metres across its back there, which a rider's legs go down either side
-  // of; how it moves `carrying` a rider, in its style's clips' place; and how a jointed `rider`
+  // of; the top of the saddle drawn on its back (`crown`, metres from its spine's pivot); how it
+  // moves `carrying` a rider, in its style's clips' place; and how a jointed `rider`
   // sits it meanwhile, a clip for each of those it carries with, as long and played in step (the
   // hips from sat at rest, in the carrier's frame).
-  saddle?: { at: Vector3; width: number; neck: number; carrying: Style['clips']; rider: Style['clips'] };
+  saddle?: {
+    at: Vector3;
+    width: number;
+    neck: number;
+    crown: Vector3;
+    carrying: Style['clips'];
+    rider: Style['clips'];
+  };
   // What the look moves itself, made from the bones of its own it asks for: run on every frame
   // after the frame's pose.
   parts?: (bone: (name: OwnBone) => TransformNode) => (p: RemotePlayer, pose: Pose) => void;
@@ -709,7 +717,7 @@ export class JointedAvatar extends WalkerAvatar {
     this.moving = this.airborne = this.impact = this.bank = 0;
     const { rig, out } = this;
     out.set(saddle.riding ?? this.rest);
-    rig.sit(out, 0);
+    rig.sit(out, 0, saddle.riding ? RIDER_LEG : undefined, rig.draped);
     const off = wrap(p.yaw - this.facing);
     const looks = headShare(off);
     rig.play(
@@ -983,7 +991,13 @@ class Rig {
     this.figure = {
       armR: { node: armR, grip, reach: at('handR').subtract(at('armR')).normalize() },
       back: { node: chest, at: skin.offset('chest', model.back) },
-      saddle: spec.saddle && { node: skin.node('hips'), ...spec.saddle },
+      saddle: spec.saddle && {
+        node: skin.node('hips'),
+        at: spec.saddle.at,
+        width: spec.saddle.width,
+        neck: spec.saddle.neck,
+        crown: { node: skin.node('spine'), at: spec.saddle.crown },
+      },
       materials: [skin.material],
       color: AVATARS[kind].colours ? color : undefined,
       shadow: spec.shadow,
@@ -1229,12 +1243,18 @@ class Rig {
 
   // Moves the hips of `m`, which has them from sat at rest, onto a seat the body stands at the
   // middle of the top of: their pivot SAT_HIPS of a thigh over it and `ahead` metres ahead of it,
-  // the clip's own movement kept.
-  sit(m: Motion, ahead: number): void {
+  // the clip's own movement kept, `unit` metres to each one of it (the body's own leg, as a clip of
+  // its own measures it, unless given), and `up` metres higher.
+  sit(m: Motion, ahead: number, unit = this.thigh + this.shin, up = 0): void {
     const leg = this.thigh + this.shin;
-    m[0] -= this.hipsAt.x / leg;
-    m[1] += (SAT_HIPS * this.thigh - this.hipsAt.y) / leg;
-    m[2] += (ahead - this.hipsAt.z) / leg;
+    m[0] = (m[0] * unit - this.hipsAt.x) / leg;
+    m[1] = (m[1] * unit + SAT_HIPS * this.thigh + up - this.hipsAt.y) / leg;
+    m[2] = (m[2] * unit + ahead - this.hipsAt.z) / leg;
+  }
+
+  // Metres over a saddle's top its hips ride, for a skirt to lie over it.
+  get draped(): number {
+    return this.skirt ? DRAPE_RISE : 0;
   }
 
   // Fits the frame's pose to `saddle`, which the body stands on the middle of: each knee bent as far

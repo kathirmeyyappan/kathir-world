@@ -15,6 +15,7 @@ export const KRABS: BodySpec = {
   legSwing: 0.35,
   armSwing: 0.1,
   armsDown: 0.7,
+  seat: 0.18,
   idle: LIVELY,
   bob: 0.015,
   sway: 0.06,

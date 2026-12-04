@@ -28,8 +28,8 @@ export type Mounted =
   | { as: 'off'; with: string; left: number };
 
 export const MOUNT = {
-  under: 0.5, // metres under the saddle, and over it, that feet coming down land on it
-  over: 0.3,
+  under: 0.7, // metres under the saddle, and over it, that feet coming down land on it
+  over: 0.4,
   settle: 3, // seconds into a ride before its steed can throw the rider off
   off: 1, // seconds a back doesn't take on again a rider who got off it
   shaken: 3, // and one it threw off

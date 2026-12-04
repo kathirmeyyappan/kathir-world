@@ -163,6 +163,7 @@ import { rideGround } from './ride';
 import {
   KART_VIEW,
   MOUNT_VIEW,
+  riderBoom,
   VIEWS,
   View,
   boomOf,
@@ -680,10 +681,11 @@ export class Game {
   }
 
   // The view the player has when not scoped: driving, their kart's, opened out through a boost;
-  // else the worn avatar's class's, for a walker a little wider or narrower by its stature. Either
-  // is widened for a portrait screen.
+  // riding or ridden, a walker's, whatever the size of either; else the worn avatar's class's, for
+  // a walker a little wider or narrower by its stature. Each is widened for a portrait screen.
   private wornFov(): number {
     if (this.prediction?.kart) return kartFov(screenFov(KART_VIEW.fov, this.aspect()), this.driving.rush);
+    if (this.prediction && paired(this.prediction.state)) return screenFov(VIEWS.walker.fov, this.aspect());
     const cls = this.prediction ? classOf(this.prediction.state.avatar) : null;
     const fov = (cls ? VIEWS[cls.id].fov : VIEWS.walker.fov) * Math.pow(this.stature ?? 1, -FOV_SHRINK);
     return screenFov(fov, this.aspect());
@@ -712,7 +714,11 @@ export class Game {
       const boom = kartBoom(kart.size, this.seatedEyes(), this.driving.rush);
       return screenBoom(boom, this.wornFov(), this.aspect());
     }
-    if (paired(this.prediction!.state)) return screenBoom(MOUNT_VIEW, this.wornFov(), this.aspect());
+    const { mounted } = this.prediction!.state;
+    if (mounted && mounted.as !== 'off') {
+      const boom = mounted.as === 'rider' ? riderBoom(this.seatedEyes()) : MOUNT_VIEW;
+      return screenBoom(boom, this.wornFov(), this.aspect());
+    }
     const avatar = this.prediction!.state.avatar;
     const boom = boomOf(avatar);
     const scale = classOf(avatar).id === 'walker' ? (this.stature ?? 1) : 1;

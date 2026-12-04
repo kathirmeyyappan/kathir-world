@@ -1148,7 +1148,8 @@ stands so the body's stepped travel never yanks it: it hangs down her back, swin
 and a start, and trails a run a little.
 
 Its walk is a row in `GAITS` (`render/avatars/gaits.ts`): the metres between its footfalls, which pace
-its step sounds and its limbs alike (and, for a look that crouches, its `crawl`, the metres between
+its step sounds and its limbs alike (longer the faster it goes for a look whose row `lengthens`,
+`strideOf`: Yoshi's, so his run and his run under a rider are longer steps, hardly quicker ones; and, for a look that crouches, its `crawl`, the metres between
 its hands coming down, each a shuffle, quieter and lower than a step), what a footfall sounds like (the thuds, a bar of its own
 sounds, or a loop) and the sounds' pitch; the swing of its limbs is the renderer's. Ask for each
 when adding one. What it says in its own voice is its row in `VOICES` (`audio/voices.ts`), which
@@ -1214,8 +1215,9 @@ holds it) to the look, and the grip at its hand turned so the barrel runs that w
 Audit every look in every state, up close: standing, idling a few breaths, walking, each weapon held and aimed up and
 down, firing, hit, dying, dead, on a ladder with and without an item, driving a kart with the
 wheel straight and full over, riding a Yoshi (stood, walking, running, in a jump and a flutter:
-nothing of it through him, his head and neck above all, none of its own limbs through itself, its
-feet off the ground; see Riding), and any move of its own. A look with a saddle of its own is
+sat on him, never stood on him or behind him; a trunk bigger than he is may take him in, but
+nothing of him comes out its far side; none of its own limbs through itself, its feet off the
+ground; see Riding), and any move of its own. A look with a saddle of its own is
 audited ridden too, under a small rider, a tall one and one in a skirt. A
 sheet of the whole body hides what's wrong at a hand, so look at the hand itself from the front,
 the side, behind and above for each weapon: a weapon is held by its handle (`HANDLE` in
@@ -1323,27 +1325,35 @@ says who it hurts; a landing is the fall of them both (`room.ts` `fall`).
 
 On the client the rider is one more thing its player's prediction carries (`Prediction` steps the
 steed with them, as it does a kart), their view is their steed's, watched from the boom
-(`MOUNT_VIEW`, `View.watching`), and the steed's own view is carried with its body. The hint bar
+(`MOUNT_VIEW`, `View.watching`) as the standard body sat there would be, whatever their own size
+and field of view (`riderBoom`, `game/View.ts`), so the pair sits in one place on screen whoever
+rides, as a kart does, and the steed's own view is carried with its body. The hint bar
 and the legend say how each gets the other off (`MOUNT_HINTS`, `legendOf`), the rider's legend is
 the steed's moves, and on touch OUT stands where a kart's does. Getting on is heard
 (`mountSound`, `audio/voices.ts`: `lazy`, sent for as a look with a saddle is first seen worn). A
 body is drawn on a `Saddle` (`render/avatars/Saddle.ts`) as it is on a kart's `Seat`: every figure
-on foot has `astride` (`Walker.ts`: its hips on the saddle, a leg down each side of the back under
-it, its hands at the pommel; a trunk that reaches further ahead than the saddle's `neck` sits back by
-as much, as in a kart, and one that still covers the pommel has its hands held out ahead of its
-shoulders, never through itself), steeds are drawn before riders, and the saddle is the steed's
+on foot has `astride` (`Walker.ts`: sat on the middle of the saddle, by its hips or, for a trunk
+that hangs under its legs' pivots, by its `Figure.seat`, a leg down each side of the back under
+it, its arms down at its sides as it stands; a big trunk is sat there all the same, the steed's
+head out ahead of it, since what of the steed is inside its rider is hidden and sat back or up it
+reads as stood on it), steeds are drawn before riders, and the saddle is the steed's
 avatar's to place each frame (`Figure.saddle`: a point of the body it's carried on, which it stays
-level over however the body leans). A rider's feet hang no lower than the saddle's `drop`, most of
+level over however the body leans, and its `crown`, the top of the saddle as it's drawn, which
+leans with the part of the body it's drawn on: Yoshi's shell is on his spine). Plankton, too small
+to sit astride one, stands on its crown (`Plankton.ts`). A rider's feet hang no lower than the saddle's `drop`, most of
 the way to the ground under its steed, so legs longer than the steed's are held ahead (a figure's)
 or bent at the knee (a jointed body's, `Rig.straddle`) and never stand on the floor. A skirt is
 draped over the saddle (`Skirt.draped`, `soft.ts`): hung upright, drawn in and carried back as far
 as rests its front short of the saddle's `neck`, where the steed's body rises ahead, its hem most
 of the way down to where feet hang, and the legs folded astride under it out of sight
-(`Skirt.straddle`). Yoshi and a jointed rider move as Super Mario Galaxy 2 has the two of
+(`Skirt.straddle`); its wearer's hips ride `DRAPE_RISE` over the saddle, so the steed's back and
+tail are under the bell and not at its narrow top, at a run as stood (look from behind). Yoshi and a jointed rider move as Super Mario Galaxy 2 has the two of
 them (`JointedSpec.saddle`, `yoshiRideClips.ts`): ridden, Yoshi plays his `carrying` clips in his
 style's place (stood leant forward under his rider and looking about, his walk and run, his jump,
 fall, landing and flutter, his tongue), eased in and out as he's mounted and left, and hands his
-rider the same moment of the `rider` clips (`Saddle.riding`), so the two play in step. Both are
+rider the same moment of the `rider` clips (`Saddle.riding`), so the two play in step, the rider's
+hips moved by the leg the clips were drawn on (`RIDER_LEG`) and not their own, so long legs
+bounce no further than Mario's. Both are
 baked by `scripts/ride-clips.py` from the game's own files, which `scripts/j3d.py` reads (its
 archives, a model's joints and an animation's keys): the game stands Mario on a joint of Yoshi's
 hips, which is the point the saddle is carried on (`SADDLE_ON`, `Yoshi.ts`), and each of the

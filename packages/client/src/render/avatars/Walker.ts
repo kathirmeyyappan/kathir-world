@@ -67,14 +67,10 @@ const SIT_ROLL = 0.12;
 // standing; and its hands up over its head there, this far out to their sides for each up.
 const TRICK_LEAP = 0.25;
 // Astride a saddle: radians the legs are out ahead of straight down at the least, and out to their
-// sides at the least and the most; metres they clear the back under it by; and, from the middle of the saddle's
-// top, where the hands rest: metres out to each side, up and ahead; and for a trunk that reaches
-// out over that, where each is held from its shoulder.
+// sides at the least and the most; and metres they clear the back under it by.
 const ASTRIDE_AHEAD = 0.45;
 const ASTRIDE_SPLAY = [0.25, 1.1] as const;
 const ASTRIDE_CLEAR = 0.06;
-const POMMEL = new Vector3(0.14, 0.1, 0.3);
-const HELD_OUT = new Vector3(0.5, 1, 0.7);
 const HANDS_OUT = 0.35;
 // The share of a saddle's height over its body's feet that a rider's feet may hang under it.
 const SADDLE_DROP = 0.65;
@@ -139,8 +135,15 @@ export interface Figure {
   back: { node: TransformNode; at: Vector3 }; // where a tank and the gear hang
   // For a look with a saddle (sim/avatars.ts `Saddle`): the point of the body it's carried on (`at`,
   // in `node`'s frame), which it stays level over however the body leans, and the metres across its
-  // back there, which a rider's legs go down either side of.
-  saddle?: { node: TransformNode; at: Vector3; width: number; neck: number };
+  // back there, which a rider's legs go down either side of. `crown` is the top of the saddle as
+  // it's drawn, a point of the part of the body it's drawn on, which leans with that part.
+  saddle?: {
+    node: TransformNode;
+    at: Vector3;
+    width: number;
+    neck: number;
+    crown: { node: TransformNode; at: Vector3 };
+  };
   materials: StandardMaterial[]; // the skin, flashed by a hit
   shadow: number; // metres across
   itemScale?: { weapons: number; packs: number }; // items drawn this much of their size, on a body far from a person's
@@ -148,6 +151,7 @@ export interface Figure {
   airLegs: number; // radians the legs are held apart in the air
   armSwing: number; // radians the arms swing each way at a full-speed walk
   armsDown?: number; // radians the arms hang in toward the body from where the model holds them
+  seat?: number; // metres over its feet that it sits a saddle on, for a trunk that hangs under its legs' pivots
   bob: number; // metres the body rises mid-stride
   sway?: number; // radians the body rocks to each side with the stride
   bend?: number; // radians the weapon arm stays below the look holding an item: an elbow bent, the item still along the look
@@ -446,20 +450,19 @@ export class WalkerAvatar implements Avatar {
     return { phase: this.gait.phase, effort: 0, on: 'kart' };
   }
 
-  // Astride the saddle of someone it rides: its hips on it (back from its middle as far as keeps
-  // its trunk short of the neck ahead), upright and facing their way, a leg
+  // Astride the saddle of someone it rides: sat on the middle of it (its `seat`, or its hips),
+  // whatever of its trunk is then in the body ahead, upright and facing their way, a leg
   // down each side of the back under it, out as far as clears it and ahead as far as keeps its
-  // foot no lower than the saddle lets one hang, and with two arms its hands rested ahead of it,
-  // or held out from its shoulders where its trunk is in the way; its head turns to the look, as
-  // it does on foot.
+  // foot no lower than the saddle lets one hang, its arms down at its sides as it stands; its
+  // head turns to the look, as it does on foot.
   protected astride(saddle: Saddle, p: RemotePlayer): Pose {
     const f = this.figure;
-    const { hips, legs, shoulders, front } = this.joints;
+    const { hips, legs } = this.joints;
     this.mount(saddle);
-    const back = Math.min(SIT_SLIDE, Math.max(0, front - saddle.neck));
-    this.base.position.set(0, hips * (SIT_RISE - 1), -back);
+    const seat = f.seat ?? hips * (1 - SIT_RISE);
+    this.base.position.set(0, -seat, 0);
     if (f.rock && f.rock !== this.base) f.rock.rotation.z = 0;
-    const down = hips * SIT_RISE + saddle.drop;
+    const down = hips - seat + saddle.drop;
     (f.legs ?? []).forEach((leg, i) => {
       const out = (saddle.width / 2 + ASTRIDE_CLEAR - Math.abs(legs[i])) / Math.max(hips, 1e-3);
       const splay = Math.min(ASTRIDE_SPLAY[1], Math.max(ASTRIDE_SPLAY[0], Math.asin(Math.min(1, Math.max(0, out)))));
@@ -472,19 +475,13 @@ export class WalkerAvatar implements Avatar {
     if (f.tilt) f.tilt.node.rotation.x = p.pitch * f.tilt.follow;
     const off = wrap(p.yaw - this.facing);
     if (f.head) f.head.rotation.y = clamp(off, HEAD_LIMIT) * headShare(off);
-    if (shoulders && f.armL) {
-      const held = front - back > POMMEL.z;
-      [f.armL, f.armR].forEach((arm, i) => {
-        const side = i ? 1 : -1;
-        if (held)
-          AHEAD.copyFrom(HELD_OUT).multiplyByFloats(side, 1, 1).addInPlace(shoulders[i]).addInPlace(this.base.position);
-        else AHEAD.copyFrom(POMMEL).multiplyByFloats(side, 1, 1);
-        this.handTo(arm, AHEAD);
-      });
-    } else {
-      hang(f.armR.node);
-      f.armR.node.rotation.set(0, 0, 0);
+    const armsDown = f.armsDown ?? 0;
+    if (f.armL) {
+      hang(f.armL.node);
+      f.armL.node.rotation.set(0, 0, armsDown);
     }
+    hang(f.armR.node);
+    f.armR.node.rotation.set(0, 0, -armsDown);
     return { phase: this.gait.phase, effort: 0, on: 'saddle' };
   }
 
@@ -511,6 +508,8 @@ export class WalkerAvatar implements Avatar {
     const cos = Math.cos(this.facing);
     Vector3.TransformCoordinatesToRef(on.at, on.node.getWorldMatrix(), this.saddle.at);
     this.saddle.at.addInPlaceFromFloats(x * cos + z * sin, y, z * cos - x * sin);
+    fresh(on.crown.node, this.root);
+    Vector3.TransformCoordinatesToRef(on.crown.at, on.crown.node.getWorldMatrix(), this.saddle.crown);
     this.saddle.yaw = this.facing;
     this.saddle.drop = SADDLE_DROP * (this.saddle.at.y - this.root.position.y);
   }
@@ -725,7 +724,6 @@ const UNDO = new Quaternion();
 const HAND = new Quaternion();
 const AXES = new Matrix();
 
-// Points an arm straight out of the body's front at `elevation` radians above level.
 // Where `figure`'s joints are, standing as it's built at `root`, which nothing has moved yet.
 function jointsOf(root: TransformNode, figure: Figure): Joints {
   const at = (node: TransformNode) => {
