@@ -302,6 +302,11 @@ const CLIMB_TILT = 0.05; // radians its hips tip with that
 const SAT_HIPS = 0.35;
 const KART_EASE = 0.12;
 const CARRY_EASE = 0.2; // seconds a body takes to settle into how it carries a rider, and out of it
+// Radians further back than it's held stood under a rider that a body's head goes carrying one:
+// past that it's in whoever is sat behind it.
+const HEAD_BACK = 0.15;
+const CHEST_BONE = CLIP_BONES.indexOf('chest');
+const HEAD_BONE = CLIP_BONES.indexOf('head');
 const KART_SETTLE = 0.3;
 const WAIT_AFTER = 1;
 const STOPPED = 0.5;
@@ -383,6 +388,7 @@ export class JointedAvatar extends WalkerAvatar {
   private playing: Clips;
   private readonly before = motion();
   private readonly from = motion();
+  private upright = [0, 0]; // radians its chest and its head are raised at the most, stood under a rider
   private changed = Infinity;
   private readonly mixed: Mixed = { grip: 0, striding: 0, sat: 0, own: 0, flipping: false, turning: false };
   private readonly out = motion();
@@ -453,6 +459,15 @@ export class JointedAvatar extends WalkerAvatar {
       this.carrying = decoded(spec.saddle.carrying);
       this.rider = decoded(spec.saddle.rider);
       this.saddle.riding = motion();
+      const stood = this.carrying.idle;
+      this.upright = [CHEST_BONE, HEAD_BONE].map((bone) => {
+        let most = -Infinity;
+        for (let f = 0; f < stood.frames; f++) {
+          sample(this.third, stood, f / stood.frames, true);
+          most = Math.max(most, raised(this.third, bone));
+        }
+        return most;
+      });
     }
     const chain = chainOf(kind);
     const third = jumpVelocityOf(kind) * Math.sqrt((chain?.rise ?? 1) ** 2);
@@ -508,6 +523,9 @@ export class JointedAvatar extends WalkerAvatar {
       this.changed = 0;
     }
     const { grip, striding, sat, own, flipping, turning } = this.mix(clips, p, feetY, step, dt, backward);
+    // Its rider leans back as far as it rears, and its head is held out of them.
+    if (this.saddle) this.saddle.rear = ridden ? Math.max(0, raised(out, CHEST_BONE) - this.upright[0]) : 0;
+    if (ridden) lowered(out, HEAD_BONE, this.upright[1] + HEAD_BACK);
     this.changed += dt;
     if (this.changed < CARRY_EASE) blend(out, this.from, out, smooth(this.changed / CARRY_EASE));
     if (this.carrying) this.before.set(out);
@@ -1473,6 +1491,37 @@ const UP = new Vector3();
 const AHEAD = new Vector3();
 
 // A turn in the body's frame: to the right, leaning forward, tilted right side down.
+// A bone's turn in the body's frame in a moment, into `result`, with its parent's in `parent`: the
+// bones from the hips to the head are each the next one's parent.
+function turnOf(m: Motion, bone: number, parent: Quaternion, result: Quaternion): void {
+  parent.set(0, 0, 0, 1);
+  for (let b = 0; b <= bone; b++) {
+    const o = turnAt(b);
+    if (b === bone) parent.multiplyToRef(B.set(m[o], m[o + 1], m[o + 2], m[o + 3]), result);
+    else parent.multiplyInPlace(B.set(m[o], m[o + 1], m[o + 2], m[o + 3]));
+  }
+}
+
+// Radians the front of a bone of the trunk is raised over level in a moment, in the body's frame.
+function raised(m: Motion, bone: number): number {
+  turnOf(m, bone, A, HEAD);
+  return Math.asin(Math.max(-1, Math.min(1, FORWARD.set(0, 0, 1).rotateByQuaternionToRef(HEAD, FORWARD).y)));
+}
+
+// A bone of the trunk raised more than `limit` radians in a moment turned down to it, in its parent.
+function lowered(m: Motion, bone: number, limit: number): void {
+  const over = raised(m, bone) - limit;
+  if (over <= 0) return;
+  Quaternion.RotationAxisToRef(HINGE.set(-FORWARD.z, 0, FORWARD.x).normalize(), -over, B);
+  B.multiplyToRef(HEAD, HEAD);
+  Quaternion.InverseToRef(A, A).multiplyToRef(HEAD, HEAD);
+  const o = turnAt(bone);
+  m[o] = HEAD.x;
+  m[o + 1] = HEAD.y;
+  m[o + 2] = HEAD.z;
+  m[o + 3] = HEAD.w;
+}
+
 function turned(turn: number, lean: number, tilt: number, result: Quaternion): void {
   Quaternion.RotationYawPitchRollToRef(turn, lean, -tilt, result);
 }

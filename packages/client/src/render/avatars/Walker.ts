@@ -453,12 +453,14 @@ export class WalkerAvatar implements Avatar {
   // Astride the saddle of someone it rides: sat on the middle of it (its `seat`, or its hips),
   // whatever of its trunk is then in the body ahead, upright and facing their way, a leg
   // down each side of the back under it, out as far as clears it and ahead as far as keeps its
-  // foot no lower than the saddle lets one hang, its arms down at its sides as it stands; its
-  // head turns to the look, as it does on foot.
+  // foot no lower than the saddle lets one hang, its arms down at its sides as it stands, leant
+  // back from the seat as far as the body under it rears, its legs staying down; its head turns to
+  // the look, as it does on foot.
   protected astride(saddle: Saddle, p: RemotePlayer): Pose {
     const f = this.figure;
     const { hips, legs } = this.joints;
     this.mount(saddle);
+    this.root.rotation.x = -saddle.rear;
     const seat = f.seat ?? hips * (1 - SIT_RISE);
     this.base.position.set(0, -seat, 0);
     if (f.rock && f.rock !== this.base) f.rock.rotation.z = 0;
@@ -467,7 +469,7 @@ export class WalkerAvatar implements Avatar {
       const out = (saddle.width / 2 + ASTRIDE_CLEAR - Math.abs(legs[i])) / Math.max(hips, 1e-3);
       const splay = Math.min(ASTRIDE_SPLAY[1], Math.max(ASTRIDE_SPLAY[0], Math.asin(Math.min(1, Math.max(0, out)))));
       const ahead = Math.acos(Math.min(1, Math.max(0, down) / Math.max(hips * Math.cos(splay), 1e-3)));
-      leg.node.rotation.x = -Math.max(ASTRIDE_AHEAD, ahead);
+      leg.node.rotation.x = saddle.rear - Math.max(ASTRIDE_AHEAD, ahead);
       leg.node.rotation.z = Math.sign(legs[i]) * splay;
       if (leg.foot) leg.foot.node.rotation.x = 0;
     });

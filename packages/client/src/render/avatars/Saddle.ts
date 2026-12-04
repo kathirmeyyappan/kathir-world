@@ -12,6 +12,7 @@ export class Saddle {
   readonly at = new Vector3(); // the middle of the saddle's top, in the world
   readonly crown = new Vector3(); // the top of the saddle as it's drawn, in the world: where a body too small to sit astride it stands
   yaw = 0; // radians the body under it faces
+  rear = 0; // radians the body under it is reared back from how it stands under a rider, which whoever sits it leans back with
   drop = 0; // metres under its top a rider's feet hang at the lowest: well clear of the ground under that body
   // How a jointed body sits it this frame (Jointed.ts), its hips from sat at rest: set by a body
   // whose look has clips for its rider, as it's drawn carrying one.
