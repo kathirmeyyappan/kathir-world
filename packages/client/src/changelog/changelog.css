@@ -46,15 +46,15 @@ h3 {
 }
 
 .feature {
-  color: #e9e0a3;
-}
-
-.bugfix {
   color: #a9d8ae;
 }
 
+.bugfix {
+  color: #ef9a9a;
+}
+
 .tweak {
-  color: #c9b6e6;
+  color: #a183e6;
 }
 
 ul {
@@ -86,7 +86,7 @@ a:hover {
 }
 
 .issue {
-  color: #ef9a9a;
+  color: #ffb877;
 }
 
 #start {
