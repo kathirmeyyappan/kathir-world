@@ -68,7 +68,7 @@ import {
   type BodyPose,
 } from './motion';
 import { atlasOf, bytes, SkinnedBody, type SkinnedModel } from './skinned';
-import { bellOf, Skirt, Tail } from './soft';
+import { bellOf, DRAPE_RISE, Skirt, Tail } from './soft';
 import { fresh, HEAD_LIMIT, headShare, limbLead, rungHeld, WalkerAvatar, type Figure, type Pose } from './Walker';
 
 export type JointedBone =
@@ -717,7 +717,7 @@ export class JointedAvatar extends WalkerAvatar {
     this.moving = this.airborne = this.impact = this.bank = 0;
     const { rig, out } = this;
     out.set(saddle.riding ?? this.rest);
-    rig.sit(out, 0, saddle.riding ? RIDER_LEG : undefined);
+    rig.sit(out, 0, saddle.riding ? RIDER_LEG : undefined, rig.draped);
     const off = wrap(p.yaw - this.facing);
     const looks = headShare(off);
     rig.play(
@@ -1244,12 +1244,17 @@ class Rig {
   // Moves the hips of `m`, which has them from sat at rest, onto a seat the body stands at the
   // middle of the top of: their pivot SAT_HIPS of a thigh over it and `ahead` metres ahead of it,
   // the clip's own movement kept, `unit` metres to each one of it (the body's own leg, as a clip of
-  // its own measures it, unless given).
-  sit(m: Motion, ahead: number, unit = this.thigh + this.shin): void {
+  // its own measures it, unless given), and `up` metres higher.
+  sit(m: Motion, ahead: number, unit = this.thigh + this.shin, up = 0): void {
     const leg = this.thigh + this.shin;
     m[0] = (m[0] * unit - this.hipsAt.x) / leg;
-    m[1] = (m[1] * unit + SAT_HIPS * this.thigh - this.hipsAt.y) / leg;
+    m[1] = (m[1] * unit + SAT_HIPS * this.thigh + up - this.hipsAt.y) / leg;
     m[2] = (m[2] * unit + ahead - this.hipsAt.z) / leg;
+  }
+
+  // Metres over a saddle's top its hips ride, for a skirt to lie over it.
+  get draped(): number {
+    return this.skirt ? DRAPE_RISE : 0;
   }
 
   // Fits the frame's pose to `saddle`, which the body stands on the middle of: each knee bent as far

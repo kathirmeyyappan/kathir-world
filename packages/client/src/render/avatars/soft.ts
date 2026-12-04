@@ -64,11 +64,13 @@ const SHORTEST = 0.4; // the share of its length a skirt is gathered to at the l
 const GOES_OVER = 0.9;
 const GONE_OVER = 1.6;
 const SKIRT_EASE = 0.09; // seconds a skirt takes to follow the legs: stiff cloth, a moment behind them
-// Draped over a saddle: how many times its own width and depth it's drawn in to, and the share of
-// the way down to where a rider's feet hang that its hem does.
+// Draped over a saddle: how many times its own width and depth it's drawn in to, the share of
+// the way down to where a rider's feet hang that its hem does, and the metres over the saddle its
+// wearer's hips ride, which puts what's under it below the narrow top of the bell.
 const DRAPE_WIDE = 1.2;
-const DRAPE_DEEP = 0.6;
+const DRAPE_DEEP = 0.9;
 const DRAPE_HANGS = 0.6;
+export const DRAPE_RISE = 0.13;
 // Under a skirt draped over a saddle: metres a knee is held out from the back under it, the most a
 // thigh is out to its side for that (the sine of it), metres an ankle is kept over the hem, and
 // radians a thigh is ahead of straight down and a knee bends at the most.

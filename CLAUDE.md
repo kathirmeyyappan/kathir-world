@@ -1346,7 +1346,8 @@ or bent at the knee (a jointed body's, `Rig.straddle`) and never stand on the fl
 draped over the saddle (`Skirt.draped`, `soft.ts`): hung upright, drawn in and carried back as far
 as rests its front short of the saddle's `neck`, where the steed's body rises ahead, its hem most
 of the way down to where feet hang, and the legs folded astride under it out of sight
-(`Skirt.straddle`). Yoshi and a jointed rider move as Super Mario Galaxy 2 has the two of
+(`Skirt.straddle`); its wearer's hips ride `DRAPE_RISE` over the saddle, so the steed's back and
+tail are under the bell and not at its narrow top, at a run as stood (look from behind). Yoshi and a jointed rider move as Super Mario Galaxy 2 has the two of
 them (`JointedSpec.saddle`, `yoshiRideClips.ts`): ridden, Yoshi plays his `carrying` clips in his
 style's place (stood leant forward under his rider and looking about, his walk and run, his jump,
 fall, landing and flutter, his tongue), eased in and out as he's mounted and left, and hands his
