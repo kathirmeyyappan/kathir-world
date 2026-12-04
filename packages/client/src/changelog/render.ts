@@ -87,21 +87,22 @@ function weekOf(sunday: number, entries: Entry[]): string {
 }
 
 // The changelog's weeks as HTML, each from its Sunday, the newest first, and in a week's section
-// the newest entry first (of one day's, the row added last), then the line saying where it starts.
+// the oldest entry first (of one day's, in the file's order), then the line saying where it starts.
 export function renderChangelog(csv: string): string {
   const [header, ...rows] = parseCsv(csv);
   if (header?.join(',') !== COLUMNS.join(',')) throw new Error(`changelog.csv has to start ${COLUMNS.join(',')}`);
-  const entries = rows.map((fields, i) => entryOf(fields, i + 2));
-  const newestFirst = entries.reverse().sort((a, b) => b.day - a.day);
+  const oldestFirst = rows.map((fields, i) => entryOf(fields, i + 2)).sort((a, b) => a.day - b.day);
   const weeks = new Map<number, Entry[]>();
-  for (const entry of newestFirst) {
+  for (const entry of oldestFirst) {
     const sunday = entry.day - new Date(entry.day).getUTCDay() * DAY_MS;
     weeks.set(sunday, [...(weeks.get(sunday) ?? []), entry]);
   }
   const first = new Date(Math.min(...weeks.keys()));
   const started = `${MONTHS[first.getUTCMonth()]} ${first.getUTCDate()}`;
   return (
-    [...weeks].map(([sunday, of]) => weekOf(sunday, of)).join('') +
-    `<p id="start">changelog started ${started}, so there's nothing to show before this!</p>`
+    [...weeks]
+      .reverse()
+      .map(([sunday, of]) => weekOf(sunday, of))
+      .join('') + `<p id="start">changelog started ${started}, so there's nothing to show before this!</p>`
   );
 }

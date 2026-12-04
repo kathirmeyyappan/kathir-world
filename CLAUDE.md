@@ -24,8 +24,8 @@ plugin in `vite.config.ts`), so a row merged to main is on the page with that de
 is served whole. A row is `date,type,content,prs,issues`: the day as `YYYY-MM-DD`; `feature`,
 `bugfix` or `tweak`; one bullet's worth of words (in double quotes if it has a comma); and the pull
 requests and the issues it cites, numbers with a space between, either list empty. The page lists
-rows by week from its Sunday, newest first, a section to each type a week has, and the build fails
-on a row it can't read.
+rows by week from its Sunday, newest first, a section to each type a week has, the rows in a
+section oldest first, and the build fails on a row it can't read.
 
 - **Ask only when it's a game change.** A change players would notice in the game may get a line:
   ask Kathir in the chat whether it does. Anything else (docs, tooling, a label, a fix to a fix)
