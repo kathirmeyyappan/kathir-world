@@ -133,7 +133,7 @@ import { AreaTitle } from '../ui/AreaTitle';
 import { Bubble } from '../ui/Bubble';
 import { CommandHint } from '../ui/CommandHint';
 import { CommandsMenu } from '../ui/CommandsMenu';
-import { refusedBy } from '../ui/commands';
+import { refusedBy, type Row as CommandRow } from '../ui/commands';
 import { Alert } from '../ui/Alert';
 import { Iris } from '../ui/Iris';
 import { Condition } from '../ui/Condition';
@@ -452,11 +452,9 @@ export class Game {
       conn.send({ t: 'chat', text });
       this.commandsMenu.set(false); // typed over the commands: the card goes, so what it did is in view
     };
-    this.commandsMenu.onCommand = (text) => this.hud.onChat?.(text);
-    this.commandsMenu.refused = this.hud.refused = (row) => refusedBy(this.game, this.prediction?.state ?? null, row);
-    this.commandsMenu.onDraft = (text) => this.hud.openChat(text);
-    this.commandsMenu.onPoint = (text) => this.wantCommand(text, false);
-    this.commandsMenu.onNotice = (text) => this.alert.flash(text);
+    this.commandsMenu.refused = this.hud.refused = (row) => this.refusedCommand(row);
+    this.commandsMenu.onUse = (row) => this.useCommand(row, () => this.commandsMenu.set(false));
+    this.commandsMenu.onPoint = (row) => this.wantCommand(row.tap, false);
     // Chat, the commands and the menu are what the nudge points at: one found, it's done with.
     // The commands free the mouse for their buttons; the world has it back when they go.
     this.commandsMenu.onOpenChange = (open) => {
@@ -490,6 +488,9 @@ export class Game {
       },
       commands: () => this.commandsMenu.set(true),
       command: (word) => conn.send({ t: 'chat', text: `/${word}` }),
+      refusedCommand: (row) => this.refusedCommand(row),
+      useCommand: (row) => this.useCommand(row, (back) => this.menu.hide(back)),
+      pointCommand: (row) => this.wantCommand(row.tap, false),
     });
     // Closing it back into the world is a click or a key press, which lets us take the mouse too.
     this.menu.onOpenChange = (open, back) => {
@@ -1233,6 +1234,27 @@ export class Game {
   // What a command pointed at or `sent` is about to need, sent for ahead of the server's answer: a
   // look's body, and its voice too once it's sent, so the switch finds them here; a kart's files, in
   // the livery the player would drop it in, so it's drawn from the moment it drops.
+  private refusedCommand(row: CommandRow): string | null {
+    return refusedBy(this.game, this.prediction?.state ?? null, row);
+  }
+
+  // A command's button pressed, on the commands card or the menu (`close` puts it away, `back` into
+  // the world): sent, the button's card going first so what it did is in view; one that needs its
+  // options typed opens chat with it, before the card goes so the mouse stays free for the typing;
+  // one the game refuses says why and does nothing.
+  private useCommand(row: CommandRow, close: (back: boolean) => void): void {
+    const why = this.refusedCommand(row);
+    if (why !== null) return this.alert.flash(why);
+    if (!row.needsArgs) {
+      close(true);
+      this.hud.onChat?.(row.tap);
+      return;
+    }
+    this.hud.openChat(row.tap);
+    close(false);
+    this.alert.flash('add the options in chat, then send');
+  }
+
   private wantCommand(text: string, sent: boolean): void {
     const command = parseCommand(text);
     if (command?.name === 'kart' && this.prediction) wantKart(this.engine.scene, command.kart, this.prediction.state);

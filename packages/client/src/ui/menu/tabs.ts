@@ -1,5 +1,5 @@
-// What's in the menu: a tab for playing (who you are, the room you're in and its link, other rooms)
-// and one for settings (sound, the view, the guide). Every row reads and changes something another
+// What's in the menu: a tab for playing (who you are, the room you're in and its link, other rooms),
+// one of every chat command as a button, and one for settings (sound, the view, the guide). Every row reads and changes something another
 // part of the client keeps (the connection for a rename, Sfx's channels, View's perspective, the
 // browser's fullscreen, the Picture's pixel size and frame rate), handed in as MenuHooks, so a new
 // setting is a row here and nothing else has to know about it.
@@ -23,6 +23,7 @@ import { skinChoice, skinChoices, skinCommand, skinOf } from '../../app/skins';
 import type { Channel, Sfx } from '../../audio/Sfx';
 import type { View } from '../../game/View';
 import { MODE_SETTINGS } from '../../modes';
+import { commandSections, type Row as Command } from '../commands';
 import { GLOBAL_ROOM, SERVED_BY_ROOM_HOST, leaveRoom, roomLink, switchRoom } from '../../net/lobby';
 import type { Picture } from '../../render/Picture';
 import type { Listed } from '../emblem';
@@ -54,6 +55,11 @@ export interface MenuHooks {
   listed: (id: string) => Listed; // a player in the room as a board lists them
   commands: () => void; // opens the commands menu, which C does from the menu as from the world
   command: (word: string) => void; // sends a chat command, by its word ("mario" for /mario)
+  // A command's button on the COMMANDS tab: why the room's game refuses it now (or null), pressed,
+  // and pointed at before it's pressed.
+  refusedCommand: (command: Command) => string | null;
+  useCommand: (command: Command) => void;
+  pointCommand: (command: Command) => void;
 }
 
 // The player as the menu last saw them (Menu.sync, once a frame): their name, and the body the
@@ -74,6 +80,7 @@ export interface Me {
 export function menuTabs(hooks: MenuHooks, me: Me): Tab[] {
   return [
     { title: 'PLAY', sections: [you(hooks, me), ...(hooks.online ? [thisRoom(hooks)] : []), switching(hooks, me)] },
+    { title: 'COMMANDS', sections: commands(hooks) },
     { title: 'SETTINGS', sections: [sound(hooks.sfx), seeing(hooks.view), picture(hooks.picture), more()] },
     {
       title: 'GAME',
@@ -82,6 +89,21 @@ export function menuTabs(hooks: MenuHooks, me: Me): Tab[] {
       first: hooks.master,
     },
   ];
+}
+
+// The commands card's sections, each group of its commands a row of buttons.
+function commands(hooks: MenuHooks): Section[] {
+  return commandSections().map((section) => ({
+    title: section.title.toUpperCase(),
+    rows: section.groups.map((group) => ({
+      kind: 'commands',
+      title: section.groups.length > 1 ? group.title.toUpperCase() : undefined,
+      commands: group.rows,
+      refused: hooks.refusedCommand,
+      use: hooks.useCommand,
+      point: hooks.pointCommand,
+    })),
+  }));
 }
 
 // Each mode's own settings (modes/), there in a room whose game is in that mode.

@@ -36,6 +36,9 @@
   background: rgba(100, 181, 246, 0.2);
   border: 1px solid rgba(100, 181, 246, 0.5);
 }
+.corner-button kbd + kbd {
+  margin-left: 0; /* the menu's M and Esc side by side */
+}
 
 #menu {
   position: fixed;
@@ -822,4 +825,71 @@
   #menu .steps .reading {
     padding: 0 6px;
   }
+}
+
+/* The COMMANDS tab: each group's name over its buttons, as many to a line as fit, each its command
+   (and what else types it) over what it does. One that needs its options typed is dimmed, and one
+   the room's game refuses greyed further. */
+#menu .commands h3 {
+  margin-bottom: 8px;
+  font: 8px var(--pixel);
+  letter-spacing: 1px;
+  color: rgba(255, 255, 255, 0.55);
+}
+#menu .commands + .commands {
+  margin-top: 16px;
+}
+#menu .commands .buttons {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 6px;
+}
+#menu .commands button.command {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 6px 8px;
+  text-align: left;
+  box-shadow: 2px 2px 0 #000;
+}
+#menu .commands .cmd {
+  font-size: 18px;
+  color: #fff;
+}
+#menu .commands .shortcuts {
+  margin-left: 6px;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.45);
+}
+#menu .commands .args {
+  font-size: 13px;
+  line-height: 1.3;
+  color: #81c784;
+  overflow-wrap: anywhere;
+}
+#menu .commands .note {
+  font-size: 14px;
+  line-height: 1.2;
+  letter-spacing: 0;
+  color: rgba(255, 255, 255, 0.6);
+}
+#menu .commands .command.needs-args {
+  border-color: rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.05);
+}
+#menu .commands .command.needs-args :is(.cmd, .note) {
+  color: rgba(255, 255, 255, 0.4);
+}
+#menu .commands .command.needs-args .args {
+  color: rgba(129, 199, 132, 0.55);
+}
+#menu .commands .command.refused {
+  border-color: rgba(255, 255, 255, 0.12);
+  background: none;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+#menu .commands .command.refused :is(.cmd, .note, .args) {
+  color: rgba(255, 255, 255, 0.22);
 }

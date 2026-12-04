@@ -1,6 +1,6 @@
-// The menu, behind the gear over the room panel, the X key or Esc: tabs of rows (tabs.ts) for who
-// you are, the room and its link, other rooms, sound, the view and the guide, with a look at your
-// own body and the map (Preview.ts) at the top of the first. It builds its own button and card and
+// The menu, behind the gear over the room panel, the M key or Esc: tabs of rows (tabs.ts) for who
+// you are, the room and its link, other rooms, every chat command, sound, the view and the guide,
+// with the map and a look at your own body (Preview.ts) at the top of the first. It builds its own button and card and
 // keeps its own look (menu.css), so the rest of the page knows it only as the button in the top-left
 // corner. With a mouse it frees the pointer to click around in, and it is what Esc brings up from
 // the world (the game opens it when the pointer is let go, since the browser answers that Esc
@@ -73,7 +73,7 @@ export class Menu {
     opener.id = 'menu-button';
     opener.className = 'corner-button';
     opener.append(gearIcon('gear'), Object.assign(document.createElement('span'), { textContent: 'MENU' }));
-    if (!IS_TOUCH) opener.insertAdjacentHTML('beforeend', kbd('menu'));
+    if (!IS_TOUCH) opener.insertAdjacentHTML('beforeend', kbd('menu') + kbd('mouse'));
     opener.addEventListener('click', () => this.show());
     document.getElementById('corner')!.prepend(opener);
   }
