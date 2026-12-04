@@ -4,9 +4,10 @@
 // would have in the world (lettering TAG_EM metres tall, seen through the camera's field of
 // view), kept between MIN_PX and MAX_PX, and hides while a structure stands between it and the
 // camera. Off-screen players get a pin instead (Pins.ts).
-import { Matrix, Vector3, type Camera, type Scene } from '@babylonjs/core';
+import { Vector3, type Camera } from '@babylonjs/core';
 import { AVATARS, EYE_HEIGHT, SEATED, WORLD_STRUCTURES } from '@world/shared';
 import type { RemotePlayer } from '../net/Interpolation';
+import { project } from './project';
 import type { Sighted } from './sight';
 
 export const ABOVE_BODY = 0.3; // metres from the top of the body to the middle of the name
@@ -29,12 +30,11 @@ interface Tag {
 // lettering's size in pixels, or null where it's behind the camera or off the canvas.
 export function tagOnScreen(
   at: Vector3,
-  scene: Scene,
   camera: Camera,
   w: number,
   h: number,
 ): { x: number; y: number; px: number } | null {
-  const screen = Vector3.Project(at, Matrix.Identity(), scene.getTransformMatrix(), camera.viewport.toGlobal(w, h));
+  const screen = project(at, camera, w, h);
   const ahead = Vector3.TransformCoordinates(at, camera.getViewMatrix()).z > 0;
   if (!ahead || screen.x < 0 || screen.x > w || screen.y < 0 || screen.y > h) return null;
   const pxPerMetreAt1m = h / (2 * Math.tan(camera.fov / 2)); // vertical field of view
@@ -50,7 +50,7 @@ export class NameTags {
   private readonly root = document.getElementById('name-tags')!;
   private readonly tags = new Map<string, Tag>();
 
-  update(players: (RemotePlayer & Sighted)[], scene: Scene, camera: Camera, canvas: HTMLCanvasElement): void {
+  update(players: (RemotePlayer & Sighted)[], camera: Camera, canvas: HTMLCanvasElement): void {
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
     const eye = camera.globalPosition;
@@ -66,7 +66,7 @@ export class NameTags {
       // Sat in a kart, its feet are on the seat and only SEATED of its body stands over them.
       const top = AVATARS[p.avatar].hitbox.top * (p.riding ? SEATED : 1);
       const at = new Vector3(p.x, p.y - EYE_HEIGHT + top + ABOVE_BODY, p.z);
-      const screen = tagOnScreen(at, scene, camera, w, h);
+      const screen = tagOnScreen(at, camera, w, h);
       const visible = screen !== null && WORLD_STRUCTURES.clear(eye, at);
       tag.el.style.display = visible ? 'block' : 'none';
       if (!visible) continue;
