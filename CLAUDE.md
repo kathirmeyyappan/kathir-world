@@ -2365,7 +2365,7 @@ written from it, so a new flag is a row there and a case in the parser. Names ar
 and a name is only a name: nothing about a player comes from what it spells.
 
 `/yoshi-party` calls five dumb bots (`--count N`, up to as many colours as Yoshi has), each a different one of Yoshi's colours picked at random, stood
-evenly round the caller 15 m out (`sim/yoshiParty.ts`); to a game's rules it's a bot command.
+evenly round the caller 10 m out (`sim/yoshiParty.ts`); to a game's rules it's a bot command.
 
 `/kill-bots` drops every living bot in the room dead where it stands, with no kill event; each
 corpse is removed like any bot's, `--respawn` or not, which closes its connection and ends its run.

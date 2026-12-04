@@ -68,6 +68,7 @@ import {
   AVATARS,
   colourOf,
   placementFromQuery,
+  YOSHI_PARTY_RADIUS,
   BLAST,
   KARTS,
   RESCUE,
@@ -1591,7 +1592,7 @@ test('/yoshi-party calls five dumb bots, each its own colour of Yoshi, evenly ro
   assert.ok(spawned.every((r) => r.bot === 'dumb' && r.name === r.avatar));
   assert.equal(new Set(spawned.map((r) => r.avatar)).size, 5, 'all different colours');
   const angles = spawned.map((r) => {
-    assert.ok(Math.abs(Math.hypot(r.spawn!.x - alice.pos.x, r.spawn!.z - alice.pos.z) - 15) < 1e-9);
+    assert.ok(Math.abs(Math.hypot(r.spawn!.x - alice.pos.x, r.spawn!.z - alice.pos.z) - YOSHI_PARTY_RADIUS) < 1e-9);
     return Math.atan2(r.spawn!.x - alice.pos.x, r.spawn!.z - alice.pos.z);
   });
   for (let i = 1; i < 5; i++)
