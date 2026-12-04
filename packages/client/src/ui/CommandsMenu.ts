@@ -30,6 +30,8 @@ export class CommandsMenu {
     this.parts = [...this.el.querySelectorAll<HTMLElement>('.part')];
     railScroll(this.body);
     this.body.addEventListener('scroll', () => this.light(), { passive: true });
+    // The last section is at least as tall as the body, so jumping to it brings it to the top.
+    new ResizeObserver(() => (this.parts.at(-1)!.style.minHeight = `${this.body.clientHeight}px`)).observe(this.body);
     if (IS_TOUCH) {
       // Every tap closes the card, a button's after it has done its work. The tap hides the card on
       // its up, so the mouse events the browser follows it with would land on the world beneath
