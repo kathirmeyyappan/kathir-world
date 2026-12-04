@@ -29,7 +29,7 @@ import {
   TICK_DT,
   TICK_RATE,
 } from './sim/constants';
-import { TELEPORT_USAGE, parseCommand, type BotCallArgs, type Command } from './commands';
+import { TELEPORT_USAGE, YOSHI_PARTY_USAGE, parseCommand, type BotCallArgs, type Command } from './commands';
 import { AVATARS, colourCalled, colourOf, eyeOf, poundOf, poundPower, strikeOf, type AvatarId } from './sim/avatars';
 import { classOf, heartsOf } from './sim/classes';
 import { findStrikeHits, resolveFire, strikeCone } from './sim/combat';
@@ -951,7 +951,8 @@ export class Room {
         this.killBots(seat);
         return;
       case 'yoshi-party':
-        for (const { colour, spawn } of yoshiParty({ ...me.pos, y: me.pos.y - EYE_HEIGHT }, this.rng)) {
+        if (command.count === null) return this.refuse(seat, YOSHI_PARTY_USAGE);
+        for (const { colour, spawn } of yoshiParty({ ...me.pos, y: me.pos.y - EYE_HEIGHT }, command.count, this.rng)) {
           const call = { seconds: BOT_DEFAULT_SECONDS, botName: `${colour}-yoshi`, avatar: 'yoshi' as const, colour };
           this.callBot(seat, 'dumb', { ...call, respawn: false, targets: [] }, spawn);
         }

@@ -2,6 +2,7 @@
 // being broadcast. Anyone seated can run them, bots included. Add a command by extending the
 // union and the switch in Room.
 import { lookCalled, lookForCommand, type AvatarId } from './sim/avatars';
+import { YOSHI_COLOUR_COUNT, YOSHI_PARTY_SIZE } from './sim/yoshiParty';
 import {
   BOT_DEFAULT_SECONDS,
   BOT_MAX_SECONDS,
@@ -26,7 +27,7 @@ export type Command =
   | { name: 'color'; color: string } // one of NAMED_COLORS' names
   | { name: 'bot'; bot: BotId; call: BotCallArgs | null } // null: the flags didn't parse
   | { name: 'kill-bots' }
-  | { name: 'yoshi-party' } // dumb bots in Yoshi's colours round them (sim/yoshiParty.ts)
+  | { name: 'yoshi-party'; count: number | null } // dumb bots in Yoshi's colours round them (sim/yoshiParty.ts). null: a bad --count
   | { name: 'kart'; kart: KartId } // drops one in front of them (sim/vehicles/garage.ts)
   // Puts their feet at a spot (a walker's alone). null: the coordinates didn't parse.
   | { name: 'teleport'; feet: Vec3 | null }
@@ -68,13 +69,23 @@ export function parseCommand(text: string): Command | null {
   if (look) return { name: 'avatar', ...look };
   if (Object.hasOwn(NAMED_COLORS, normalized)) return { name: 'color', color: normalized };
   if (normalized === 'kill-bots') return { name: 'kill-bots' };
-  if (normalized === 'yoshi-party') return { name: 'yoshi-party' };
+  if (normalized === 'yoshi-party') return { name: 'yoshi-party', count: partySize(args) };
   if (normalized === 'teleport') return { name: 'teleport', feet: teleportTo(args) };
   const kart = KART_IDS.find((id) => KARTS[id].command === normalized);
   if (kart) return { name: 'kart', kart };
   const bot = botIdFor(normalized);
   if (bot) return botCommand(bot, args);
   return { name: 'unknown', raw };
+}
+
+export const YOSHI_PARTY_USAGE = `usage: /yoshi-party [--count 1-${YOSHI_COLOUR_COUNT}]`;
+
+// "/yoshi-party --count 3": YOSHI_PARTY_SIZE unless given.
+function partySize(args: string[]): number | null {
+  if (args.length === 0) return YOSHI_PARTY_SIZE;
+  const n = Number(args[1]);
+  const ok = args.length === 2 && args[0] === '--count' && Number.isInteger(n) && n >= 1 && n <= YOSHI_COLOUR_COUNT;
+  return ok ? n : null;
 }
 
 export const TELEPORT_USAGE = 'usage: /teleport x y z (metres, y where your feet go)';

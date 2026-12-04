@@ -1605,6 +1605,14 @@ test('/yoshi-party calls five dumb bots, each its own colour of Yoshi, evenly ro
   const red = room.players.find((p) => p.id === id)!;
   assert.equal(red.avatar, 'yoshi');
   assert.equal(colourOf(red), 'red');
+
+  spawned.length = 0;
+  room.receive(ida, { t: 'chat', text: '/yoshi-party --count 9' });
+  for (const bad of ['--count 0', '--count 10', '--count', '3'])
+    room.receive(ida, { t: 'chat', text: `/yoshi-party ${bad}` });
+  await Promise.resolve();
+  assert.equal(new Set(spawned.map((r) => r.avatar)).size, 9);
+  assert.equal(spawned.length, 9);
 });
 
 test('/circle-bot asks the host to start a bot in this room; people only, default 300 s, full room', async () => {
