@@ -9,3 +9,4 @@ date,type,content,prs,issues
 2026-12-04,bugfix,yoshi bugfixes,740 745 746 749 751 753 755,
 2026-12-04,tweak,player menu UI tweaks,758,
 2026-12-04,tweak,replaced observer-bot with dumb-bot,763,
+2026-12-04,feature,added `/yoshi-party` command,766,
