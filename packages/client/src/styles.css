@@ -316,6 +316,22 @@ body {
 .home-head {
   grid-area: head;
 }
+/* The latest news in a line under the title, with the way to the changelog. */
+.home-news {
+  font-size: 19px;
+  color: rgba(255, 255, 255, 0.8);
+}
+.home-news strong {
+  color: var(--label);
+}
+.home-news a {
+  color: var(--accent-soft);
+}
+.home-news a:hover,
+.home-news a:focus-visible {
+  outline: none;
+  color: var(--accent);
+}
 /* The guide and the source, side by side under the title: thick pixel buttons with an icon over
    the words, a gap before the way into a room. */
 .home-links {
