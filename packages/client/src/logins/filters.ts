@@ -37,7 +37,6 @@ export class SinceFilter implements Filter {
 export interface FilterSpec {
   label: string;
   param: string;
-  // Its tags until the viewer sets their own.
   initial?: string[];
 }
 
@@ -83,12 +82,10 @@ export class TagFilter implements Filter {
 
   private remembered(): string[] {
     try {
-      const kept = localStorage.getItem(this.key);
-      if (kept !== null) return JSON.parse(kept) as string[];
+      return JSON.parse(localStorage.getItem(this.key) ?? JSON.stringify(this.spec.initial ?? [])) as string[];
     } catch {
-      // Not kept from an earlier visit.
+      return [];
     }
-    return this.spec.initial ?? [];
   }
 
   private set(parts: string[]): void {
