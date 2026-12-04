@@ -222,7 +222,7 @@ const LOOKS = {
     class: 'walker',
     item: null,
     regen: false,
-    blurb: 'back to your normal self',
+    blurb: 'back to your normal self.',
     command: 'standard',
     eye: EYE_HEIGHT,
     hitbox: { top: 2.0, radius: 0.55, head: 0.5 },
@@ -235,7 +235,7 @@ const LOOKS = {
     class: 'walker',
     item: null,
     regen: false,
-    blurb: 'become mario',
+    blurb: 'become mario.',
     command: 'mario',
     eye: 1.56,
     hitbox: { top: 2.0, radius: 0.5, head: 0.85 }, // as tall as the standard body; the head, cap and all, is 0.8 m across and everything over the shoulders
@@ -249,7 +249,7 @@ const LOOKS = {
     class: 'walker',
     item: null,
     regen: false,
-    blurb: 'become luigi',
+    blurb: 'become luigi.',
     command: 'luigi',
     eye: 1.74,
     hitbox: { top: 2.2, radius: 0.45, head: 0.9 }, // a tenth taller than Mario, as their models stand, and narrower: a head 0.66 m across
@@ -263,7 +263,7 @@ const LOOKS = {
     class: 'walker',
     item: null,
     regen: false,
-    blurb: 'become wario',
+    blurb: 'become wario.',
     command: 'wario',
     eye: 1.72,
     hitbox: { top: 2.2, radius: 0.7, head: 0.85 }, // as tall as Luigi and 1.26 m across the belly; the head everything over the shoulders
@@ -278,7 +278,7 @@ const LOOKS = {
     class: 'walker',
     item: null,
     regen: false,
-    blurb: 'become waluigi',
+    blurb: 'become waluigi.',
     command: 'waluigi',
     eye: 2.6,
     hitbox: { top: 3.1, radius: 0.45, head: 0.8 }, // half again as tall as Mario, as their models stand, on legs 1.4 m long; a body 0.46 m across under a head 0.82 m across
@@ -293,7 +293,7 @@ const LOOKS = {
     class: 'walker',
     item: null,
     regen: false,
-    blurb: 'become peach',
+    blurb: 'become peach.',
     command: 'peach',
     eye: 2.1,
     hitbox: { top: 2.5, radius: 0.5, head: 0.65 },
@@ -308,7 +308,7 @@ const LOOKS = {
     class: 'walker',
     item: null,
     regen: false,
-    blurb: 'become daisy',
+    blurb: 'become daisy.',
     command: 'daisy',
     eye: 2.0,
     hitbox: { top: 2.4, radius: 0.5, head: 0.6 }, // a tenth shorter than Peach, as their models stand
@@ -323,7 +323,7 @@ const LOOKS = {
     class: 'walker',
     item: null,
     regen: false,
-    blurb: 'become yoshi',
+    blurb: 'become yoshi.',
     command: 'yoshi',
     eye: 1.68,
     hitbox: { top: 1.9, radius: 0.5, head: 0.75 }, // a little under Mario, as their models stand; the head everything over the shoulders
@@ -341,7 +341,7 @@ const LOOKS = {
     class: 'walker',
     item: null,
     regen: false,
-    blurb: 'become spongebob squarepants',
+    blurb: 'become spongebob squarepants.',
     command: 'spongebob',
     eye: 1.48,
     hitbox: { top: 1.9, radius: 0.55, head: 0.75 }, // a 0.95 m square that is all head: the eyes are 1.5 m up
@@ -354,7 +354,7 @@ const LOOKS = {
     class: 'walker',
     item: null,
     regen: false,
-    blurb: 'become patrick star',
+    blurb: 'become patrick star.',
     command: 'patrick',
     eye: 2.0,
     hitbox: { top: 2.85, radius: 0.7, head: 1.0 }, // a cone that is all head: the eyes are 2 m up
@@ -367,7 +367,7 @@ const LOOKS = {
     class: 'walker',
     item: null,
     regen: false,
-    blurb: 'become mr. krabs',
+    blurb: 'become mr. krabs.',
     command: 'krabs',
     eye: 1.95, // the pupils, near the top of the eyestalks
     hitbox: { top: 2.4, radius: 0.7, head: 1.3 }, // a 1.35 m shell with the face on it, eyestalks on top: the head is everything from the mouth up
@@ -380,7 +380,7 @@ const LOOKS = {
     class: 'walker',
     item: null,
     regen: false,
-    blurb: 'become squidward tentacles',
+    blurb: 'become squidward tentacles.',
     command: 'squidward',
     eye: 2.74,
     hitbox: { top: 3.2, radius: 0.6, head: 1.25 }, // a 0.95 m head on a 0.75 m shirt, the collar 1.95 m up: the head is everything above it
@@ -393,7 +393,7 @@ const LOOKS = {
     class: 'walker',
     item: null,
     regen: false,
-    blurb: 'become gary the snail',
+    blurb: 'become gary the snail.',
     command: 'gary',
     eye: 0.5, // his eyes, on stalks at the front of his body
     hitbox: { top: 0.65, radius: 0.4, head: 0.2 }, // a 0.63 m snail, 0.75 m from shell to eyes, with the eyes as the head
@@ -407,7 +407,7 @@ const LOOKS = {
     class: 'walker',
     item: null,
     regen: false,
-    blurb: 'become plankton',
+    blurb: 'become plankton.',
     command: 'plankton',
     eye: 0.135, // his one eye, in the middle of his face
     hitbox: { top: 0.28, radius: 0.06, head: 0.19 }, // 0.28 m to his antennae's tips, 0.07 m across: the head is everything from the mouth up
@@ -421,7 +421,7 @@ const LOOKS = {
     class: 'walker',
     item: null,
     regen: false,
-    blurb: 'become sandy cheeks',
+    blurb: 'become sandy cheeks.',
     command: 'sandy',
     eye: 2.16,
     hitbox: { top: 2.85, radius: 0.65, head: 1.2 }, // as tall as Patrick, to the flower on her helmet, which is 1.3 m across: the head is the helmet
@@ -434,7 +434,7 @@ const LOOKS = {
     class: 'walker',
     item: null,
     regen: false,
-    blurb: 'become mrs. puff',
+    blurb: 'become mrs. puff.',
     command: 'puff',
     eye: 1.96,
     hitbox: { top: 2.55, radius: 0.9, head: 1.0 }, // to the top of her hat; 1.55 m across the body and 2 m across the skirt: the head is everything from the mouth up
@@ -447,7 +447,7 @@ const LOOKS = {
     class: 'walker',
     item: null,
     regen: false,
-    blurb: 'become larry the lobster',
+    blurb: 'become larry the lobster.',
     command: 'larry',
     eye: 2.86,
     hitbox: { top: 2.95, radius: 0.75, head: 0.6 }, // to the top of his eyestalks, the antennae 3.65 m up; 1.6 m across the chest: the head is everything over the shoulders
@@ -460,7 +460,7 @@ const LOOKS = {
     class: 'walker',
     item: null,
     regen: false,
-    blurb: 'become tung tung tung sahur',
+    blurb: 'become tung tung tung sahur.',
     command: 'tung',
     eye: 2.67,
     hitbox: { top: 3.2, radius: 0.55, head: 0.95 }, // a 0.7 m log; the head is the face, chin up
@@ -507,7 +507,7 @@ const LOOKS = {
     class: 'walker',
     item: null,
     regen: false,
-    blurb: 'become elizabeth from gintama',
+    blurb: 'become elizabeth from gintama.',
     command: 'elizabeth',
     eye: 1.62,
     hitbox: { top: 2.0, radius: 0.75, head: 0.55 }, // the egg is 1.24 m across, flippers out past that
@@ -520,7 +520,7 @@ const LOOKS = {
     class: 'asian-dragon',
     item: 'firebreath',
     regen: true,
-    blurb: 'become the light dragon',
+    blurb: 'become the light dragon.',
     command: 'light-dragon',
     eye: EYE_HEIGHT, // the head is `pos` itself (sim/dragon.ts)
     // The head's 2 m sphere, all of it head, at the body's size; shots test the body too.
@@ -549,7 +549,7 @@ const LOOKS = {
     item: 'frostbreath',
     regen: false,
     life: { hearts: 3, row: 3, sprite: 'crystal' }, // a crystal heart per ring segment
-    blurb: 'become colgera from tears of the kingdom',
+    blurb: 'become colgera from tears of the kingdom.',
     command: 'colgera',
     eye: EYE_HEIGHT, // the head is `pos` itself (sim/dragon.ts)
     // The head's 2.25 m sphere, all of it head, at the body's size; shots test the body too.

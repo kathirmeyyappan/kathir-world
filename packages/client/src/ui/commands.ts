@@ -77,7 +77,7 @@ export function commandSections(): Section[] {
           rows: [
             ...items.map((id) => command(id, ITEMS[id].blurb)),
             ...GEAR_IDS.map((id) => command(id, GEAR[id].blurb)),
-            command('unequip', 'put away your weapon and gear'),
+            command('unequip', 'put away your weapon and gear.'),
           ],
         },
         { title: 'vehicle', rows: KART_IDS.map((id) => command(KARTS[id].command, KARTS[id].blurb)) },
@@ -102,7 +102,7 @@ export function commandSections(): Section[] {
             needsArgs: true,
           })),
         },
-        { title: 'clear', rows: [command('kill-bots', 'every bot in the room drops dead')] },
+        { title: 'clear', rows: [command('kill-bots', 'every bot in the room drops dead.')] },
       ],
     },
     {
@@ -115,8 +115,8 @@ export function commandSections(): Section[] {
               ...command('yoshi-party', 'spawns yoshis in a ring around you. jump on them to ride.'),
               args: '[--count N]',
             },
-            command('speedy', 'run faster for a bit'),
-            { ...command('teleport', 'jump straight to a spot'), args: 'x y z', tap: '/teleport ', needsArgs: true },
+            command('speedy', 'run faster for a bit.'),
+            { ...command('teleport', 'jump straight to a spot.'), args: 'x y z', tap: '/teleport ', needsArgs: true },
           ],
         },
       ],
@@ -131,7 +131,7 @@ function inColours(id: AvatarId): Row[] {
   if (!word) return [];
   return Object.keys(colours)
     .slice(1)
-    .map((name) => command(`${name}-${word}`, `become ${name.replace(/-/g, ' ')} ${word}`));
+    .map((name) => command(`${name}-${word}`, `become ${name.replace(/-/g, ' ')} ${word}.`));
 }
 
 export function commandRows(): Row[] {
@@ -166,11 +166,7 @@ export function shortcutsOf(name: string): string[] {
 }
 
 function command(name: string, note: string): Row {
-  return { name: `/${name}`, shortcuts: shortcutsOf(name), note: punctuated(note), tap: `/${name}` };
-}
-
-export function punctuated(text: string): string {
-  return text.endsWith('.') ? text : `${text}.`;
+  return { name: `/${name}`, shortcuts: shortcutsOf(name), note, tap: `/${name}` };
 }
 
 // Flags and their values unbreakable, so a line wraps only between "-t [seconds]" and the next,
