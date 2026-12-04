@@ -105,7 +105,7 @@ export function stepEating(bodies: PlayerState[], structures: Structures): void 
         p !== eater &&
         !p.dead &&
         !p.riding &&
-        (!p.mounted || p.mounted.as === 'off') && // neither riding nor ridden (mounts.ts)
+        (p.mounted?.as === 'off' || p.mounted?.with !== eater.id) && // not its own rider or steed
         p.eaten === null &&
         classOf(p.avatar).id === 'walker' &&
         touches(classOf(p.avatar).hitShape(p), tip, tongue.radius) &&

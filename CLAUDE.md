@@ -1297,7 +1297,8 @@ it's laid (or let go where it is, if whoever caught it has died, left, got into 
 themselves). In an `egg`: laid a little behind whoever ate it, where a body fits, else where they
 stand, and popped out and up (`EGG.pop`, a `throwWalker`), spotted in their colour. Out of it (`out`)
 for `EGG.spared` seconds, free, and not to be caught again yet, so nobody is kept in eggs. A tongue
-holds one body at a time, and a kart's driver, a dragon and a ghost are never caught.
+holds one body at a time, and a kart's driver, a dragon and a ghost are never caught, nor its own
+rider or steed; a rider or steed caught by anyone else is parted from the other where they are.
 
 A body in a mouth or an egg is `captive`: `stepEaten`, which `stepPlayer` runs for the Room and the
 client's prediction alike, lets go of its keys, so it walks, jumps, fires, scopes and swings nothing,
