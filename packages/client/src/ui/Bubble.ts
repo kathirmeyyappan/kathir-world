@@ -1,7 +1,8 @@
 // A line of text sitting just above a world position: a speech bubble with a tail pointing down at
 // it, or a plain box. While you look at the object the line types in; look away and it
 // backspaces out from wherever it got to. Look back and it resumes.
-import { Matrix, Vector3, type Camera, type Scene } from '@babylonjs/core';
+import { Vector3, type Camera } from '@babylonjs/core';
+import { project } from './project';
 
 const TYPE_MS = 32;
 const DELETE_MS = 18;
@@ -72,17 +73,12 @@ export class Bubble {
     tick();
   }
 
-  update(scene: Scene, camera: Camera, canvas: HTMLCanvasElement): void {
+  update(camera: Camera, canvas: HTMLCanvasElement): void {
     if (!this.anchor) return;
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
     const behind = Vector3.TransformCoordinates(this.anchor, camera.getViewMatrix()).z < 0;
-    const s = Vector3.Project(
-      this.anchor,
-      Matrix.Identity(),
-      scene.getTransformMatrix(),
-      camera.viewport.toGlobal(w, h),
-    );
+    const s = project(this.anchor, camera, w, h);
     const visible = !behind && s.x > -100 && s.x < w + 100 && s.y > -50 && s.y < h + 50;
     this.el.style.visibility = visible ? 'visible' : 'hidden';
     const x = Math.min(w - 20, Math.max(20, s.x));

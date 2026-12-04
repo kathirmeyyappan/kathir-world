@@ -1,7 +1,8 @@
 // Off-screen indicators: a small arrow at the screen edge for each remote player who isn't in
 // view, in their colour, with their distance (straight-line, so someone on a floor above isn't
 // "0m"). On-screen players get nothing; their name tag already marks them.
-import { Matrix, Vector3, type Camera, type Scene } from '@babylonjs/core';
+import { Vector3, type Camera } from '@babylonjs/core';
+import { project } from './project';
 import type { RemotePlayer } from '../net/Interpolation';
 import type { Sighted } from './sight';
 
@@ -18,21 +19,19 @@ export class Pins {
   private readonly root = document.getElementById('pins')!;
   private readonly pins = new Map<string, Pin>();
 
-  update(players: (RemotePlayer & Sighted)[], scene: Scene, camera: Camera, canvas: HTMLCanvasElement): void {
+  update(players: (RemotePlayer & Sighted)[], camera: Camera, canvas: HTMLCanvasElement): void {
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
     const cx = w / 2;
     const cy = h / 2;
     const view = camera.getViewMatrix();
-    const viewport = camera.viewport.toGlobal(w, h);
-    const transform = scene.getTransformMatrix();
     const seen = new Set<string>();
 
     for (const p of players) {
       seen.add(p.id);
       const world = new Vector3(p.x, p.y, p.z);
       const behind = Vector3.TransformCoordinates(world, view).z < 0;
-      const screen = Vector3.Project(world, Matrix.Identity(), transform, viewport);
+      const screen = project(world, camera, w, h);
       let dx = screen.x - cx;
       let dy = screen.y - cy;
       if (behind) {

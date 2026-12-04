@@ -1651,7 +1651,7 @@ export class Game {
     const seat = self.riding ? this.driving.seatOf(self.riding) : null;
     const shut = driven?.rescue && !this.dead ? shutAt(driven.rescue.t + this.accumulator) : 0;
     const head = shut > 0 && seat ? new Vector3(seat.at.x, seat.at.y + this.seatedEyes(), seat.at.z) : null;
-    this.iris.set(shut, head, this.engine.scene, this.camera);
+    this.iris.set(shut, head, this.camera);
     // What's heard of a kart is sent for as the first is seen, to be here by its first knock, and a
     // look's cry at a boost as it's first seen driving one.
     if (karts.length > 0 && !this.hearsKarts) {
@@ -1679,10 +1679,10 @@ export class Game {
     for (const rp of sampled.players) if (astride(rp)) this.drawOther(rp);
     if (astride(self)) own();
     for (const [id, avatar] of this.avatars) if (!seen.has(id)) avatar.hide();
-    this.pins.update(shown, this.engine.scene, this.camera, this.canvasEl);
-    this.nameTags.update(shown, this.engine.scene, this.camera, this.canvasEl);
-    this.bubble.update(this.engine.scene, this.camera, this.canvasEl);
-    this.frameBubble.update(this.engine.scene, this.camera, this.canvasEl);
+    this.pins.update(shown, this.camera, this.canvasEl);
+    this.nameTags.update(shown, this.camera, this.canvasEl);
+    this.bubble.update(this.camera, this.canvasEl);
+    this.frameBubble.update(this.camera, this.canvasEl);
     this.areaTitle.update(p);
 
     this.loader.update(p.x, p.z);
