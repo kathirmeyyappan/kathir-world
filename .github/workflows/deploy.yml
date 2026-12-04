@@ -131,8 +131,9 @@ jobs:
             { [ "${{ needs.python.result }}" = skipped ] && [ "${{ needs.changes.outputs.python }}" = false ]; }
           }
 
+  # Each deploy checks ci's result itself, since a skipped python job would otherwise skip it too.
   deploy-pages:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: ${{ !cancelled() && needs.ci.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -149,7 +150,7 @@ jobs:
 
   # The lobby and the Room: when this is green, players are on the new version.
   deploy-room:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.outputs.room == 'true'
+    if: ${{ !cancelled() && needs.ci.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.outputs.room == 'true' }}
     runs-on: ubuntu-latest
     needs: [ci, changes]
     steps:
@@ -174,7 +175,7 @@ jobs:
 
   # The bots, with their map of the world, which can take minutes to build.
   deploy-bots:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.outputs.python == 'true'
+    if: ${{ !cancelled() && needs.ci.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.outputs.python == 'true' }}
     runs-on: ubuntu-latest
     needs: [ci, changes]
     steps:
