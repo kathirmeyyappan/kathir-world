@@ -44,7 +44,7 @@ import { emblemBadge, named } from '../ui/emblem';
 import { Elevation } from '../ui/Elevation';
 import { MapCanvas } from '../ui/MapCanvas';
 import { MapControls } from '../ui/mapControls';
-import { commandSections, shortcutsOf } from '../ui/commands';
+import { commandSections, punctuated, shortcutsOf } from '../ui/commands';
 import {
   ABILITIES,
   BOT_EXAMPLES,
@@ -265,7 +265,7 @@ function titleCase(name: string): string {
 
 // A registry's one-line blurb ("circles the nearest player") as a sentence.
 function sentence(blurb: string): string {
-  return `${blurb[0].toUpperCase()}${blurb.slice(1)}.`;
+  return punctuated(`${blurb[0].toUpperCase()}${blurb.slice(1)}`);
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = ''): HTMLElementTagNameMap[K] {

@@ -53,7 +53,7 @@ const FAMILIES: Record<Family, string> = {
 const COLOR: Row = {
   name: '/[color]',
   shortcuts: [],
-  note: 'change your color',
+  note: 'change your color.',
   tap: '/',
   needsArgs: true,
   like: '/red',
@@ -166,7 +166,11 @@ export function shortcutsOf(name: string): string[] {
 }
 
 function command(name: string, note: string): Row {
-  return { name: `/${name}`, shortcuts: shortcutsOf(name), note, tap: `/${name}` };
+  return { name: `/${name}`, shortcuts: shortcutsOf(name), note: punctuated(note), tap: `/${name}` };
+}
+
+export function punctuated(text: string): string {
+  return text.endsWith('.') ? text : `${text}.`;
 }
 
 // Flags and their values unbreakable, so a line wraps only between "-t [seconds]" and the next,
