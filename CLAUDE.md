@@ -16,6 +16,27 @@ Babylon.js multiplayer 3D playground. `packages/shared` is the pure sim + protoc
   changes, edit the source and re-render the PNG with headless Chromium at 2x (a 1560 px viewport,
   `deviceScaleFactor: 2`, full page).
 
+## Changelog
+
+world.kathirm.com/changelog/ is written from `changelog.csv`, at the repo's root, as the client is
+built (`renderChangelog` in `packages/client/src/changelog/render.ts`, called by the `changelog`
+plugin in `vite.config.ts`), so a row merged to main is on the page with that deploy and the page
+is served whole. A row is `date,type,content,prs,issues`: the day as `YYYY-MM-DD`; `feature`,
+`bugfix` or `tweak`; one bullet's worth of words (in double quotes if it has a comma); and the pull
+requests and the issues it cites, numbers with a space between, either list empty. The page lists
+rows by week from its Sunday, newest first, a section to each type a week has, and the build fails
+on a row it can't read.
+
+- **Ask, every PR.** In the chat, with every PR you open, ask Kathir whether it gets a line in the
+  changelog. Many don't: one line often cites several PRs, and plenty of changes need none, so
+  never add a row because a PR exists.
+- **The content is Kathir's, always.** A row's content is written by him, or offered by you in the
+  chat and approved by him there, and goes into the file exactly as he gave or approved it. Never
+  put words of your own in `changelog.csv`, never reword his, and never add or edit a row he hasn't
+  asked for. No exceptions: a row not vetted by him doesn't merge.
+- Append the row at the end, in the PR it describes (opened first, so its own number can be cited)
+  or in the last of the PRs it cites. A row's PRs may be from days before its date.
+
 ## Writing for the long run
 
 Write each change as if the code had been designed with it in mind from the start, not patched to
