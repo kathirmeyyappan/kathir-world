@@ -1350,7 +1350,8 @@ steed with them, as it does a kart), their view is their steed's, watched from t
 and field of view (`riderBoom`, `game/View.ts`), so the pair sits in one place on screen whoever
 rides, as a kart does, and the steed's own view is carried with its body. The hint bar
 and the legend say how each gets the other off (`MOUNT_HINTS`, `legendOf`), the rider's legend is
-the steed's moves, and on touch OUT stands where a kart's does. Getting on is heard
+the steed's moves, and on touch OUT stands where a kart's does. Getting on is said in the log
+("ann mounted bob", to everyone) and heard
 (`mountSound`, `audio/voices.ts`: `lazy`, sent for as a look with a saddle is first seen worn). A
 body is drawn on a `Saddle` (`render/avatars/Saddle.ts`) as it is on a kart's `Seat`: every figure
 on foot has `astride` (`Walker.ts`: sat on the middle of the saddle, by its hips or, for a trunk
