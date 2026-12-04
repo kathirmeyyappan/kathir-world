@@ -108,6 +108,7 @@ export function commandSections(): Section[] {
     {
       title: 'other',
       groups: [
+        { title: 'party', rows: [command('yoshi-party', 'five yoshis, each a different colour, in a ring round you')] },
         {
           title: 'move',
           rows: [

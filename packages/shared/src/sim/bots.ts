@@ -3,7 +3,7 @@
 // what the worker takes; the player name is what everyone sees. A row here needs a bot module
 // under modal-bots/bots/, registered with its worker; a module without a row is only started by
 // hand with `modal run`.
-import { isAvatarId, type AvatarId } from './avatars';
+import { lookName, lookNamed, type AvatarId } from './avatars';
 import type { Vec3 } from './types';
 
 export type BotId = 'fighter' | 'sniper' | 'circle' | 'stalker' | 'dumb';
@@ -140,22 +140,27 @@ export function botIdFor(word: string): BotId | null {
   return isBotId(id) ? id : null;
 }
 
-// Where a bot stands when it joins and how it looks, both optional. The bot sends these when it
-// joins and the room honours them for bots only: `spawn` is a feet position, clamped into the world
-// and dropped onto whatever surface is under it; `avatar` is fixed for the bot's whole run.
+// Where a bot stands when it joins and how it looks, all optional. The bot sends these when it
+// joins and the room honours `spawn` for bots only: a feet position, clamped into the world and
+// dropped onto whatever surface is under it. A bot's `avatar` is fixed for its whole run.
 export interface BotPlacement {
   spawn?: Vec3;
   avatar?: AvatarId;
+  // A colour's name: one of NAMED_COLORS' for the standard body, else one of them at random, or
+  // one of those the avatar comes in, else its own.
+  color?: string;
 }
 
-// A placement from a bot's join URL: `x`, `y` (feet) and `z` together, and `avatar`. Anything
-// missing or malformed is left out, so the bot spawns at random or in its own look.
+// A placement from a bot's join URL: `x`, `y` (feet) and `z` together, and `avatar`, a look's
+// name (`lookName`: "yoshi", or "red-yoshi" with its colour). Anything missing or malformed is
+// left out, so the bot spawns at random or in its own look.
 export function placementFromQuery(get: (key: string) => string | null): BotPlacement {
   const placement: BotPlacement = {};
   const [x, y, z] = ['x', 'y', 'z'].map((k) => Number(get(k) ?? NaN));
   if ([x, y, z].every(Number.isFinite)) placement.spawn = { x, y, z };
-  const avatar = get('avatar');
-  if (isAvatarId(avatar)) placement.avatar = avatar;
+  const look = lookNamed(get('avatar') ?? '');
+  if (look) placement.avatar = look.avatar;
+  if (look?.colour) placement.color = look.colour;
   return placement;
 }
 
@@ -174,16 +179,21 @@ interface BotCall extends BotPlacement {
   name?: string;
 }
 
-export type BotRequest = (BotCall & { worker: 'dumb' }) | (BotCall & { worker: 'combat'; targets: string[] });
+// A call as the bot is sent it: its look as the one name its join carries (`lookName`).
+type Sent = Omit<BotCall, 'avatar' | 'color'> & { avatar?: string };
+
+export type BotRequest = (Sent & { worker: 'dumb' }) | (Sent & { worker: 'combat'; targets: string[] });
 
 // The request for a bot a player calls: one with a look of its own wears it whatever it was
 // dressed in.
 export function botRequest(call: BotCall & { bot: BotId }, targets: readonly string[] = []): BotRequest {
   const { worker, look } = BOTS[call.bot];
-  return workerRequest(look === undefined ? call : { ...call, avatar: look }, worker, targets);
+  return workerRequest(look === undefined ? call : { ...call, avatar: look, color: undefined }, worker, targets);
 }
 
 // The request for a bot that runs on `worker`: a combat bot's with the names it goes after.
 export function workerRequest(call: BotCall, worker: BotWorker, targets: readonly string[] = []): BotRequest {
-  return worker === 'combat' ? { ...call, worker: 'combat', targets: [...targets] } : { ...call, worker: 'dumb' };
+  const { avatar, color, ...rest } = call;
+  const sent: Sent = avatar === undefined ? rest : { ...rest, avatar: lookName(avatar, color) };
+  return worker === 'combat' ? { ...sent, worker: 'combat', targets: [...targets] } : { ...sent, worker: 'dumb' };
 }

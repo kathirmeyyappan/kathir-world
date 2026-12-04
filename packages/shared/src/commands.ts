@@ -1,7 +1,7 @@
 // Chat commands: a message starting with "/" is parsed here and handled by the Room instead of
 // being broadcast. Anyone seated can run them, bots included. Add a command by extending the
 // union and the switch in Room.
-import { avatarForCommand, lookForCommand, type AvatarId } from './sim/avatars';
+import { lookCalled, lookForCommand, type AvatarId } from './sim/avatars';
 import {
   BOT_DEFAULT_SECONDS,
   BOT_MAX_SECONDS,
@@ -26,6 +26,7 @@ export type Command =
   | { name: 'color'; color: string } // one of NAMED_COLORS' names
   | { name: 'bot'; bot: BotId; call: BotCallArgs | null } // null: the flags didn't parse
   | { name: 'kill-bots' }
+  | { name: 'yoshi-party' } // dumb bots in Yoshi's colours round them (sim/yoshiParty.ts)
   | { name: 'kart'; kart: KartId } // drops one in front of them (sim/vehicles/garage.ts)
   // Puts their feet at a spot (a walker's alone). null: the coordinates didn't parse.
   | { name: 'teleport'; feet: Vec3 | null }
@@ -67,6 +68,7 @@ export function parseCommand(text: string): Command | null {
   if (look) return { name: 'avatar', ...look };
   if (Object.hasOwn(NAMED_COLORS, normalized)) return { name: 'color', color: normalized };
   if (normalized === 'kill-bots') return { name: 'kill-bots' };
+  if (normalized === 'yoshi-party') return { name: 'yoshi-party' };
   if (normalized === 'teleport') return { name: 'teleport', feet: teleportTo(args) };
   const kart = KART_IDS.find((id) => KARTS[id].command === normalized);
   if (kart) return { name: 'kart', kart };
@@ -84,12 +86,13 @@ function teleportTo(args: string[]): Vec3 | null {
 }
 
 // What a bot command asked for: how long the bot stays, what it's called (null: its own name), how
-// it looks (null: its own look), whether it's brought back each time it dies, and, for a combat
+// it looks (null: its own look) and in which of its colours (null: its own), whether it's brought back each time it dies, and, for a combat
 // bot, the name substrings it goes after.
 export interface BotCallArgs {
   seconds: number;
   botName: string | null;
   avatar: AvatarId | null;
+  colour: string | null;
   respawn: boolean;
   targets: string[];
 }
@@ -104,6 +107,7 @@ function botCommand(bot: BotId, args: string[]): Command {
     seconds: BOT_DEFAULT_SECONDS,
     botName: null,
     avatar: null,
+    colour: null,
     respawn: false,
     targets: [],
   };
@@ -124,10 +128,13 @@ function botCommand(bot: BotId, args: string[]): Command {
         call.botName = value();
         if (call.botName === null) return bad;
         break;
-      case 'skin':
-        call.avatar = avatarForCommand(commandFor(value() ?? ''));
-        if (call.avatar === null) return bad;
+      case 'skin': {
+        const look = lookCalled(commandFor(value() ?? ''));
+        if (look === null) return bad;
+        call.avatar = look.avatar;
+        call.colour = look.colour;
         break;
+      }
       case 'target':
         for (let word = value(); word !== null; word = value()) call.targets.push(word);
         if (call.targets.length === 0) return bad;

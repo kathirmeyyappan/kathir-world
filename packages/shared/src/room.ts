@@ -30,17 +30,7 @@ import {
   TICK_RATE,
 } from './sim/constants';
 import { TELEPORT_USAGE, parseCommand, type BotCallArgs, type Command } from './commands';
-import {
-  AVATARS,
-  colourCalled,
-  colourOf,
-  eyeOf,
-  ownColour,
-  poundOf,
-  poundPower,
-  strikeOf,
-  type AvatarId,
-} from './sim/avatars';
+import { AVATARS, colourCalled, colourOf, eyeOf, poundOf, poundPower, strikeOf, type AvatarId } from './sim/avatars';
 import { classOf, heartsOf } from './sim/classes';
 import { findStrikeHits, resolveFire, strikeCone } from './sim/combat';
 import { captive, stepEating } from './sim/eating';
@@ -64,8 +54,10 @@ import {
   type BotId,
   type BotPlacement,
   type BotRequest,
+  BOT_DEFAULT_SECONDS,
 } from './sim/bots';
 import { defaultBotsFor } from './sim/defaultBots';
+import { yoshiParty } from './sim/yoshiParty';
 import { GEAR, createGear, gearHelp, type GearId } from './sim/gear';
 import { ITEMS, createItem, itemHelp, type Element, type ItemAction, type ItemId, type ItemSpec } from './sim/items';
 import { createCubes, stepCubes } from './sim/cubes';
@@ -136,9 +128,6 @@ export interface JoinOptions extends BotPlacement {
   room?: string; // the public room code the client asked for; bots called from here join it
   // A bot's spawn and avatar are honoured as given, its look fixed for the run. A person always
   // spawns at random, in the avatar if it's one on foot they could switch to by command.
-  // A colour's name: one of NAMED_COLORS' for the standard body, else one of them at random, or
-  // one of those the avatar comes in, else its own.
-  color?: string;
   made?: boolean; // theirs is the join that made the room, as its host knows it
 }
 
@@ -330,7 +319,7 @@ export class Room {
     const state = this.newBody(id, name, color, at, !!opts.bot);
     state.ghost = ghost;
     if (opts.bot && opts.avatar) {
-      becomeAvatar(state, opts.avatar, ownColour(opts.avatar));
+      becomeAvatar(state, opts.avatar, colourCalled(opts.avatar, opts.color));
       state.avatarLocked = true;
     }
     const look = !opts.bot && opts.avatar ? AVATARS[opts.avatar] : null;
@@ -961,6 +950,9 @@ export class Room {
       case 'kill-bots':
         this.killBots(seat);
         return;
+      case 'yoshi-party':
+        this.yoshiParty(seat);
+        return;
       case 'kart': {
         if (classOf(me.avatar).id !== 'walker') return this.refuse(seat, `not as ${me.avatar}`);
         const kart = this.garage.drop(me, command.kart, this.seats.size);
@@ -1041,26 +1033,54 @@ export class Room {
     const me = seat.state;
     const bot = BOTS[id];
     if (call === null) return this.refuse(seat, `usage: /${bot.playerName} ${botArguments(id)}`);
-    const { seconds, targets } = call;
-    const name = call.botName === null ? undefined : sanitizeName(call.botName);
-    if (me.bot) return this.refuse(seat, "bots can't call bots");
-    if (!this.spawnBot || !this.publicName) return this.refuse(seat, "bots can't be called in this room");
-    if (this.seats.size >= MAX_PLAYERS) return this.refuse(seat, 'this room is full');
-    if (this.botCount >= MAX_BOTS) return this.refuse(seat, 'this room has enough bots');
-    if (call.avatar && !classOf(call.avatar).bots) return this.refuse(seat, `bots can't be ${call.avatar}`);
+    const refused = this.cantCallBots(seat, 1, call.avatar);
+    if (refused !== null) return this.refuse(seat, refused);
 
-    const who = name === undefined ? bot.playerName : `${name} (${bot.playerName})`;
+    const { seconds, targets } = call;
+    const who = call.botName === null ? bot.playerName : `${sanitizeName(call.botName)} (${bot.playerName})`;
     const after = targets.length > 0 ? ` after ${targets.join(', ')}` : '';
     const again = call.respawn ? ', respawning' : '';
     this.broadcast({ t: 'system', text: `${me.name} called ${who} for ${seconds}s${after}${again}` });
+    const spawn = this.standingSpot(() => this.pointNear(me.pos, 0, CALLED_BOT_RANGE), me.pos.y - EYE_HEIGHT);
+    this.summon(seat, id, call, spawn);
+  }
+
+  // "/yoshi-party": a dumb bot in each of the party's colours of Yoshi, round whoever asked.
+  private yoshiParty(seat: Seat): void {
+    const me = seat.state;
+    const guests = yoshiParty({ ...me.pos, y: me.pos.y - EYE_HEIGHT }, this.rng);
+    const refused = this.cantCallBots(seat, guests.length, 'yoshi');
+    if (refused !== null) return this.refuse(seat, refused);
+    this.broadcast({ t: 'system', text: `${me.name} threw a yoshi party` });
+    for (const { colour, spawn } of guests) {
+      const call = { seconds: BOT_DEFAULT_SECONDS, botName: `${colour}-yoshi`, avatar: 'yoshi' as const, colour };
+      this.summon(seat, 'dumb', { ...call, respawn: false, targets: [] }, spawn);
+    }
+  }
+
+  // Why `seat` can't call `count` bots in `avatar` (null: their own look), or null where it can.
+  // People only, and only where the host can reach Modal.
+  private cantCallBots(seat: Seat, count: number, avatar: AvatarId | null): string | null {
+    if (seat.state.bot) return "bots can't call bots";
+    if (!this.spawnBot || !this.publicName) return "bots can't be called in this room";
+    if (this.seats.size + count > MAX_PLAYERS) return 'this room is full';
+    if (this.botCount + count > MAX_BOTS) return 'this room has enough bots';
+    if (avatar && !classOf(avatar).bots) return `bots can't be ${avatar}`;
+    return null;
+  }
+
+  // Asks the host to start the bot `call` asks for, its feet at `spawn`.
+  private summon(seat: Seat, id: BotId, call: BotCallArgs, spawn: Vec3): void {
+    if (!this.spawnBot || !this.publicName) return;
+    const bot = BOTS[id];
+    const name = call.botName === null ? undefined : sanitizeName(call.botName);
     const joinsAs = name ?? bot.playerName;
     if (call.respawn) this.respawning.set(joinsAs, (this.respawning.get(joinsAs) ?? 0) + 1);
-    const spawn = this.standingSpot(() => this.pointNear(me.pos, 0, CALLED_BOT_RANGE), me.pos.y - EYE_HEIGHT);
     const named = name === undefined ? {} : { name };
-    const dressed = call.avatar === null ? {} : { avatar: call.avatar };
+    const dressed = call.avatar === null ? {} : { avatar: call.avatar, ...(call.colour && { color: call.colour }) };
     const req = botRequest(
-      { bot: id, room: this.publicName, seconds, caller: me.name, spawn, ...named, ...dressed },
-      targets,
+      { bot: id, room: this.publicName, seconds: call.seconds, caller: seat.state.name, spawn, ...named, ...dressed },
+      call.targets,
     );
     this.spawnBot(req).catch((err: unknown) => {
       this.log(`bot ${id} for ${this.id}: ${err instanceof Error ? err.message : String(err)}`);

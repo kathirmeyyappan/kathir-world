@@ -66,6 +66,8 @@ import {
   isShootout,
   rulesOf,
   AVATARS,
+  colourOf,
+  placementFromQuery,
   BLAST,
   KARTS,
   RESCUE,
@@ -1560,7 +1562,7 @@ test("the first person in brings the room's default bots; nobody else does", asy
   // The circle bots' looks are the room's own draw: two different ones from the list.
   const looks = spawned.filter((r) => r.bot === 'circle').map((r) => r.avatar);
   assert.ok(
-    looks.length === 2 && looks[0] !== looks[1] && looks.every((a) => a && CIRCLE_LOOKS.includes(a)),
+    looks.length === 2 && looks[0] !== looks[1] && looks.every((a) => CIRCLE_LOOKS.some((look) => look === a)),
     String(looks),
   );
   const sansLook = <T extends Pick<BotRequest, 'bot' | 'avatar'>>(r: T): T =>
@@ -1574,6 +1576,35 @@ test("the first person in brings the room's default bots; nobody else does", asy
 
   const quiet = new Room('sess-q', { seed: 4 });
   assert.ok(quiet.join('carol', link(), { room: 'global' }), 'no spawner: joins fine, no bots');
+});
+
+test('/yoshi-party calls five dumb bots, each its own colour of Yoshi, evenly round the caller', async () => {
+  const spawned: BotRequest[] = [];
+  const room = new Room('party', { seed: 4, spawnBot: async (req) => void spawned.push(req) });
+  const ida = room.join('alice', link(), { room: 'party' })!;
+  await Promise.resolve();
+  spawned.length = 0;
+  const alice = room.players.find((p) => p.id === ida)!;
+  room.receive(ida, { t: 'chat', text: '/yoshi-party' });
+  await Promise.resolve();
+  assert.equal(spawned.length, 5);
+  assert.ok(spawned.every((r) => r.bot === 'dumb' && r.name === r.avatar));
+  assert.equal(new Set(spawned.map((r) => r.avatar)).size, 5, 'all different colours');
+  const angles = spawned.map((r) => {
+    assert.ok(Math.abs(Math.hypot(r.spawn!.x - alice.pos.x, r.spawn!.z - alice.pos.z) - 15) < 1e-9);
+    return Math.atan2(r.spawn!.x - alice.pos.x, r.spawn!.z - alice.pos.z);
+  });
+  for (let i = 1; i < 5; i++)
+    assert.ok(Math.abs(Math.cos(angles[i] - angles[i - 1]) - Math.cos((2 * Math.PI) / 5)) < 1e-9, 'equidistant');
+
+  // A bot's join names its look in its colour.
+  const id = room.join('red-yoshi', link(), {
+    bot: true,
+    ...placementFromQuery((k) => (k === 'avatar' ? 'red-yoshi' : null)),
+  })!;
+  const red = room.players.find((p) => p.id === id)!;
+  assert.equal(red.avatar, 'yoshi');
+  assert.equal(colourOf(red), 'red');
 });
 
 test('/circle-bot asks the host to start a bot in this room; people only, default 300 s, full room', async () => {
