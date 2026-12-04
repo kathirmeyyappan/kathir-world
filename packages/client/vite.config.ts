@@ -5,7 +5,7 @@ import { renderChangelog } from './src/changelog/render';
 
 const CHANGELOG = fileURLToPath(new URL('../../changelog.csv', import.meta.url));
 
-// Writes the changelog's weeks into its page in place of its marker, so the page is served whole.
+// Writes the changelog into its page in place of its marker, so the page is served whole.
 function changelog(): Plugin {
   return {
     name: 'changelog',

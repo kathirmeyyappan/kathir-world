@@ -1,9 +1,10 @@
-// world.kathirm.com/changelog/: the weeks of the page, written from changelog.csv as the client is
+// world.kathirm.com/changelog/: the weeks of the page and its last line, written from changelog.csv as the client is
 // built (vite.config.ts), so the page is served whole with nothing to fetch or run.
 
 const REPO = 'https://github.com/kathirmeyyappan/kathir-world';
 const COLUMNS = ['date', 'type', 'content', 'prs', 'issues'];
 const DAY_MS = 24 * 60 * 60 * 1000;
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 // A row's type and the heading it's listed under, in the order a week lists them.
 const SECTIONS = { feature: 'new features', bugfix: 'bugfixes', tweak: 'minor tweaks' } as const;
@@ -86,7 +87,7 @@ function weekOf(sunday: number, entries: Entry[]): string {
 }
 
 // The changelog's weeks as HTML, each from its Sunday, the newest first, and in a week's section
-// the newest entry first (of one day's, the row added last).
+// the newest entry first (of one day's, the row added last), then the line saying where it starts.
 export function renderChangelog(csv: string): string {
   const [header, ...rows] = parseCsv(csv);
   if (header?.join(',') !== COLUMNS.join(',')) throw new Error(`changelog.csv has to start ${COLUMNS.join(',')}`);
@@ -97,5 +98,10 @@ export function renderChangelog(csv: string): string {
     const sunday = entry.day - new Date(entry.day).getUTCDay() * DAY_MS;
     weeks.set(sunday, [...(weeks.get(sunday) ?? []), entry]);
   }
-  return [...weeks].map(([sunday, of]) => weekOf(sunday, of)).join('');
+  const first = new Date(Math.min(...weeks.keys()));
+  const started = `${MONTHS[first.getUTCMonth()]} ${first.getUTCDate()}`;
+  return (
+    [...weeks].map(([sunday, of]) => weekOf(sunday, of)).join('') +
+    `<p id="start">changelog started ${started}, so there's nothing to show before this!</p>`
+  );
 }
