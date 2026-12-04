@@ -1353,7 +1353,11 @@ style's place (stood leant forward under his rider and looking about, his walk a
 fall, landing and flutter, his tongue), eased in and out as he's mounted and left, and hands his
 rider the same moment of the `rider` clips (`Saddle.riding`), so the two play in step, the rider's
 hips moved by the leg the clips were drawn on (`RIDER_LEG`) and not their own, so long legs
-bounce no further than Mario's. Both are
+bounce no further than Mario's. A steed's head has to stay out of whoever is sat behind it: the
+saddle says how far its chest has reared from how it stands under a rider (`Saddle.rear`, in a
+jump or a flutter), a figure leans back from the seat by as much, its legs staying down
+(`astride`; a jointed rider's clips lean it), and the steed's head is held to `HEAD_BACK` past
+where it is stood (`Jointed.ts` `lowered`). Both are
 baked by `scripts/ride-clips.py` from the game's own files, which `scripts/j3d.py` reads (its
 archives, a model's joints and an animation's keys): the game stands Mario on a joint of Yoshi's
 hips, which is the point the saddle is carried on (`SADDLE_ON`, `Yoshi.ts`), and each of the
