@@ -37,6 +37,8 @@ export class SinceFilter implements Filter {
 export interface FilterSpec {
   label: string;
   param: string;
+  // Its tags until the viewer sets their own.
+  initial?: string[];
 }
 
 // Notion's dark tag colours, one picked by a tag's letters so it keeps its colour.
@@ -81,10 +83,12 @@ export class TagFilter implements Filter {
 
   private remembered(): string[] {
     try {
-      return JSON.parse(localStorage.getItem(this.key) ?? '[]') as string[];
+      const kept = localStorage.getItem(this.key);
+      if (kept !== null) return JSON.parse(kept) as string[];
     } catch {
-      return [];
+      // Not kept from an earlier visit.
     }
+    return this.spec.initial ?? [];
   }
 
   private set(parts: string[]): void {

@@ -92,7 +92,7 @@ const FILTERS: Filter[] = [
   new SinceFilter(restart),
   ...[
     { label: 'filter name', param: 'name' },
-    { label: 'filter out name', param: 'not_name' },
+    { label: 'filter out name', param: 'not_name', initial: ['kathir'] },
   ].map((spec) => new TagFilter(spec, restart)),
 ];
 
