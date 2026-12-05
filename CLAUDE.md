@@ -1794,7 +1794,11 @@ diamond, the one meant filled, `cap`), `buttonOf` for a touch button's label, an
 the page a `data-control` (a cap, named afresh as the device changes) or a `data-button` (a touch
 button). A new control is a row, and a key or a button moved is that row changed. The browser
 takes no gamepad press as the player's gesture, so the start press, sound and fullscreen still
-want a click or a tap.
+want a click or a tap. Whatever card is up (the menu, the commands, a cube's card, the death
+screen: any element marked `data-pad-card`) a pad moves through with a highlight (`ui/padCursor.ts`):
+the stick or the D-pad takes it to the nearest button that way, wherever the Tab key would go,
+`confirm` presses it and `close` goes back; it starts in the part marked `data-pad-start` (the
+menu's tabs) and shows only while the pad is in use, so a new card needs only the mark.
 
 ## Menu
 

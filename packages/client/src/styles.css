@@ -1069,7 +1069,8 @@ body {
 #instructions kbd,
 #item-hint kbd,
 #move-hint kbd,
-#gear kbd {
+#gear kbd,
+#use-prompt kbd {
   background: rgba(100, 181, 246, 0.2);
   border: 1px solid rgba(100, 181, 246, 0.5);
   padding: 0 5px;
@@ -1078,7 +1079,8 @@ body {
 /* A key or a touch button named in a hint: a cap of its own, never broken across lines. */
 #item-hint kbd,
 #move-hint kbd,
-#gear kbd {
+#gear kbd,
+#use-prompt kbd {
   display: inline-block;
   margin: 0 1px;
   line-height: 1.15;
@@ -3470,7 +3472,8 @@ body {
 /* A gamepad's face buttons as a diamond of four, the one meant a solid dot and the others faint
    thin rings: one glyph for every pad, whatever its buttons are lettered. */
 kbd:has(> .pad-face),
-kbd:has(> .pad-shoulder) {
+kbd:has(> .pad-shoulder),
+kbd:has(> .pad-small) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -3515,8 +3518,33 @@ kbd:has(> .pad-face) {
   text-anchor: middle;
 }
 
+/* A small middle button: its sign in a ring. */
+.pad-small {
+  display: block;
+  width: 1.15em;
+  height: 1.15em;
+}
+.pad-small circle,
+.pad-small path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
 /* Hints for keys a gamepad has no button for. */
 :root[data-device='pad'] #chat-input + #chat-hint,
 :root[data-device='pad'] #minimap-hint {
   display: none;
+}
+
+/* A key cap for a control the player's device has no key or button for. */
+:root kbd[hidden] {
+  display: none;
+}
+
+/* What a pad's highlight is on, in whatever card is up (ui/padCursor.ts), while the pad is in use. */
+:root[data-device='pad'] .pad-at {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
 }

@@ -7,8 +7,8 @@ export type Device = 'keyboard' | 'touch' | 'pad';
 
 // A gamepad's inputs, by where they are rather than what they're labelled, so one glyph fits every
 // pad: the four face buttons by compass point, each side's bumper and trigger as one, the two small
-// buttons in the middle, a stick pressed in, and the left stick pushed hard to a side. The sticks
-// themselves (`L-stick`, `R-stick`) are analog and never held; they're named, as what moves.
+// buttons in the middle, a stick pressed in, the D-pad, and the left stick pushed hard each way. The
+// sticks themselves (`L-stick`, `R-stick`) are analog and never held; they're named, as what moves.
 export type PadInput =
   | 'south'
   | 'east'
@@ -19,6 +19,12 @@ export type PadInput =
   | 'plus'
   | 'minus'
   | 'R-press'
+  | 'D-up'
+  | 'D-down'
+  | 'D-left'
+  | 'D-right'
+  | 'L-up'
+  | 'L-down'
   | 'L-left'
   | 'L-right'
   | 'L-stick'
@@ -43,7 +49,12 @@ export type Control =
   | 'chat'
   | 'menu'
   | 'mouse'
-  | 'close';
+  | 'close'
+  | 'confirm'
+  | 'nav-up'
+  | 'nav-down'
+  | 'nav-left'
+  | 'nav-right';
 
 export interface Binding {
   keys: readonly string[]; // KeyboardEvent codes, the first the one it's named by; none for the mouse's
@@ -93,7 +104,13 @@ export const CONTROLS: Record<Control, Binding> = {
   chat: { keys: ['Enter'], touch: 'CHAT', pad: [] },
   menu: { keys: ['KeyM'], touch: null, pad: ['plus'] },
   mouse: { keys: ['Escape'], key: 'Esc', touch: null, pad: [] },
-  close: { keys: ['KeyQ'], touch: null, pad: [] },
+  close: { keys: ['KeyQ'], touch: null, pad: ['south'] },
+  // A card's own: a pad moves a highlight through its buttons and presses the one it's on.
+  confirm: { keys: [], touch: null, pad: ['east'] },
+  'nav-up': { keys: [], touch: null, pad: ['D-up', 'L-up'] },
+  'nav-down': { keys: [], touch: null, pad: ['D-down', 'L-down'] },
+  'nav-left': { keys: [], touch: null, pad: ['D-left', 'L-left'] },
+  'nav-right': { keys: [], touch: null, pad: ['D-right', 'L-right'] },
 };
 
 export function isControl(v: unknown): v is Control {

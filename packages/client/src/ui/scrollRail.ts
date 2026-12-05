@@ -13,7 +13,7 @@ export function railScroll(el: HTMLElement): void {
   const rail = document.createElement('div');
   rail.className = 'scroll-rail';
   rail.innerHTML =
-    '<button class="arrow up">▲</button><div class="track"><div class="thumb"></div></div><button class="arrow down">▼</button>';
+    '<button class="arrow up" tabindex="-1">▲</button><div class="track"><div class="thumb"></div></div><button class="arrow down" tabindex="-1">▼</button>';
   el.after(rail);
   const track = rail.querySelector<HTMLElement>('.track')!;
   const thumb = rail.querySelector<HTMLElement>('.thumb')!;

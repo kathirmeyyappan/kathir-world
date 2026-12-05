@@ -2,6 +2,8 @@
 // for a headshot, or a plain note about what you're holding ("only fires while scoped"); and under
 // it a standing prompt for what a click would do to what the crosshair is on (a door or a toy in reach),
 // blinking so it's seen, up while that holds. Separate from chat so it never scrolls the log.
+import { capped } from '../input/controls';
+
 const SHOW_MS = 900;
 const NOTE_MS = 1500;
 
@@ -14,7 +16,7 @@ export class HitNotice {
   prompt(text: string | null): void {
     if (text === this.promptText) return;
     this.promptText = text;
-    this.promptEl.textContent = text ?? '';
+    this.promptEl.replaceChildren(...capped(text ?? ''));
     this.promptEl.classList.toggle('on', text !== null);
   }
 

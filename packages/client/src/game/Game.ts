@@ -101,6 +101,7 @@ import {
 import { BOOST_CRY, mountSound, swingOf, take, tongueSounds, TONGUE_SOUNDS, twirlOf, VOICES } from '../audio/voices';
 import { device, isKey, nameControls, nameOf } from '../input/controls';
 import { InputManager } from '../input/InputManager';
+import { NAV, PadCursor } from '../ui/padCursor';
 import { MobileActions, type MobileActionState } from '../input/MobileActions';
 import { MobileControls } from '../input/MobileControls';
 import { IS_TOUCH, onTap } from '../input/touch';
@@ -363,6 +364,7 @@ export class Game {
   private canHit = false;
   private lastScopeNag = -Infinity;
   private shootWasHeld = false; // last frame's shoot level, for the press edge
+  private readonly padCursor = new PadCursor();
   private mouseFiring = false; // the current mouse/FIRE hold started as a shot, not a select
   private mouseWasHeld = false;
   private localCooldownUntil = 0; // when the viewmodel may kick again; mirrors the server's cooldown
@@ -726,12 +728,19 @@ export class Game {
   // A control pressed afresh: the ones that open, close and toggle things rather than move the body.
   // While the menu is open it has the keyboard, so only a pad's press of its button reaches here.
   private pressed(control: Control): void {
+    const way = NAV[control];
+    if (way) this.padCursor.move(way);
+    else if (control === 'confirm') this.padCursor.press();
     if (this.menu.isOpen) {
-      if (control === 'menu') this.menu.hide(true);
+      if (control === 'menu' || control === 'close') this.menu.hide(true);
       return;
     }
     if (this.commandsMenu.isOpen) {
       if (control === 'close' || control === 'commands') this.commandsMenu.set(false);
+      return;
+    }
+    if (this.overlay.isVisible()) {
+      if (control === 'close') this.overlay.hide();
       return;
     }
     if (this.isBlocked()) return;
@@ -1336,6 +1345,7 @@ export class Game {
     if (!this.prediction) return;
     this.syncBlocked();
     this.input.update();
+    this.padCursor.update();
     this.holdLook(dt);
     const sampled = this.interp.sample(performance.now(), this.myId);
     // Off the eyes the camera's centre ray and theirs differ, so the look sent (the shot, the head's
@@ -1934,7 +1944,9 @@ export class Game {
     const door = uses ? WORLD_STRUCTURES.doorAt(me.pos, look, DOOR_REACH) : null;
     const toy = uses && !door ? (TOYS.at(WORLD_STRUCTURES, me.pos, look)?.id ?? null) : null;
     const does = door ? `${WORLD_STRUCTURES.isOpen(door) ? 'shut' : 'open'} the door` : toy && TOY_PLAYS[toy].click;
-    this.hitNotice.prompt(does ? `${IS_TOUCH ? 'tap' : 'click'} to ${does}` : null);
+    this.hitNotice.prompt(
+      does ? (device() === 'touch' ? `tap to ${does}` : say(`{select} to ${does}`, device())) : null,
+    );
     if (toy && toy !== this.hoveredUse) this.sfx.want(TOY_PLAYS[toy].sound);
     this.hoveredUse = door ?? toy;
     let nextCube: CubeMesh | null = null;

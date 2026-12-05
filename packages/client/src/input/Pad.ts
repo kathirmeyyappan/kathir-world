@@ -4,7 +4,7 @@
 import type { PadInput } from '@world/shared';
 
 // The standard layout's buttons by index: face buttons, bumpers, triggers, the two small ones,
-// then the sticks pressed in. Each side's bumper and trigger are one input.
+// the sticks pressed in, then the D-pad. Each side's bumper and trigger are one input.
 const BUTTONS: readonly (PadInput | null)[] = [
   'south',
   'east',
@@ -18,10 +18,14 @@ const BUTTONS: readonly (PadInput | null)[] = [
   'plus',
   null,
   'R-press',
+  'D-up',
+  'D-down',
+  'D-left',
+  'D-right',
 ];
 
 const DEADZONE = 0.15; // of a stick's travel, as resting drift
-const NUDGE = 0.6; // of the left stick's travel to a side, to count as `L-left` or `L-right`
+const NUDGE = 0.6; // of the left stick's travel one way, to count as pushed that way (`L-left`...)
 const PRESSED = 0.5; // of an analog button's travel (a trigger's)
 
 export interface Stick {
@@ -52,6 +56,8 @@ export class Pad {
     });
     if (this.left.x < -NUDGE) now.add('L-left');
     if (this.left.x > NUDGE) now.add('L-right');
+    if (this.left.y > NUDGE) now.add('L-up');
+    if (this.left.y < -NUDGE) now.add('L-down');
     const pressed = [...now].filter((input) => !this.held.has(input));
     this.held.clear();
     for (const input of now) this.held.add(input);

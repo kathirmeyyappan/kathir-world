@@ -51,6 +51,7 @@ export class Menu {
     this.preview = new Preview(hooks.minimap);
     this.el.id = 'menu';
     this.el.className = 'hidden';
+    this.el.dataset.padCard = '';
     this.el.translate = true;
     const card = this.card();
     this.el.append(card);
@@ -162,6 +163,7 @@ export class Menu {
     head.append(Object.assign(document.createElement('h1'), { textContent: 'MENU' }), close);
 
     const nav = document.createElement('nav');
+    nav.dataset.padStart = '';
     const body = document.createElement('div');
     body.className = 'body';
     this.specs.forEach((tab, i) => {
