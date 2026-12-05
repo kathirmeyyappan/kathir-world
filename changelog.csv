@@ -10,4 +10,4 @@ date,type,content,prs,issues
 2026-12-04,tweak,player menu UI tweaks,758 771 774,
 2026-12-04,tweak,replaced observer-bot with dumb-bot,763,
 2026-12-04,feature,added /yoshi-party command,766,
-2026-12-05,feature,added controller support,726,
+2026-12-05,feature,added controller compatibility,726,
