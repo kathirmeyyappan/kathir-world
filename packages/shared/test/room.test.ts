@@ -1563,7 +1563,7 @@ test("the first person in brings the room's default bots; nobody else does", asy
   room.join('alice', a, { room: 'global' });
   await Promise.resolve();
   const expected = defaultBotsFor('global').map(({ bot, seconds, targets, ...placement }) =>
-    botRequest({ bot, room: 'global', seconds, caller: 'room', ...placement }, targets),
+    botRequest({ bot, room: 'global', seconds, caller: 'room', ...placement }, { targets }),
   );
   // The circle bots' looks are the room's own draw: two different ones from the list.
   const looks = spawned.filter((r) => r.bot === 'circle').map((r) => r.avatar);
@@ -1659,15 +1659,21 @@ test('/circle-bot asks the host to start a bot in this room; people only, defaul
   // Flags in any order, short or long; a combat bot also takes --target. Plain /sniper is the rifle.
   room.receive(ida, { t: 'chat', text: '/sniper-bot -t 60 --target Kat bob' });
   room.receive(ida, { t: 'chat', text: '/sniper-bot --target kat --skin tung -n hunter' });
+  // A fighter plays at a level, its first unless given.
+  room.receive(ida, { t: 'chat', text: '/fighter-bot' });
+  room.receive(ida, { t: 'chat', text: '/fighter-bot -l 5' });
   await Promise.resolve();
   assert.deepEqual(
-    spawned.slice(3).map((r) => r.worker === 'combat' && [r.seconds, r.name, r.avatar, r.targets]),
+    spawned.slice(3).map((r) => r.worker === 'combat' && [r.seconds, r.name, r.avatar, r.targets, r.level]),
     [
-      [60, undefined, undefined, ['Kat', 'bob']],
-      [300, 'hunter', 'sahur', ['kat']],
+      [60, undefined, undefined, ['Kat', 'bob'], undefined],
+      [300, 'hunter', 'sahur', ['kat'], undefined],
+      [300, undefined, undefined, [], 3],
+      [300, undefined, undefined, [], 5],
     ],
   );
   assert.ok(b.inbox.some((m) => m.t === 'system' && m.text === 'alice called hunter (sniper-bot) for 300s after kat'));
+  assert.ok(b.inbox.some((m) => m.t === 'system' && m.text === 'alice called fighter-bot at level 5 for 300s'));
   for (const { spawn } of spawned) {
     assert.ok(spawn && Math.hypot(spawn.x - 112, spawn.z) <= 50, `a called bot spawns near the caller: ${spawn?.x}`);
     assert.ok(Math.abs(spawn.y - 60) <= STEP_UP, `at the caller's height, in the air or not: ${spawn.y}`);
@@ -1678,10 +1684,12 @@ test('/circle-bot asks the host to start a bot in this room; people only, defaul
     '/circle-bot -n',
     '/circle-bot -s nobody',
     '/circle-bot --target kat',
+    '/sniper-bot -l 3',
+    '/fighter-bot -l 6',
     '/circle-bot -t 5 --time 6',
   ])
     room.receive(ida, { t: 'chat', text });
-  assert.equal(spawned.length, 5, 'no bare words, bad or missing values, wrong flags or repeats');
+  assert.equal(spawned.length, 7, 'no bare words, bad or missing values, wrong flags or repeats');
   assert.deepEqual(a.inbox.at(-1), {
     t: 'refused',
     text: 'usage: /circle-bot -t [seconds] -n [name] -s [skin] --respawn',
@@ -1693,7 +1701,7 @@ test('/circle-bot asks the host to start a bot in this room; people only, defaul
   while (room.botCount < MAX_BOTS) room.join('bot', link(), { bot: true });
   room.receive(ida, { t: 'chat', text: '/stalker-bot' });
   assert.deepEqual(a.inbox.at(-1), { t: 'refused', text: 'this room has enough bots' });
-  assert.equal(spawned.length, 5);
+  assert.equal(spawned.length, 7);
   assert.equal(room.join('late-bot', link(), { bot: true }), null);
   assert.ok(room.join('carol', link()));
 

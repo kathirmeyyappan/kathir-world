@@ -123,6 +123,7 @@ async def run_sniper_bot(
     seconds: float = 30,
     *,
     targets: tuple[str, ...] = (),
+    level: int | None = None,  # every combat bot is given one; the sniper plays at none
     lobby_url: str | None = None,
     direct_ws_url: str | None = None,
     spawn: Vec3 | None = None,

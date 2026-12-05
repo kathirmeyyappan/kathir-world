@@ -13,6 +13,13 @@ from .protocol import Kart, Message, Player, Snapshot, Welcome, player, to_dict
 LEVELS = (1, 5)
 
 
+def rated(level: float, ratings: tuple[float, float]) -> float:
+    """A bot's level on its own scale: ``ratings`` are what the least level and the most come to,
+    the levels between evenly."""
+    share = (level - LEVELS[0]) / (LEVELS[1] - LEVELS[0])
+    return ratings[0] + (ratings[1] - ratings[0]) * share
+
+
 class WorldState:
     def __init__(self, welcome: Welcome, requested_room: str | None = None):
         self.requested_room = requested_room or welcome.room
@@ -51,14 +58,10 @@ class WorldState:
         return next((bot for bot in bots if bot.get("id") == self.self_id), None)
 
     def rating(self, ratings: tuple[float, float], unrated: float) -> float:
-        """How good the room's game asks this bot to be: ``ratings`` are what the least level a
-        game sets its bots to and the most come to, the levels between evenly, and ``unrated``
-        what a bot no game brought is."""
+        """How good the room's game asks this bot to be, on ``ratings`` (``rated``), and
+        ``unrated`` what a bot no game brought is."""
         brought = self.brought
-        if brought is None:
-            return unrated
-        share = (float(brought["level"]) - LEVELS[0]) / (LEVELS[1] - LEVELS[0])
-        return ratings[0] + (ratings[1] - ratings[0]) * share
+        return unrated if brought is None else rated(float(brought["level"]), ratings)
 
     def nearest_player(self, *, people_only: bool = False) -> Player | None:
         """The closest living player to this bot in a straight line (someone a floor above isn't

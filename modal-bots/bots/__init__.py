@@ -41,6 +41,7 @@ class CombatBotInvocation(Protocol):
         seconds: float,
         *,
         targets: tuple[str, ...] = (),
+        level: int | None = None,
         lobby_url: str | None,
         direct_ws_url: str | None = None,
         spawn: Vec3 | None = None,

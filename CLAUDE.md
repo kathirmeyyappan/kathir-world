@@ -1832,9 +1832,10 @@ scene can't use the first's.
 The commands card (C, or the CMDS button, `ui/CommandsMenu.ts`) is every command as a button, on
 every device, grouped as `ui/commands.ts` lists them. Opening it frees the mouse, as the menu does,
 and closing it (Q, C, a click beside the card, or on touch any tap) takes the mouse back; a click
-on a button sends its command and closes the card, so what the command did is in view, and a
-button whose command takes options (the bots') is greyed and opens the chat with it typed, to
-finish there. One the room's game refuses (`refusedBy` in `ui/commands.ts`, which asks the mode's
+on a button sends its command, without options, and closes the card, so what the command did is in
+view; a section whose commands take options says under its title that chat takes them, and a button
+whose command does nothing without them (teleport) is greyed and at a press says so in the red box,
+the card staying up, so no button ever goes to the chat. One the room's game refuses (`refusedBy` in `ui/commands.ts`, which asks the mode's
 rules as the Room does, see Game modes) is greyed further, there and in the chat's completions, and
 at a press says why in the red box, the card staying up. The chat completes what's typed itself: the commands the text could be the start
 of (`completionsOf`, by name then by shortcut) stand up from the box's top over the log, the best
@@ -2024,7 +2025,8 @@ async def run_example_bot(
     ...
 ```
 
-A combat bot also takes the names it goes after (`CombatBotInvocation`):
+A combat bot also takes the names it goes after and a level (`CombatBotInvocation`; one that
+plays at none, as the sniper, ignores it):
 
 ```python
 async def run_example_bot(
@@ -2033,6 +2035,7 @@ async def run_example_bot(
     seconds: float,
     *,
     targets: tuple[str, ...] = (),
+    level: int | None = None,
     lobby_url: str | None,
     direct_ws_url: str | None = None,
     spawn: Vec3 | None = None,
@@ -2359,13 +2362,15 @@ isn't already a command (`/circle`, but `/sniper` is the rifle). Flags go in any
 | `-t [seconds]` | all | how long it stays: 300 unless given, up to 3500 |
 | `-n [name]` | all | what it plays as, instead of `<bot>-bot` |
 | `-s [skin]` | all but the stalker | how it looks: any skin's chat command (`elizabeth`, `tung`, `red-yoshi`) |
+| `-l [1-5]` | fighter | how good it is, on a game's bots' levels (`BOT_LEVELS`): 3 unless given |
 | `--target [name substrings]` | combat | who it goes after: the words up to the next flag, each any part of a name |
 | `--respawn` | all | brought back each time it dies, as a person is, until its time is up or `/kill-bots` |
 
 So `/sniper-bot -t 120 -n hunter -s tung --target kat bob`. A bare word, an unknown or repeated
 flag, or a missing or bad value gets the usage line instead. The flags are one table, `BOT_FLAGS` in
 `packages/shared/src/sim/bots.ts`: `commands.ts` parses it and the usage lines and commands menu are
-written from it, so a new flag is a row there and a case in the parser. Names are taken as given,
+written from it, so a new flag is a row there (with the bots it's for, `takes`) and a case in the
+parser. Names are taken as given,
 and a name is only a name: nothing about a player comes from what it spells.
 
 `/yoshi-party` calls five dumb bots (`--count N`, up to as many colours as Yoshi has), each a different one of Yoshi's colours picked at random, stood

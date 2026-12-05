@@ -91,18 +91,21 @@ export function menuTabs(hooks: MenuHooks, me: Me): Tab[] {
   ];
 }
 
-// The commands card's sections, each group of its commands a row of buttons.
+// The commands card's sections, each its note and then each group of its commands a row of buttons.
 function commands(hooks: MenuHooks): Section[] {
-  return commandSections().map((section) => ({
-    title: section.title.toUpperCase(),
-    rows: section.groups.map((group) => ({
-      kind: 'commands',
-      title: section.groups.length > 1 ? group.title.toUpperCase() : undefined,
-      commands: group.rows,
-      refused: hooks.refusedCommand,
-      use: hooks.useCommand,
-      point: hooks.pointCommand,
-    })),
+  return commandSections().map(({ title, note, groups }) => ({
+    title: title.toUpperCase(),
+    rows: [
+      ...(note ? [{ kind: 'words' as const, text: () => note }] : []),
+      ...groups.map((group) => ({
+        kind: 'commands' as const,
+        title: groups.length > 1 ? group.title.toUpperCase() : undefined,
+        commands: group.rows,
+        refused: hooks.refusedCommand,
+        use: hooks.useCommand,
+        point: hooks.pointCommand,
+      })),
+    ],
   }));
 }
 

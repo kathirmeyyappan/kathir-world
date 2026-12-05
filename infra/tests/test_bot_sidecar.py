@@ -55,6 +55,8 @@ def test_sidecar_spawns_each_worker_from_the_room_request_and_reports_failures()
             "targets": ["Kat"],
         }
         assert post(port, sniper, "combat")[0] == 202
+        fighter = {"bot": "fighter", "room": "late-night", "seconds": 60, "caller": "kathir", "targets": [], "level": 5}
+        assert post(port, fighter, "combat")[0] == 202
         assert calls == [
             ("run_dumb_bot", {"bot": "circle", "room": "late-night", "seconds": 60.0}),
             (
@@ -70,6 +72,10 @@ def test_sidecar_spawns_each_worker_from_the_room_request_and_reports_failures()
             (
                 "run_combat_bot",
                 {"bot": "sniper", "room": "late-night", "seconds": 60.0, "name": "hunter", "targets": ["Kat"]},
+            ),
+            (
+                "run_combat_bot",
+                {"bot": "fighter", "room": "late-night", "seconds": 60.0, "targets": [], "level": 5},
             ),
         ]
         status, text = post(port, {"bot": "broken", "room": "x", "seconds": 5})
