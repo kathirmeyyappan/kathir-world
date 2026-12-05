@@ -207,7 +207,7 @@ export class BodyView {
     const avatar = this.avatar;
     if (!avatar || !this.engine || !this.camera || AVATARS[avatar.kind].class === 'asian-dragon') return null;
     const at = new Vector3(0, AVATARS[avatar.kind].hitbox.top + ABOVE_BODY, 0);
-    return tagOnScreen(at, this.engine.scene, this.camera, this.canvas.clientWidth, this.canvas.clientHeight);
+    return tagOnScreen(at, this.camera, this.canvas.clientWidth, this.canvas.clientHeight);
   }
 
   // The canvas has changed size.

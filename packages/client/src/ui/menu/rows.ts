@@ -4,6 +4,7 @@
 import { Picker, type Choice } from '../../app/Picker';
 import type { Control } from '@world/shared';
 import { nameOf } from '../../input/controls';
+import type { Row as Command } from '../commands';
 import { IS_TOUCH } from '../../input/touch';
 import { pixelSvg } from '../pixelIcons';
 import { named, type Listed } from '../emblem';
@@ -23,7 +24,7 @@ export interface Section {
   wide?: boolean; // takes the room of two where a tab's sections stand side by side (a phone on its side)
 }
 
-export type Row = Toggle | Stepper | Field | Select | Buttons | Links | Share | Words | Board;
+export type Row = Toggle | Stepper | Field | Select | Buttons | Links | Share | Words | Board | Commands;
 
 // A setting with a few values: its button reads the one it's on and moves it to the next.
 export interface Toggle {
@@ -147,6 +148,17 @@ export interface Link {
   classes?: Record<string, string>; // the CSS class of each of the bitmap's characters that has one
 }
 
+// Chat commands (ui/commands.ts) as buttons, as the commands card has them: each its command over
+// what it does, one that needs its options typed dimmed and one the room's game refuses greyed.
+export interface Commands {
+  kind: 'commands';
+  title?: string; // the group's name, over its buttons
+  commands: Command[];
+  refused: (command: Command) => string | null; // why the room's game refuses it right now, or null
+  use: (command: Command) => void;
+  point: (command: Command) => void; // pointed at, before it's pressed
+}
+
 // A link to hand on: copied, or on a phone sent through the share sheet, and shown to copy by hand.
 export interface Share {
   kind: 'share';
@@ -183,6 +195,8 @@ export function draw(row: Row): Drawn {
       return words(row);
     case 'board':
       return board(row);
+    case 'commands':
+      return commands(row);
   }
 }
 
@@ -263,6 +277,31 @@ function board(row: Board): Drawn {
     if (hint.textContent !== text) hint.textContent = text;
     hint.hidden = !text;
   };
+  return { el, refresh };
+}
+
+function commands(row: Commands): Drawn {
+  const el = element('div', 'commands');
+  if (row.title) el.append(element('h3', '', row.title));
+  const grid = element('div', 'buttons');
+  const buttons = row.commands.map((command) => {
+    const button = element('button', command.needsArgs ? 'command needs-args' : 'command');
+    button.translate = false;
+    const name = element('span', 'cmd', command.name);
+    if (command.shortcuts.length > 0) name.append(element('span', 'shortcuts', command.shortcuts.join(' ')));
+    button.append(name);
+    if (command.args) button.append(element('span', 'args', command.args));
+    const note = element('span', 'note', command.note);
+    note.translate = true;
+    button.append(note);
+    button.addEventListener('click', () => row.use(command));
+    button.addEventListener('pointerover', () => row.point(command));
+    grid.append(button);
+    return button;
+  });
+  el.append(grid);
+  const refresh = () =>
+    row.commands.forEach((command, i) => buttons[i].classList.toggle('refused', row.refused(command) !== null));
   return { el, refresh };
 }
 

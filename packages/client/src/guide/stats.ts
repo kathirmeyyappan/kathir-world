@@ -6,6 +6,8 @@ import {
   AVATARS,
   BOT_DEFAULT_SECONDS,
   BOT_FLAGS,
+  BOT_LEVELS,
+  botFlagUsage,
   botFlags,
   BOT_MAX_SECONDS,
   CHILL_SECONDS,
@@ -361,12 +363,16 @@ export function speedyStats(): Stat[] {
   ];
 }
 
+const BOT_FLAG_DEFAULTS: Partial<Record<BotFlag, string>> = {
+  time: `; ${num(BOT_DEFAULT_SECONDS)} unless given, up to ${num(BOT_MAX_SECONDS)}`,
+  level: `; ${BOT_LEVELS.first} unless given`,
+};
+
 // The flags a bot takes, each with what it does and the defaults the parser applies.
 export function botFlagRows(bot: BotId, text: Record<BotFlag, string>): Stat[] {
   return botFlags(bot).map((f) => {
     const flag = BOT_FLAGS[f];
     const forms = [flag.short, flag.long].filter((s) => s !== null).join(', ');
-    const extra = f === 'time' ? `; ${num(BOT_DEFAULT_SECONDS)} unless given, up to ${num(BOT_MAX_SECONDS)}` : '';
-    return { label: `${forms} [${flag.value}]`, value: `${text[f]}${extra}` };
+    return { label: botFlagUsage(forms, f), value: `${text[f]}${BOT_FLAG_DEFAULTS[f] ?? ''}` };
   });
 }

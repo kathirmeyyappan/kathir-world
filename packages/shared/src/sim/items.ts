@@ -77,7 +77,7 @@ export const ITEMS: Record<ItemId, ItemSpec> = {
     fireNeedsScope: false,
     fuelSeconds: null,
     own: false,
-    blurb: 'equip a handgun',
+    blurb: 'equip a handgun.',
   },
   sniper: {
     id: 'sniper',
@@ -92,7 +92,7 @@ export const ITEMS: Record<ItemId, ItemSpec> = {
     fireNeedsScope: true,
     fuelSeconds: null,
     own: false,
-    blurb: 'equip a sniper rifle',
+    blurb: 'equip a sniper rifle.',
   },
   flamethrower: {
     id: 'flamethrower',
@@ -107,7 +107,7 @@ export const ITEMS: Record<ItemId, ItemSpec> = {
     fireNeedsScope: false,
     fuelSeconds: 7.5,
     own: false,
-    blurb: 'equip a flamethrower',
+    blurb: 'equip a flamethrower.',
   },
   // The flamethrower's twin, spraying ice at half its burn: a touch also chills for CHILL_SECONDS
   // (constants.ts).
@@ -124,7 +124,7 @@ export const ITEMS: Record<ItemId, ItemSpec> = {
     fireNeedsScope: false,
     fuelSeconds: 7.5,
     own: false,
-    blurb: 'equip an ice blower',
+    blurb: 'equip an ice blower.',
   },
   // A dragon's: the flamethrower's burn and tank from a mouth, in a cone four times as wide.
   firebreath: {
@@ -140,7 +140,7 @@ export const ITEMS: Record<ItemId, ItemSpec> = {
     fireNeedsScope: false,
     fuelSeconds: 7.5,
     own: true,
-    blurb: 'breathe fire',
+    blurb: 'breathe fire.',
   },
   // Colgera's: the ice blower's chill from a mouth, in the firebreath's cone.
   frostbreath: {
@@ -156,7 +156,7 @@ export const ITEMS: Record<ItemId, ItemSpec> = {
     fireNeedsScope: false,
     fuelSeconds: 7.5,
     own: true,
-    blurb: 'breathe frost',
+    blurb: 'breathe frost.',
   },
 };
 

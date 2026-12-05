@@ -109,10 +109,10 @@ async def run_circle_bot(
                 if state.me is None:
                     break
                 if state.me.dead:
-                    # Input from the dead does nothing, so stop sending it and wait for the server
-                    # to remove the corpse and close the connection. A shot death's kill event,
-                    # naming the killer and weapon, follows the fatal hit; /kill-bots sends none.
-                    stop.set()
+                    # Input from the dead does nothing: lie there until the room drops the corpse, or
+                    # brings the bot back (--respawn) and the loop carries on in its new body. A shot
+                    # death's kill event, naming the killer and weapon, follows the fatal hit;
+                    # /kill-bots sends none.
                     if isinstance(message, Event) and message.t == "kill":
                         log_death(
                             name,

@@ -123,6 +123,7 @@ async def run_sniper_bot(
     seconds: float = 30,
     *,
     targets: tuple[str, ...] = (),
+    level: int | None = None,  # every combat bot is given one; the sniper plays at none
     lobby_url: str | None = None,
     direct_ws_url: str | None = None,
     spawn: Vec3 | None = None,
@@ -182,8 +183,7 @@ async def run_sniper_bot(
                     elif message.data["shooter"] == me.id:
                         sniper.landed()
                 if me.dead:
-                    stop.set()  # as circle_bot: lie there until the room drops the corpse
-                    continue
+                    continue  # as circle_bot: lie there until the room drops the corpse or brings it back
                 if me.mounted == "steed":
                     controls.get_out()  # ridden (sim/mounts.ts), its rifle is put away: it throws its rider off
                     continue

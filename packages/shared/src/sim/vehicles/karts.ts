@@ -32,7 +32,7 @@ export const KARTS: Record<KartId, KartSpec> = {
   standard: {
     name: 'Standard Kart',
     command: 'kart',
-    blurb: 'spawn a standard kart',
+    blurb: 'spawn a standard kart.',
     speed: 20,
     acceleration: 2.5,
     handling: 30,

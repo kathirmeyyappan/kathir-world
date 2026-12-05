@@ -4,7 +4,7 @@ import asyncio
 import os
 
 import pytest
-from bots.observer_bot import run_observer_bot
+from bots.dumb_bot import run_dumb_bot
 
 
 def test_production_modal_join_flow() -> None:
@@ -17,9 +17,9 @@ def test_production_modal_join_flow() -> None:
         pytest.fail("WORLD_LOBBY_URL is required for the production smoke test")
 
     report = asyncio.run(
-        run_observer_bot(
+        run_dumb_bot(
             room=os.environ.get("WORLD_SMOKE_ROOM", "bot-smoke"),
-            name="observer-smoke",
+            name="dumb-smoke",
             seconds=0.5,
             lobby_url=lobby_url,
         )
@@ -27,5 +27,3 @@ def test_production_modal_join_flow() -> None:
 
     assert report["completed"]
     assert report["transport"] == "modal-header"
-    assert report["snapshots"] > 0
-    assert report["last_tick"] > report["first_tick"]

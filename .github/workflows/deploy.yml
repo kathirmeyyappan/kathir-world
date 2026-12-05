@@ -9,6 +9,8 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read # the PR's changed files, for `changes`
+  actions: read # the last run on main that finished, for `changes`
   pages: write
   id-token: write
 
@@ -19,6 +21,62 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # What a change can skip. A job is skipped only when every file the change touches is one known
+  # not to reach it, so anything new (a package, a directory, a workflow) runs everything; and
+  # where the files can't be told, or the run was started by hand, everything runs. On main a change
+  # is everything since the last run there that finished, so what a cancelled run would have deployed
+  # is deployed by the next.
+  #  python: the Python tests and the bots' deploy. Neither the bots nor infra nor the room server
+  #          they test against read the client, the changelog or the docs.
+  #  room:   the lobby and Room's deploy. Its container serves the client, so only the docs skip it
+  #          (the image leaves docs/ out, and a Markdown file at the root is read by nothing).
+  #  pr-bot: the PR bot's checks and deploy, which nothing else reads or is read by.
+  # The TypeScript side and Pages run on every change: Prettier checks the Markdown too.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      python: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.python == 'true' }}
+      room: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.room == 'true' }}
+      pr-bot: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.pr-bot == 'true' }}
+    steps:
+      - name: Checkout
+        if: github.event_name != 'workflow_dispatch'
+        uses: actions/checkout@v4
+
+      - name: Last finished run on main
+        id: since
+        if: github.event_name == 'push'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha=$(gh api "repos/${{ github.repository }}/actions/workflows/deploy.yml/runs?branch=main&event=push&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // empty')
+          [ -n "$sha" ]
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+      - name: Changed files
+        id: filter
+        if: github.event_name != 'workflow_dispatch' && steps.since.outcome != 'failure'
+        continue-on-error: true
+        uses: dorny/paths-filter@v3
+        with:
+          base: ${{ steps.since.outputs.sha }}
+          # A file counts when it matches every pattern: when it's outside all of them.
+          predicate-quantifier: every
+          filters: |
+            python:
+              - '!packages/client/**'
+              - '!changelog.csv'
+              - '!docs/**'
+              - '!*.md'
+              - '!pr-bot/**'
+            room:
+              - '!docs/**'
+              - '!*.md'
+              - '!pr-bot/**'
+            pr-bot:
+              - 'pr-bot/**'
+
   # The TypeScript side, on every PR and push: format, lint, typecheck, test and build, and on main
   # the bundle Pages serves.
   node:
@@ -52,6 +110,8 @@ jobs:
   # The Python side, at the same time: the bots and the infra. The bots' contract tests run against
   # a real room server, so it installs the Node dependencies as well.
   python:
+    needs: changes
+    if: needs.changes.outputs.python == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -76,20 +136,58 @@ jobs:
       - name: Test Modal bots
         run: python -m pytest modal-bots/tests infra/tests
 
-  # Passes when both sides have, and fails when either did. Require this check on main to block
-  # merges that fail CI; the deploys wait on it too.
+  # The PR bot: its checks on every PR that touches it, and on main its deploy once they pass. It
+  # needs the MODAL_TOKEN_ID and MODAL_TOKEN_SECRET repository secrets, as the deploys below do.
+  pr-bot:
+    needs: changes
+    if: needs.changes.outputs.pr-bot == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: pr-bot/requirements.txt
+
+      - name: Install dependencies
+        run: python -m pip install -r pr-bot/requirements.txt ruff==0.16.9 mypy==2.3.1
+
+      - name: Format, lint and typecheck
+        run: ruff format --check pr-bot && ruff check pr-bot && mypy pr-bot/app.py
+
+      - name: Deploy
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: modal deploy pr-bot/app.py
+        env:
+          MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+          MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+
+  # Passes when both sides have (the Python side or skipped because the change can't reach it),
+  # and fails when either did. Require this check on main to block merges that fail CI; the deploys
+  # wait on it too.
   ci:
     # Without this a failed side would skip the job, and a skipped check counts as passed.
     if: ${{ !cancelled() }}
-    needs: [node, python]
+    needs: [changes, node, python, pr-bot]
     runs-on: ubuntu-latest
     steps:
       - name: Both sides passed
         run: |
-          [ "${{ needs.node.result }}" = success ] && [ "${{ needs.python.result }}" = success ]
+          [ "${{ needs.changes.result }}" = success ] && [ "${{ needs.node.result }}" = success ] && {
+            [ "${{ needs.python.result }}" = success ] ||
+            { [ "${{ needs.python.result }}" = skipped ] && [ "${{ needs.changes.outputs.python }}" = false ]; }
+          } && {
+            [ "${{ needs.pr-bot.result }}" = success ] ||
+            { [ "${{ needs.pr-bot.result }}" = skipped ] && [ "${{ needs.changes.outputs.pr-bot }}" = false ]; }
+          }
 
+  # Each deploy checks ci's result itself, since a skipped python job would otherwise skip it too.
   deploy-pages:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: ${{ !cancelled() && needs.ci.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -106,9 +204,9 @@ jobs:
 
   # The lobby and the Room: when this is green, players are on the new version.
   deploy-room:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: ${{ !cancelled() && needs.ci.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.outputs.room == 'true' }}
     runs-on: ubuntu-latest
-    needs: ci
+    needs: [ci, changes]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -131,9 +229,9 @@ jobs:
 
   # The bots, with their map of the world, which can take minutes to build.
   deploy-bots:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: ${{ !cancelled() && needs.ci.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.outputs.python == 'true' }}
     runs-on: ubuntu-latest
-    needs: ci
+    needs: [ci, changes]
     steps:
       - name: Checkout
         uses: actions/checkout@v4

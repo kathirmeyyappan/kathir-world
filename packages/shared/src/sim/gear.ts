@@ -28,7 +28,7 @@ export const GEAR: Record<GearId, GearSpec> = {
     lift: 34,
     brake: 90,
     maxRise: 9,
-    blurb: 'strap on a jetpack; hold jump to fly',
+    blurb: 'strap on a jetpack; hold jump to fly.',
   },
 };
 

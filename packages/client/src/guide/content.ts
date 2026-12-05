@@ -313,8 +313,10 @@ export const BOT_NOTE = 'Bots run using Modal functions, and will not respawn af
 export const BOT_FLAG_TEXT: Record<BotFlag, string> = {
   time: 'how long it stays, in seconds',
   name: 'what it plays as',
-  skin: 'how it looks: any skin’s command, like elizabeth or tung',
+  skin: 'how it looks: any skin’s command, like elizabeth, tung or red-yoshi',
+  level: 'how good it is',
   target: 'who it goes after: the words up to the next flag, each any part of a name',
+  respawn: 'brings it back each time it dies, until its time is up',
 };
 
 // What each bot's diagram shows, for a screen reader (botDiagrams.ts).
@@ -343,5 +345,5 @@ export const BOT_EXAMPLES: Record<BotId, [string, string]> = {
     'spawns a circle bot named circle-bot with the Tung Tung Tung Sahur skin, for the default time.',
   ],
   stalker: ['/stalker-bot -t 60 -n watcher', 'spawns a stalker bot named watcher for 60s, as Tung Tung Tung Sahur.'],
-  observer: ['/observer-bot -s patrick', 'spawns an observer bot as Patrick, for the default time.'],
+  dumb: ['/dumb-bot -s patrick --respawn', 'spawns a dumb bot as Patrick that comes back each time it dies.'],
 };

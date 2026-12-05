@@ -23,8 +23,8 @@ import pytest
 import websockets
 from bots import sniper_bot
 from bots.circle_bot import run_circle_bot
+from bots.dumb_bot import run_dumb_bot
 from bots.fighter_bot import run_fighter_bot
-from bots.observer_bot import run_observer_bot
 from bots.racer_bot import run_racer_bot
 from bots.sniper_bot import run_sniper_bot
 from bots.stalker_bot import run_stalker_bot
@@ -175,16 +175,11 @@ def test_connects_and_decodes_real_room_server(room_server: str) -> None:
     asyncio.run(scenario())
 
 
-def test_observer_reports_real_snapshots(room_server: str) -> None:
+def test_dumb_bot_holds_its_seat(room_server: str) -> None:
     async def scenario() -> dict[str, Any]:
-        person = await seat_person(room_server, "python-observer")
+        person = await seat_person(room_server, "python-dumb")
         try:
-            return await run_observer_bot(
-                "python-observer",
-                "observer",
-                seconds=0.25,
-                direct_ws_url=room_server,
-            )
+            return await run_dumb_bot("python-dumb", "dumb", seconds=0.25, direct_ws_url=room_server)
         finally:
             await person.close()
 
@@ -192,13 +187,6 @@ def test_observer_reports_real_snapshots(room_server: str) -> None:
 
     assert report["completed"]
     assert report["transport"] == "direct"
-    assert report["requested_room"] == "python-observer"
-    assert report["session_room"] == "python-observer"
-    assert report["snapshots"] >= 2
-    assert report["last_tick"] > report["first_tick"]
-    assert report["event_counts"]["welcome"] == 1
-    assert report["event_counts"]["snap"] == report["snapshots"]
-    assert report["final_state"]["self_id"] == report["observer_id"]
 
 
 def test_circle_bot_orbits_the_only_other_player(room_server: str) -> None:

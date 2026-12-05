@@ -134,7 +134,7 @@ import { AreaTitle } from '../ui/AreaTitle';
 import { Bubble } from '../ui/Bubble';
 import { CommandHint } from '../ui/CommandHint';
 import { CommandsMenu } from '../ui/CommandsMenu';
-import { refusedBy } from '../ui/commands';
+import { refusedBy, type Row as CommandRow } from '../ui/commands';
 import { Alert } from '../ui/Alert';
 import { Iris } from '../ui/Iris';
 import { Condition } from '../ui/Condition';
@@ -454,11 +454,9 @@ export class Game {
       conn.send({ t: 'chat', text });
       this.commandsMenu.set(false); // typed over the commands: the card goes, so what it did is in view
     };
-    this.commandsMenu.onCommand = (text) => this.hud.onChat?.(text);
-    this.commandsMenu.refused = this.hud.refused = (row) => refusedBy(this.game, this.prediction?.state ?? null, row);
-    this.commandsMenu.onDraft = (text) => this.hud.openChat(text);
-    this.commandsMenu.onPoint = (text) => this.wantCommand(text, false);
-    this.commandsMenu.onNotice = (text) => this.alert.flash(text);
+    this.commandsMenu.refused = this.hud.refused = (row) => this.refusedCommand(row);
+    this.commandsMenu.onUse = (row) => this.useCommand(row, () => this.commandsMenu.set(false));
+    this.commandsMenu.onPoint = (row) => this.wantCommand(row.tap, false);
     // Chat, the commands and the menu are what the nudge points at: one found, it's done with.
     // The commands free the mouse for their buttons; the world has it back when they go.
     this.commandsMenu.onOpenChange = (open) => {
@@ -492,6 +490,9 @@ export class Game {
       },
       commands: () => this.commandsMenu.set(true),
       command: (word) => conn.send({ t: 'chat', text: `/${word}` }),
+      refusedCommand: (row) => this.refusedCommand(row),
+      useCommand: (row) => this.useCommand(row, (back) => this.menu.hide(back)),
+      pointCommand: (row) => this.wantCommand(row.tap, false),
     });
     // Closing it back into the world is a click or a key press, which lets us take the mouse too.
     this.menu.onOpenChange = (open, back) => {
@@ -1246,6 +1247,20 @@ export class Game {
   // What a command pointed at or `sent` is about to need, sent for ahead of the server's answer: a
   // look's body, and its voice too once it's sent, so the switch finds them here; a kart's files, in
   // the livery the player would drop it in, so it's drawn from the moment it drops.
+  private refusedCommand(row: CommandRow): string | null {
+    return refusedBy(this.game, this.prediction?.state ?? null, row);
+  }
+
+  // A command's button pressed, on the commands card or the menu (`close` puts it away, `back` into
+  // the world): sent, the button's card going first so what it did is in view. One that does nothing
+  // without its options, or that the game refuses, says why and leaves the card up.
+  private useCommand(row: CommandRow, close: (back: boolean) => void): void {
+    const why = row.needsArgs ? `type ${row.name}${row.args ? ` ${row.args}` : ''} in chat` : this.refusedCommand(row);
+    if (why !== null) return this.alert.flash(why);
+    close(true);
+    this.hud.onChat?.(row.tap);
+  }
+
   private wantCommand(text: string, sent: boolean): void {
     const command = parseCommand(text);
     if (command?.name === 'kart' && this.prediction) wantKart(this.engine.scene, command.kart, this.prediction.state);
@@ -1647,7 +1662,7 @@ export class Game {
     const seat = self.riding ? this.driving.seatOf(self.riding) : null;
     const shut = driven?.rescue && !this.dead ? shutAt(driven.rescue.t + this.accumulator) : 0;
     const head = shut > 0 && seat ? new Vector3(seat.at.x, seat.at.y + this.seatedEyes(), seat.at.z) : null;
-    this.iris.set(shut, head, this.engine.scene, this.camera);
+    this.iris.set(shut, head, this.camera);
     // What's heard of a kart is sent for as the first is seen, to be here by its first knock, and a
     // look's cry at a boost as it's first seen driving one.
     if (karts.length > 0 && !this.hearsKarts) {
@@ -1675,10 +1690,10 @@ export class Game {
     for (const rp of sampled.players) if (astride(rp)) this.drawOther(rp);
     if (astride(self)) own();
     for (const [id, avatar] of this.avatars) if (!seen.has(id)) avatar.hide();
-    this.pins.update(shown, this.engine.scene, this.camera, this.canvasEl);
-    this.nameTags.update(shown, this.engine.scene, this.camera, this.canvasEl);
-    this.bubble.update(this.engine.scene, this.camera, this.canvasEl);
-    this.frameBubble.update(this.engine.scene, this.camera, this.canvasEl);
+    this.pins.update(shown, this.camera, this.canvasEl);
+    this.nameTags.update(shown, this.camera, this.canvasEl);
+    this.bubble.update(this.camera, this.canvasEl);
+    this.frameBubble.update(this.camera, this.canvasEl);
     this.areaTitle.update(p);
 
     this.loader.update(p.x, p.z);

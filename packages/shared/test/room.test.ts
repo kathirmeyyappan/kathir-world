@@ -66,6 +66,9 @@ import {
   isShootout,
   rulesOf,
   AVATARS,
+  colourOf,
+  placementFromQuery,
+  YOSHI_PARTY_RADIUS,
   BLAST,
   KARTS,
   RESCUE,
@@ -1491,6 +1494,31 @@ test('a bot stands where it asks, looking how it asks; a person only chooses a l
   assert.equal(lost.pos.y, 30 + EYE_HEIGHT, 'at the height it asked for, to fall from there');
 });
 
+test('a dumb bot lands in front of its caller; one called with --respawn is brought back when it dies, until /kill-bots', async () => {
+  const spawned: BotRequest[] = [];
+  const room = new Room('again', { seed: 4, spawnBot: async (req) => void spawned.push(req) });
+  const ida = room.join('alice', link(), { room: 'again' })!;
+  room.receive(ida, { t: 'chat', text: '/dumb-bot -n lazarus --respawn' });
+  await Promise.resolve();
+  const alice = room.players.find((p) => p.id === ida)!;
+  const { spawn } = spawned.at(-1)!;
+  const ahead = { x: alice.pos.x + 10 * Math.sin(alice.yaw), z: alice.pos.z + 10 * Math.cos(alice.yaw) };
+  assert.ok(Math.hypot(spawn!.x - ahead.x, spawn!.z - ahead.z) <= 4, 'a dumb bot lands 10 m in front of its caller');
+  const idl = room.join('lazarus', link(), { bot: true })!;
+  const lazarus = () => room.players.find((p) => p.id === idl)!;
+  Object.assign(lazarus().pos, { x: 0, y: 200, z: 0 }); // a fall it can't live through
+  for (let i = 0; i <= 20 * TICK_RATE; i++) room.step();
+  assert.equal(lazarus().deaths, 1);
+  assert.ok(!lazarus().dead && lazarus().body === 2, 'back in a new body in its own seat');
+  room.receive(ida, { t: 'chat', text: '/kill-bots' });
+  for (let i = 0; i <= 10 * TICK_RATE; i++) room.step();
+  assert.equal(
+    room.players.find((p) => p.id === idl),
+    undefined,
+    '/kill-bots ends it for good',
+  );
+});
+
 test('/kill-bots drops every living bot where it stands, people only', () => {
   const room = new Room('cull', { seed: 4 });
   const a = link();
@@ -1535,12 +1563,12 @@ test("the first person in brings the room's default bots; nobody else does", asy
   room.join('alice', a, { room: 'global' });
   await Promise.resolve();
   const expected = defaultBotsFor('global').map(({ bot, seconds, targets, ...placement }) =>
-    botRequest({ bot, room: 'global', seconds, caller: 'room', ...placement }, targets),
+    botRequest({ bot, room: 'global', seconds, caller: 'room', ...placement }, { targets }),
   );
   // The circle bots' looks are the room's own draw: two different ones from the list.
   const looks = spawned.filter((r) => r.bot === 'circle').map((r) => r.avatar);
   assert.ok(
-    looks.length === 2 && looks[0] !== looks[1] && looks.every((a) => a && CIRCLE_LOOKS.includes(a)),
+    looks.length === 2 && looks[0] !== looks[1] && looks.every((a) => CIRCLE_LOOKS.some((look) => look === a)),
     String(looks),
   );
   const sansLook = <T extends Pick<BotRequest, 'bot' | 'avatar'>>(r: T): T =>
@@ -1554,6 +1582,43 @@ test("the first person in brings the room's default bots; nobody else does", asy
 
   const quiet = new Room('sess-q', { seed: 4 });
   assert.ok(quiet.join('carol', link(), { room: 'global' }), 'no spawner: joins fine, no bots');
+});
+
+test('/yoshi-party calls five dumb bots, each its own colour of Yoshi, evenly round the caller', async () => {
+  const spawned: BotRequest[] = [];
+  const room = new Room('party', { seed: 4, spawnBot: async (req) => void spawned.push(req) });
+  const ida = room.join('alice', link(), { room: 'party' })!;
+  await Promise.resolve();
+  spawned.length = 0;
+  const alice = room.players.find((p) => p.id === ida)!;
+  room.receive(ida, { t: 'chat', text: '/yoshi-party' });
+  await Promise.resolve();
+  assert.equal(spawned.length, 5);
+  assert.ok(spawned.every((r) => r.bot === 'dumb' && r.name === r.avatar));
+  assert.equal(new Set(spawned.map((r) => r.avatar)).size, 5, 'all different colours');
+  const angles = spawned.map((r) => {
+    assert.ok(Math.abs(Math.hypot(r.spawn!.x - alice.pos.x, r.spawn!.z - alice.pos.z) - YOSHI_PARTY_RADIUS) < 1e-9);
+    return Math.atan2(r.spawn!.x - alice.pos.x, r.spawn!.z - alice.pos.z);
+  });
+  for (let i = 1; i < 5; i++)
+    assert.ok(Math.abs(Math.cos(angles[i] - angles[i - 1]) - Math.cos((2 * Math.PI) / 5)) < 1e-9, 'equidistant');
+
+  // A bot's join names its look in its colour.
+  const id = room.join('red-yoshi', link(), {
+    bot: true,
+    ...placementFromQuery((k) => (k === 'avatar' ? 'red-yoshi' : null)),
+  })!;
+  const red = room.players.find((p) => p.id === id)!;
+  assert.equal(red.avatar, 'yoshi');
+  assert.equal(colourOf(red), 'red');
+
+  spawned.length = 0;
+  room.receive(ida, { t: 'chat', text: '/yoshi-party --count 9' });
+  for (const bad of ['--count 0', '--count 10', '--count', '3'])
+    room.receive(ida, { t: 'chat', text: `/yoshi-party ${bad}` });
+  await Promise.resolve();
+  assert.equal(new Set(spawned.map((r) => r.avatar)).size, 9);
+  assert.equal(spawned.length, 9);
 });
 
 test('/circle-bot asks the host to start a bot in this room; people only, default 300 s, full room', async () => {
@@ -1594,15 +1659,21 @@ test('/circle-bot asks the host to start a bot in this room; people only, defaul
   // Flags in any order, short or long; a combat bot also takes --target. Plain /sniper is the rifle.
   room.receive(ida, { t: 'chat', text: '/sniper-bot -t 60 --target Kat bob' });
   room.receive(ida, { t: 'chat', text: '/sniper-bot --target kat --skin tung -n hunter' });
+  // A fighter plays at a level, its first unless given.
+  room.receive(ida, { t: 'chat', text: '/fighter-bot' });
+  room.receive(ida, { t: 'chat', text: '/fighter-bot -l 5' });
   await Promise.resolve();
   assert.deepEqual(
-    spawned.slice(3).map((r) => r.worker === 'combat' && [r.seconds, r.name, r.avatar, r.targets]),
+    spawned.slice(3).map((r) => r.worker === 'combat' && [r.seconds, r.name, r.avatar, r.targets, r.level]),
     [
-      [60, undefined, undefined, ['Kat', 'bob']],
-      [300, 'hunter', 'sahur', ['kat']],
+      [60, undefined, undefined, ['Kat', 'bob'], undefined],
+      [300, 'hunter', 'sahur', ['kat'], undefined],
+      [300, undefined, undefined, [], 3],
+      [300, undefined, undefined, [], 5],
     ],
   );
   assert.ok(b.inbox.some((m) => m.t === 'system' && m.text === 'alice called hunter (sniper-bot) for 300s after kat'));
+  assert.ok(b.inbox.some((m) => m.t === 'system' && m.text === 'alice called fighter-bot at level 5 for 300s'));
   for (const { spawn } of spawned) {
     assert.ok(spawn && Math.hypot(spawn.x - 112, spawn.z) <= 50, `a called bot spawns near the caller: ${spawn?.x}`);
     assert.ok(Math.abs(spawn.y - 60) <= STEP_UP, `at the caller's height, in the air or not: ${spawn.y}`);
@@ -1613,11 +1684,16 @@ test('/circle-bot asks the host to start a bot in this room; people only, defaul
     '/circle-bot -n',
     '/circle-bot -s nobody',
     '/circle-bot --target kat',
+    '/sniper-bot -l 3',
+    '/fighter-bot -l 6',
     '/circle-bot -t 5 --time 6',
   ])
     room.receive(ida, { t: 'chat', text });
-  assert.equal(spawned.length, 5, 'no bare words, bad or missing values, wrong flags or repeats');
-  assert.deepEqual(a.inbox.at(-1), { t: 'refused', text: 'usage: /circle-bot -t [seconds] -n [name] -s [skin]' });
+  assert.equal(spawned.length, 7, 'no bare words, bad or missing values, wrong flags or repeats');
+  assert.deepEqual(a.inbox.at(-1), {
+    t: 'refused',
+    text: 'usage: /circle-bot -t [seconds] -n [name] -s [skin] --respawn',
+  });
 
   room.receive(idb, { t: 'chat', text: '/circle-bot' });
   assert.deepEqual(b.inbox.at(-1), { t: 'refused', text: "bots can't call bots" });
@@ -1625,7 +1701,7 @@ test('/circle-bot asks the host to start a bot in this room; people only, defaul
   while (room.botCount < MAX_BOTS) room.join('bot', link(), { bot: true });
   room.receive(ida, { t: 'chat', text: '/stalker-bot' });
   assert.deepEqual(a.inbox.at(-1), { t: 'refused', text: 'this room has enough bots' });
-  assert.equal(spawned.length, 5);
+  assert.equal(spawned.length, 7);
   assert.equal(room.join('late-bot', link(), { bot: true }), null);
   assert.ok(room.join('carol', link()));
 
@@ -2008,6 +2084,17 @@ test('a saddle: a person coming down on its back rides it, their keys walking it
   send(ids[0], ['exit']);
   room.step();
   assert.ok(bob.mounted?.as === 'off' && bob.thrown !== null && bob.vy > 0, 'she throws him off');
+  for (let i = 0; i < MOUNT.shaken * TICK_RATE; i++) tick(room);
+  drop();
+  const carolId = room.join('carol', link())!;
+  const carol = room.players.find((p) => p.id === carolId)!;
+  room.receive(carol.id, { t: 'chat', text: '/yoshi' });
+  carol.pos = { x: 0, y: EYE_HEIGHT, z: 2.5 };
+  carol.yaw = Math.PI;
+  room.receive(carol.id, { t: 'input', f: frame(0, ['tongue'], Math.PI) });
+  room.step();
+  for (let i = 0; i < 4 && alice.eaten === null; i++) tick(room);
+  assert.deepEqual([alice.eaten?.in, alice.mounted, bob.mounted], ['mouth', null, null], 'eaten from under him');
 });
 
 // A room on an empty world with `names` in it, each standing where given, facing +z.

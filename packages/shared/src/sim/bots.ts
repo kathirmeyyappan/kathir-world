@@ -3,10 +3,11 @@
 // what the worker takes; the player name is what everyone sees. A row here needs a bot module
 // under modal-bots/bots/, registered with its worker; a module without a row is only started by
 // hand with `modal run`.
-import { isAvatarId, type AvatarId } from './avatars';
+import { BOT_LEVELS } from '../modes/bots';
+import { lookName, lookNamed, type AvatarId } from './avatars';
 import type { Vec3 } from './types';
 
-export type BotId = 'fighter' | 'sniper' | 'circle' | 'stalker' | 'observer';
+export type BotId = 'fighter' | 'sniper' | 'circle' | 'stalker' | 'dumb';
 
 // The bots app's workers, each with its own arguments. A dumb bot takes only how long to stay; a
 // combat bot takes the names it hunts as well.
@@ -18,6 +19,8 @@ export interface BotSpec {
   worker: BotWorker;
   blurb: string; // one plain line for the commands menu
   look?: AvatarId; // the look it always wears, which then takes no skin
+  ahead?: boolean; // a called one lands in front of its caller (CALLED_AHEAD), else anywhere near them
+  levels?: boolean; // it plays at a level (BOT_LEVELS), as a game's bots do
 }
 
 export const BOT_DEFAULT_SECONDS = 300; // a called bot's stay when the caller doesn't say
@@ -28,73 +31,63 @@ export const BOTS: Record<BotId, BotSpec> = {
     id: 'fighter',
     playerName: 'fighter-bot',
     worker: 'combat',
-    blurb: 'finds every person and fights them, in a way of its own',
+    blurb: 'combat-oriented bot that will hunt you down.',
+    levels: true,
   },
   sniper: {
     id: 'sniper',
     playerName: 'sniper-bot',
     worker: 'combat',
-    blurb: 'climbs to a lookout and snipes every person',
+    blurb: 'snipes targets from afar.',
   },
   circle: {
     id: 'circle',
     playerName: 'circle-bot',
     worker: 'dumb',
-    blurb: 'circles the nearest player, tightening round walls and drops',
+    blurb: 'goes in circles around the nearest target.',
+    ahead: true,
   },
   stalker: {
     id: 'stalker',
     playerName: 'stalker-bot',
     worker: 'dumb',
-    blurb: 'stands still and turns to watch the nearest person',
+    blurb: 'stands still and turns to watch the nearest person.',
+    ahead: true,
     look: 'sahur',
   },
-  observer: {
-    id: 'observer',
-    playerName: 'observer-bot',
+  dumb: {
+    id: 'dumb',
+    playerName: 'dumb-bot',
     worker: 'dumb',
-    blurb: 'stands where it lands and does nothing at all',
+    blurb: 'bot that does nothing. spawns in front of you.',
+    ahead: true,
   },
 };
 
 // The flags a bot command takes, in any order, each at most once. commands.ts parses them and the
 // usage lines and the commands menu's bot rows are written from here, so a new flag is a row here and its case in
-// the parser. Each has a short form where one's free, a long form, and the workers it works for
-// (`botFlags` narrows that to one bot).
-export type BotFlag = 'time' | 'name' | 'skin' | 'target';
+// the parser. Each has a short form where one's free, a long form, and the bots it's for.
+export type BotFlag = 'time' | 'name' | 'skin' | 'level' | 'target' | 'respawn';
 
 export interface BotFlagSpec {
   short: string | null; // '-t'; null when only the long form exists
   long: string; // '--time'
-  value: string; // what follows it, for usage lines
-  workers: BotWorker[];
+  value: string | null; // what follows it, for usage lines; null for a switch
+  takes: (bot: BotSpec) => boolean;
 }
 
 export const BOT_FLAGS: Record<BotFlag, BotFlagSpec> = {
-  time: {
-    short: '-t',
-    long: '--time',
-    value: 'seconds',
-    workers: ['dumb', 'combat'],
+  time: { short: '-t', long: '--time', value: 'seconds', takes: () => true },
+  name: { short: '-n', long: '--name', value: 'name', takes: () => true },
+  skin: { short: '-s', long: '--skin', value: 'skin', takes: (bot) => bot.look === undefined },
+  level: {
+    short: '-l',
+    long: '--level',
+    value: `${BOT_LEVELS.least}-${BOT_LEVELS.most}`,
+    takes: (bot) => bot.levels === true,
   },
-  name: {
-    short: '-n',
-    long: '--name',
-    value: 'name',
-    workers: ['dumb', 'combat'],
-  },
-  skin: {
-    short: '-s',
-    long: '--skin',
-    value: 'skin',
-    workers: ['dumb', 'combat'],
-  },
-  target: {
-    short: null,
-    long: '--target',
-    value: 'name substrings',
-    workers: ['combat'],
-  },
+  target: { short: null, long: '--target', value: 'name substrings', takes: (bot) => bot.worker === 'combat' },
+  respawn: { short: null, long: '--respawn', value: null, takes: () => true },
 };
 
 export const BOT_FLAG_IDS = Object.keys(BOT_FLAGS) as BotFlag[];
@@ -105,17 +98,21 @@ export function botFlagFor(word: string): BotFlag | null {
 
 export const BOT_IDS = Object.keys(BOTS) as BotId[];
 
-// The flags a bot takes: its worker's, but no skin for one with a look of its own.
 export function botFlags(bot: BotId): BotFlag[] {
-  const { worker, look } = BOTS[bot];
-  return BOT_FLAG_IDS.filter((f) => BOT_FLAGS[f].workers.includes(worker) && !(f === 'skin' && look));
+  return BOT_FLAG_IDS.filter((f) => BOT_FLAGS[f].takes(BOTS[bot]));
 }
 
-// "-t [seconds] -n [name] -s [skin]": a bot's flags, short forms where they have them.
+// "-t [seconds] -n [name] -s [skin] --respawn": a bot's flags, short forms where they have them.
 export function botArguments(bot: BotId): string {
   return botFlags(bot)
-    .map((f) => `${BOT_FLAGS[f].short ?? BOT_FLAGS[f].long} [${BOT_FLAGS[f].value}]`)
+    .map((f) => botFlagUsage(BOT_FLAGS[f].short ?? BOT_FLAGS[f].long, f))
     .join(' ');
+}
+
+// "-t [seconds]", or "--respawn" for a switch.
+export function botFlagUsage(form: string, flag: BotFlag): string {
+  const { value } = BOT_FLAGS[flag];
+  return value === null ? form : `${form} [${value}]`;
 }
 
 export function isBotId(v: unknown): v is BotId {
@@ -128,22 +125,27 @@ export function botIdFor(word: string): BotId | null {
   return isBotId(id) ? id : null;
 }
 
-// Where a bot stands when it joins and how it looks, both optional. The bot sends these when it
-// joins and the room honours them for bots only: `spawn` is a feet position, clamped into the world
-// and dropped onto whatever surface is under it; `avatar` is fixed for the bot's whole run.
+// Where a bot stands when it joins and how it looks, all optional. The bot sends these when it
+// joins and the room honours `spawn` for bots only: a feet position, clamped into the world and
+// dropped onto whatever surface is under it. A bot's `avatar` is fixed for its whole run.
 export interface BotPlacement {
   spawn?: Vec3;
   avatar?: AvatarId;
+  // A colour's name: one of NAMED_COLORS' for the standard body, else one of them at random, or
+  // one of those the avatar comes in, else its own.
+  color?: string;
 }
 
-// A placement from a bot's join URL: `x`, `y` (feet) and `z` together, and `avatar`. Anything
-// missing or malformed is left out, so the bot spawns at random or in its own look.
+// A placement from a bot's join URL: `x`, `y` (feet) and `z` together, and `avatar`, a look's
+// name (`lookName`: "yoshi", or "red-yoshi" with its colour). Anything missing or malformed is
+// left out, so the bot spawns at random or in its own look.
 export function placementFromQuery(get: (key: string) => string | null): BotPlacement {
   const placement: BotPlacement = {};
   const [x, y, z] = ['x', 'y', 'z'].map((k) => Number(get(k) ?? NaN));
   if ([x, y, z].every(Number.isFinite)) placement.spawn = { x, y, z };
-  const avatar = get('avatar');
-  if (isAvatarId(avatar)) placement.avatar = avatar;
+  const look = lookNamed(get('avatar') ?? '');
+  if (look) placement.avatar = look.avatar;
+  if (look?.colour) placement.color = look.colour;
   return placement;
 }
 
@@ -162,16 +164,28 @@ interface BotCall extends BotPlacement {
   name?: string;
 }
 
-export type BotRequest = (BotCall & { worker: 'dumb' }) | (BotCall & { worker: 'combat'; targets: string[] });
+// A call as the bot is sent it: its look as the one name its join carries (`lookName`).
+type Sent = Omit<BotCall, 'avatar' | 'color'> & { avatar?: string };
+
+// What a combat bot is told besides where and how it joins: the names it goes after, and the level
+// it plays at for one that `levels`.
+export interface Orders {
+  targets?: readonly string[];
+  level?: number;
+}
+
+export type BotRequest = (Sent & { worker: 'dumb' }) | (Sent & { worker: 'combat'; targets: string[]; level?: number });
 
 // The request for a bot a player calls: one with a look of its own wears it whatever it was
 // dressed in.
-export function botRequest(call: BotCall & { bot: BotId }, targets: readonly string[] = []): BotRequest {
+export function botRequest(call: BotCall & { bot: BotId }, orders: Orders = {}): BotRequest {
   const { worker, look } = BOTS[call.bot];
-  return workerRequest(look === undefined ? call : { ...call, avatar: look }, worker, targets);
+  return workerRequest(look === undefined ? call : { ...call, avatar: look, color: undefined }, worker, orders);
 }
 
-// The request for a bot that runs on `worker`: a combat bot's with the names it goes after.
-export function workerRequest(call: BotCall, worker: BotWorker, targets: readonly string[] = []): BotRequest {
-  return worker === 'combat' ? { ...call, worker: 'combat', targets: [...targets] } : { ...call, worker: 'dumb' };
+export function workerRequest(call: BotCall, worker: BotWorker, { targets = [], level }: Orders = {}): BotRequest {
+  const { avatar, color, ...rest } = call;
+  const sent: Sent = avatar === undefined ? rest : { ...rest, avatar: lookName(avatar, color) };
+  if (worker === 'dumb') return { ...sent, worker: 'dumb' };
+  return { ...sent, worker: 'combat', targets: [...targets], ...(level !== undefined && { level }) };
 }

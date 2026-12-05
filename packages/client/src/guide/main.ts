@@ -263,9 +263,9 @@ function titleCase(name: string): string {
   return name.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
-// A registry's one-line blurb ("circles the nearest player") as a sentence.
+// A registry's one-line blurb ("circles the nearest player.") as a sentence.
 function sentence(blurb: string): string {
-  return `${blurb[0].toUpperCase()}${blurb.slice(1)}.`;
+  return `${blurb[0].toUpperCase()}${blurb.slice(1)}`;
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = ''): HTMLElementTagNameMap[K] {

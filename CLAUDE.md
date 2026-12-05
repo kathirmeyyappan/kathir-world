@@ -24,12 +24,13 @@ plugin in `vite.config.ts`), so a row merged to main is on the page with that de
 is served whole. A row is `date,type,content,prs,issues`: the day as `YYYY-MM-DD`; `feature`,
 `bugfix` or `tweak`; one bullet's worth of words (in double quotes if it has a comma); and the pull
 requests and the issues it cites, numbers with a space between, either list empty. The page lists
-rows by week from its Sunday, newest first, a section to each type a week has, and the build fails
-on a row it can't read.
+rows by week from its Sunday, newest first, a section to each type a week has, the rows in a
+section oldest first, and the build fails on a row it can't read.
 
-- **Ask, every PR.** In the chat, with every PR you open, ask Kathir whether it gets a line in the
-  changelog. Many don't: one line often cites several PRs, and plenty of changes need none, so
-  never add a row because a PR exists.
+- **Ask only when it's a game change.** A change players would notice in the game may get a line:
+  ask Kathir in the chat whether it does. Anything else (docs, tooling, a label, a fix to a fix)
+  usually doesn't, so don't ask. Many that do get only their number added to a row that's already
+  there, since one line often cites several PRs, so never add a row because a PR exists.
 - **The content is Kathir's, always.** A row's content is written by him, or offered by you in the
   chat and approved by him there, and goes into the file exactly as he gave or approved it. Never
   put words of your own in `changelog.csv`, never reword his, and never add or edit a row he hasn't
@@ -42,10 +43,13 @@ on a row it can't read.
 Write each change as if the code had been designed with it in mind from the start, not patched to
 fit. When a fix or a feature doesn't fit the shape of the code, reshape the code (rename, split, or
 merge two mechanisms that do the same job) rather than add a special case beside it, and leave each
-file you touch at least as clear as you found it. Keep one mechanism per job: before adding a second
-way to load, cache, register or configure something, extend the first. Prefer a name and a type
-that say what a thing is over a comment that explains a confusing one. If doing it properly is much
-bigger than what was asked, do the targeted change and say what the proper one would be.
+file you touch at least as clear as you found it. A rule does what a player would expect of it, in
+as little code as does that: where it could go either way (which of two bodies a tongue catches),
+it goes the way that reads as right in play (the nearer), never the way the code happens to fall
+(join order). Keep one mechanism per job: before adding a second way to load, cache, register or
+configure something, extend the first. Prefer a name and a type that say what a thing is over a
+comment that explains a confusing one. If doing it properly is much bigger than what was asked, do
+the targeted change and say what the proper one would be.
 
 ## Game modes
 
@@ -137,10 +141,10 @@ only works by leaning one way isn't done:
 
 CI fails on any of these, so run them before pushing:
 
-- `npm run format` (Prettier: TS, CSS, HTML, JSON) and `ruff format modal-bots infra` (Python).
+- `npm run format` (Prettier: TS, CSS, HTML, JSON) and `ruff format modal-bots infra pr-bot` (Python).
 - `npm run lint` checks formatting and bans explicit `any` and `@ts-` comments; `npm run typecheck` is
   strict `tsc`. Type the thing instead of casting around it: no `as unknown as`.
-- `mypy` from the repo root is strict over `modal-bots/` and `infra/`. `Any` is for JSON at the wire,
+- `mypy` from the repo root is strict over `modal-bots/` and `infra/`, and `mypy pr-bot/app.py` over the PR bot. `Any` is for JSON at the wire,
   nowhere else.
 
 ## Tests
@@ -957,10 +961,11 @@ from the boom whatever the view (`View.watching`). Then the Room (`room.ts` `res
 body (`buryBody`: it leaves
 `CORPSE_DROP`, see Regions and pickups) and gives the seat a new one, as whoever comes in is given
 (a full life, nothing held or worn), somewhere in `RESPAWN_AREAS`, in the look they died in
-if it's one on foot (a dragon's rider comes back as the standard body). A bot is never brought back: its
-corpse lies five seconds and its seat is dropped. Whether someone dead is brought back is the
-room's game's to say (`GameMode.revives`): a person always, and a bot a game brought itself until
-that game's lobby is back (see Game modes). A new body is the Room's `rebody`, which a game
+if it's one on foot (a dragon's rider comes back as the standard body). A bot is never brought back, unless it
+was called with `--respawn` (`Seat.respawns`, until `/kill-bots`): its corpse lies five seconds
+and its seat is dropped. Whether anyone else dead is brought back is the room's game's to say
+(`GameMode.revives`): a person always, and a bot a game brought itself until that game's lobby is
+back (see Game modes). A new body is the Room's `rebody`, which a game
 uses too, to put everyone where it starts and back in its lobby (see Game modes): the seat's
 `PlayerState` made afresh with its name, colour and score, and `body` counted one up. Nothing else
 on the wire says it happened: clients read it off the snapshots, a `body` that isn't the one they
@@ -1007,7 +1012,7 @@ and throws a walker back (its `knock`), a kill by it announced with `item: 'stri
 `recover` later it can be swung again; Tung Tung Tung Sahur's bat is the one there is; with a `tongue`, the `tongue` action (X, or the touch
 TONGUE button) sticks its tongue out the way it looks, wherever it stands and whatever it holds,
 `PlayerState.tongue`, the seconds into it: `out` to its `reach` past the lips and `back` in again,
-when it can be stuck out again; the first body on foot within its `radius` of its tip, in its
+when it can be stuck out again; the nearest body on foot within its `radius` of its tip, in its
 sight, it eats (Eating, below); Yoshi's is the one there is; with a `float`, the `float` action (the jump
 key held, which the touch JUMP button holds too) taken up coming down holds the fall, `PlayerState.floating`:
 its fall is turned toward the float's `speed` (at once, or at its `pull`, and with a `brake` the
@@ -1286,7 +1291,7 @@ one is a row in `LIVERIES` and, with a mark of its own, its emblem's picture; no
 
 ## Eating
 
-A tongue eats (`sim/eating.ts`): the first body on foot any of whose hit shape comes within the
+A tongue eats (`sim/eating.ts`): the nearest body on foot any of whose hit shape comes within the
 tongue's `radius` of its tip (`tongueTip`: out of its `mouth`, under the eyes, the way the look
 goes), with nothing between it and the eyes, is caught, and from then is `PlayerState.eaten`, one
 field through three states. In a `mouth`: carried on the tip as the tongue comes in and held at the
@@ -1295,7 +1300,8 @@ it's laid (or let go where it is, if whoever caught it has died, left, got into 
 themselves). In an `egg`: laid a little behind whoever ate it, where a body fits, else where they
 stand, and popped out and up (`EGG.pop`, a `throwWalker`), spotted in their colour. Out of it (`out`)
 for `EGG.spared` seconds, free, and not to be caught again yet, so nobody is kept in eggs. A tongue
-holds one body at a time, and a kart's driver, a dragon and a ghost are never caught.
+holds one body at a time, and a kart's driver, a dragon and a ghost are never caught, nor its own
+rider or steed; a rider or steed caught by anyone else is parted from the other where they are.
 
 A body in a mouth or an egg is `captive`: `stepEaten`, which `stepPlayer` runs for the Room and the
 client's prediction alike, lets go of its keys, so it walks, jumps, fires, scopes and swings nothing,
@@ -1792,7 +1798,7 @@ want a click or a tap.
 
 ## Menu
 
-The menu (M or Esc, or the gear over the room panel) is `packages/client/src/ui/menu/`, and the rest
+The menu (M or Esc, both on its button in the top-left corner, or the gear over the room panel) is `packages/client/src/ui/menu/`, and the rest
 of the client knows it only by its hooks: `Menu.ts` builds its button and card, has the keyboard
 while it's open and syncs with the player once a frame; the game opens it whenever the pointer is
 let go with nothing else to use the mouse on (Esc, which the browser answers without a key event, a
@@ -1807,7 +1813,8 @@ step it, or under its name in a column too narrow for both) and how each
 draws, a button able
 to come and go, to be greyed, and to warn of what it does and go at a second press
 (`ui/pressTwice.ts`, as every way out of a room warns its room master that leaving closes it); and
-`menu.css` is its look. A tab can come and go (`Tab.shown`) and be the one the menu opens on
+`menu.css` is its look. Its tabs are PLAY, COMMANDS (the commands card's buttons, below, each group a `commands` row,
+pressed as the card's are, `Game.useCommand`), SETTINGS and, in a room with a game, GAME. A tab can come and go (`Tab.shown`) and be the one the menu opens on
 (`Tab.first`): the GAME tab is there in a room with a game, and its room master's menu opens on it
 (see Game modes). A section can come and go too (`Section.shown`): each mode's settings are a
 section of the GAME tab (`modes/index.ts` `MODE_SETTINGS`, the mode's own rows), there in a room of
@@ -1815,8 +1822,8 @@ that mode. What a mode's game has on the HUD while it's played is its to say the
 (`MODE_HUD`: the line over the view, the top right, a leaderboard, the track's map before a race),
 drawn by the shared `ui/GameBanner.ts`, `ui/Scores.ts`, `ui/Results.ts` and `ui/TrackPreview.ts`. A
 new setting is a row in `tabs.ts`, and a new kind of row a type and a case in `rows.ts`. The PLAY
-tab opens on a window (`Preview.ts`) with the player's own body in it and the map in a square in
-its corner (on touch, the other way round), the two swapping places at a click on the small one, and under it the hint to press C
+tab opens on a window (`Preview.ts`) with the map in it and the player's own body in a square in
+its corner, the two swapping places at a click on the small one, and under it the hint to press C
 (which closes the menu and opens the commands, as it would from the world). The body is a second
 `Engine` on a canvas of the card's, built the first time the tab is seen and drawn only while it
 is, where the world's own avatar builders stand the avatar on a floor ruled in metres that fades
@@ -1839,9 +1846,10 @@ scene can't use the first's.
 The commands card (C, or the CMDS button, `ui/CommandsMenu.ts`) is every command as a button, on
 every device, grouped as `ui/commands.ts` lists them. Opening it frees the mouse, as the menu does,
 and closing it (Q, C, a click beside the card, or on touch any tap) takes the mouse back; a click
-on a button sends its command and closes the card, so what the command did is in view, and a
-button whose command takes options (the bots') is greyed and opens the chat with it typed, to
-finish there. One the room's game refuses (`refusedBy` in `ui/commands.ts`, which asks the mode's
+on a button sends its command, without options, and closes the card, so what the command did is in
+view; a section whose commands take options says under its title that chat takes them, and a button
+whose command does nothing without them (teleport) is greyed and at a press says so in the red box,
+the card staying up, so no button ever goes to the chat. One the room's game refuses (`refusedBy` in `ui/commands.ts`, which asks the mode's
 rules as the Room does, see Game modes) is greyed further, there and in the chat's completions, and
 at a press says why in the red box, the card staying up. The chat completes what's typed itself: the commands the text could be the start
 of (`completionsOf`, by name then by shortcut) stand up from the box's top over the log, the best
@@ -1963,7 +1971,7 @@ played, three photos to a row (`GALLERY` in `guide/content.ts`, `public/assets/g
 same way with the HUD hidden, 1600 × 900 with a 480 × 270 `-thumb`), and the README's Photo Gallery
 shows the same files: a new one goes in both.
 
-A diagram in the guide (each bot's page has one but the observer's, `guide/botDiagrams.ts`, keyed
+A diagram in the guide (each bot's page has one but the dumb bot's, `guide/botDiagrams.ts`, keyed
 by `BotId` so a new bot doesn't build until it has one or a null) shows what something does, seen from above, and is built from the
 marks of `guide/diagram.ts` alone (`Diagram`: the subject, people, other bots, walls, rings, the
 strokes `move`, `detour`, `look`, `turn` and `shot`, a crosshair and labels) on its 640 × 360
@@ -2011,7 +2019,7 @@ interpolation, or visual picking.
 ### Required contract
 
 A bot runs on one of the bots app's two Modal workers, and its signature is what that worker gives
-it. A dumb bot (circle, stalker, observer, the racers) runs on `run_dumb_bot` and satisfies
+it. A dumb bot (circle, stalker, dumb, the racers) runs on `run_dumb_bot` and satisfies
 `DumbBotInvocation` in `modal-bots/bots/__init__.py`; a combat bot (the sniper, the fighter) runs on `run_combat_bot` and satisfies
 `CombatBotInvocation`, which adds `targets`, the parts of player names it goes after (any case;
 empty means every person). Make a bot a combat bot when it takes names from chat. Either kind loads
@@ -2031,7 +2039,8 @@ async def run_example_bot(
     ...
 ```
 
-A combat bot also takes the names it goes after (`CombatBotInvocation`):
+A combat bot also takes the names it goes after and a level (`CombatBotInvocation`; one that
+plays at none, as the sniper, ignores it):
 
 ```python
 async def run_example_bot(
@@ -2040,6 +2049,7 @@ async def run_example_bot(
     seconds: float,
     *,
     targets: tuple[str, ...] = (),
+    level: int | None = None,
     lobby_url: str | None,
     direct_ws_url: str | None = None,
     spawn: Vec3 | None = None,
@@ -2255,12 +2265,13 @@ finally:
         await connection.close(reason=f"{name} complete")
 ```
 
-The observer is intentionally simpler because it never sends input. Use `circle_bot.py` as the
+The dumb bot is simpler still: it never sends input. Use `circle_bot.py` as the
 reference for an active receive loop plus 30 Hz input task. A dead person is brought back in their
-own seat after ten seconds (see Death and respawn); a dead bot never is, unless a game brought it
-and is still on (the fighter asks to be, `controls.respawn()`): its corpse lies five
-seconds, then the Room drops its seat and closes its connection with the reason `dead`, which ends
-its run (stop the input task and keep receiving, as `circle_bot.py` does). A death from `/kill-bots` has no kill event, so react to `state.me.dead`,
+own seat after ten seconds (see Death and respawn); a dead bot never is, unless it was called with
+`--respawn` or a game brought it and is still on (the fighter asks to be, `controls.respawn()`):
+its corpse lies five seconds, then the Room drops its seat and closes its connection with the
+reason `dead`, which ends its run (keep receiving, as `circle_bot.py` does, and carry on if a
+new body comes). A death from `/kill-bots` has no kill event, so react to `state.me.dead`,
 not to the event. A bot that should respawn instead must close, wait for the chosen respawn
 delay, and call `connect` again. Reconnection creates a fresh player ID; there is no resume
 protocol.
@@ -2298,7 +2309,8 @@ protocol.
   `bot=1`, so `Player.bot` is true for every bot, the roster shows a robot icon, and a room with only
   bots left closes like an empty one (the server disconnects them).
 - A bot may choose where it spawns and how it looks: pass `spawn` (a feet position, `Vec3`) and
-  `avatar` through to `connect`, which puts them on the join URL. The Room honours them for bots only,
+  `avatar` through to `connect`, which puts them on the join URL (`avatar` is a look's id, or
+  `<colour>-<id>` in one of the colours it comes in: `red-yoshi`). The Room honours them for bots only,
   clamping the spot inside the world and standing the bot on anything within a step of it, or
   leaving it in the air there to fall (and take the fall's damage); the avatar is
   fixed for the run. Any avatar whose class takes bots works (`classes.ts`; a dragon's is refused),
@@ -2353,9 +2365,9 @@ Use an isolated room such as `bot-smoke`, not `global`, for automated or manual 
 
 ### Calling bots from chat
 
-`/fighter-bot`, `/sniper-bot`, `/circle-bot`, `/stalker-bot` and `/observer-bot` start a bot in the caller's room, within 50 m
+`/fighter-bot`, `/sniper-bot`, `/circle-bot`, `/stalker-bot` and `/dumb-bot` (which only holds its seat) start a bot in the caller's room, within 50 m
 of them across the floor and at their height: on whatever is there within a step, or in the air to
-fall from, never inside a wall. The sniper ignores the spot and starts indoors, in the tower or a keep. The `-bot` is optional where the bare word
+fall from, never inside a wall. The sniper ignores the spot and starts indoors, in the tower or a keep, and the dumb, circle and stalker bots land within 4 m of the spot 10 m in front of them (their rows' `ahead`, `CALLED_AHEAD`). The `-bot` is optional where the bare word
 isn't already a command (`/circle`, but `/sniper` is the rifle). Flags go in any order, each at most once, and each has a long form too
 (`--time` for `-t`):
 
@@ -2363,17 +2375,23 @@ isn't already a command (`/circle`, but `/sniper` is the rifle). Flags go in any
 | --- | --- | --- |
 | `-t [seconds]` | all | how long it stays: 300 unless given, up to 3500 |
 | `-n [name]` | all | what it plays as, instead of `<bot>-bot` |
-| `-s [skin]` | all but the stalker | how it looks: any skin's chat command (`elizabeth`, `tung`) |
+| `-s [skin]` | all but the stalker | how it looks: any skin's chat command (`elizabeth`, `tung`, `red-yoshi`) |
+| `-l [1-5]` | fighter | how good it is, on a game's bots' levels (`BOT_LEVELS`): 3 unless given |
 | `--target [name substrings]` | combat | who it goes after: the words up to the next flag, each any part of a name |
+| `--respawn` | all | brought back each time it dies, as a person is, until its time is up or `/kill-bots` |
 
 So `/sniper-bot -t 120 -n hunter -s tung --target kat bob`. A bare word, an unknown or repeated
 flag, or a missing or bad value gets the usage line instead. The flags are one table, `BOT_FLAGS` in
 `packages/shared/src/sim/bots.ts`: `commands.ts` parses it and the usage lines and commands menu are
-written from it, so a new flag is a row there and a case in the parser. Names are taken as given,
+written from it, so a new flag is a row there (with the bots it's for, `takes`) and a case in the
+parser. Names are taken as given,
 and a name is only a name: nothing about a player comes from what it spells.
 
+`/yoshi-party` calls five dumb bots (`--count N`, up to as many colours as Yoshi has), each a different one of Yoshi's colours picked at random, stood
+evenly round the caller 10 m out (`sim/yoshiParty.ts`); to a game's rules it's a bot command.
+
 `/kill-bots` drops every living bot in the room dead where it stands, with no kill event; each
-corpse is removed like any bot's, which closes its connection and ends its run.
+corpse is removed like any bot's, `--respawn` or not, which closes its connection and ends its run.
 
 The registry is `bots.ts` (id, player name, worker, blurb), which also fills the commands menu. The
 Room validates (people only, a free seat, host must have a spawner) and calls `RoomOptions.spawnBot`

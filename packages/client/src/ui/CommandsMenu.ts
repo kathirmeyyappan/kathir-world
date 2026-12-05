@@ -1,9 +1,8 @@
 // The commands card: every chat command (commands.ts) as a button. Toggled by the commands control,
-// it frees the mouse, as the menu does, so a button can be clicked; a button sends its
-// command as a chat message and the card goes, so what it did is in view, and one that needs
-// arguments is greyed and opens chat with it typed, to finish there, saying so (`onNotice`). One the
-// room's game refuses is greyed further and says why, the card staying up. The close or the
-// commands control closes it, as does a click beside the card or, on touch, any tap. Blocks game input while open, like the cube card.
+// it frees the mouse, as the menu does, so a button can be clicked; what a press does is the game's
+// (`onUse`, Game.useCommand). One that does nothing without its arguments is greyed, and one the
+// room's game refuses greyed further. The close or the commands control closes it, as does a click beside the card or,
+// on touch, any tap. Blocks game input while open, like the cube card.
 import { kbd, nameOf } from '../input/controls';
 import { IS_TOUCH, onTap } from '../input/touch';
 import { commandSections, type Row, type Section } from './commands';
@@ -19,10 +18,8 @@ export class CommandsMenu {
   private open = false;
   // Why the room's game refuses a row's command right now, or null (commands.ts `refusedBy`).
   refused: ((row: Row) => string | null) | null = null;
-  onCommand: ((text: string) => void) | null = null;
-  onDraft: ((text: string) => void) | null = null; // opens chat with this typed
-  onPoint: ((text: string) => void) | null = null; // a button pointed at, before it's pressed
-  onNotice: ((text: string) => void) | null = null; // what a greyed button says as it's pressed
+  onUse: ((row: Row) => void) | null = null; // a button pressed
+  onPoint: ((row: Row) => void) | null = null; // a button pointed at, before it's pressed
   onOpenChange: ((open: boolean) => void) | null = null;
 
   constructor() {
@@ -33,10 +30,12 @@ export class CommandsMenu {
     this.parts = [...this.el.querySelectorAll<HTMLElement>('.part')];
     railScroll(this.body);
     this.body.addEventListener('scroll', () => this.light(), { passive: true });
+    // The last section is at least as tall as the body, so jumping to it brings it to the top.
+    new ResizeObserver(() => (this.parts.at(-1)!.style.minHeight = `${this.body.clientHeight}px`)).observe(this.body);
     if (IS_TOUCH) {
       // Every tap closes the card, a button's after it has done its work. The tap hides the card on
-      // its up, so the mouse events the browser follows it with would land on the world beneath
-      // (taking focus from the chat a greyed button opens); swipes still scroll.
+      // its up, so the mouse events the browser follows it with would land on the world beneath;
+      // swipes still scroll.
       onTap(this.el, (e) => {
         const target = e.target instanceof Element ? e.target : null;
         const button = target?.closest<HTMLElement>('.cmd-button');
@@ -66,7 +65,8 @@ export class CommandsMenu {
     }
     this.el.addEventListener('pointerover', (e) => {
       const button = e.target instanceof Element ? e.target.closest<HTMLElement>('.cmd-button') : null;
-      if (button?.dataset.tap) this.onPoint?.(button.dataset.tap);
+      const row = button && this.rowOf(button);
+      if (row) this.onPoint?.(row);
     });
   }
 
@@ -102,10 +102,7 @@ export class CommandsMenu {
   // Greys what the room's game refuses right now, each with why.
   refresh(): void {
     this.el.querySelectorAll<HTMLElement>('.cmd-button').forEach((button, i) => {
-      const why = this.refused?.(this.rows[i]) ?? null;
-      button.classList.toggle('refused', why !== null);
-      if (why === null) delete button.dataset.refused;
-      else button.dataset.refused = why;
+      button.classList.toggle('refused', (this.refused?.(this.rows[i]) ?? null) !== null);
     });
   }
 
@@ -119,25 +116,18 @@ export class CommandsMenu {
     this.onOpenChange?.(open);
   }
 
-  // A button sends its command, the card going first so what the command did is in view; a greyed
-  // one opens chat with it typed, before the card goes so the mouse stays free for the typing, and
-  // says to add the options there. One the game refuses says why and does nothing.
   private press(button: HTMLElement): void {
-    const text = button.dataset.tap;
-    if (!text) return;
-    if (button.dataset.refused) return this.onNotice?.(button.dataset.refused);
-    if (!('needsArgs' in button.dataset)) {
-      this.set(false);
-      this.onCommand?.(text);
-      return;
-    }
-    this.onDraft?.(text);
-    this.set(false);
-    this.onNotice?.('add the options in chat, then send');
+    const row = this.rowOf(button);
+    if (row) this.onUse?.(row);
+  }
+
+  private rowOf(button: HTMLElement): Row | undefined {
+    return this.rows[Number(button.dataset.i)];
   }
 }
 
 function cardHtml(sections: Section[]): string {
+  let i = 0; // each button's place among the rows
   const parts = sections.map((section) => {
     const groups = section.groups.map((g) => {
       const buttons = g.rows.map((r) => {
@@ -145,13 +135,14 @@ function cardHtml(sections: Section[]): string {
           ? `<span class="shortcuts" translate="no">${r.shortcuts.join(' ')}</span>`
           : '';
         const args = r.args ? `<span class="args" translate="no">${r.args}</span>` : '';
-        return `<button class="cmd-button${r.needsArgs ? ' needs-args' : ''}" data-tap="${r.tap}"${r.needsArgs ? ' data-needs-args' : ''}>
+        return `<button class="cmd-button${r.needsArgs ? ' needs-args' : ''}" data-i="${i++}">
         <span class="cmd" translate="no">${r.name}${shortcuts}</span>${args}<span class="note">${r.note}</span></button>`;
       });
       const title = section.groups.length > 1 ? `<h3>${g.title}</h3>` : '';
       return `<div class="group">${title}<div class="buttons">${buttons.join('')}</div></div>`;
     });
-    return `<section class="part"><h2>${section.title}</h2>${groups.join('')}</section>`;
+    const note = section.note ? `<p class="about">${section.note}</p>` : '';
+    return `<section class="part"><h2>${section.title}</h2>${note}${groups.join('')}</section>`;
   });
   const jumps = sections.map((section) => `<button>${section.title.toUpperCase()}</button>`);
   const how = IS_TOUCH ? 'tap to use' : 'click to use';

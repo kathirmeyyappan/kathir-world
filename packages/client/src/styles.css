@@ -3295,6 +3295,10 @@ body {
   color: var(--accent);
   letter-spacing: 2px;
 }
+#commands .part .about {
+  font: 13px var(--mono);
+  color: rgba(255, 255, 255, 0.5);
+}
 #commands .part h3 {
   font: 9px var(--pixel);
   color: rgba(255, 255, 255, 0.55);

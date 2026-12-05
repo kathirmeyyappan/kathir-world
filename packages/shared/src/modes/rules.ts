@@ -103,6 +103,8 @@ export function kindOf(command: Command): CommandKind | null {
       return AVATARS[command.avatar].class === 'walker' ? 'look' : 'dragon';
     case 'color':
       return 'colour';
+    case 'yoshi-party':
+      return 'bot';
     case 'unknown':
       return null;
     default:
