@@ -1,0 +1,4 @@
+modal>=1.6.0
+fastapi[standard]>=0.115
+httpx
+pyjwt[crypto]

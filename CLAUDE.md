@@ -141,10 +141,10 @@ only works by leaning one way isn't done:
 
 CI fails on any of these, so run them before pushing:
 
-- `npm run format` (Prettier: TS, CSS, HTML, JSON) and `ruff format modal-bots infra` (Python).
+- `npm run format` (Prettier: TS, CSS, HTML, JSON) and `ruff format modal-bots infra pr-bot` (Python).
 - `npm run lint` checks formatting and bans explicit `any` and `@ts-` comments; `npm run typecheck` is
   strict `tsc`. Type the thing instead of casting around it: no `as unknown as`.
-- `mypy` from the repo root is strict over `modal-bots/` and `infra/`. `Any` is for JSON at the wire,
+- `mypy` from the repo root is strict over `modal-bots/` and `infra/`, and `mypy pr-bot/app.py` over the PR bot. `Any` is for JSON at the wire,
   nowhere else.
 
 ## Tests
