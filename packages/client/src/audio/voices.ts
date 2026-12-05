@@ -15,8 +15,9 @@ export interface Theme {
 }
 
 export interface Voice {
-  // Its intro: said as a player switches to this look, heard by them and everyone near. Lazy in
-  // SOUNDS, so it's fetched the first time it's said within earshot and costs nothing until then.
+  // Its intro: said as a player comes in as this look or switches to it, heard by them and everyone
+  // near. Lazy in SOUNDS, so it's fetched the first time it's said within earshot and costs nothing
+  // until then.
   enter: SoundId[];
   // Leaving the ground on a jump, in the swoosh's place: the first of a chain of jumps (sim/avatars.ts
   // `Chain`), then its second and its third, the last one given serving any after it; a backflip
