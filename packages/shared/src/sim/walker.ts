@@ -322,6 +322,23 @@ export function stepWalker(p: PlayerState, input: InputFrame | null, dt: number,
   return landing;
 }
 
+// Where a walker's feet come to rest walked straight from `feet` toward (x, z): up steps and
+// slopes, down drops, along a wall met at a slant, and stopped short of a wall, ground too steep to
+// climb or the floor's edge.
+export function walkToward(feet: Vec3, x: number, z: number, structures: Structures): Vec3 {
+  const pos = { ...feet };
+  const steps = Math.ceil(Math.hypot(x - feet.x, z - feet.z) / PLAYER_RADIUS);
+  for (let i = 0; i < steps; i++) {
+    const from = { ...pos };
+    const body = { head: pos.y + EYE_HEIGHT + CAPSULE_TOP, reach: pos.y + STEP_UP, radius: PLAYER_RADIUS };
+    structures.move(pos, (x - feet.x) / steps, (z - feet.z) / steps, body);
+    if (structures.ground.edge(pos.x, pos.z) > -PLAYER_RADIUS) return from;
+    if (pos.x === from.x && pos.z === from.z) break;
+    pos.y = structures.groundAt(pos.x, pos.z, pos.y + STEP_UP);
+  }
+  return pos;
+}
+
 // One tick of a ground pound: hanging where it began while it turns over, then straight down from
 // the pound's speed, then planted where it landed. Returns the landing's speed on the tick it
 // lands, as a fall from rest where the pound began would have landed: the pound's own speed doesn't

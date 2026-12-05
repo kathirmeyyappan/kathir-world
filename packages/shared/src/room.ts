@@ -951,13 +951,15 @@ export class Room {
       case 'kill-bots':
         this.killBots(seat);
         return;
-      case 'yoshi-party':
+      case 'yoshi-party': {
         if (command.count === null) return this.refuse(seat, YOSHI_PARTY_USAGE);
-        for (const { colour, spawn } of yoshiParty({ ...me.pos, y: me.pos.y - EYE_HEIGHT }, command.count, this.rng)) {
+        const feet = { ...me.pos, y: me.pos.y - EYE_HEIGHT };
+        for (const { colour, spawn } of yoshiParty(feet, command.count, this.rng, this.structures)) {
           const call = { seconds: BOT_DEFAULT_SECONDS, botName: `${colour}-yoshi`, avatar: 'yoshi' as const, colour };
           this.callBot(seat, 'dumb', { ...call, respawn: false, targets: [], level: null }, spawn);
         }
         return;
+      }
       case 'kart': {
         if (classOf(me.avatar).id !== 'walker') return this.refuse(seat, `not as ${me.avatar}`);
         const kart = this.garage.drop(me, command.kart, this.seats.size);

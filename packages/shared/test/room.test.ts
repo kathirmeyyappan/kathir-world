@@ -42,6 +42,7 @@ import {
   DUNE_HEIGHT,
   FLOOR,
   FROST_CELL,
+  terrain,
   wall,
   dragonShape,
   PINEAPPLE_DOOR,
@@ -1584,24 +1585,29 @@ test("the first person in brings the room's default bots; nobody else does", asy
   assert.ok(quiet.join('carol', link(), { room: 'global' }), 'no spawner: joins fine, no bots');
 });
 
-test('/yoshi-party calls five dumb bots, each its own colour of Yoshi, evenly round the caller', async () => {
+test('/yoshi-party calls five dumb bots, each its own colour of Yoshi, evenly round the caller and walked out on the ground', async () => {
   const spawned: BotRequest[] = [];
-  const room = new Room('party', { seed: 4, spawnBot: async (req) => void spawned.push(req) });
+  // A slope rising 0.3 m a metre along +x from x 0, and a wall across +z 5 m from the caller.
+  const hill = terrain({ x: 20, z: 0, w: 40, d: 40, height: (lx) => 0.3 * (lx + 20) });
+  const structures = new Structures([hill, wall({ x: -20, z: 5 }, { x: 20, z: 5 }, 4)]);
+  const room = new Room('party', { seed: 4, structures, spawnBot: async (req) => void spawned.push(req) });
   const ida = room.join('alice', link(), { room: 'party' })!;
   await Promise.resolve();
   spawned.length = 0;
-  const alice = room.players.find((p) => p.id === ida)!;
+  room.receive(ida, { t: 'chat', text: '/teleport 0 0 0' });
   room.receive(ida, { t: 'chat', text: '/yoshi-party' });
   await Promise.resolve();
   assert.equal(spawned.length, 5);
   assert.ok(spawned.every((r) => r.bot === 'dumb' && r.name === r.avatar));
   assert.equal(new Set(spawned.map((r) => r.avatar)).size, 5, 'all different colours');
-  const angles = spawned.map((r) => {
-    assert.ok(Math.abs(Math.hypot(r.spawn!.x - alice.pos.x, r.spawn!.z - alice.pos.z) - YOSHI_PARTY_RADIUS) < 1e-9);
-    return Math.atan2(r.spawn!.x - alice.pos.x, r.spawn!.z - alice.pos.z);
-  });
-  for (let i = 1; i < 5; i++)
-    assert.ok(Math.abs(Math.cos(angles[i] - angles[i - 1]) - Math.cos((2 * Math.PI) / 5)) < 1e-9, 'equidistant');
+  const feet = spawned.map((r) => r.spawn!);
+  for (const f of feet) assert.ok(Math.abs(f.y - 0.3 * Math.max(0, f.x)) < 1e-6, 'standing on the slope, not in it');
+  const ringed = feet.filter((f) => Math.abs(Math.hypot(f.x, f.z) - YOSHI_PARTY_RADIUS) < 1e-6);
+  const walled = feet.filter((f) => !ringed.includes(f));
+  assert.ok(walled.length > 0 && walled.every((f) => f.z < 5), 'stopped this side of the wall');
+  const angles = ringed.map((f) => Math.atan2(f.x, f.z));
+  for (let i = 1; i < angles.length; i++)
+    assert.ok(Math.abs(Math.cos(5 * (angles[i] - angles[0])) - 1) < 1e-6, 'equidistant');
 
   // A bot's join names its look in its colour.
   const id = room.join('red-yoshi', link(), {
