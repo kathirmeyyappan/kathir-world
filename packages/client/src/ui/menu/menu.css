@@ -303,19 +303,24 @@
   border: 1px solid rgba(100, 181, 246, 0.5);
 }
 
-/* Every tab's panel in one cell, the hidden ones unseen, so the card keeps one height (Menu.select). */
+/* Every tab in one cell, the hidden ones unseen, so the card keeps one height (Menu.select), and
+   each tab's panel scrolls on its own, beside its own rail, as far as it goes and no further. */
 #menu .body {
-  overflow: auto;
   display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
+}
+#menu .body > .scroller {
+  grid-area: 1 / 1;
+}
+#menu .body > .scroller.off {
+  visibility: hidden;
 }
 #menu .panel {
-  grid-area: 1 / 1;
+  overflow: auto;
   display: flex;
   flex-direction: column;
   gap: 20px;
-}
-#menu .panel.off {
-  visibility: hidden;
 }
 #menu h2 {
   font: 10px var(--pixel);

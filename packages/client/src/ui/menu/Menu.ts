@@ -27,6 +27,7 @@ export class Menu {
   private readonly specs: Tab[]; // what each tab is (tabs.ts), in the order of their buttons
   private readonly tabs: HTMLButtonElement[] = [];
   private readonly panels: HTMLElement[] = [];
+  private readonly panes: HTMLElement[] = []; // each panel beside its scroll rail
   private readonly sections: { spec: Section; el: HTMLElement }[] = []; // the ones that come and go
   private readonly preview: Preview;
   private readonly me: Me = {
@@ -55,7 +56,6 @@ export class Menu {
     this.el.translate = true;
     const card = this.card();
     this.el.append(card);
-    railScroll(card.querySelector<HTMLElement>('.body')!);
     document.getElementById('app')!.append(this.el);
     this.el.addEventListener('click', (e) => {
       if (e.target === this.el) this.hide(true);
@@ -146,7 +146,7 @@ export class Menu {
   private select(i: number): void {
     this.shown = i;
     this.tabs.forEach((t, j) => t.classList.toggle('on', i === j));
-    this.panels.forEach((p, j) => {
+    this.panes.forEach((p, j) => {
       p.classList.toggle('off', i !== j);
       p.inert = i !== j;
     });
@@ -185,12 +185,14 @@ export class Menu {
         panel.append(el);
       }
       this.panels.push(panel);
-      body.append(panel);
+      const pane = document.createElement('div');
+      pane.className = 'scroller';
+      pane.append(panel);
+      railScroll(panel);
+      this.panes.push(pane);
+      body.append(pane);
     });
     nav.append(...this.tabs);
-    const scroller = document.createElement('div'); // the body beside its scroll rail
-    scroller.className = 'scroller';
-    scroller.append(body);
     // The window of the body and the map, with the way to the commands under it.
     const top = document.createElement('div');
     top.className = 'top';
@@ -201,7 +203,7 @@ export class Menu {
       : `hint: press ${kbd('commands')} to see available commands`;
     top.append(this.preview.el, hint);
     this.panels[0].prepend(top);
-    card.append(head, nav, scroller);
+    card.append(head, nav, body);
     // With a keyboard the footer teaches the key; on touch the corner button says it all.
     if (!IS_TOUCH) {
       const footer = document.createElement('div');

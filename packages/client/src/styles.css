@@ -83,18 +83,18 @@ body {
   visibility: visible;
 }
 
-/* Anything that scrolls (the menu's and the commands' bodies, the cube card's body under its bar)
+/* Anything that scrolls (each of the menu's tabs, the commands' body, the cube card's body under its bar)
    stands in a .scroller beside the rail of ui/scrollRail.ts, which takes the place of the browser's
    own bar: a column of its own at the right, set first, with the rest drawn in the room that's left
    and a clear gap between. The rail is always there, a thick track in the card's colours, dim with
    its thumb filling the track while everything fits, its arrows lit while there's more that way and
    the bottom one blinking. On a phone it's slimmer, as the cards are. */
-#menu .body,
+#menu .panel,
 #commands .body,
 #info-card .card-scroll {
   scrollbar-width: none;
 }
-#menu .body::-webkit-scrollbar,
+#menu .panel::-webkit-scrollbar,
 #commands .body::-webkit-scrollbar,
 #info-card .card-scroll::-webkit-scrollbar {
   display: none;
