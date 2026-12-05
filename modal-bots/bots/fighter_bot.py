@@ -53,8 +53,11 @@ is a fighter of its own.
    sight, or just hurt from out of its reach, it comes on weaving: to one side of its way and the
    other, with a jump now and then where there's room to land; and so it does wherever someone
    it's against has it in their sight down a scope. Hurt from out of its reach with no rifle out to
-   answer, a fighter that moves about enough to think of it ducks out of the shooter's sight, to the
-   nearest spot near it that they can't see, and stays there until the sting wears off. Hurt enough, by its nerve and its
+   answer, a fighter from the middle level up ducks out of the shooter's sight, to the nearest spot
+   near it that they can't see, and stays there until the sting wears off. The best of them expect
+   a rifle on them wherever they're out in the open: they jink there whoever is about, cutting from
+   side to side at odd moments, now and then jumping or stopping dead a moment, so no shot can be
+   led onto them. Hurt enough, by its nerve and its
    wits, it breaks off for the nearest heart. In a game with sides and nobody to fight near, it
    keeps with its own. With nobody to go for at all it wanders: the shy from one lookout to
    another, the bold anywhere, staying a while at each.
@@ -188,9 +191,21 @@ LONG_KEPT = 0.7
 # Seconds it's stung for by a hit from out of its weapon's reach: it looks for whoever it was,
 # answers them from as near as the shyest would, and comes on as under fire.
 STUNG_SECONDS = 6.0
-# Ducking out of a shooter's sight: how far off it looks for cover, and how many spots it weighs.
+# Ducking out of a shooter's sight: how wary a fighter has to be to, how far off it looks for
+# cover, and how many spots it weighs.
+DUCKS = 0.4
 COVER_REACH = 20.0
 COVER_PICKS = 32
+# Jinking in the open, expecting a rifle: how wary a fighter has to be to; how long it keeps to a
+# cut; how likely each next cut is to cross back over its way, and to be a dead stop instead, and
+# for how long; the radians off its way a cut runs; and how fond of jumping it is at the least.
+EXPECTS = 0.6
+JINK_SECONDS = (0.25, 0.8)
+JINK_CROSSES = 0.7
+JINK_STOPS = 0.12
+JINK_STOP_SECONDS = (0.15, 0.4)
+JINK_ANGLE = (0.5, 1.1)
+JINK_HOPS = 0.5
 # With a rifle: the longest it stands down its scope for a shot that doesn't come, and how long it
 # moves about before its next stand.
 STAND_SECONDS = (2.0, 3.5)
@@ -425,7 +440,6 @@ class Fighter:
         self._hurt_by: str | None = None
         self._hurt_at = -FOREVER  # the tick someone last hurt it
         self._stung: tuple[str, int] | None = None  # who last hurt it from out of its weapon's reach, and when
-        self._ducks = False  # whether it ducks out of their sight this sting
         self._cover: Vec3 | None = None  # where it ducks to (feet)
         self._eyed = False  # whether someone it's against has it in their sight down a scope
         self._next_eyed = 0
@@ -442,6 +456,8 @@ class Fighter:
         self._head = False  # whether its mark on this target is their head
         self._sway = 0  # which way it's circling: 1, -1, or 0 stood
         self._sway_until = 0
+        self._swerve = WEAVE  # radians off its way its weave runs, this sway
+        self._halt = False  # whether this sway is a dead stop, jinking
         self._step: tuple[float, float] = (0.0, 0.0)  # the step it's taking in a fight, across the floor
         self._next_step = 0
         self._next_think = 0
@@ -488,8 +504,6 @@ class Fighter:
                 self._hurt_at = state.tick
                 shooter = state.players.get(self._hurt_by)
                 if shooter is not None and _apart(me.pos, shooter.pos) > ARMS[self.arm].reach:
-                    if self._smarting(state.tick) is None:
-                        self._ducks = self.dice.random() < self.skill.dodge
                     self._stung = (shooter.id, state.tick)
             elif event.data.get("shooter") == me.id:
                 self.hits += 1
@@ -952,7 +966,7 @@ class Fighter:
         """Whether it's ducking out of the sight of whoever has it stung, from out of its reach with
         no rifle out to answer them, this sting being one it ducks: to cover, found afresh once the
         one it has is in their sight."""
-        if stinger is None or ARMS[self.arm].scoped or not self._ducks:
+        if stinger is None or ARMS[self.arm].scoped or self.skill.wary < DUCKS:
             self._cover = None
             return False
         eye = self.bodies.eye_of(stinger)
@@ -1177,19 +1191,21 @@ class Fighter:
     def _move(self, me: Player, target: Player | None, exposed: bool, tick: int, controls: Controls) -> None:
         """Its step this tick: along its way where it has somewhere to go, weaving where someone
         it's against has it in their sight, has just hurt it or is watching it down a scope
-        (``exposed``), and the fight's own where it's fighting."""
+        (``exposed``), or anywhere out in the open for one that expects a rifle on it, and the
+        fight's own where it's fighting."""
         feet = _feet(me)
         controls.run(False)
+        open_floor = self.ground.area_at(feet) is not None
+        jinks = open_floor and not me.scoped and self.skill.wary >= EXPECTS
         if self._goal is not None:
             if _across(feet, self._goal) <= self._within and abs(feet.y - self._goal.y) <= 2:
                 self._goal = self._route = None
             elif self._route is not None and not self._route.done:
                 # At a run only over open floor: round what stands, a run overshoots the way.
-                open_floor = self.ground.area_at(feet) is not None
                 controls.run(_across(feet, self._goal) > RUN_FROM and open_floor)
                 self._route.steer(me.pos, tick, controls)
-                if open_floor and self._route.plain and (target is not None or exposed):
-                    self._weave(feet, self._route.ahead(me.pos), me, tick, controls)
+                if open_floor and self._route.plain and (target is not None or exposed or jinks):
+                    self._weave(feet, self._route.ahead(me.pos), me, tick, controls, jinks)
                 return
             elif self._finding is None:
                 # No way over the ground to follow: straight there, as far as there's footing.
@@ -1201,12 +1217,12 @@ class Fighter:
             return
         if tick >= self._next_step:
             self._next_step = tick + MOVE_EVERY
-            self._step = self._dance(me, target, tick)
+            self._step = self._dance(me, target, tick, jinks)
         self._walk(feet, self._step, me, controls)
         if self._sway != 0:
-            self._spring(feet, self._step, me, controls)
+            self._spring(feet, self._step, me, controls, jinks)
 
-    def _dance(self, me: Player, target: Player, tick: int) -> tuple[float, float]:
+    def _dance(self, me: Player, target: Player, tick: int, jinks: bool) -> tuple[float, float]:
         """The step a fight asks for, across the floor: in toward its target from further than its
         weapon likes and back from nearer, and round them, the way it's circling. With a rifle,
         none while it stands to shoot, and between stands off to one side."""
@@ -1227,7 +1243,7 @@ class Fighter:
             if tick >= self._shift_until:
                 return (0.0, 0.0)  # a rifle is fired from a stand
         else:
-            self._sways(tick)
+            self._sways(tick, jinks)
         far = math.inf if self.elusive else min(self._far(arm), arm.reach * 0.9)  # a perch isn't left to close in
         radial = 1.0 if self._coming or apart > far else -1.0 if apart < near else 0.0
         return (tx * radial + tz * self._sway, tz * radial - tx * self._sway)
@@ -1240,36 +1256,50 @@ class Fighter:
         self._stand_until = self._shift_until + round(self.dice.uniform(*STAND_SECONDS) * TICK_RATE)
         self._sway = self._side()
 
-    def _sways(self, tick: int) -> None:
+    def _sways(self, tick: int, jinks: bool) -> None:
         """Which way it's moving about, picked again every little while: to one side or the other,
-        or for as much of the time as its skill leaves it stood, neither."""
+        or for as much of the time as its skill leaves it stood, neither. Jinking (``jinks``), a
+        quick cut, back over its way more often than not, or now and then a dead stop."""
         if tick < self._sway_until:
             return
-        low, high = SWAY_SECONDS
+        if jinks:
+            self._halt = self.dice.random() < JINK_STOPS
+            low, high = JINK_STOP_SECONDS if self._halt else JINK_SECONDS
+            crosses = self._sway != 0 and self.dice.random() < JINK_CROSSES
+            self._sway = 0 if self._halt else -self._sway if crosses else self._side()
+            self._swerve = self.dice.uniform(*JINK_ANGLE)
+        else:
+            low, high = SWAY_SECONDS
+            self._sway = self._side() if self.dice.random() < self.skill.dodge else 0
+            self._halt, self._swerve = False, WEAVE
         self._sway_until = tick + round(self.dice.uniform(low, high) * TICK_RATE)
-        self._sway = self._side() if self.dice.random() < self.skill.dodge else 0
 
     def _side(self) -> int:
         """A side to move to: the one it would rather, more often than not."""
         return self.temper.way * (1 if self.dice.random() < 0.65 else -1)
 
-    def _weave(self, feet: Vec3, toward: Vec3, me: Player, tick: int, controls: Controls) -> None:
-        """Its walk for ``toward`` across open floor, under someone's eye: turned off its way to
-        one side and the other by turns, as far as its skill has it moving about at all, with a
-        jump now and then."""
-        self._sways(tick)
+    def _weave(self, feet: Vec3, toward: Vec3, me: Player, tick: int, controls: Controls, jinks: bool) -> None:
+        """Its walk for ``toward`` across open floor, under someone's eye or jinking (``jinks``):
+        turned off its way to one side and the other by turns, as far as its skill has it moving
+        about at all, with a jump now and then."""
+        self._sways(tick, jinks)
+        if self._halt:
+            controls.stop()
+            return
         dx, dz = toward.x - feet.x, toward.z - feet.z
-        turn = WEAVE * self._sway
+        turn = self._swerve * self._sway
         step = (dx * math.cos(turn) + dz * math.sin(turn), dz * math.cos(turn) - dx * math.sin(turn))
         if self._sway == 0 or not self._footing(feet, *step):
             return
         controls.walk_toward(me.pos, Vec3(me.pos.x + step[0], me.pos.y, me.pos.z + step[1]))
-        self._spring(feet, step, me, controls)
+        self._spring(feet, step, me, controls, jinks)
 
-    def _spring(self, feet: Vec3, step: tuple[float, float], me: Player, controls: Controls) -> None:
+    def _spring(self, feet: Vec3, step: tuple[float, float], me: Player, controls: Controls, jinks: bool) -> None:
         """A jump now and then as it moves about along ``step``, as its temper likes them and its
-        skill has it moving, where there's ground ahead for as far as one could carry it."""
-        often = JUMPS * self.temper.hops * self.skill.dodge / TICK_RATE
+        skill has it moving (jinking, as one at least half fond of them), where there's ground ahead
+        for as far as one could carry it."""
+        fond = max(self.temper.hops, JINK_HOPS) if jinks else self.temper.hops
+        often = JUMPS * fond * self.skill.dodge / TICK_RATE
         if me.scoped or math.hypot(*step) < 1e-6 or self.dice.random() >= often:
             return
         if self._footing(feet, *step, self.bodies.walk_speed(me.avatar) * JUMP_CARRIES):

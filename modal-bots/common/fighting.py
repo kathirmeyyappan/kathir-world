@@ -76,11 +76,12 @@ class Skill:
     idle: float  # seconds, at the most, it lets a weapon that could fire wait
     dodge: float  # how much it moves in a fight: 0 stands and shoots, 1 is never still
     wits: float  # how far it thinks past its aim: the weapon for the range, a heart when it's hurt
+    wary: float  # how much it expects to be shot at from afar: ducking a sniper, jinking in the open
 
 
 # The least skilled a fighter can be, and the most.
-WORST = Skill(reaction=0.9, lag=0.3, lead=0.0, swing=2.5, slack=0.1, idle=1.2, dodge=0.0, wits=0.0)
-BEST = Skill(reaction=0.2, lag=0.1, lead=0.9, swing=9.0, slack=0.015, idle=0.3, dodge=0.9, wits=1.0)
+WORST = Skill(reaction=0.9, lag=0.3, lead=0.0, swing=2.5, slack=0.1, idle=1.2, dodge=0.0, wits=0.0, wary=0.0)
+BEST = Skill(reaction=0.2, lag=0.1, lead=0.9, swing=9.0, slack=0.015, idle=0.3, dodge=0.9, wits=1.0, wary=1.0)
 
 
 def skill(rating: float) -> Skill:
