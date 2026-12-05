@@ -61,6 +61,7 @@ import {
   type KillItem,
   type LifeSpec,
   type ClassSpec,
+  type Control,
   type PlayerClass,
   type PlayerState,
   type ServerMessage,
@@ -98,8 +99,9 @@ import {
   type SoundId,
 } from '../audio/Sfx';
 import { BOOST_CRY, mountSound, swingOf, take, tongueSounds, TONGUE_SOUNDS, twirlOf, VOICES } from '../audio/voices';
-import { DEVICE, isKey, nameControls, nameOf } from '../input/controls';
+import { device, isKey, nameControls, nameOf } from '../input/controls';
 import { InputManager } from '../input/InputManager';
+import { NAV, PadCursor } from '../ui/padCursor';
 import { MobileActions, type MobileActionState } from '../input/MobileActions';
 import { MobileControls } from '../input/MobileControls';
 import { IS_TOUCH, onTap } from '../input/touch';
@@ -362,6 +364,7 @@ export class Game {
   private canHit = false;
   private lastScopeNag = -Infinity;
   private shootWasHeld = false; // last frame's shoot level, for the press edge
+  private readonly padCursor = new PadCursor();
   private mouseFiring = false; // the current mouse/FIRE hold started as a shot, not a select
   private mouseWasHeld = false;
   private localCooldownUntil = 0; // when the viewmodel may kick again; mirrors the server's cooldown
@@ -433,6 +436,7 @@ export class Game {
     this.startGate = new StartGate(canvas);
     nameControls(document);
     this.input = new InputManager(canvas);
+    this.input.onPress = (control) => this.pressed(control);
     this.mobile = new MobileControls(this.input);
     this.mobileActions = new MobileActions({
       // SELECT opens the cube under the crosshair; otherwise the button is the trigger, held.
@@ -505,22 +509,11 @@ export class Game {
     document.addEventListener('pointerlockchange', () => {
       if (!IS_TOUCH && !document.pointerLockElement && !this.isBlocked()) this.menu.show();
     });
+    // The commands card is a little page: the arrows and the walk's keys scroll it.
     window.addEventListener('keydown', (e) => {
-      if (this.commandsMenu.isOpen) {
-        // The menu is a little page: Q or C closes it (like the cube card), arrows and W/S scroll.
-        if (isKey(e, 'close', 'commands')) this.commandsMenu.set(false);
-        else if (isKey(e, 'back')) this.commandsMenu.scroll(MENU_SCROLL_PX);
-        else if (isKey(e, 'forward')) this.commandsMenu.scroll(-MENU_SCROLL_PX);
-        return;
-      }
-      if (this.isBlocked() || e.repeat) return;
-      if (isKey(e, 'map')) this.minimap.toggle();
-      else if (isKey(e, 'commands')) this.commandsMenu.set(true);
-      else if (isKey(e, 'menu')) this.menu.show();
-      else if (isKey(e, 'fullscreen')) toggleFullscreen();
-      else if (isKey(e, 'perspective')) this.view.toggle();
-      else if (isKey(e, 'bare')) toggleBareView();
-      else if (isKey(e, 'scope') && this.held && ITEMS[this.held.id].actions.scope) this.setScoped(!this.scoped);
+      if (!this.commandsMenu.isOpen) return;
+      if (isKey(e, 'back')) this.commandsMenu.scroll(MENU_SCROLL_PX);
+      else if (isKey(e, 'forward')) this.commandsMenu.scroll(-MENU_SCROLL_PX);
     });
     window.addEventListener(
       'wheel',
@@ -572,7 +565,8 @@ export class Game {
   // shot; one that started clear of a cube keeps firing however the crosshair moves until
   // release. Scope is the local toggle, reported while on so the server's state follows it.
   private itemActions(): ItemAction[] {
-    const mouse = this.input.fireHeld;
+    // The pad's fire is the drift in a kart.
+    const mouse = this.input.fireHeld || (!this.prediction?.state.riding && this.input.isDown('shoot'));
     if (mouse && !this.mouseWasHeld) {
       // A press on a door or a toy uses it, and one on a cube selects it; neither is a shot.
       if (this.hoveredUse) this.use = this.hoveredUse;
@@ -729,6 +723,34 @@ export class Game {
     const right = Math.min(boom.right * Math.max(1, scale), back * SHOULDER_REACH);
     const scaled = { back, right, up: boom.up * scale };
     return screenBoom(scaled, this.wornFov(), this.aspect());
+  }
+
+  // A control pressed afresh: the ones that open, close and toggle things rather than move the body.
+  // While the menu is open it has the keyboard, so only a pad's press of its button reaches here.
+  private pressed(control: Control): void {
+    const way = NAV[control];
+    if (way) this.padCursor.move(way);
+    else if (control === 'confirm') this.padCursor.press();
+    if (this.menu.isOpen) {
+      if (control === 'menu' || control === 'close') this.menu.hide(true);
+      return;
+    }
+    if (this.commandsMenu.isOpen) {
+      if (control === 'close' || control === 'commands') this.commandsMenu.set(false);
+      return;
+    }
+    if (this.overlay.isVisible()) {
+      if (control === 'close') this.overlay.hide();
+      return;
+    }
+    if (this.isBlocked()) return;
+    if (control === 'map') this.minimap.toggle();
+    else if (control === 'commands') this.commandsMenu.set(true);
+    else if (control === 'menu') this.menu.show();
+    else if (control === 'fullscreen') toggleFullscreen();
+    else if (control === 'perspective') this.view.toggle();
+    else if (control === 'bare') toggleBareView();
+    else if (control === 'scope' && this.held && ITEMS[this.held.id].actions.scope) this.setScoped(!this.scoped);
   }
 
   private isBlocked(): boolean {
@@ -1323,6 +1345,7 @@ export class Game {
     if (!this.prediction) return;
     this.syncBlocked();
     this.input.update();
+    this.padCursor.update();
     this.holdLook(dt);
     const sampled = this.interp.sample(performance.now(), this.myId);
     // Off the eyes the camera's centre ray and theirs differ, so the look sent (the shot, the head's
@@ -1349,7 +1372,7 @@ export class Game {
         this.overlay.reading,
         this.itemActions(),
         this.interp.viewTick,
-        !!this.prediction.state.riding || classOf(this.prediction.state.avatar).keysApart,
+        this.prediction.state.riding ? 'drive' : classOf(this.prediction.state.avatar).keysApart ? 'fly' : 'walk',
       );
       frame.yaw = this.aim.yaw;
       frame.pitch = this.aim.pitch;
@@ -1480,7 +1503,11 @@ export class Game {
     const free = driving && !kept && !this.prediction.kart?.rescue;
     // Riding or ridden (sim/mounts.ts), the way out of it is said where a kart's is, once there is one.
     const pair = self.mounted && self.mounted.as !== 'off' && canPart(self) && !this.dead ? self.mounted.as : null;
-    const out = free ? EXIT_HINT : pair && !IS_TOUCH ? MOUNT_HINTS[pair] : null;
+    const out = free
+      ? actionHelp({ exit: KART_ACTIONS.exit }, device())
+      : pair && !IS_TOUCH
+        ? say(MOUNT_HINTS[pair], device())
+        : null;
     this.hud.setItemHint(
       out ?? (showHint ? itemHint(held.id, this.scoped, classOf(self.avatar)) : ''),
       held && !ITEMS[held.id].own ? itemStats(held.id) : '',
@@ -1543,7 +1570,8 @@ export class Game {
     // (ui/StartGate.ts) has let the player in to read it.
     // None while driving: a kart's keys are its own. And none on a touch screen while the game
     // has a line standing over the view: between them the two cover a small screen.
-    const moves = self.riding || pair || this.startGate.up || (IS_TOUCH && line) ? [] : movesHelp(self.avatar, DEVICE);
+    const moves =
+      self.riding || pair || this.startGate.up || (IS_TOUCH && line) ? [] : movesHelp(self.avatar, device());
     this.hud.setMoveHint(self.avatar.toUpperCase(), moves);
     this.results.set(
       this.game.phase === 'results' && this.game.until !== null
@@ -1916,7 +1944,9 @@ export class Game {
     const door = uses ? WORLD_STRUCTURES.doorAt(me.pos, look, DOOR_REACH) : null;
     const toy = uses && !door ? (TOYS.at(WORLD_STRUCTURES, me.pos, look)?.id ?? null) : null;
     const does = door ? `${WORLD_STRUCTURES.isOpen(door) ? 'shut' : 'open'} the door` : toy && TOY_PLAYS[toy].click;
-    this.hitNotice.prompt(does ? `${IS_TOUCH ? 'tap' : 'click'} to ${does}` : null);
+    this.hitNotice.prompt(
+      does ? (device() === 'touch' ? `tap to ${does}` : say(`{select} to ${does}`, device())) : null,
+    );
     if (toy && toy !== this.hoveredUse) this.sfx.want(TOY_PLAYS[toy].sound);
     this.hoveredUse = door ?? toy;
     let nextCube: CubeMesh | null = null;
@@ -1985,9 +2015,8 @@ export class Game {
   }
 }
 
-const EXIT_HINT = actionHelp({ exit: KART_ACTIONS.exit }, DEVICE);
-// How each of a pair ends the ride (sim/mounts.ts).
-const MOUNT_HINTS = { rider: say('{exit} to get off', DEVICE), steed: say('{exit} to shake them off', DEVICE) };
+// How each of a pair ends the ride (sim/mounts.ts), as `say` reads it.
+const MOUNT_HINTS = { rider: '{exit} to get off', steed: '{exit} to shake them off' };
 
 // The hint bar's text. A look's own weapon (a dragon's breath) is its name alone: a click fires it
 // as anywhere, and the look's keys are in the legend. A scope-only weapon leads with the step
@@ -1996,11 +2025,12 @@ const MOUNT_HINTS = { rider: say('{exit} to get off', DEVICE), steed: say('{exit
 function itemHint(id: ItemId, scoped: boolean, cls: ClassSpec): string {
   const parts = [ITEMS[id].name.toUpperCase()];
   if (ITEMS[id].own) return parts[0];
-  const keys = DEVICE === 'keyboard';
+  const on = device();
+  const all = on !== 'touch';
   if (ITEMS[id].fireNeedsScope && !scoped)
-    parts.push(say(keys ? '{scope} to scope, then click to shoot' : '{scope} to shoot', DEVICE));
-  else if (keys) parts.push(actionHelp(ITEMS[id].actions, DEVICE, ' · '));
-  const own = keys ? actionHelp(cls.actions, DEVICE) : '';
+    parts.push(say(all ? '{scope} to scope, then {shoot} to shoot' : '{scope} to shoot', on));
+  else if (all) parts.push(actionHelp(ITEMS[id].actions, on, ' · '));
+  const own = all ? actionHelp(cls.actions, on) : '';
   if (own) parts.push(own);
   return parts.join(' · ');
 }

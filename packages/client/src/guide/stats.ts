@@ -33,6 +33,7 @@ import {
   TICK_RATE,
   TURBO,
   climbSpeedOf,
+  controlName,
   dragonShape,
   jumpVelocityOf,
   chainOf,
@@ -54,7 +55,6 @@ import {
   type PickupKind,
 } from '@world/shared';
 import { shortcutsOf } from '../ui/commands';
-import { keyOf } from '../ui/legend';
 
 export interface Stat {
   label: string;
@@ -265,7 +265,7 @@ export function itemStats(id: ItemId): Stat[] {
   rows.push({ label: 'Equip', value: `/${id}`, shortcuts: shortcutsOf(id) });
   if (spec.actions.scope)
     rows.push(
-      { label: 'Scope key', value: keyOf('scope') },
+      { label: 'Scope key', value: controlName('scope', 'keyboard') ?? '' },
       { label: 'Scoped walk', value: `${num(SCOPED_SPEED_MULTIPLIER * 100)}%` },
     );
   if (spec.actions.shoot === 'hold') {
@@ -298,7 +298,7 @@ export function gearStats(id: GearId): Stat[] {
   const spec = GEAR[id];
   return [
     { label: 'Equip', value: `/${id}` },
-    ...(spec.actions.thrust ? [{ label: 'Thrust key', value: keyOf('thrust') }] : []),
+    ...(spec.actions.thrust ? [{ label: 'Thrust key', value: controlName('thrust', 'keyboard') ?? '' }] : []),
     { label: 'Duration', value: `${num(spec.seconds)} s` },
     { label: 'Fuel', value: `${num(spec.fuelSeconds)} s` },
     { label: 'Lift', value: `${num(spec.lift - GRAVITY)} m/s²` },

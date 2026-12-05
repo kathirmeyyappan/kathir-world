@@ -3,7 +3,7 @@
 // DOM, and a new kind of row is a type here and a case in `draw`.
 import { Picker, type Choice } from '../../app/Picker';
 import type { Control } from '@world/shared';
-import { nameOf } from '../../input/controls';
+import { kbd } from '../../input/controls';
 import type { Row as Command } from '../commands';
 import { IS_TOUCH } from '../../input/touch';
 import { pixelSvg } from '../pixelIcons';
@@ -317,8 +317,7 @@ function words(row: Words): Drawn {
 function toggle(row: Toggle): Drawn {
   const el = element('div', 'row');
   const name = element('span', 'name', row.label);
-  const key = row.control && nameOf(row.control);
-  if (key) name.append(element('kbd', '', key));
+  if (row.control) name.insertAdjacentHTML('beforeend', kbd(row.control));
   const button = element('button', 'value');
   button.translate = false;
   button.addEventListener('click', () => {

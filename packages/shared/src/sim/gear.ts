@@ -3,7 +3,7 @@
 // timed and fuelled on its own. Adding gear means a row here, its effect in stepGear, and a shape
 // in the client's render/Gear.ts. Like weapons, nothing extra goes on the wire: its action rides
 // in the input frame and its state in the player's.
-import { actionHelp, plain, type Device } from './controls';
+import { actionHelp, plain } from './controls';
 import { nextFuel, type ActionModes, type ItemAction } from './items';
 
 export type GearId = 'jetpack';
@@ -90,7 +90,7 @@ export function thrust(vy: number, push: Push, dt: number): number {
   return Math.max(vy, Math.min(push.maxRise, vy + push.lift * climb));
 }
 
-// "hold Space to fly", for the gear's panel and chat notices.
-export function gearHelp(id: GearId, device: Device = 'keyboard'): string {
-  return plain(actionHelp(GEAR[id].actions, device));
+// "hold Space to fly", for chat notices.
+export function gearHelp(id: GearId): string {
+  return plain(actionHelp(GEAR[id].actions, 'keyboard'));
 }

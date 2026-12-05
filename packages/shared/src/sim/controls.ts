@@ -3,7 +3,32 @@
 // names them from it, so a control is bound and named in one place.
 import type { ActionMode, ActionModes, ItemAction } from './items';
 
-export type Device = 'keyboard' | 'touch';
+export type Device = 'keyboard' | 'touch' | 'pad';
+
+// A gamepad's inputs, by where they are rather than what they're labelled, so one glyph fits every
+// pad: the four face buttons by compass point, each side's bumper and trigger as one, the two small
+// buttons in the middle, a stick pressed in, the D-pad, and the left stick pushed hard each way. The
+// sticks themselves (`L-stick`, `R-stick`) are analog and never held; they're named, as what moves.
+export type PadInput =
+  | 'south'
+  | 'east'
+  | 'west'
+  | 'north'
+  | 'L'
+  | 'R'
+  | 'plus'
+  | 'minus'
+  | 'R-press'
+  | 'D-up'
+  | 'D-down'
+  | 'D-left'
+  | 'D-right'
+  | 'L-up'
+  | 'L-down'
+  | 'L-left'
+  | 'L-right'
+  | 'L-stick'
+  | 'R-stick';
 
 export type Control =
   | ItemAction
@@ -12,6 +37,8 @@ export type Control =
   | 'back'
   | 'left'
   | 'right'
+  | 'gas'
+  | 'brake'
   | 'jump'
   | 'select'
   | 'perspective'
@@ -22,13 +49,19 @@ export type Control =
   | 'chat'
   | 'menu'
   | 'mouse'
-  | 'close';
+  | 'close'
+  | 'confirm'
+  | 'nav-up'
+  | 'nav-down'
+  | 'nav-left'
+  | 'nav-right';
 
 export interface Binding {
   keys: readonly string[]; // KeyboardEvent codes, the first the one it's named by; none for the mouse's
   key?: string; // its name, where the first code's isn't it
   touch: string | null; // the touch button it's on, by the name it shows; null where touch has none
   latches?: boolean; // its touch button turns it on at a tap and off at the next, where a key is held
+  pad: readonly PadInput[]; // the gamepad inputs it's on, the first the one it's named by
 }
 
 export const CONTROLS: Record<Control, Binding> = {
@@ -36,39 +69,48 @@ export const CONTROLS: Record<Control, Binding> = {
     keys: ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight'],
     key: 'WASD',
     touch: null,
+    pad: ['L-stick'],
   },
-  // On touch the pad is the stick; only a kart's pedals are buttons.
-  forward: { keys: ['KeyW', 'ArrowUp'], touch: 'GAS' },
-  back: { keys: ['KeyS', 'ArrowDown'], touch: 'BRAKE' },
-  left: { keys: ['KeyA', 'ArrowLeft'], touch: null },
-  right: { keys: ['KeyD', 'ArrowRight'], touch: null },
-  jump: { keys: ['Space'], touch: 'JUMP' },
-  run: { keys: ['ShiftLeft', 'ShiftRight'], touch: null },
-  float: { keys: ['Space'], touch: 'JUMP' },
-  thrust: { keys: ['Space'], touch: 'JUMP' },
-  crouch: { keys: ['KeyX'], touch: 'CROUCH', latches: true },
-  pound: { keys: ['KeyX'], touch: 'POUND' },
-  strike: { keys: ['KeyX'], touch: 'BAT' },
-  tongue: { keys: ['KeyX'], touch: 'TONGUE' },
-  'swap-left': { keys: ['KeyA'], touch: 'SWAP' },
-  'swap-right': { keys: ['KeyD'], touch: null },
-  select: { keys: [], key: 'click', touch: 'SELECT' },
-  shoot: { keys: [], key: 'click', touch: 'FIRE' },
-  scope: { keys: ['KeyF'], touch: 'SCOPE' },
-  'roar-1': { keys: ['KeyA'], touch: null },
-  'roar-2': { keys: ['KeyS'], touch: null },
-  'roar-3': { keys: ['KeyD'], touch: null },
-  drift: { keys: ['Space'], touch: 'DRIFT' },
-  exit: { keys: ['KeyE'], touch: 'OUT' },
-  perspective: { keys: ['KeyZ'], touch: null },
-  bare: { keys: ['KeyL'], touch: null },
-  fullscreen: { keys: ['KeyO'], touch: null },
-  map: { keys: ['KeyP'], touch: null },
-  commands: { keys: ['KeyC'], touch: 'CMDS' },
-  chat: { keys: ['Enter'], touch: 'CHAT' },
-  menu: { keys: ['KeyM'], touch: null },
-  mouse: { keys: ['Escape'], key: 'Esc', touch: null },
-  close: { keys: ['KeyQ'], touch: null },
+  // On touch the pad is the stick, and on a gamepad the left stick.
+  forward: { keys: ['KeyW', 'ArrowUp'], touch: null, pad: ['L-stick'] },
+  back: { keys: ['KeyS', 'ArrowDown'], touch: null, pad: ['L-stick'] },
+  left: { keys: ['KeyA', 'ArrowLeft'], touch: null, pad: ['L-stick'] },
+  right: { keys: ['KeyD', 'ArrowRight'], touch: null, pad: ['L-stick'] },
+  gas: { keys: ['KeyW', 'ArrowUp'], touch: 'GAS', pad: ['east', 'west'] },
+  brake: { keys: ['KeyS', 'ArrowDown'], touch: 'BRAKE', pad: ['south'] },
+  jump: { keys: ['Space'], touch: 'JUMP', pad: ['south', 'east'] },
+  run: { keys: ['ShiftLeft', 'ShiftRight'], touch: null, pad: ['west'] },
+  float: { keys: ['Space'], touch: 'JUMP', pad: ['south', 'east'] },
+  thrust: { keys: ['Space'], touch: 'JUMP', pad: ['south', 'east'] },
+  crouch: { keys: ['KeyX'], touch: 'CROUCH', latches: true, pad: ['L'] },
+  pound: { keys: ['KeyX'], touch: 'POUND', pad: ['L'] },
+  strike: { keys: ['KeyX'], touch: 'BAT', pad: ['L'] },
+  tongue: { keys: ['KeyX'], touch: 'TONGUE', pad: ['L'] },
+  'swap-left': { keys: ['KeyA'], touch: 'SWAP', pad: ['L-left'] },
+  'swap-right': { keys: ['KeyD'], touch: null, pad: ['L-right'] },
+  select: { keys: [], key: 'click', touch: 'SELECT', pad: ['R'] },
+  shoot: { keys: [], key: 'click', touch: 'FIRE', pad: ['R'] },
+  scope: { keys: ['KeyF'], touch: 'SCOPE', pad: ['north'] },
+  'roar-1': { keys: ['KeyA'], touch: null, pad: ['west', 'south'] },
+  'roar-2': { keys: ['KeyS'], touch: null, pad: ['north'] },
+  'roar-3': { keys: ['KeyD'], touch: null, pad: ['east'] },
+  drift: { keys: ['Space'], touch: 'DRIFT', pad: ['R'] },
+  exit: { keys: ['KeyE'], touch: 'OUT', pad: ['north'] },
+  perspective: { keys: ['KeyZ'], touch: null, pad: ['R-press'] },
+  bare: { keys: ['KeyL'], touch: null, pad: [] },
+  fullscreen: { keys: ['KeyO'], touch: null, pad: [] },
+  map: { keys: ['KeyP'], touch: null, pad: [] },
+  commands: { keys: ['KeyC'], touch: 'CMDS', pad: ['minus'] },
+  chat: { keys: ['Enter'], touch: 'CHAT', pad: [] },
+  menu: { keys: ['KeyM'], touch: null, pad: ['plus'] },
+  mouse: { keys: ['Escape'], key: 'Esc', touch: null, pad: [] },
+  close: { keys: ['KeyQ'], touch: null, pad: ['south'] },
+  // A card's own: a pad moves a highlight through its buttons and presses the one it's on.
+  confirm: { keys: [], touch: null, pad: ['east'] },
+  'nav-up': { keys: [], touch: null, pad: ['D-up', 'L-up'] },
+  'nav-down': { keys: [], touch: null, pad: ['D-down', 'L-down'] },
+  'nav-left': { keys: [], touch: null, pad: ['D-left', 'L-left'] },
+  'nav-right': { keys: [], touch: null, pad: ['D-right', 'L-right'] },
 };
 
 export function isControl(v: unknown): v is Control {
@@ -79,6 +121,7 @@ export function isControl(v: unknown): v is Control {
 export function controlName(control: Control, device: Device): string | null {
   const binding = CONTROLS[control];
   if (device === 'touch') return binding.touch;
+  if (device === 'pad') return binding.pad[0] ?? null;
   return binding.key ?? (binding.keys.length > 0 ? keyName(binding.keys[0]) : null);
 }
 
@@ -89,14 +132,16 @@ function keyName(code: string): string {
 
 // A line of help with its controls named for a device: "{scope} to scope" is "[F] to scope" on a
 // keyboard and "[SCOPE] to scope" on touch, and "{hold crouch}" is "hold [X]" where it's held. A
-// control the device has no key or button for is its own word.
+// control the device has no key or button for is its own word, and the mouse's ("click") no cap.
 export function say(template: string, device: Device): string {
   return template.replace(/\{(hold )?([a-z0-9-]+)\}/g, (_, hold: string | undefined, control: string) => {
     if (!isControl(control)) throw new Error(`no control '${control}' in "${template}"`);
     const name = controlName(control, device);
     if (name === null) return control;
-    const held = hold && !(device === 'touch' && CONTROLS[control].latches);
-    return held ? `hold [${name}]` : `[${name}]`;
+    const binding = CONTROLS[control];
+    const named = device === 'keyboard' && binding.keys.length === 0 ? name : `[${name}]`;
+    const held = hold && !(device === 'touch' && binding.latches);
+    return held ? `hold ${named}` : named;
   });
 }
 
@@ -110,7 +155,8 @@ export function plain(text: string): string {
 export function actionHelp(actions: ActionModes, device: Device, sep = ', '): string {
   const lines = new Map<string, string[]>();
   for (const [action, mode] of Object.entries(actions) as [ItemAction, ActionMode][]) {
-    if (action === 'shoot') lines.set(mode === 'hold' ? 'click and hold to spray' : 'click to shoot', []);
+    if (action === 'shoot')
+      lines.set(say(mode === 'hold' ? '{shoot} and hold to spray' : '{shoot} to shoot', device), []);
     else if (controlName(action, device) !== null) {
       const key = say(`{${mode === 'hold' ? 'hold ' : ''}${action}}`, device);
       lines.set(DOES[action], [...(lines.get(DOES[action]) ?? []), key]);

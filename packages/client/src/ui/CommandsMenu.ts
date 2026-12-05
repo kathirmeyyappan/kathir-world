@@ -3,7 +3,7 @@
 // (`onUse`, Game.useCommand). One that does nothing without its arguments is greyed, and one the
 // room's game refuses greyed further. The close or the commands control closes it, as does a click beside the card or,
 // on touch, any tap. Blocks game input while open, like the cube card.
-import { kbd, nameOf } from '../input/controls';
+import { kbd } from '../input/controls';
 import { IS_TOUCH, onTap } from '../input/touch';
 import { commandSections, type Row, type Section } from './commands';
 import { railScroll } from './scrollRail';
@@ -146,7 +146,7 @@ function cardHtml(sections: Section[]): string {
   });
   const jumps = sections.map((section) => `<button>${section.title.toUpperCase()}</button>`);
   const how = IS_TOUCH ? 'tap to use' : 'click to use';
-  const guide = IS_TOUCH ? 'MORE IN THE GUIDE, IN THE MENU' : `MORE IN THE GUIDE: PRESS ${nameOf('menu')} FOR THE MENU`;
+  const guide = IS_TOUCH ? 'MORE IN THE GUIDE, IN THE MENU' : `MORE IN THE GUIDE: PRESS ${kbd('menu')} FOR THE MENU`;
   const close = IS_TOUCH ? 'TAP TO EXIT' : `PRESS ${kbd('close')} TO CLOSE`;
   return `
     <div class="card">
@@ -155,7 +155,7 @@ function cardHtml(sections: Section[]): string {
       <div class="scroller">
         <div class="body">
           <p class="how">${how}<span class="or">or type any of these in chat, options and all</span></p>
-          <div class="groups">${parts.join('')}</div>
+          <div class="groups" data-pad-start>${parts.join('')}</div>
         </div>
       </div>
       <div class="footer">

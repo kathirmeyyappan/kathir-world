@@ -88,7 +88,7 @@
         </div>
       </div>
 
-      <div id="info-overlay" translate="yes">
+      <div id="info-overlay" translate="yes" data-pad-card>
         <div id="info-card" translate="yes">
           <div class="card-bar" translate="no">
             <span class="card-bar-title">■ RECORD</span><span class="card-bar-id"></span>
@@ -116,22 +116,22 @@
         <div class="pad-cross"></div>
         <div id="pad-thumb"></div>
       </div>
-      <button id="jump-button" translate="no"><span class="glyph">▲</span><span data-control="jump"></span></button>
+      <button id="jump-button" translate="no"><span class="glyph">▲</span><span data-button="jump"></span></button>
       <div id="throttle" class="hidden" translate="no">
         <div id="throttle-thumb"></div>
       </div>
       <button id="action-button" class="touch-button hidden" translate="no"></button>
-      <button id="scope-button" class="touch-button hidden" translate="no" data-control="scope"></button>
-      <button id="swap-button" class="touch-button hidden" translate="no" data-control="swap-left"></button>
+      <button id="scope-button" class="touch-button hidden" translate="no" data-button="scope"></button>
+      <button id="swap-button" class="touch-button hidden" translate="no" data-button="swap-left"></button>
       <div id="pedals" class="hidden" translate="no">
-        <button id="drift-button" class="touch-button" data-control="drift"></button>
-        <button id="brake-button" class="touch-button" data-control="back"></button>
-        <button id="gas-button" class="touch-button" data-control="forward"></button>
+        <button id="drift-button" class="touch-button" data-button="drift"></button>
+        <button id="brake-button" class="touch-button" data-button="brake"></button>
+        <button id="gas-button" class="touch-button" data-button="gas"></button>
       </div>
-      <button id="out-button" class="touch-button hidden" translate="no" data-control="exit"></button>
+      <button id="out-button" class="touch-button hidden" translate="no" data-button="exit"></button>
       <button id="pound-button" class="touch-button hidden" translate="no"></button>
-      <button id="chat-button" class="touch-button" translate="no" data-control="chat"></button>
-      <button id="commands-button" class="touch-button" translate="no" data-control="commands"></button>
+      <button id="chat-button" class="touch-button" translate="no" data-button="chat"></button>
+      <button id="commands-button" class="touch-button" translate="no" data-button="commands"></button>
 
       <div id="move-hint" class="hidden" translate="yes">
         <div class="title" translate="no"></div>
@@ -170,7 +170,7 @@
           <div class="home-head">
             <h1>KATHIR WORLD</h1>
             <p class="home-news">
-              <strong>new:</strong> Yoshi is now playable!
+              <strong>new:</strong> Controllers are now supported!
               <a href="/changelog/" target="_blank" rel="noopener">See changelog here</a>.
             </p>
             <div class="home-links">
@@ -263,7 +263,7 @@
         </div>
       </div>
 
-      <div id="commands" class="hidden" translate="yes"></div>
+      <div id="commands" class="hidden" translate="yes" data-pad-card></div>
 
       <div id="results" class="hidden" translate="yes">
         <div class="card">
@@ -273,7 +273,7 @@
         </div>
       </div>
 
-      <div id="death" class="hidden" translate="yes">
+      <div id="death" class="hidden" translate="yes" data-pad-card>
         <div class="card">
           <h1>YOU DIED!</h1>
           <p id="death-by"></p>
