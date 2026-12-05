@@ -188,6 +188,7 @@ const NEAR_SHARE = 0.2;
 const SNAP_DISTANCE = 3;
 const PING_INTERVAL_MS = 2000;
 const START_INTRO_LATE_MS = 6000; // how long the intro of the look a player comes in as may take to arrive and still be said
+const JOIN_INTRO_MS = 1000; // how long after someone else joins they may first be drawn and still be heard saying their intro
 const HOVER_RANGE = 400; // sky objects can be read from anywhere
 const EYE_EASE = 0.25; // seconds the camera takes to settle at a new avatar's eye height and view
 const CEILING_GAP = 0.15; // metres the camera keeps under a lintel or ceiling the body passes beneath
@@ -307,7 +308,7 @@ export class Game {
   private readonly eatens = new Map<string, { in: 'mouth' | 'egg'; mash: number; quiet: number }>();
   private readonly cried = new Set<string>(); // the dragons heard crying on their way out of the ground
   private readonly criedOut = new Map<string, number>(); // when each player may next cry out (performance.now)
-  private readonly arriving = new Set<string>(); // players who joined and haven't been drawn yet
+  private readonly arriving = new Map<string, number>(); // players who joined and haven't been drawn yet: when (performance.now)
   private themeOf: string | null = null; // the player or building whose theme is playing (Contender.holder)
   // When each theme worn round the player began (ms; `running`): it runs on from then for as long as
   // anyone the player could hear it from wears it.
@@ -850,7 +851,7 @@ export class Game {
       case 'join':
         this.addAvatar(m.p);
         this.hud.addPlayer(m.p);
-        this.arriving.add(m.p.id);
+        this.arriving.set(m.p.id, performance.now());
         return;
       case 'leave': {
         this.dropAvatar(m.id);
@@ -1927,7 +1928,10 @@ export class Game {
       this.wantVoice(rp.avatar, false);
     }
     // A look's intro is said as its player comes in wearing it and as they switch to it.
-    if (this.arriving.delete(rp.id) || (was && was !== rp.avatar)) this.say(rp.id, 'enter');
+    const joined = this.arriving.get(rp.id);
+    this.arriving.delete(rp.id);
+    const arrived = joined !== undefined && performance.now() - joined < JOIN_INTRO_MS;
+    if (arrived || (was && was !== rp.avatar)) this.say(rp.id, 'enter');
     avatar.update(rp, this.footsteps.phase(rp.id), this.seatOf(rp));
   }
 
