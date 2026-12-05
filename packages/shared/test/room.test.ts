@@ -42,6 +42,7 @@ import {
   DUNE_HEIGHT,
   FLOOR,
   FROST_CELL,
+  terrain,
   wall,
   dragonShape,
   PINEAPPLE_DOOR,
@@ -1492,6 +1493,26 @@ test('a bot stands where it asks, looking how it asks; a person only chooses a l
   const lost = room.players.find((p) => p.id === outside)!;
   assert.ok(WORLD_GROUND.edge(lost.pos.x, lost.pos.z) <= -1 + 1e-9, 'clamped inside the outline');
   assert.equal(lost.pos.y, 30 + EYE_HEIGHT, 'at the height it asked for, to fall from there');
+
+  // A slope rising 0.3 m a metre along +x from x 0, and a wall across z 5.
+  const hill = terrain({ x: 20, z: 0, w: 40, d: 40, height: (lx) => 0.3 * (lx + 20) });
+  const structures = new Structures([hill, wall({ x: -20, z: 5 }, { x: 20, z: 5 }, 4)]);
+  const sloped = new Room('sloped', { seed: 4, structures });
+  sloped.join('alice', link());
+  const at = (name: string, spawn: Vec3) => {
+    const id = sloped.join(name, link(), { bot: true, spawn });
+    return sloped.players.find((p) => p.id === id)!.pos;
+  };
+  assert.deepEqual(
+    at('slope-bot', { x: 10, y: 0, z: -10 }),
+    { x: 10, y: 3 + EYE_HEIGHT, z: -10 },
+    'on a slope above it, not in it',
+  );
+  const walled = at('wall-bot', { x: -10, y: 0, z: 5 });
+  assert.ok(
+    walled.y === EYE_HEIGHT && Math.abs(walled.z - 5) > 0.5,
+    'beside a wall it asks to be in, not on top of it',
+  );
 });
 
 test('a dumb bot lands in front of its caller; one called with --respawn is brought back when it dies, until /kill-bots', async () => {
