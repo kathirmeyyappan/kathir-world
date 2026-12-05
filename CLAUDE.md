@@ -2380,7 +2380,7 @@ isn't already a command (`/circle`, but `/sniper` is the rifle). Flags go in any
 | `-t [seconds]` | all | how long it stays: 300 unless given, up to 3500 |
 | `-n [name]` | all | what it plays as, instead of `<bot>-bot` |
 | `-s [skin]` | all but the stalker | how it looks: any skin's chat command (`elizabeth`, `tung`, `red-yoshi`) |
-| `-l [1-5]` | fighter | how good it is, on a game's bots' levels (`BOT_LEVELS`): 3 unless given |
+| `-l [1-5]` | fighter | how good it is, on a game's bots' levels (`BOT_LEVELS`): 3 to 5 at random unless given |
 | `--target [name substrings]` | combat | who it goes after: the words up to the next flag, each any part of a name |
 | `--respawn` | all | brought back each time it dies, as a person is, until its time is up or `/kill-bots` |
 

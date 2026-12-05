@@ -1680,17 +1680,21 @@ test('/circle-bot asks the host to start a bot in this room; people only, defaul
   // Flags in any order, short or long; a combat bot also takes --target. Plain /sniper is the rifle.
   room.receive(ida, { t: 'chat', text: '/sniper-bot -t 60 --target Kat bob' });
   room.receive(ida, { t: 'chat', text: '/sniper-bot --target kat --skin tung -n hunter' });
-  // A fighter plays at a level, its first unless given.
+  // A fighter plays at a level, drawn from the called range unless given.
   room.receive(ida, { t: 'chat', text: '/fighter-bot' });
   room.receive(ida, { t: 'chat', text: '/fighter-bot -l 5' });
   await Promise.resolve();
+  const levels = spawned.slice(3).map((r) => r.worker === 'combat' && r.level);
+  assert.deepEqual(levels.slice(0, 2), [undefined, undefined], 'the sniper plays at none');
+  assert.ok(levels[2] && BOT_LEVELS.called.least <= levels[2] && levels[2] <= BOT_LEVELS.called.most);
+  assert.equal(levels[3], 5);
   assert.deepEqual(
-    spawned.slice(3).map((r) => r.worker === 'combat' && [r.seconds, r.name, r.avatar, r.targets, r.level]),
+    spawned.slice(3).map((r) => r.worker === 'combat' && [r.seconds, r.name, r.avatar, r.targets]),
     [
-      [60, undefined, undefined, ['Kat', 'bob'], undefined],
-      [300, 'hunter', 'sahur', ['kat'], undefined],
-      [300, undefined, undefined, [], 3],
-      [300, undefined, undefined, [], 5],
+      [60, undefined, undefined, ['Kat', 'bob']],
+      [300, 'hunter', 'sahur', ['kat']],
+      [300, undefined, undefined, []],
+      [300, undefined, undefined, []],
     ],
   );
   assert.ok(b.inbox.some((m) => m.t === 'system' && m.text === 'alice called hunter (sniper-bot) for 300s after kat'));

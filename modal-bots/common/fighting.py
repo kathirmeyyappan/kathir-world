@@ -6,7 +6,7 @@ to notice anyone, slower to bring its aim round, never on the mark for long, sto
 shoots) to 1 (quick, steady, hard to hit). Its ``Temper`` is what it does, whatever its skill: the
 weapons it carries and which it likes best, how it handles each, and how bold it is, from one that
 keeps its distance and shoots from there to one that goes and finds whoever it's after. Both are
-drawn from dice, so no two fighters of one rating fight alike, and a fighter is itself every time.
+drawn from dice, so no two fighters of one rating fight alike, and a fighter is itself all through its run.
 
 Nothing here misses on purpose. A fighter aims at where it believes its target is, a read a moment
 old that it carries on by how they were moving, with a hand that comes round only so fast and

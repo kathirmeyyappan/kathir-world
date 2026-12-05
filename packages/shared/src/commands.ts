@@ -107,7 +107,7 @@ export interface BotCallArgs {
   colour: string | null;
   respawn: boolean;
   targets: string[];
-  level: number | null; // null: BOT_LEVELS.first
+  level: number | null; // null: drawn from BOT_LEVELS.called
 }
 
 // "/sniper-bot -t 60 -n hunter -s tung --target kat bob": the flags in BOT_FLAGS (short or long
