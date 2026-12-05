@@ -307,6 +307,7 @@ export class Game {
   private readonly eatens = new Map<string, { in: 'mouth' | 'egg'; mash: number; quiet: number }>();
   private readonly cried = new Set<string>(); // the dragons heard crying on their way out of the ground
   private readonly criedOut = new Map<string, number>(); // when each player may next cry out (performance.now)
+  private readonly arriving = new Set<string>(); // players who joined and haven't been drawn yet
   private themeOf: string | null = null; // the player or building whose theme is playing (Contender.holder)
   // When each theme worn round the player began (ms; `running`): it runs on from then for as long as
   // anyone the player could hear it from wears it.
@@ -849,11 +850,13 @@ export class Game {
       case 'join':
         this.addAvatar(m.p);
         this.hud.addPlayer(m.p);
+        this.arriving.add(m.p.id);
         return;
       case 'leave': {
         this.dropAvatar(m.id);
         this.bodies.delete(m.id);
         this.criedOut.delete(m.id);
+        this.arriving.delete(m.id);
         this.pounds.delete(m.id);
         this.strikes.delete(m.id);
         this.steeds.delete(m.id);
@@ -1922,8 +1925,9 @@ export class Game {
       avatar = createAvatar(this.engine, rp, avatar ?? null);
       this.avatars.set(rp.id, avatar);
       this.wantVoice(rp.avatar, false);
-      if (was && was !== rp.avatar) this.say(rp.id, 'enter');
     }
+    // A look's intro is said as its player comes in wearing it and as they switch to it.
+    if (this.arriving.delete(rp.id) || (was && was !== rp.avatar)) this.say(rp.id, 'enter');
     avatar.update(rp, this.footsteps.phase(rp.id), this.seatOf(rp));
   }
 
