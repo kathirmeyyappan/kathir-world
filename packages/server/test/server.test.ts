@@ -121,7 +121,7 @@ test('/circle-bot -t 60 posts the room request to the bot sidecar', async () => 
     // the first person in brings the room's default bots (sim/defaultBots.ts), then the call
     const defaults = defaultBotsFor('late-night').map(({ bot, seconds, targets, ...placement }) => ({
       url: '/bots/dumb',
-      body: botRequest({ bot, room: 'late-night', seconds, caller: 'room', ...placement }, targets),
+      body: botRequest({ bot, room: 'late-night', seconds, caller: 'room', ...placement }, { targets }),
     }));
     for (let i = 0; i < 50 && received.length <= defaults.length; i++) await new Promise((r) => setTimeout(r, 20));
     // The circle bots' looks are the room's own random draw, so compare without them.

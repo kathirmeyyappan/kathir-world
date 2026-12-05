@@ -4,7 +4,7 @@
 import { CUBE_IDS } from './content/cubes';
 import { CORPSE_DROP, PICKUP_AREAS } from './content/pickups';
 import { RESPAWN_AREAS, SPAWN_AREAS, type SpawnArea } from './content/regions';
-import { FREEPLAY, makeMode, refusal, rulesOf, type Dying, type GameMode, type GameModeId } from './modes';
+import { BOT_LEVELS, FREEPLAY, makeMode, refusal, rulesOf, type Dying, type GameMode, type GameModeId } from './modes';
 import {
   isClientMessage,
   type ClientMessage,
@@ -371,7 +371,7 @@ export class Room {
     if (bots.length === 0) return;
     this.broadcast({ t: 'system', text: `${botRollCall(bots.map((b) => BOTS[b.bot].playerName))} on the way` });
     for (const { bot, seconds, targets, ...placement } of bots) {
-      const req = botRequest({ bot, room: this.publicName, seconds, caller: 'room', ...placement }, targets);
+      const req = botRequest({ bot, room: this.publicName, seconds, caller: 'room', ...placement }, { targets });
       this.spawnBot(req).catch((err: unknown) => {
         this.log(`default bot ${bot} for ${this.id}: ${err instanceof Error ? err.message : String(err)}`);
       });
@@ -955,7 +955,7 @@ export class Room {
         if (command.count === null) return this.refuse(seat, YOSHI_PARTY_USAGE);
         for (const { colour, spawn } of yoshiParty({ ...me.pos, y: me.pos.y - EYE_HEIGHT }, command.count, this.rng)) {
           const call = { seconds: BOT_DEFAULT_SECONDS, botName: `${colour}-yoshi`, avatar: 'yoshi' as const, colour };
-          this.callBot(seat, 'dumb', { ...call, respawn: false, targets: [] }, spawn);
+          this.callBot(seat, 'dumb', { ...call, respawn: false, targets: [], level: null }, spawn);
         }
         return;
       case 'kart': {
@@ -1048,8 +1048,10 @@ export class Room {
 
     const who = name === undefined ? bot.playerName : `${name} (${bot.playerName})`;
     const after = targets.length > 0 ? ` after ${targets.join(', ')}` : '';
+    const level = bot.levels ? (call.level ?? BOT_LEVELS.first) : undefined;
+    const rated = level === undefined ? '' : ` at level ${level}`;
     const again = call.respawn ? ', respawning' : '';
-    this.broadcast({ t: 'system', text: `${me.name} called ${who} for ${seconds}s${after}${again}` });
+    this.broadcast({ t: 'system', text: `${me.name} called ${who}${rated} for ${seconds}s${after}${again}` });
     const joinsAs = name ?? bot.playerName;
     if (call.respawn) this.respawning.set(joinsAs, (this.respawning.get(joinsAs) ?? 0) + 1);
     const near = bot.ahead
@@ -1065,7 +1067,7 @@ export class Room {
     const dressed = call.avatar === null ? {} : { avatar: call.avatar, ...(call.colour && { color: call.colour }) };
     const req = botRequest(
       { bot: id, room: this.publicName, seconds, caller: me.name, spawn, ...named, ...dressed },
-      targets,
+      { targets, level },
     );
     this.spawnBot(req).catch((err: unknown) => {
       this.log(`bot ${id} for ${this.id}: ${err instanceof Error ? err.message : String(err)}`);

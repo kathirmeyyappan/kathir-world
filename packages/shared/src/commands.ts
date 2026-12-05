@@ -1,6 +1,7 @@
 // Chat commands: a message starting with "/" is parsed here and handled by the Room instead of
 // being broadcast. Anyone seated can run them, bots included. Add a command by extending the
 // union and the switch in Room.
+import { BOT_LEVELS } from './modes/bots';
 import { lookCalled, lookForCommand, type AvatarId } from './sim/avatars';
 import { YOSHI_COLOUR_COUNT, YOSHI_PARTY_SIZE } from './sim/yoshiParty';
 import {
@@ -98,7 +99,7 @@ function teleportTo(args: string[]): Vec3 | null {
 
 // What a bot command asked for: how long the bot stays, what it's called (null: its own name), how
 // it looks (null: its own look) and in which of its colours (null: its own), whether it's brought back each time it dies, and, for a combat
-// bot, the name substrings it goes after.
+// bot, the name substrings it goes after, and for one that plays at a level, that level.
 export interface BotCallArgs {
   seconds: number;
   botName: string | null;
@@ -106,6 +107,7 @@ export interface BotCallArgs {
   colour: string | null;
   respawn: boolean;
   targets: string[];
+  level: number | null; // null: BOT_LEVELS.first
 }
 
 // "/sniper-bot -t 60 -n hunter -s tung --target kat bob": the flags in BOT_FLAGS (short or long
@@ -121,6 +123,7 @@ function botCommand(bot: BotId, args: string[]): Command {
     colour: null,
     respawn: false,
     targets: [],
+    level: null,
   };
   const given = new Set<BotFlag>();
   for (let i = 0; i < args.length; i++) {
@@ -144,6 +147,12 @@ function botCommand(bot: BotId, args: string[]): Command {
         if (look === null) return bad;
         call.avatar = look.avatar;
         call.colour = look.colour;
+        break;
+      }
+      case 'level': {
+        const n = Number(value());
+        if (!Number.isInteger(n) || n < BOT_LEVELS.least || n > BOT_LEVELS.most) return bad;
+        call.level = n;
         break;
       }
       case 'target':

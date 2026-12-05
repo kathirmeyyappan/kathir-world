@@ -62,16 +62,19 @@ async def run_combat_bot(
     seconds: float = 300,
     name: str | None = None,
     targets: list[str] | None = None,
+    level: int | None = None,
     spawn: dict[str, float] | None = None,
     avatar: str | None = None,
 ) -> dict[str, Any]:
     """As ``run_dumb_bot``, for a combat bot: it goes after players whose names contain any of
-    ``targets`` (any case), or every person when there are none."""
+    ``targets`` (any case), or every person when there are none, at ``level`` (BOT_LEVELS) for one
+    that plays at a level, else the middle one."""
     return await get_combat_bot(bot)(
         room=room,
         name=name or f"{bot}-bot",
         seconds=seconds,
         targets=tuple(targets or ()),
+        level=level,
         lobby_url=os.environ["WORLD_LOBBY_URL"],
         spawn=_vec(spawn),
         avatar=avatar,

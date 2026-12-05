@@ -12,7 +12,8 @@ hurt it. How well it does all of it is its ``Skill``, and what it's like is its 
    brought is against nobody until that game is being played, and nobody once it's over.
 
 2. Its rating. A game that brought it says how good it's to be (its level, in the game's bots);
-   called from chat it's of the middle level. Its own form sets it a little either side of that.
+   called from chat, the level it was called at, else the middle one. Its own form sets it a little
+   either side of that.
 
 3. Its weapons. It carries the ones its temper names and holds the one it likes best, asking for
    it by command until it has it, and its other while a spray's tank that ran dry fills. With the
@@ -143,12 +144,13 @@ from common.fighting import (
     vantage,
 )
 from common.map.bodies import EYE_HEIGHT
+from common.state import rated
 from common.trip import Trip
 
 # How good a fighter its game's least level asks for and its most, of all a fighter can be: short
 # of both ends, since its form goes either side.
 RATINGS = (0.08, 0.92)
-UNRATED = 0.5  # the rating of a fighter no game brought
+UNRATED = 0.5  # the rating of a fighter nobody gave a level
 TALENT = 0.08  # how far a fighter's own form sets it from its rating
 SIGHT_EVERY = 3  # ticks between its checks of who's in sight
 SIGHT_CHECKS = 4  # the nearest this many it's against are checked
@@ -277,6 +279,7 @@ async def run_fighter_bot(
     seconds: float = 300,
     *,
     targets: tuple[str, ...] = (),
+    level: int | None = None,
     lobby_url: str | None = None,
     direct_ws_url: str | None = None,
     spawn: Vec3 | None = None,
@@ -298,7 +301,7 @@ async def run_fighter_bot(
     connected_at = time.monotonic()
     state = WorldState(connection.welcome, connection.room)
     controls = Controls(connection)
-    fighter = Fighter(ground, solids, bodies, roads, karts, f"{connection.room}/{name}", targets)
+    fighter = Fighter(ground, solids, bodies, roads, karts, f"{connection.room}/{name}", targets, level)
     completed = False
     log_message(name, "joined room", player_id=connection.id, room=connection.room, arms=list(fighter.temper.arms))
 
@@ -378,6 +381,7 @@ class Fighter:
         karts: Karts,
         seed: str,
         targets: tuple[str, ...] = (),
+        level: int | None = None,
     ):
         self.ground = ground
         self.solids = solids
@@ -391,7 +395,9 @@ class Fighter:
         # Where it stands among fighters for having an idea: it has one where its skill's wits
         # come to more than this, so the better it's rated the more it thinks of.
         self._nous = self.dice.random()
-        self.rating = UNRATED
+        # The rating it's called at, which a game that brings it sets aside.
+        self.called = UNRATED if level is None else rated(level, RATINGS)
+        self.rating = self.called
         self.skill: Skill = skill(self.rating + self.talent)
         self.aim = Aim(self.skill, self.dice)
         self.shots = self.hits = self.kills = self.deaths = 0
@@ -666,7 +672,7 @@ class Fighter:
             self._ready = tick + ARMS["gun"].every
 
     def _rate(self, state: WorldState) -> None:
-        rating = state.rating(RATINGS, UNRATED)
+        rating = state.rating(RATINGS, self.called)
         if rating == self.rating:
             return
         self.rating = rating

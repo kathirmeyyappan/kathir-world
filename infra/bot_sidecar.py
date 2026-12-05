@@ -3,7 +3,7 @@
 The Room container's Python process already carries the container's Modal credentials, so it,
 not Node, spawns the bots app's workers. One route per worker, POST /bots/<worker> with the JSON
 BotRequest that packages/shared defines ({bot, room, seconds, caller}, optionally name, spawn
-{x, y, z} and avatar, and for a combat bot targets [names]); 202 with the function call id when queued, 4xx
+{x, y, z} and avatar, and for a combat bot targets [names] and level); 202 with the function call id when queued, 4xx
 for a bad request, 502 when Modal refuses. Bound to 127.0.0.1 only.
 """
 
@@ -54,6 +54,8 @@ def _arguments(worker: str, body: dict[str, Any]) -> dict[str, Any]:
         if not isinstance(targets, list):
             raise TypeError("targets must be a list")
         kwargs["targets"] = [str(name) for name in targets]
+        if "level" in body:
+            kwargs["level"] = int(body["level"])
     return kwargs
 
 
@@ -70,7 +72,7 @@ def start_bot_sidecar(port: int, spawn: Spawner = spawn_on_modal) -> ThreadingHT
                 kwargs = _arguments(worker, body)
             except (ValueError, KeyError, TypeError):
                 return self._reply(
-                    400, "expected {bot, room, seconds}, optionally name, spawn {x, y, z}, avatar and targets"
+                    400, "expected {bot, room, seconds}, optionally name, spawn {x, y, z}, avatar, targets and level"
                 )
             try:
                 call_id = spawn(BOTS_FUNCTIONS[worker], kwargs)

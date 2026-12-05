@@ -312,6 +312,7 @@ export const BOT_FLAG_TEXT: Record<BotFlag, string> = {
   time: 'how long it stays, in seconds',
   name: 'what it plays as',
   skin: 'how it looks: any skin’s command, like elizabeth, tung or red-yoshi',
+  level: 'how good it is',
   target: 'who it goes after: the words up to the next flag, each any part of a name',
   respawn: 'brings it back each time it dies, until its time is up',
 };
