@@ -5,8 +5,9 @@
 import { AVATARS, AVATAR_IDS, type AvatarId } from '../sim/avatars';
 import type { BotWorker } from '../sim/bots';
 
-// A bot's level: the least skilled there is and the most, and the one the first is added at.
-export const BOT_LEVELS = { least: 1, most: 5, first: 3 };
+// A bot's level: the least skilled there is and the most, the one a game's first is added at, and
+// the range one called from chat with no level is drawn from.
+export const BOT_LEVELS = { least: 1, most: 5, first: 3, called: { least: 3, most: 5 } };
 // How many bots a game can be set to bring: with the lobby's own still lying dead as they come, inside the
 // bots a room seats (MAX_BOTS).
 export const MOST_BOTS = 16;

@@ -4,7 +4,8 @@ How the fighter works. It decides on every snapshot and answers each with one in
 the snapshot, its maps of the world (``common.map``: the ground, the solids and the bodies) and a
 little it remembers: where everyone was over the last few ticks, who it's after, and what last
 hurt it. How well it does all of it is its ``Skill``, and what it's like is its ``Temper``
-(``common.fighting``), both from dice seeded by its room and its name.
+(``common.fighting``), both from dice seeded by its room and its player's id, so every one called
+is a fighter of its own.
 
 1. Who it's against. In a game with sides (a shootout's teams), everyone on another side, and it
    leaves its own side alone. With none: every person, or with ``targets`` every player whose name
@@ -12,8 +13,8 @@ hurt it. How well it does all of it is its ``Skill``, and what it's like is its 
    brought is against nobody until that game is being played, and nobody once it's over.
 
 2. Its rating. A game that brought it says how good it's to be (its level, in the game's bots);
-   called from chat, the level it was called at, else the middle one. Its own form sets it a little
-   either side of that.
+   called from chat, the level it was called at (the room draws one of the upper levels where the
+   caller gives none), else the middle one. Its own form sets it a little either side of that.
 
 3. Its weapons. It carries the ones its temper names and holds the one it likes best, asking for
    it by command until it has it, and its other while a spray's tank that ran dry fills. With the
@@ -50,7 +51,13 @@ hurt it. How well it does all of it is its ``Skill``, and what it's like is its 
    bolder the nearer: along a way over the ground (``Route``), found off its event loop and found
    again as they move, or straight across open floor, where with someone it's against in its
    sight, or just hurt from out of its reach, it comes on weaving: to one side of its way and the
-   other, with a jump now and then where there's room to land. Hurt enough, by its nerve and its
+   other, with a jump now and then where there's room to land; and so it does wherever someone
+   it's against has it in their sight down a scope. Hurt from out of its reach with no rifle out to
+   answer, a fighter from the middle level up ducks out of the shooter's sight, to the nearest spot
+   near it that they can't see, and stays there until the sting wears off. The best of them expect
+   a rifle on them wherever they're out in the open: they jink there whoever is about, cutting from
+   side to side at odd moments, now and then jumping or stopping dead a moment, so no shot can be
+   led onto them. Hurt enough, by its nerve and its
    wits, it breaks off for the nearest heart. In a game with sides and nobody to fight near, it
    keeps with its own. With nobody to go for at all it wanders: the shy from one lookout to
    another, the bold anywhere, staying a while at each.
@@ -184,6 +191,21 @@ LONG_KEPT = 0.7
 # Seconds it's stung for by a hit from out of its weapon's reach: it looks for whoever it was,
 # answers them from as near as the shyest would, and comes on as under fire.
 STUNG_SECONDS = 6.0
+# Ducking out of a shooter's sight: how wary a fighter has to be to, how far off it looks for
+# cover, and how many spots it weighs.
+DUCKS = 0.4
+COVER_REACH = 20.0
+COVER_PICKS = 32
+# Jinking in the open, expecting a rifle: how wary a fighter has to be to; how long it keeps to a
+# cut; how likely each next cut is to cross back over its way, and to be a dead stop instead, and
+# for how long; the radians off its way a cut runs; and how fond of jumping it is at the least.
+EXPECTS = 0.6
+JINK_SECONDS = (0.25, 0.8)
+JINK_CROSSES = 0.7
+JINK_STOPS = 0.12
+JINK_STOP_SECONDS = (0.15, 0.4)
+JINK_ANGLE = (0.5, 1.1)
+JINK_HOPS = 0.5
 # With a rifle: the longest it stands down its scope for a shot that doesn't come, and how long it
 # moves about before its next stand.
 STAND_SECONDS = (2.0, 3.5)
@@ -301,7 +323,7 @@ async def run_fighter_bot(
     connected_at = time.monotonic()
     state = WorldState(connection.welcome, connection.room)
     controls = Controls(connection)
-    fighter = Fighter(ground, solids, bodies, roads, karts, f"{connection.room}/{name}", targets, level)
+    fighter = Fighter(ground, solids, bodies, roads, karts, f"{connection.room}/{connection.id}", targets, level)
     completed = False
     log_message(name, "joined room", player_id=connection.id, room=connection.room, arms=list(fighter.temper.arms))
 
@@ -418,6 +440,9 @@ class Fighter:
         self._hurt_by: str | None = None
         self._hurt_at = -FOREVER  # the tick someone last hurt it
         self._stung: tuple[str, int] | None = None  # who last hurt it from out of its weapon's reach, and when
+        self._cover: Vec3 | None = None  # where it ducks to (feet)
+        self._eyed = False  # whether someone it's against has it in their sight down a scope
+        self._next_eyed = 0
         self._ready = 0  # the tick it may next fire
         self._steady: tuple[str, int, tuple[float, float, float]] | None = (
             None  # who it's watching move, since when they've gone on as they were, and how they were moving
@@ -431,6 +456,8 @@ class Fighter:
         self._head = False  # whether its mark on this target is their head
         self._sway = 0  # which way it's circling: 1, -1, or 0 stood
         self._sway_until = 0
+        self._swerve = WEAVE  # radians off its way its weave runs, this sway
+        self._halt = False  # whether this sway is a dead stop, jinking
         self._step: tuple[float, float] = (0.0, 0.0)  # the step it's taking in a fight, across the floor
         self._next_step = 0
         self._next_think = 0
@@ -553,7 +580,7 @@ class Fighter:
             return asks
         if tick >= self._next_think:
             self._next_think = tick + THINK_EVERY
-            self._think(state, me, foes, allies, target, idle, tick)
+            self._think(state, me, foes, allies, target, stinger, idle, tick)
         eye = self.bodies.eye_of(me)
         mark = self._mark(me, target)
         if mark is not None:
@@ -572,7 +599,7 @@ class Fighter:
             controls.shoot(False)
             return asks
         controls.look(self.aim.yaw + (math.pi / 2 if tick < self._aside_until and mark is None else 0), self.aim.pitch)
-        self._move(me, target, stinger is not None, tick, controls)
+        self._move(me, target, stinger is not None or self._watched(me, foes, tick), tick, controls)
         self._fire(me, target, mark, allies, tick, controls)
         return asks
 
@@ -588,7 +615,7 @@ class Fighter:
             self._barren = 0 if self._kills else self._barren + 1
             self._rise = tick + round(self.dice.uniform(*RESPAWN_SECONDS) * TICK_RATE)
             self.target = self._noticed = self._goal = self._route = self._trip = self._scrap = self._hop = None
-            self._charge = None
+            self._charge = self._cover = None
         return []
 
     def _hops(self, me: Player, tick: int) -> bool:
@@ -854,13 +881,16 @@ class Fighter:
         foes: list[Player],
         allies: list[Player],
         target: Player | None,
+        stinger: Player | None,
         idle: bool,
         tick: int,
     ) -> None:
-        """Where it's going, with nobody to fight where it stands: a heart when it's hurt, whoever
-        it's against, its own side, or with nobody to go for, wherever it wanders. Nowhere while
-        it stands by (``idle``)."""
+        """Where it's going, with nobody to fight where it stands: out of the sight of whoever has
+        it stung (``stinger``), a heart when it's hurt, whoever it's against, its own side, or with
+        nobody to go for, wherever it wanders. Nowhere while it stands by (``idle``)."""
         feet = _feet(me)
+        if self._duck(me, stinger, tick):
+            return
         heart = self._heart(state, me, target is not None)
         if heart is not None:
             self._go(me, heart, tick)
@@ -931,6 +961,51 @@ class Fighter:
             if self._goal is None:
                 self._perch = None  # no way there
         return True
+
+    def _duck(self, me: Player, stinger: Player | None, tick: int) -> bool:
+        """Whether it's ducking out of the sight of whoever has it stung, from out of its reach with
+        no rifle out to answer them, this sting being one it ducks: to cover, found afresh once the
+        one it has is in their sight."""
+        if stinger is None or ARMS[self.arm].scoped or self.skill.wary < DUCKS:
+            self._cover = None
+            return False
+        eye = self.bodies.eye_of(stinger)
+        if self._cover is None or not self._hidden(me, eye, self._cover):
+            self._cover = self._cover_from(me, eye)
+        if self._cover is None:
+            return False
+        feet = _feet(me)
+        if _across(feet, self._cover) <= ARRIVED and abs(feet.y - self._cover.y) <= 2:
+            self._goal = self._route = None
+            return True
+        self._go(me, self._cover, tick)
+        return self._goal is not None
+
+    def _cover_from(self, me: Player, eye: Vec3) -> Vec3 | None:
+        """Of a sample of the spots within its reach, the nearest that ``eye`` can't see a body on."""
+        feet = _feet(me)
+        near = self.ground.nodes_near(feet, COVER_REACH)
+        sample = sorted(
+            (self.ground.nodes[i] for i in self.dice.sample(near, min(COVER_PICKS, len(near)))),
+            key=lambda spot: _across(feet, spot),
+        )
+        return next((spot for spot in sample if self._hidden(me, eye, spot)), None)
+
+    def _hidden(self, me: Player, eye: Vec3, spot: Vec3) -> bool:
+        """Whether ``eye`` sees neither the chest nor the head of its body stood at ``spot``."""
+        eyes, box = Vec3(spot.x, spot.y + EYE_HEIGHT, spot.z), self.bodies.hitbox(me.avatar)
+        return not any(self.solids.clear(eye, mark_on(eyes, box, height)) for height in (CHEST, HEAD))
+
+    def _watched(self, me: Player, foes: list[Player], tick: int) -> bool:
+        """Whether someone it's against has it in their sight down a scope, as of its last look."""
+        if tick >= self._next_eyed:
+            self._next_eyed = tick + SIGHT_EVERY
+            chest = self._chest(me)
+            self._eyed = any(
+                p.scoped and _apart(p.pos, me.pos) <= SCOPED_SIGHT and self.solids.clear(self.bodies.eye_of(p), chest)
+                for p in foes[:PERCH_CHECKS]
+            )
+        return self._eyed
 
     def _perch_for(self, me: Player, foes: list[Player]) -> Vec3 | None:
         """Somewhere to shoot from: of a sample of the lookouts and the floors indoors within its
@@ -1113,22 +1188,24 @@ class Fighter:
             return foes[0].pos
         return Vec3(me.pos.x + math.sin(self.aim.yaw), me.pos.y, me.pos.z + math.cos(self.aim.yaw))
 
-    def _move(self, me: Player, target: Player | None, stung: bool, tick: int, controls: Controls) -> None:
+    def _move(self, me: Player, target: Player | None, exposed: bool, tick: int, controls: Controls) -> None:
         """Its step this tick: along its way where it has somewhere to go, weaving where someone
-        it's against has it in their sight or has just hurt it (``stung``), and the fight's own
-        where it's fighting."""
+        it's against has it in their sight, has just hurt it or is watching it down a scope
+        (``exposed``), or anywhere out in the open for one that expects a rifle on it, and the
+        fight's own where it's fighting."""
         feet = _feet(me)
         controls.run(False)
+        open_floor = self.ground.area_at(feet) is not None
+        jinks = open_floor and not me.scoped and self.skill.wary >= EXPECTS
         if self._goal is not None:
             if _across(feet, self._goal) <= self._within and abs(feet.y - self._goal.y) <= 2:
                 self._goal = self._route = None
             elif self._route is not None and not self._route.done:
                 # At a run only over open floor: round what stands, a run overshoots the way.
-                open_floor = self.ground.area_at(feet) is not None
                 controls.run(_across(feet, self._goal) > RUN_FROM and open_floor)
                 self._route.steer(me.pos, tick, controls)
-                if open_floor and self._route.plain and (target is not None or stung):
-                    self._weave(feet, self._route.ahead(me.pos), me, tick, controls)
+                if open_floor and self._route.plain and (target is not None or exposed or jinks):
+                    self._weave(feet, self._route.ahead(me.pos), me, tick, controls, jinks)
                 return
             elif self._finding is None:
                 # No way over the ground to follow: straight there, as far as there's footing.
@@ -1140,12 +1217,12 @@ class Fighter:
             return
         if tick >= self._next_step:
             self._next_step = tick + MOVE_EVERY
-            self._step = self._dance(me, target, tick)
+            self._step = self._dance(me, target, tick, jinks)
         self._walk(feet, self._step, me, controls)
         if self._sway != 0:
-            self._spring(feet, self._step, me, controls)
+            self._spring(feet, self._step, me, controls, jinks)
 
-    def _dance(self, me: Player, target: Player, tick: int) -> tuple[float, float]:
+    def _dance(self, me: Player, target: Player, tick: int, jinks: bool) -> tuple[float, float]:
         """The step a fight asks for, across the floor: in toward its target from further than its
         weapon likes and back from nearer, and round them, the way it's circling. With a rifle,
         none while it stands to shoot, and between stands off to one side."""
@@ -1166,7 +1243,7 @@ class Fighter:
             if tick >= self._shift_until:
                 return (0.0, 0.0)  # a rifle is fired from a stand
         else:
-            self._sways(tick)
+            self._sways(tick, jinks)
         far = math.inf if self.elusive else min(self._far(arm), arm.reach * 0.9)  # a perch isn't left to close in
         radial = 1.0 if self._coming or apart > far else -1.0 if apart < near else 0.0
         return (tx * radial + tz * self._sway, tz * radial - tx * self._sway)
@@ -1179,36 +1256,50 @@ class Fighter:
         self._stand_until = self._shift_until + round(self.dice.uniform(*STAND_SECONDS) * TICK_RATE)
         self._sway = self._side()
 
-    def _sways(self, tick: int) -> None:
+    def _sways(self, tick: int, jinks: bool) -> None:
         """Which way it's moving about, picked again every little while: to one side or the other,
-        or for as much of the time as its skill leaves it stood, neither."""
+        or for as much of the time as its skill leaves it stood, neither. Jinking (``jinks``), a
+        quick cut, back over its way more often than not, or now and then a dead stop."""
         if tick < self._sway_until:
             return
-        low, high = SWAY_SECONDS
+        if jinks:
+            self._halt = self.dice.random() < JINK_STOPS
+            low, high = JINK_STOP_SECONDS if self._halt else JINK_SECONDS
+            crosses = self._sway != 0 and self.dice.random() < JINK_CROSSES
+            self._sway = 0 if self._halt else -self._sway if crosses else self._side()
+            self._swerve = self.dice.uniform(*JINK_ANGLE)
+        else:
+            low, high = SWAY_SECONDS
+            self._sway = self._side() if self.dice.random() < self.skill.dodge else 0
+            self._halt, self._swerve = False, WEAVE
         self._sway_until = tick + round(self.dice.uniform(low, high) * TICK_RATE)
-        self._sway = self._side() if self.dice.random() < self.skill.dodge else 0
 
     def _side(self) -> int:
         """A side to move to: the one it would rather, more often than not."""
         return self.temper.way * (1 if self.dice.random() < 0.65 else -1)
 
-    def _weave(self, feet: Vec3, toward: Vec3, me: Player, tick: int, controls: Controls) -> None:
-        """Its walk for ``toward`` across open floor, under someone's eye: turned off its way to
-        one side and the other by turns, as far as its skill has it moving about at all, with a
-        jump now and then."""
-        self._sways(tick)
+    def _weave(self, feet: Vec3, toward: Vec3, me: Player, tick: int, controls: Controls, jinks: bool) -> None:
+        """Its walk for ``toward`` across open floor, under someone's eye or jinking (``jinks``):
+        turned off its way to one side and the other by turns, as far as its skill has it moving
+        about at all, with a jump now and then."""
+        self._sways(tick, jinks)
+        if self._halt:
+            controls.stop()
+            return
         dx, dz = toward.x - feet.x, toward.z - feet.z
-        turn = WEAVE * self._sway
+        turn = self._swerve * self._sway
         step = (dx * math.cos(turn) + dz * math.sin(turn), dz * math.cos(turn) - dx * math.sin(turn))
         if self._sway == 0 or not self._footing(feet, *step):
             return
         controls.walk_toward(me.pos, Vec3(me.pos.x + step[0], me.pos.y, me.pos.z + step[1]))
-        self._spring(feet, step, me, controls)
+        self._spring(feet, step, me, controls, jinks)
 
-    def _spring(self, feet: Vec3, step: tuple[float, float], me: Player, controls: Controls) -> None:
+    def _spring(self, feet: Vec3, step: tuple[float, float], me: Player, controls: Controls, jinks: bool) -> None:
         """A jump now and then as it moves about along ``step``, as its temper likes them and its
-        skill has it moving, where there's ground ahead for as far as one could carry it."""
-        often = JUMPS * self.temper.hops * self.skill.dodge / TICK_RATE
+        skill has it moving (jinking, as one at least half fond of them), where there's ground ahead
+        for as far as one could carry it."""
+        fond = max(self.temper.hops, JINK_HOPS) if jinks else self.temper.hops
+        often = JUMPS * fond * self.skill.dodge / TICK_RATE
         if me.scoped or math.hypot(*step) < 1e-6 or self.dice.random() >= often:
             return
         if self._footing(feet, *step, self.bodies.walk_speed(me.avatar) * JUMP_CARRIES):

@@ -1048,7 +1048,8 @@ export class Room {
 
     const who = name === undefined ? bot.playerName : `${name} (${bot.playerName})`;
     const after = targets.length > 0 ? ` after ${targets.join(', ')}` : '';
-    const level = bot.levels ? (call.level ?? BOT_LEVELS.first) : undefined;
+    const { least, most } = BOT_LEVELS.called;
+    const level = bot.levels ? (call.level ?? least + Math.floor(this.rng() * (most - least + 1))) : undefined;
     const rated = level === undefined ? '' : ` at level ${level}`;
     const again = call.respawn ? ', respawning' : '';
     this.broadcast({ t: 'system', text: `${me.name} called ${who}${rated} for ${seconds}s${after}${again}` });
