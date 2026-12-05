@@ -25,7 +25,7 @@ import {
   CHILL_SECONDS,
   NAMED_COLORS,
   SPEEDY_SECONDS,
-  STEP_UP,
+  PLAYER_RADIUS,
   TICK_DT,
   TICK_RATE,
 } from './sim/constants';
@@ -951,15 +951,13 @@ export class Room {
       case 'kill-bots':
         this.killBots(seat);
         return;
-      case 'yoshi-party': {
+      case 'yoshi-party':
         if (command.count === null) return this.refuse(seat, YOSHI_PARTY_USAGE);
-        const feet = { ...me.pos, y: me.pos.y - EYE_HEIGHT };
-        for (const { colour, spawn } of yoshiParty(feet, command.count, this.rng, this.structures)) {
+        for (const { colour, spawn } of yoshiParty({ ...me.pos, y: me.pos.y - EYE_HEIGHT }, command.count, this.rng)) {
           const call = { seconds: BOT_DEFAULT_SECONDS, botName: `${colour}-yoshi`, avatar: 'yoshi' as const, colour };
           this.callBot(seat, 'dumb', { ...call, respawn: false, targets: [], level: null }, spawn);
         }
         return;
-      }
       case 'kart': {
         if (classOf(me.avatar).id !== 'walker') return this.refuse(seat, `not as ${me.avatar}`);
         const kart = this.garage.drop(me, command.kart, this.seats.size);
@@ -1157,12 +1155,14 @@ export class Room {
     this.broadcast({ t: 'system', text: `${me.name} put away their ${what}` }, me.id);
   }
 
-  // A bot's chosen spot (feet at `feet`), kept inside the world, on whatever is within a step of
-  // those feet: a spot asked for on a floor lands on it, and one in the air falls from there.
+  // A bot's chosen spot (feet at `feet`), kept inside the world and settled there: a spot asked for
+  // on a floor lands on it, one in the air falls from there, and one in a slope or a wall is put on
+  // it or beside it.
   private placedSpawn(feet: Vec3): Vec3 {
     const p = { ...feet };
     this.structures.ground.clamp(p, SPAWN_WALL_MARGIN);
-    return { x: p.x, y: this.standAt(p.x, p.z, feet.y) + EYE_HEIGHT, z: p.z };
+    const at = this.settle(p);
+    return { ...at, y: at.y + EYE_HEIGHT };
   }
 
   // Somewhere in one of `areas`, by their weights, on its floor (or anything within a step of it):
@@ -1174,24 +1174,20 @@ export class Room {
     return { ...feet, y: feet.y + EYE_HEIGHT };
   }
 
-  // The first of twenty spots from `pick` where a body fits with its feet at `height` (on whatever
-  // is within a step of it there, or in the air), never inside a wall and not on top of a cube;
-  // the last one tried if none does. Returns the feet.
+  // The first of twenty spots from `pick`, with feet put down at `height` and settled there, that
+  // isn't on top of a cube; the last one tried if none is. Returns the feet.
   private standingSpot(pick: () => { x: number; z: number }, height: number): Vec3 {
     let spot: Vec3 = { x: 0, y: height, z: 0 };
     for (let i = 0; i < 20; i++) {
-      const { x, z } = pick();
-      spot = { x, y: this.standAt(x, z, height), z };
-      const offCubes = this.cubes.every((c) => Math.hypot(c.pos.x - x, c.pos.z - z) >= SPAWN_CUBE_MARGIN);
-      if (offCubes && this.structures.fits(x, z, spot.y, EYE_HEIGHT + CAPSULE_TOP)) break;
+      spot = this.settle({ ...pick(), y: height });
+      if (this.cubes.every((c) => Math.hypot(c.pos.x - spot.x, c.pos.z - spot.z) >= SPAWN_CUBE_MARGIN)) break;
     }
     return spot;
   }
 
-  // Where feet put down at `height` over (x, z) come to rest at first: on the highest surface within
-  // a step of them, or still at `height`, in the air, if there's none.
-  private standAt(x: number, z: number, height: number): number {
-    return Math.max(height, this.structures.groundAt(x, z, height + STEP_UP));
+  // Where a walker's feet put down at `feet` come to rest (Structures.settle).
+  private settle(feet: Vec3): Vec3 {
+    return this.structures.settle(feet, EYE_HEIGHT + CAPSULE_TOP, PLAYER_RADIUS);
   }
 
   // A random point `from` to `to` metres from `near` across the floor and SPAWN_WALL_MARGIN inside

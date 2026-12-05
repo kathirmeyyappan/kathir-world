@@ -1493,6 +1493,26 @@ test('a bot stands where it asks, looking how it asks; a person only chooses a l
   const lost = room.players.find((p) => p.id === outside)!;
   assert.ok(WORLD_GROUND.edge(lost.pos.x, lost.pos.z) <= -1 + 1e-9, 'clamped inside the outline');
   assert.equal(lost.pos.y, 30 + EYE_HEIGHT, 'at the height it asked for, to fall from there');
+
+  // A slope rising 0.3 m a metre along +x from x 0, and a wall across z 5.
+  const hill = terrain({ x: 20, z: 0, w: 40, d: 40, height: (lx) => 0.3 * (lx + 20) });
+  const structures = new Structures([hill, wall({ x: -20, z: 5 }, { x: 20, z: 5 }, 4)]);
+  const sloped = new Room('sloped', { seed: 4, structures });
+  sloped.join('alice', link());
+  const at = (name: string, spawn: Vec3) => {
+    const id = sloped.join(name, link(), { bot: true, spawn });
+    return sloped.players.find((p) => p.id === id)!.pos;
+  };
+  assert.deepEqual(
+    at('slope-bot', { x: 10, y: 0, z: -10 }),
+    { x: 10, y: 3 + EYE_HEIGHT, z: -10 },
+    'on a slope above it, not in it',
+  );
+  const walled = at('wall-bot', { x: -10, y: 0, z: 5 });
+  assert.ok(
+    walled.y === EYE_HEIGHT && Math.abs(walled.z - 5) > 0.5,
+    'beside a wall it asks to be in, not on top of it',
+  );
 });
 
 test('a dumb bot lands in front of its caller; one called with --respawn is brought back when it dies, until /kill-bots', async () => {
@@ -1585,29 +1605,24 @@ test("the first person in brings the room's default bots; nobody else does", asy
   assert.ok(quiet.join('carol', link(), { room: 'global' }), 'no spawner: joins fine, no bots');
 });
 
-test('/yoshi-party calls five dumb bots, each its own colour of Yoshi, evenly round the caller and walked out on the ground', async () => {
+test('/yoshi-party calls five dumb bots, each its own colour of Yoshi, evenly round the caller', async () => {
   const spawned: BotRequest[] = [];
-  // A slope rising 0.3 m a metre along +x from x 0, and a wall across +z 5 m from the caller.
-  const hill = terrain({ x: 20, z: 0, w: 40, d: 40, height: (lx) => 0.3 * (lx + 20) });
-  const structures = new Structures([hill, wall({ x: -20, z: 5 }, { x: 20, z: 5 }, 4)]);
-  const room = new Room('party', { seed: 4, structures, spawnBot: async (req) => void spawned.push(req) });
+  const room = new Room('party', { seed: 4, spawnBot: async (req) => void spawned.push(req) });
   const ida = room.join('alice', link(), { room: 'party' })!;
   await Promise.resolve();
   spawned.length = 0;
-  room.receive(ida, { t: 'chat', text: '/teleport 0 0 0' });
+  const alice = room.players.find((p) => p.id === ida)!;
   room.receive(ida, { t: 'chat', text: '/yoshi-party' });
   await Promise.resolve();
   assert.equal(spawned.length, 5);
   assert.ok(spawned.every((r) => r.bot === 'dumb' && r.name === r.avatar));
   assert.equal(new Set(spawned.map((r) => r.avatar)).size, 5, 'all different colours');
-  const feet = spawned.map((r) => r.spawn!);
-  for (const f of feet) assert.ok(Math.abs(f.y - 0.3 * Math.max(0, f.x)) < 1e-6, 'standing on the slope, not in it');
-  const ringed = feet.filter((f) => Math.abs(Math.hypot(f.x, f.z) - YOSHI_PARTY_RADIUS) < 1e-6);
-  const walled = feet.filter((f) => !ringed.includes(f));
-  assert.ok(walled.length > 0 && walled.every((f) => f.z < 5), 'stopped this side of the wall');
-  const angles = ringed.map((f) => Math.atan2(f.x, f.z));
-  for (let i = 1; i < angles.length; i++)
-    assert.ok(Math.abs(Math.cos(5 * (angles[i] - angles[0])) - 1) < 1e-6, 'equidistant');
+  const angles = spawned.map((r) => {
+    assert.ok(Math.abs(Math.hypot(r.spawn!.x - alice.pos.x, r.spawn!.z - alice.pos.z) - YOSHI_PARTY_RADIUS) < 1e-9);
+    return Math.atan2(r.spawn!.x - alice.pos.x, r.spawn!.z - alice.pos.z);
+  });
+  for (let i = 1; i < 5; i++)
+    assert.ok(Math.abs(Math.cos(angles[i] - angles[i - 1]) - Math.cos((2 * Math.PI) / 5)) < 1e-9, 'equidistant');
 
   // A bot's join names its look in its colour.
   const id = room.join('red-yoshi', link(), {

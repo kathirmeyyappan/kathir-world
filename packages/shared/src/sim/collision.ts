@@ -5,7 +5,7 @@
 // way but the slab under the floor (ground.ts). A door's pieces (doors.ts) stand or not as the
 // door is swung, and frost (frost.ts) lies on faces or not as it's sprayed and melted: those two
 // are what changes after building, so a Room keeps its own.
-import { LADDER_GAP, LADDER_REACH, PLAYER_RADIUS } from './constants';
+import { LADDER_GAP, LADDER_REACH, PLAYER_RADIUS, STEP_UP } from './constants';
 import { FLOOR, Frost, cellOf, faceCoords, type Face } from './frost';
 import type { Ground } from './ground';
 import { WORLD_GROUND } from './outline';
@@ -256,6 +256,37 @@ export class Structures {
       if (!clear) return false;
     }
     return true;
+  }
+
+  // Where a body `height` tall and `radius` wide, put down with its feet at `feet`, comes to rest:
+  // on whatever is within a step under them, or in the air there to fall from; or, where it doesn't
+  // fit (buried in a slope, inside a wall), the shorter move of up onto the top of what it's in and
+  // out beside it.
+  settle(feet: Vec3, height: number, radius: number): Vec3 {
+    const y = Math.max(feet.y, this.groundAt(feet.x, feet.z, feet.y + STEP_UP));
+    if (this.fits(feet.x, feet.z, y, height)) return { x: feet.x, y, z: feet.z };
+    let up = y;
+    while (!this.fits(feet.x, feet.z, up, height)) {
+      const top = this.topOfWhatsIn(feet.x, feet.z, up, height);
+      if (top <= up) break;
+      up = top;
+    }
+    const side = { x: feet.x, y, z: feet.z };
+    this.move(side, 0, 0, { head: y + height, reach: y + STEP_UP, radius });
+    side.y = Math.max(y, this.groundAt(side.x, side.z, y + STEP_UP));
+    const out = Math.hypot(side.x - feet.x, side.z - feet.z);
+    return this.fits(side.x, side.z, side.y, height) && out < up - y ? side : { x: feet.x, y: up, z: feet.z };
+  }
+
+  // The highest top at (x, z) of anything a body there, feet at `feet` and `height` tall, is in.
+  private topOfWhatsIn(x: number, z: number, feet: number, height: number): number {
+    let top = feet;
+    for (const p of this.near(x, z, x, z, feet, feet + height)) {
+      const [lx, lz] = local(p, x, z);
+      if (Math.abs(lx) <= p.hw && Math.abs(lz) <= p.hd && p.base < feet + height)
+        top = Math.max(top, p.base + p.top(lx, lz));
+    }
+    return top;
   }
 
   // The ladder a walker at (x, z) with its feet at `feet`, looking along `yaw`, can take hold of:
