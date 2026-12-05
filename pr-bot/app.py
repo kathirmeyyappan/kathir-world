@@ -23,7 +23,7 @@ BOT = "kw-pr-bot"
 NEW_YORK = ZoneInfo("America/New_York")
 ENQUEUE_ON = {"opened", "reopened", "ready_for_review"}
 NOT_PERMITTED = f"I'm not permitted to approve this PR.\n\ncc @{AUTHOR}"
-WORKDAY = "**mf, stop making PRs during the workday**\n\nI'll approve this later."
+WORKDAY = "**❌ mf, stop making PRs during the workday**\n\nI'll approve this later."
 
 app = modal.App("kathir-world-pr-bot")
 image = modal.Image.debian_slim().pip_install("fastapi[standard]", "httpx", "pyjwt[crypto]")
