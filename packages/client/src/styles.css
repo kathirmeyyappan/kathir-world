@@ -2533,6 +2533,7 @@ body {
 }
 #info-card .close-hint kbd,
 #commands .close-hint kbd,
+#commands .guide kbd,
 #command-hint kbd {
   display: inline-block;
   min-width: 26px;
@@ -3543,8 +3544,13 @@ kbd:has(> .pad-face) {
   display: none;
 }
 
-/* What a pad's highlight is on, in whatever card is up (ui/padCursor.ts), while the pad is in use. */
+/* What a pad's highlight is on, in whatever card is up (ui/padCursor.ts), while the pad is in use:
+   ringed, or for a command's button, packed in among its fellows' borders, filled light blue. */
 :root[data-device='pad'] .pad-at {
   outline: 3px solid var(--accent);
   outline-offset: 2px;
+}
+:root[data-device='pad'] :is(.cmd-button, button.command).pad-at {
+  outline: none;
+  background: rgba(100, 181, 246, 0.55);
 }
