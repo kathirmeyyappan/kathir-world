@@ -85,13 +85,17 @@ async def webhook(request: Request) -> None:
         raise HTTPException(status_code=401)
     if request.headers.get("X-GitHub-Event") != "pull_request":
         return
+
     event = await request.json()
     pr = event["pull_request"]
     if event["action"] not in ENQUEUE_ON or pr["draft"]:
         return
     if pr["user"]["login"] != AUTHOR:
+        # let non-Kathir jits know that they ain't built like that
         await asyncio.to_thread(comment, pr["number"], NOT_PERMITTED)
         return
+
+    # enqueue PR for approval
     await pr_queue.put.aio(pr["number"], True)
     if allowed_hours(datetime.now(NEW_YORK)):
         await drain.spawn.aio()
