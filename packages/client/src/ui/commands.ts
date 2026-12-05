@@ -26,8 +26,8 @@ export interface Row {
   shortcuts: string[]; // what else types it, with slashes
   note: string;
   args?: string; // dimmed after the command
-  tap: string; // what choosing it puts in chat
-  needsArgs?: boolean; // left in chat to finish rather than sent
+  tap: string; // what choosing it sends
+  needsArgs?: boolean; // nothing without its options, so typed in chat and never sent from a button
   like?: string; // a command of the kind it stands for, where what it puts in chat isn't one yet
 }
 
@@ -36,11 +36,15 @@ export interface Group {
   rows: Row[];
 }
 
-// A part of the card its bar jumps to: commands of one kind, in groups.
+// A part of the card its bar jumps to: commands of one kind, in groups, and under its title what to
+// know of them all.
 export interface Section {
   title: string;
+  note?: string;
   groups: Group[];
 }
+
+const TAKES_ARGS = "these commands can be called with args as shown. you'll have to use chat to tap into this.";
 
 // The skins menu's groups, in this order.
 const FAMILIES: Record<Family, string> = {
@@ -62,6 +66,13 @@ const COLOR: Row = {
 const COMPLETIONS = 8; // offered at most: typing more narrows them
 
 export function commandSections(): Section[] {
+  return sections().map((section) => {
+    const args = section.groups.some((group) => group.rows.some((row) => row.args));
+    return args ? { ...section, note: TAKES_ARGS } : section;
+  });
+}
+
+function sections(): Section[] {
   const skins = AVATAR_IDS.filter((id) => AVATARS[id].command && !AVATARS[id].hidden);
   const family = (f: Family): Row[] =>
     skins
@@ -98,11 +109,8 @@ export function commandSections(): Section[] {
           rows: BOT_IDS.map((id) => ({
             ...command(BOTS[id].playerName, BOTS[id].blurb),
             args: nobreak(botArguments(id)),
-            tap: `/${BOTS[id].playerName} `,
-            needsArgs: true,
           })),
         },
-        { title: 'clear', rows: [command('kill-bots', 'every bot in the room drops dead.')] },
       ],
     },
     {
@@ -117,6 +125,7 @@ export function commandSections(): Section[] {
             },
             command('speedy', 'run faster for a bit.'),
             { ...command('teleport', 'jump straight to a spot.'), args: 'x y z', tap: '/teleport ', needsArgs: true },
+            command('kill-bots', 'every bot in the room drops dead.'),
           ],
         },
       ],

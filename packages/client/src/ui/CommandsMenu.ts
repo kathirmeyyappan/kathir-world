@@ -1,7 +1,7 @@
 // The commands card: every chat command (commands.ts) as a button. Toggled by the commands control,
 // it frees the mouse, as the menu does, so a button can be clicked; what a press does is the game's
-// (`onUse`, Game.useCommand). One that needs arguments is greyed, and one the room's game refuses
-// greyed further. The close or the commands control closes it, as does a click beside the card or,
+// (`onUse`, Game.useCommand). One that does nothing without its arguments is greyed, and one the
+// room's game refuses greyed further. The close or the commands control closes it, as does a click beside the card or,
 // on touch, any tap. Blocks game input while open, like the cube card.
 import { kbd, nameOf } from '../input/controls';
 import { IS_TOUCH, onTap } from '../input/touch';
@@ -34,8 +34,8 @@ export class CommandsMenu {
     new ResizeObserver(() => (this.parts.at(-1)!.style.minHeight = `${this.body.clientHeight}px`)).observe(this.body);
     if (IS_TOUCH) {
       // Every tap closes the card, a button's after it has done its work. The tap hides the card on
-      // its up, so the mouse events the browser follows it with would land on the world beneath
-      // (taking focus from the chat a greyed button opens); swipes still scroll.
+      // its up, so the mouse events the browser follows it with would land on the world beneath;
+      // swipes still scroll.
       onTap(this.el, (e) => {
         const target = e.target instanceof Element ? e.target : null;
         const button = target?.closest<HTMLElement>('.cmd-button');
@@ -141,7 +141,8 @@ function cardHtml(sections: Section[]): string {
       const title = section.groups.length > 1 ? `<h3>${g.title}</h3>` : '';
       return `<div class="group">${title}<div class="buttons">${buttons.join('')}</div></div>`;
     });
-    return `<section class="part"><h2>${section.title}</h2>${groups.join('')}</section>`;
+    const note = section.note ? `<p class="about">${section.note}</p>` : '';
+    return `<section class="part"><h2>${section.title}</h2>${note}${groups.join('')}</section>`;
   });
   const jumps = sections.map((section) => `<button>${section.title.toUpperCase()}</button>`);
   const how = IS_TOUCH ? 'tap to use' : 'click to use';

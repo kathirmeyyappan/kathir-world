@@ -1239,20 +1239,13 @@ export class Game {
   }
 
   // A command's button pressed, on the commands card or the menu (`close` puts it away, `back` into
-  // the world): sent, the button's card going first so what it did is in view; one that needs its
-  // options typed opens chat with it, before the card goes so the mouse stays free for the typing;
-  // one the game refuses says why and does nothing.
+  // the world): sent, the button's card going first so what it did is in view. One that does nothing
+  // without its options, or that the game refuses, says why and leaves the card up.
   private useCommand(row: CommandRow, close: (back: boolean) => void): void {
-    const why = this.refusedCommand(row);
+    const why = row.needsArgs ? `type ${row.name}${row.args ? ` ${row.args}` : ''} in chat` : this.refusedCommand(row);
     if (why !== null) return this.alert.flash(why);
-    if (!row.needsArgs) {
-      close(true);
-      this.hud.onChat?.(row.tap);
-      return;
-    }
-    this.hud.openChat(row.tap);
-    close(false);
-    this.alert.flash('add the options in chat, then send');
+    close(true);
+    this.hud.onChat?.(row.tap);
   }
 
   private wantCommand(text: string, sent: boolean): void {

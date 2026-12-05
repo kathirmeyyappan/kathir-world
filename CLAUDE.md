@@ -1832,9 +1832,10 @@ scene can't use the first's.
 The commands card (C, or the CMDS button, `ui/CommandsMenu.ts`) is every command as a button, on
 every device, grouped as `ui/commands.ts` lists them. Opening it frees the mouse, as the menu does,
 and closing it (Q, C, a click beside the card, or on touch any tap) takes the mouse back; a click
-on a button sends its command and closes the card, so what the command did is in view, and a
-button whose command takes options (the bots') is greyed and opens the chat with it typed, to
-finish there. One the room's game refuses (`refusedBy` in `ui/commands.ts`, which asks the mode's
+on a button sends its command, without options, and closes the card, so what the command did is in
+view; a section whose commands take options says under its title that chat takes them, and a button
+whose command does nothing without them (teleport) is greyed and at a press says so in the red box,
+the card staying up, so no button ever goes to the chat. One the room's game refuses (`refusedBy` in `ui/commands.ts`, which asks the mode's
 rules as the Room does, see Game modes) is greyed further, there and in the chat's completions, and
 at a press says why in the red box, the card staying up. The chat completes what's typed itself: the commands the text could be the start
 of (`completionsOf`, by name then by shortcut) stand up from the box's top over the log, the best
