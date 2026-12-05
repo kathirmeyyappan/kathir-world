@@ -318,7 +318,7 @@ body {
 }
 /* The latest news in a line under the title, with the way to the changelog. */
 .home-news {
-  font-size: 19px;
+  font-size: 17px;
   color: rgba(255, 255, 255, 0.8);
 }
 .home-news strong {
