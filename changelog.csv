@@ -11,3 +11,4 @@ date,type,content,prs,issues
 2026-12-04,tweak,replaced observer-bot with dumb-bot,763,
 2026-12-04,feature,added /yoshi-party command,766,
 2026-12-05,feature,added controller compatibility,726,
+2026-12-05,bugfix,player intros now heard by other players in room,783,
