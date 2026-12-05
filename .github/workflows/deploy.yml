@@ -27,12 +27,14 @@ jobs:
   #          they test against read the client, the changelog or the docs.
   #  room:   the lobby and Room's deploy. Its container serves the client, so only the docs skip it
   #          (the image leaves docs/ out, and a Markdown file at the root is read by nothing).
+  #  pr-bot: the PR bot's checks and deploy, which nothing else reads or is read by.
   # The TypeScript side and Pages run on every change: Prettier checks the Markdown too.
   changes:
     runs-on: ubuntu-latest
     outputs:
       python: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.python == 'true' }}
       room: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.room == 'true' }}
+      pr-bot: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.pr-bot == 'true' }}
     steps:
       - name: Checkout
         if: github.event_name != 'workflow_dispatch'
@@ -52,9 +54,13 @@ jobs:
               - '!changelog.csv'
               - '!docs/**'
               - '!*.md'
+              - '!pr-bot/**'
             room:
               - '!docs/**'
               - '!*.md'
+              - '!pr-bot/**'
+            pr-bot:
+              - 'pr-bot/**'
 
   # The TypeScript side, on every PR and push: format, lint, typecheck, test and build, and on main
   # the bundle Pages serves.
@@ -115,13 +121,43 @@ jobs:
       - name: Test Modal bots
         run: python -m pytest modal-bots/tests infra/tests
 
+  # The PR bot: its checks on every PR that touches it, and on main its deploy once they pass. It
+  # needs the MODAL_TOKEN_ID and MODAL_TOKEN_SECRET repository secrets, as the deploys below do.
+  pr-bot:
+    needs: changes
+    if: needs.changes.outputs.pr-bot == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: pr-bot/requirements.txt
+
+      - name: Install dependencies
+        run: python -m pip install -r pr-bot/requirements.txt ruff==0.16.9 mypy==2.3.1
+
+      - name: Format, lint and typecheck
+        run: ruff format --check pr-bot && ruff check pr-bot && mypy pr-bot/app.py
+
+      - name: Deploy
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: modal deploy pr-bot/app.py
+        env:
+          MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+          MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+
   # Passes when both sides have (the Python side or skipped because the change can't reach it),
   # and fails when either did. Require this check on main to block merges that fail CI; the deploys
   # wait on it too.
   ci:
     # Without this a failed side would skip the job, and a skipped check counts as passed.
     if: ${{ !cancelled() }}
-    needs: [changes, node, python]
+    needs: [changes, node, python, pr-bot]
     runs-on: ubuntu-latest
     steps:
       - name: Both sides passed
@@ -129,6 +165,9 @@ jobs:
           [ "${{ needs.changes.result }}" = success ] && [ "${{ needs.node.result }}" = success ] && {
             [ "${{ needs.python.result }}" = success ] ||
             { [ "${{ needs.python.result }}" = skipped ] && [ "${{ needs.changes.outputs.python }}" = false ]; }
+          } && {
+            [ "${{ needs.pr-bot.result }}" = success ] ||
+            { [ "${{ needs.pr-bot.result }}" = skipped ] && [ "${{ needs.changes.outputs.pr-bot }}" = false ]; }
           }
 
   # Each deploy checks ci's result itself, since a skipped python job would otherwise skip it too.
