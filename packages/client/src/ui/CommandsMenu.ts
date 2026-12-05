@@ -155,7 +155,7 @@ function cardHtml(sections: Section[]): string {
       <div class="scroller">
         <div class="body">
           <p class="how">${how}<span class="or">or type any of these in chat, options and all</span></p>
-          <div class="groups">${parts.join('')}</div>
+          <div class="groups" data-pad-start>${parts.join('')}</div>
         </div>
       </div>
       <div class="footer">

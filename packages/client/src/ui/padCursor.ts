@@ -3,8 +3,8 @@
 // and pressed by the confirm button. A card is any element marked `data-pad-card`; of those showing,
 // the one drawn on top is the one moved through. The highlight goes where the Tab key would (so not
 // a scroll rail's arrows, which are the mouse's), starts in the part of a card marked
-// `data-pad-start` (the menu's tabs), and shows only while the pad is what the player last used
-// (styles.css), so the mouse and keys work the card as they always do.
+// `data-pad-start` (the menu's tabs, the commands card's commands), and shows only while the pad
+// is what the player last used (styles.css), so the mouse and keys work the card as they always do.
 import type { Control } from '@world/shared';
 import { device } from '../input/controls';
 
