@@ -10,6 +10,7 @@ on:
 permissions:
   contents: read
   pull-requests: read # the PR's changed files, for `changes`
+  actions: read # the last run on main that finished, for `changes`
   pages: write
   id-token: write
 
@@ -22,7 +23,9 @@ concurrency:
 jobs:
   # What a change can skip. A job is skipped only when every file the change touches is one known
   # not to reach it, so anything new (a package, a directory, a workflow) runs everything; and
-  # where the files can't be told, or the run was started by hand, everything runs.
+  # where the files can't be told, or the run was started by hand, everything runs. On main a change
+  # is everything since the last run there that finished, so what a cancelled run would have deployed
+  # is deployed by the next.
   #  python: the Python tests and the bots' deploy. Neither the bots nor infra nor the room server
   #          they test against read the client, the changelog or the docs.
   #  room:   the lobby and Room's deploy. Its container serves the client, so only the docs skip it
@@ -40,12 +43,24 @@ jobs:
         if: github.event_name != 'workflow_dispatch'
         uses: actions/checkout@v4
 
+      - name: Last finished run on main
+        id: since
+        if: github.event_name == 'push'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha=$(gh api "repos/${{ github.repository }}/actions/workflows/deploy.yml/runs?branch=main&event=push&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // empty')
+          [ -n "$sha" ]
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
       - name: Changed files
         id: filter
-        if: github.event_name != 'workflow_dispatch'
+        if: github.event_name != 'workflow_dispatch' && steps.since.outcome != 'failure'
         continue-on-error: true
         uses: dorny/paths-filter@v3
         with:
+          base: ${{ steps.since.outputs.sha }}
           # A file counts when it matches every pattern: when it's outside all of them.
           predicate-quantifier: every
           filters: |
