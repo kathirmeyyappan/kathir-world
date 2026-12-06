@@ -216,7 +216,8 @@ anything that can wait off the path everyone pays:
   let go; the count never waits on them, and until they're here he isn't drawn.
 - Music is streamed from the music volume (`audio/music.ts`, see Player classes), a piece's first
   two segments sent for as it becomes likely and the rest as it plays, a few seconds of it decoded
-  at a time and let go once it has faded; nothing of it is up front.
+  at a time and let go once it has faded; nothing of it is up front, its cuts (`audio/cuts.json`)
+  included, fetched with the first piece wanted, so the catalogue costs nothing however long it gets.
 - A sound is fetched by everyone up front unless it's `lazy` in `SOUNDS` (`Sfx.soon`, `Sfx.want`).
   Every look's voice is lazy: an intro is fetched as it's said within earshot, and a look's jumps,
   long jumps, hurts and kills (with its death for its own player) as it's first seen worn, and its theme
@@ -1462,10 +1463,13 @@ recorded from afar that plays instead past `FAR` metres) and its theme in its ro
 how far back it's watched from in `DRAGON_BOOMS` (`game/View.ts`).
 
 Music is apart from every other sound (`audio/music.ts`): every piece the game plays as music is
-a row in `MUSIC`, credited (`Credit`, its title and where it's from), and none of it is in the
-repo. `scripts/music.py cut` makes a piece from any source ffmpeg reads (an MP4 included: its
-lead-in, its loop's two ends), as segments of about 10 s, each checked to decode to its exact
-length, in a folder named for their content, and prints its row; `upload` puts them on the Modal
+a row in the shared package's catalogue (`content/music.json`, read as `MUSIC`: its `Credit`, its
+title and where it's from, and the stages it's `fit` for, see Game modes) and a row of how it's
+cut in the client's `audio/cuts.json`, and none of its recording is in the repo. Every piece is in
+every music setting and the guide's Music tab. `scripts/music.py cut` makes a piece from any source
+ffmpeg reads (an MP4 included: its lead-in, its loop's two ends), as segments of about 10 s, each
+checked to decode to its exact length, in a folder named for their content, and writes both its
+rows; `upload` puts them on the Modal
 Volume `kathir-world-music`, which the room containers and the lobby mount read-only and serve
 under `/music` (`static.ts`, `infra/lobby.py`), and `pull` brings them down for dev. A piece
 plays streamed (`Streams`): a few seconds decoded ahead, scheduled end to end on the audio clock,
@@ -1479,7 +1483,10 @@ start) its soundtrack (`GameState.soundtrack`, see Game modes), whatever they we
 theme (`VOICES`' `theme`), to whoever wears it; and otherwise the nearest of what's round them. Its
 `heardBy` says who else hears a look's theme: `everyone` round the wearer, from where they are (a
 dragon's, so one is heard coming), or the `wearer` alone (Elizabeth's, Katsura's theme from
-Gintama). The nearest round them is a living player's theme that everyone hears, from its head, a
+Gintama). How loud a piece plays is where it's used, not the piece's (`Playing`: dB as
+`sound-levels.py` measures them, against its cut's `loudness`; its falloff, swell and fade): a
+look's theme's in `VOICES`, a building's and a room's `THEME`, a soundtrack's `MODE_MUSIC`, so
+every piece used alike is as loud. The nearest round them is a living player's theme that everyone hears, from its head, a
 building's (`PLACE_THEMES` in `audio/Sfx.ts`: the Krusty Krab's hornpipe, SpongeBob's house's rag,
 Tung Tung Tower's tower theme on every floor up to the roof), measured from its walls
 (`toKrustyKrab`, `toPineapple`, `toTower`) and heard flat across its grounds, the only one heard
@@ -1487,9 +1494,8 @@ from inside them, or the room's theme (`GameState.theme`), taken as `ROOM_THEME`
 either of the others near enough plays over it; kept until another is `THEME_HYSTERESIS` nearer,
 one crossing into the next over the pieces' `swell` and `fade`. Each runs on from the first frame
 its opening is here for as long as it could be heard (a building's for the rest of the visit), so
-one taken up again is heard from where it has got to. A soundtrack and a room's theme are played
-at a loudness (`MODE_MUSIC`, `musicLevel`), not their rows' volumes, and sent for as they're dealt;
-a look's theme as its player takes it or it's first seen worn (`Game.wantVoice`). What's playing
+one taken up again is heard from where it has got to. A soundtrack and a room's theme are sent for
+as they're dealt; a look's theme as its player takes it or it's first seen worn (`Game.wantVoice`). What's playing
 is credited beside a spinning disc (`ui/NowPlaying.ts`) in the menu's head and, on a mouse device,
 under the corner's buttons. Anything that should one day carry music of its own (a power-up, say)
 is one more tier in the conductor. A looping sound is cut on exact samples and encoded
@@ -1963,7 +1969,7 @@ it's one on foot they could switch to.
 ## Guide
 
 The guide (`world.kathirm.com/guide/`, `packages/client/guide/index.html` and `src/guide/`) is a
-second Vite page: every character, item, kart, place, game mode, bot and command in tabs. A character stands
+second Vite page: every character, item, kart, place, game mode, piece of music, bot and command in tabs. A character stands
 in a `BodyView` (`render/BodyView.ts`, the menu's player view), or at its ON FOOT / IN KART toggle
 sits in the Standard Kart in their own paint (`Shown.kart`: the view parks a kart on its stage and
 seats the body in it, `parkedKart`; a dragon has no toggle); an item, a heart or a résumé cube

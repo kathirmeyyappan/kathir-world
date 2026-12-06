@@ -8,7 +8,8 @@ import type { AvatarId } from '../sim/avatars';
 import type { PlayerState, Vec3 } from '../sim/types';
 import type { Plays } from './bots';
 import type { GameAction, GameModeId, GameState } from './index';
-import { isMusicChange, type SoundtrackId } from './soundtracks';
+import type { MusicId } from '../content/music';
+import { isMusicChange } from './soundtracks';
 
 // What everyone is told as the room closes behind its master.
 export const MASTER_LEFT = 'the room master ended the room';
@@ -58,7 +59,7 @@ export class GameMode {
   // a room nobody made (global), and until its maker is in it: someone they told the code to can be
   // seated first, and isn't its master for that.
   protected master: string | null = null;
-  protected theme: SoundtrackId | null = null; // the room's theme (soundtracks.ts), its master's to set
+  protected theme: MusicId | null = null; // the room's theme (soundtracks.ts), its master's to set
 
   constructor(
     readonly id: GameModeId,

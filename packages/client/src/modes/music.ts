@@ -1,8 +1,7 @@
 // What every mode's settings have for its music: a game's soundtrack, or a room's theme where the
 // mode has none (the shared package's modes/soundtracks.ts).
-import { SOUNDTRACK_IDS, type GameModeId } from '@world/shared';
+import { MUSIC, MUSIC_IDS, type GameModeId } from '@world/shared';
 import type { Choice } from '../app/Picker';
-import { MUSIC } from '../audio/music';
 import type { Select } from '../ui/menu/rows';
 import { NOTES } from '../ui/pixelIcons';
 import { settable } from './bots';
@@ -17,11 +16,7 @@ export const MODE_MUSIC: Record<GameModeId, { plays: number; random: string } | 
   shootout: { plays: -42.6, random: 'Random' },
 };
 
-const TRACKS: Choice[] = SOUNDTRACK_IDS.map((id) => ({
-  value: id,
-  label: MUSIC[id].credit.title,
-  note: MUSIC[id].credit.from,
-}));
+const TRACKS: Choice[] = MUSIC_IDS.map((id) => ({ value: id, label: MUSIC[id].title, note: MUSIC[id].from }));
 const NONE: Choice = { value: 'none', label: 'None', note: '' };
 
 export function musicRow(hooks: ModeHooks, mode: GameModeId): Select {

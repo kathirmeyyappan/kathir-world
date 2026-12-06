@@ -76,18 +76,21 @@ h3.ability {
   gap: 6px;
 }
 
-.soundboard button {
+.soundboard button,
+.music th button {
   padding: 4px 10px;
   border: 1px solid var(--line);
   background: var(--cell);
   color: var(--text);
 }
 
-.soundboard button:hover {
+.soundboard button:hover,
+.music th button:hover {
   border-color: var(--second);
 }
 
-.soundboard button:active {
+.soundboard button:active,
+.music th button:active {
   background: var(--second);
   color: var(--panel);
 }

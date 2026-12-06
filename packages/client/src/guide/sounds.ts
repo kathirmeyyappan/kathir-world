@@ -4,8 +4,7 @@
 // its own (GAITS), a dragon's roars and rise (DRAGON_VOICES), and its theme. What every look makes the
 // same (the jump's swoosh, the thuds of a step, the hurt sound) is left out. A new look's sound,
 // or a new move's, is listed here too.
-import { chainOf, type AvatarId } from '@world/shared';
-import type { MusicId } from '../audio/music';
+import { chainOf, type AvatarId, type MusicId } from '@world/shared';
 import { voiceOf, type SoundId } from '../audio/Sfx';
 import { mountSound, shimmerOf, swingOf, tongueSounds, twirlOf, VOICES } from '../audio/voices';
 import { GAITS } from '../render/avatars/gaits';

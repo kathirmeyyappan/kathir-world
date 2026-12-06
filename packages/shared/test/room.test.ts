@@ -74,7 +74,7 @@ import {
   KARTS,
   RESCUE,
   SEATED,
-  SOUNDTRACKS,
+  MUSIC,
   stranded,
   type BotRequest,
   type GameState,
@@ -601,7 +601,7 @@ test("a race: racers start held on the grid in karts there's no getting out of; 
   room.receive(idb, { t: 'settings', change: { soundtrack: 'none' } });
   assert.deepEqual(game().soundtrack, { pick: 'random', on: null }, "the soundtrack is its master's to set");
   const lobby = game().theme;
-  assert.ok(lobby && SOUNDTRACKS[lobby].fit.includes('lobby'), `its lobby has a theme: ${lobby}`);
+  assert.ok(lobby && MUSIC[lobby].fit.includes('lobby'), `its lobby has a theme: ${lobby}`);
   room.receive(ida, { t: 'game', do: 'start' });
   while (game().phase !== 'playing') room.step();
   assert.ok(
@@ -610,7 +610,7 @@ test("a race: racers start held on the grid in karts there's no getting out of; 
   );
   assert.equal(game().theme, null, 'until the game begins');
   const first = game().soundtrack!.on;
-  assert.ok(first && SOUNDTRACKS[first].fit.includes('racing'), `to one of racing's soundtracks: ${first}`);
+  assert.ok(first && MUSIC[first].fit.includes('racing'), `to one of racing's soundtracks: ${first}`);
   assert.equal(rulesOf(game()).track(game()), trackOf(round().track), 'its track is the floor in play');
 
   const from = { ...kart(ida).pos };

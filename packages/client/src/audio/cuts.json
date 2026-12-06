@@ -1,0 +1,47 @@
+{
+  "rake-hornpipe": {
+    "cut": "rake-hornpipe-9b363080",
+    "rate": 44100,
+    "intro": [],
+    "loop": [441000, 441000, 441000, 441000, 441000, 441000, 375291],
+    "loudness": -18.4
+  },
+  "twelfth-street-rag": {
+    "cut": "twelfth-street-rag-dbd87ae5",
+    "rate": 22050,
+    "intro": [],
+    "loop": [220500, 220500, 220500, 220500, 220500, 220500, 220500, 220500, 220500, 220500, 220500, 220500, 159831],
+    "loudness": -18.1
+  },
+  "battle-with-colgera": {
+    "cut": "battle-with-colgera-cc9bf750",
+    "rate": 44100,
+    "intro": [74970],
+    "loop": [441000, 441000, 441000, 441000, 441000, 441000, 441000, 441000, 441000, 441000, 312823],
+    "loudness": -14.5
+  },
+  "the-light-dragon": {
+    "cut": "the-light-dragon-8a3d3e16",
+    "rate": 22050,
+    "intro": [],
+    "loop": [
+      220500, 220500, 220500, 220500, 220500, 220500, 220500, 220500, 220500, 220500, 220500, 220500, 220500, 220500,
+      52584
+    ],
+    "loudness": -25.7
+  },
+  "tower-theme": {
+    "cut": "tower-theme-34b7f9ff",
+    "rate": 24000,
+    "intro": [],
+    "loop": [240000, 240000, 240000, 240000, 240000, 5546],
+    "loudness": -19.9
+  },
+  "katsuras-theme": {
+    "cut": "katsuras-theme-b8f696ad",
+    "rate": 24000,
+    "intro": [99840],
+    "loop": [240000, 240000, 240000, 240000, 139391],
+    "loudness": -18.3
+  }
+}

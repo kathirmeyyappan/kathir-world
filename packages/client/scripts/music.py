@@ -2,7 +2,8 @@
 the Modal Volume the game serves them from.
 
     pip install numpy          (and ffmpeg on the path; `modal` for upload and pull)
-    python packages/client/scripts/music.py cut <id> <source> [--loop A B] [--start S] [--intro FILE]
+    python packages/client/scripts/music.py cut <id> <source> --title T --from F [--fit lobby racing ...]
+        [--loop A B] [--start S] [--intro FILE]
     python packages/client/scripts/music.py upload
     python packages/client/scripts/music.py pull
 
@@ -15,7 +16,10 @@ trim, so every segment decodes to its exact length and the game plays them end t
 each is checked, and a boundary that LAME misses is moved a few samples on. Only a few segments are
 decoded at a time, so a long piece costs memory by the segment, not by its length. The segments go in
 `public/music/<id>-<hash>/` (kept out of git; Vite serves them in dev), named for their content so a
-browser keeps them for good, and the script prints the piece's row for MUSIC.
+browser keeps them for good. The piece's rows go in the catalogue: its credit and what it's fit for
+in the shared package's content/music.json (`--fit` the stages a room leaving its music to chance
+deals it to: lobby, or a game mode; none, only picked by name), and its cut in the client's
+audio/cuts.json. A re-cut keeps the credit and fit already there unless given.
 
 Mono unless `--stereo`: what's heard of the music is mostly one channel, and a decoded second channel
 doubles what each segment costs. The rate is the source's unless `--rate`; the browser decodes to its
@@ -32,6 +36,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import importlib.util
+import json
 import shutil
 import subprocess
 import sys
@@ -42,6 +47,8 @@ import numpy as np
 
 CLIENT = Path(__file__).resolve().parents[1]
 CUTS = CLIENT / "public/music"
+CATALOGUE = CLIENT.parent / "shared/src/content/music.json"
+CUT_ROWS = CLIENT / "src/audio/cuts.json"
 VOLUME = "kathir-world-music"  # MUSIC_VOLUME in infra/config.py
 SEGMENT = 10.0  # seconds a segment runs, the last of each part shorter
 
@@ -162,10 +169,22 @@ def cut(args: argparse.Namespace) -> None:
     loud = loudness(played, rate)
     kb = sum(p.stat().st_size for p in into.iterdir()) / 1000
     print(f"wrote {into.relative_to(CLIENT)}: {len(files)} segments, {kb:.0f} KB, file loudness {loud:.1f} dB")
-    print(
-        f"  '{args.id}': {{ cut: '{name}', rate: {rate}, intro: {intro_lengths}, loop: {loop_lengths}, "
-        f"loudness: {loud:.1f}, ... }},"
-    )
+    credit = {"title": args.title, "from": args.source_from, "fit": args.fit}
+    write_row(CATALOGUE, args.id, {k: v for k, v in credit.items() if v is not None})
+    cut_row = {"cut": name, "rate": rate, "intro": intro_lengths, "loop": loop_lengths, "loudness": round(loud, 1)}
+    write_row(CUT_ROWS, args.id, cut_row)
+    subprocess.run(["npx", "prettier", "--write", str(CATALOGUE), str(CUT_ROWS)], cwd=CLIENT.parents[1], check=True)
+
+
+# Puts `row` over the piece's row in a catalogue file, or adds one at its end.
+def write_row(path: Path, id: str, row: dict[str, object]) -> None:
+    rows = json.loads(path.read_text())
+    merged = {**rows.get(id, {}), **row}
+    missing = {"title", "from", "fit"} - merged.keys() if path == CATALOGUE else set()
+    if missing:
+        sys.exit(f"{id} is new: give --{' --'.join(sorted(missing))}")
+    rows[id] = merged
+    path.write_text(json.dumps(rows, indent=2, ensure_ascii=False) + "\n")
 
 
 def upload(_: argparse.Namespace) -> None:
@@ -191,6 +210,9 @@ def main() -> None:
     c.add_argument("--stereo", action="store_true")
     c.add_argument("--rate", type=int)
     c.add_argument("--level", type=float)
+    c.add_argument("--title")
+    c.add_argument("--from", dest="source_from")
+    c.add_argument("--fit", nargs="*", choices=["lobby", "racing", "shootout"])
     c.set_defaults(run=cut)
     sub.add_parser("upload").set_defaults(run=upload)
     sub.add_parser("pull").set_defaults(run=pull)

@@ -217,6 +217,9 @@ export interface Place extends Entry {
   photos: Photo[];
 }
 
+export const MUSIC_TEXT =
+  'Every piece the game plays as music. A room master can set any of them as a room’s music or a game’s soundtrack; a game left on Random is dealt one that suits it.';
+
 export const PLACES: Place[] = [
   {
     id: 'pineapple',

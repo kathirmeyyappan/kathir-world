@@ -38,6 +38,9 @@ import {
   type KartId,
   type Region,
   GAME_MODES,
+  MUSIC,
+  MUSIC_IDS,
+  type MusicId,
 } from '@world/shared';
 import { BodyView, type Shown, type Thing } from '../render/BodyView';
 import { emblemBadge, named } from '../ui/emblem';
@@ -67,8 +70,10 @@ import {
   type Place,
   MODES,
   MODE_ORDER,
+  MUSIC_TEXT,
 } from './content';
-import { audition } from '../audio/Sfx';
+import { audition, PLACE_THEMES } from '../audio/Sfx';
+import { VOICES } from '../audio/voices';
 import { botDiagram } from './botDiagrams';
 import { linesOf, type Line } from './sounds';
 import { cubeThing, gearThing, itemThing, kartThing, pickupThing } from './things';
@@ -791,6 +796,34 @@ function modesPanel(lightbox: Lightbox): HTMLElement {
   return panel;
 }
 
+// Every piece of music, credited, with where it plays and a button that plays it.
+function musicPanel(): HTMLElement {
+  const panel = el('div', 'cards');
+  const card = el('section', 'card wide');
+  const table = el('table', 'stats music');
+  for (const id of MUSIC_IDS) {
+    const { title, from } = MUSIC[id];
+    const play = el('button', '', `▶ ${title}`);
+    play.addEventListener('click', () => audition(id));
+    const name = el('th');
+    name.append(play, el('span', 'shortcuts', ` from ${from}`));
+    const row = table.insertRow();
+    row.append(name, el('td', '', playsAt(id).join(', ') || 'when a room master picks it'));
+  }
+  card.append(el('h2', '', 'Music'), el('p', 'summary', MUSIC_TEXT), table);
+  panel.append(card);
+  return panel;
+}
+
+// Where a piece plays on its own: the buildings and looks it's the theme of, and what it's dealt to.
+function playsAt(id: MusicId): string[] {
+  return [
+    ...PLACE_THEMES.filter((p) => p.theme === id).map((p) => `in ${p.name}`),
+    ...AVATAR_IDS.filter((a) => VOICES[a].theme?.music === id).map((a) => `worn as ${CHARACTERS[a].title}`),
+    ...MUSIC[id].fit.map((stage) => (stage === 'lobby' ? 'game lobbies' : `${GAME_MODES[stage].name.toLowerCase()} games`)),
+  ];
+}
+
 function commandsPanel(): HTMLElement {
   const panel = el('div', 'cards');
   const controls = el('section', 'card wide');
@@ -829,6 +862,7 @@ function main(): void {
     ['items', 'ITEMS'],
     ['world', 'WORLD'],
     ['modes', 'GAME MODES'],
+    ['music', 'MUSIC'],
     ['bots', 'BOTS'],
     ['commands', 'COMMANDS'],
     ['gallery', 'GALLERY'],
@@ -845,6 +879,7 @@ function main(): void {
   const { panel: world, map: worldMap } = worldPanel(lightbox);
   panels.set('world', world);
   panels.set('modes', modesPanel(lightbox));
+  panels.set('music', musicPanel());
   panels.set('bots', botsPanel());
   panels.set('commands', commandsPanel());
   panels.set('gallery', galleryPanel(lightbox));

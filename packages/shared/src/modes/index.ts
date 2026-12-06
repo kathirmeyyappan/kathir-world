@@ -10,7 +10,8 @@ import { Racing } from './racing/referee';
 import { RACING_RULES } from './racing/rules';
 import { Shootout } from './shootout/referee';
 import { SHOOTOUT_RULES } from './shootout/rules';
-import type { Soundtrack, SoundtrackId } from './soundtracks';
+import type { MusicId } from '../content/music';
+import type { Soundtrack } from './soundtracks';
 
 export * from './bots';
 export { RESULTS_SECONDS, START_SECONDS, type Phase } from './game';
@@ -104,7 +105,7 @@ export interface GameState {
   until: number | null; // the tick the phase's clock runs out at, where it has one: the start's countdown
   bots: GameBot[]; // the bots its game brings (bots.ts), as set: the first is bot 1. None in freeplay
   soundtrack: Soundtrack | null; // the music its game is played to (soundtracks.ts); null in freeplay
-  theme: SoundtrackId | null; // the room's theme (soundtracks.ts), heard among the world's others
+  theme: MusicId | null; // the room's theme (soundtracks.ts), heard among the world's others
 }
 
 // What a player asks of the game (a `game` message): its master's to ask, starting it and ending it.

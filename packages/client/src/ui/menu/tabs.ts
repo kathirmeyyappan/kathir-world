@@ -20,7 +20,7 @@ import {
   type KartId,
 } from '@world/shared';
 import { skinChoice, skinChoices, skinCommand, skinOf } from '../../app/skins';
-import type { Credit } from '../../audio/music';
+import type { Credit } from '@world/shared';
 import type { Channel, Sfx } from '../../audio/Sfx';
 import type { View } from '../../game/View';
 import { MODE_SETTINGS } from '../../modes';

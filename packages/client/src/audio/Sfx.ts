@@ -10,6 +10,7 @@
 import {
   forwardSpeed,
   isDragonAvatar,
+  isMusicId,
   KARTS,
   toKrustyKrab,
   toPineapple,
@@ -20,10 +21,11 @@ import {
   type ItemAction,
   type ItemId,
   type KartState,
+  type MusicId,
   type Vec3,
   type Spark,
 } from '@world/shared';
-import { bytesOf, isMusic, Streams, type MusicId, type Wanted } from './music';
+import { bytesOf, Streams, THEME, type Wanted } from './music';
 import { audioSpace, distance, falloff, glide, place } from './space';
 
 // Safari's Audio Session API (iOS 17 and on), not yet in TypeScript's DOM types.
@@ -614,17 +616,18 @@ export const DRAGON_VOICES: Record<AvatarsOf<'asian-dragon'>, DragonVoice | null
   },
 };
 
-// A building with a theme of its own, heard by anyone without a theme of their own (Game.ts
-// `music`): one more for the nearest to win, at its distance from the walls (`walls`, metres from
+// A building with a theme of its own, heard by anyone without a theme of their own
+// (game/Conductor.ts): one more for the nearest to win, at its distance from the walls (`walls`, metres from
 // a point to them, 0 inside), and the only one heard from inside them.
 export interface PlaceTheme {
   theme: MusicId;
+  name: string;
   walls: (p: Vec3) => number;
 }
 export const PLACE_THEMES: PlaceTheme[] = [
-  { theme: 'rake-hornpipe', walls: toKrustyKrab },
-  { theme: 'twelfth-street-rag', walls: toPineapple },
-  { theme: 'tower-theme', walls: toTower },
+  { theme: 'rake-hornpipe', name: 'the Krusty Krab', walls: toKrustyKrab },
+  { theme: 'twelfth-street-rag', name: 'SpongeBob’s house', walls: toPineapple },
+  { theme: 'tower-theme', name: 'Tung Tung Tower', walls: toTower },
 ];
 
 // The voice of whoever wears `avatar`, if it has one.
@@ -1030,7 +1033,7 @@ let auditionedMusic: { streams: Streams; timer: number } | null = null; // the p
 let auditionCtx: AudioContext | null = null;
 
 // A sound or a piece of music by itself, where there's no game to play it in (the home screen, the
-// guide): fetched as it's played, at its own volume and, for a sound, at `rate` (speed and pitch
+// guide): fetched as it's played, at its own volume (music as loud as a building's theme) and, for a sound, at `rate` (speed and pitch
 // together, as `play` takes it), in place of the last one played this way (null only stops that
 // one), and not at all with its channel muted. It starts on a person's own click, which is what lets a page make sound.
 export function audition(id: SoundId | MusicId | null, rate = 1): void {
@@ -1043,12 +1046,13 @@ export function audition(id: SoundId | MusicId | null, rate = 1): void {
   }
   if (!id) return;
   const muted = loadMuted();
-  if (isMusic(id)) {
+  if (isMusicId(id)) {
     if (muted.has('music')) return;
     auditionCtx ??= new AudioContext();
     void auditionCtx.resume();
     const streams = new Streams(auditionCtx, auditionCtx.destination);
-    const wanted: Wanted = { key: 'audition', id, at: null, elapsed: 0, level: 1 };
+    const how = { plays: THEME.plays, fade: THEME.fade };
+    const wanted: Wanted = { key: 'audition', id, at: null, elapsed: 0, how, share: 1 };
     streams.set([wanted]);
     auditionedMusic = { streams, timer: window.setInterval(() => streams.set([wanted]), 100) };
     return;

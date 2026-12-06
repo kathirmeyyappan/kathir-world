@@ -123,8 +123,9 @@ phone: a player is dragged to a team, or tapped and then the team.
 Each game has a soundtrack (`GameState.soundtrack`, `modes/soundtracks.ts`), heard by everyone in
 the room over all other music while the game is played (see Player classes in CLAUDE.md for the
 tiers), and each lobby a theme (`GameState.theme`), heard among the music round the player (a
-building's or a dragon's near enough plays over it). Every soundtrack is a row in `SOUNDTRACKS`
-with the stages it fits (`lobby`, or a mode), and the client's `MUSIC` row credits and plays it.
+building's or a dragon's near enough plays over it). Every piece of music can be either (the
+catalogue, `content/music.ts`), and its `fit` is the stages it's dealt to by chance (`lobby`, or a
+mode; none, only picked by name).
 The master's SOUNDTRACK, first in the settings, is `random` (its row's word in `MODE_MUSIC`: a
 racing game deals one for each race), `none` or any track: a random deal picks among the tracks
 that fit the mode, never the last one where another fits (`deal`), as the game begins and, in a game
@@ -387,7 +388,7 @@ packages/shared/src/modes/
   index.ts      the registry: each mode's id, name and line, what makes its game (makeMode) and its rules (rulesOf)
   rules.ts      Rules: what the Room and the client both ask of a game's state, with freeplay's answers
   mode.ts       GameMode: what the Room tells a mode and asks it, with freeplay's answers; the master and the room's theme
-  soundtracks.ts the tracks a game or a lobby plays, what each fits, and dealing one
+  soundtracks.ts a game's soundtrack and a room's theme as set, and dealing one by what fits
   game.ts       Game: what every mode with a game shares: settings, the soundtrack, the phases, start and end, its bots
   bots.ts       a game's bots: their levels, looks and names, and the changes its master makes to them
   shootout/     its state (state.ts), rules (rules.ts) and referee (referee.ts): teams, spawn sites, points

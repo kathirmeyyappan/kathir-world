@@ -7,8 +7,9 @@
 // heard (a building's for the rest of the visit), so one taken up again is heard from where it has
 // got to.
 import { Vector3 } from '@babylonjs/core';
-import type { AvatarId, GameState, Vec3 } from '@world/shared';
-import { MUSIC, RESULTS_MUSIC, musicHeard, musicLevel, type Credit, type MusicId, type Wanted } from '../audio/music';
+import { MUSIC, type AvatarId, type Credit, type GameState, type MusicId, type Vec3 } from '@world/shared';
+import { RESULTS_MUSIC, THEME, type Playing, type Wanted } from '../audio/music';
+import { falloff } from '../audio/space';
 import { PLACE_THEMES, type Sfx } from '../audio/Sfx';
 import { VOICES } from '../audio/voices';
 import { MODE_MUSIC } from '../modes/music';
@@ -16,8 +17,8 @@ import { MODE_MUSIC } from '../modes/music';
 // Metres nearer than the theme playing another has to be to take over, so two at a like distance
 // don't trade it back and forth.
 const THEME_HYSTERESIS = 15;
-// How far off the room's theme is taken to be, against the themes round the player, and how loud it plays.
-const ROOM_THEME = { metres: 45, plays: -42.6 };
+// How far off the room's theme is taken to be, against the themes round the player.
+const ROOM_THEME_METRES = 45;
 
 // A living player as the music takes them: who, in what look, and where (the eye point). The
 // player themselves and everyone else heard: no ghost but them.
@@ -67,7 +68,7 @@ export class Conductor {
     const pick = this.pick(game, me, living, ear, now, sounding);
     for (const name of this.clocks.keys())
       if (!sounding.has(name) && !name.startsWith('place:')) this.clocks.delete(name);
-    this.playing = pick && pick.level > 0 && this.sfx.musicReady(pick.id) ? MUSIC[pick.id].credit : null;
+    this.playing = pick && pick.share > 0 && this.sfx.musicReady(pick.id) ? MUSIC[pick.id] : null;
     return pick ? [pick] : [];
   }
 
@@ -95,20 +96,20 @@ export class Conductor {
 
     if (now < this.mourningUntil) return this.hold(null);
     if (game.phase === 'results' && RESULTS_MUSIC) {
-      const id = RESULTS_MUSIC;
-      return this.hold({ key: 'results', id, at: null, elapsed: clock(`results:${id}`, id), level: 1 });
+      const { music: id, how } = RESULTS_MUSIC;
+      return this.hold({ key: 'results', id, at: null, elapsed: clock(`results:${id}`, id), how, share: 1 });
     }
     if (soundtrack && music) {
-      const level = musicLevel(soundtrack, music.plays);
-      return this.hold({ key: 'soundtrack', id: soundtrack, at: null, elapsed: track || 0, level });
+      const how: Playing = { plays: music.plays, fade: THEME.fade };
+      return this.hold({ key: 'soundtrack', id: soundtrack, at: null, elapsed: track || 0, how, share: 1 });
     }
     const mine = worn.find((w) => w.id === me);
     if (mine) {
-      const { music, heardBy } = mine.theme;
+      const { music, heardBy, how } = mine.theme;
       // A theme everyone hears comes from the wearer's body, so they hear their own as from the
       // boom's length off, and the camera closing in on the head (at a wall) doesn't swell it.
-      const level = heardBy === 'everyone' ? musicHeard(music, this.boomLength(mine.avatar)) : 1;
-      return this.hold({ key: 'own', id: music, at: null, elapsed: elapsed.get(music)!, level });
+      const share = heardBy === 'everyone' && how.heard ? falloff(this.boomLength(mine.avatar), how.heard) : 1;
+      return this.hold({ key: 'own', id: music, at: null, elapsed: elapsed.get(music)!, how, share });
     }
 
     const feet = living.find((body) => body.id === me)?.at;
@@ -118,18 +119,20 @@ export class Conductor {
         id: w.theme.music,
         at: w.at,
         elapsed: elapsed.get(w.theme.music)!,
-        level: 1,
+        how: w.theme.how,
+        share: 1,
         metres: Vector3.Distance(ear, new Vector3(w.at.x, w.at.y, w.at.z)),
         inside: false,
         holder: w.id,
       })),
       ...PLACE_THEMES.flatMap((p) => {
         const metres = p.walls(ear);
-        const level = musicHeard(p.theme, metres);
-        if (level <= 0) return [];
+        const share = falloff(metres, THEME.heard);
+        if (share <= 0) return [];
         const elapsed = clock(`place:${p.theme}`, p.theme);
         const inside = feet !== undefined && p.walls(feet) === 0;
-        return [{ key: 'place', id: p.theme, at: null, elapsed, level, metres, inside, holder: `place:${p.theme}` }];
+        const holder = `place:${p.theme}`;
+        return [{ key: 'place', id: p.theme, at: null, elapsed, how: THEME, share, metres, inside, holder }];
       }),
       ...(game.theme
         ? [
@@ -138,8 +141,9 @@ export class Conductor {
               id: game.theme,
               at: null,
               elapsed: room || 0,
-              level: musicLevel(game.theme, ROOM_THEME.plays),
-              metres: ROOM_THEME.metres,
+              how: THEME,
+              share: 1,
+              metres: ROOM_THEME_METRES,
               inside: false,
               holder: 'room',
             },
