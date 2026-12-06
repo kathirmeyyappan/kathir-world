@@ -87,14 +87,14 @@ export function menuTabs(hooks: MenuHooks, me: Me): Tab[] {
     { title: 'PLAY', sections: [you(hooks, me), ...(hooks.online ? [thisRoom(hooks)] : []), switching(hooks, me)] },
     { title: 'COMMANDS', sections: commands(hooks) },
     {
-      title: 'SETTINGS',
-      sections: [sound(hooks.sfx, hooks.conductor), seeing(hooks.view), picture(hooks.picture), more()],
-    },
-    {
       title: 'GAME',
       sections: [theGame(hooks), ...settings(hooks)],
       shown: () => hooks.game().master !== null,
       first: () => hooks.master() && hooks.game().phase !== null,
+    },
+    {
+      title: 'SETTINGS',
+      sections: [sound(hooks.sfx, hooks.conductor), seeing(hooks.view), picture(hooks.picture), more()],
     },
   ];
 }
