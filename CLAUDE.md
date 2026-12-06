@@ -1503,7 +1503,8 @@ under `/music` (`static.ts`, `infra/lobby.py`), and `pull` brings down whatever 
 that isn't here yet, which `npm run dev` runs first (`predev`; without Modal, dev runs without the
 music). A piece
 plays streamed (`Streams`): a few seconds decoded ahead, scheduled end to end on the audio clock,
-so its lead-in joins its loop without a gap, and all but its first two segments let go once it has
+each segment crossfaded into the next over the 80 ms it runs on with (no MP3 starts or ends
+exactly on its samples), so its lead-in joins its loop without a seam, and all but its first two segments let go once it has
 faded, so music costs memory by the segment however long or many the pieces are
 (`__world.debug().audio` counts it). A player hears one piece at a time, by tier
 (`game/Conductor.ts`): nothing while their look's death plays (see Avatars), the playing piece
