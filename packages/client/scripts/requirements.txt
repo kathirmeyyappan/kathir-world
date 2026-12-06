@@ -1,0 +1,8 @@
+fast-simplification
+mapbox-earcut
+modal
+numpy
+pillow
+pyfqmr
+scipy
+trimesh
