@@ -20,16 +20,17 @@ tense. **Only what's ticked there is built.**
 The home screen's CREATE tab has a GAME MODE row of them all, freeplay unless another is picked, with the
 mode's line under it. The modes are `GAME_MODES` (`packages/shared/src/modes/index.ts`: each one's
 id, name and line). `global` is always freeplay, and so is an offline room. Freeplay has
-no room master, no GAME tab and no banner: it is the game as it stands, and stays so.
+no banner, and in `global` no room master and no GAME tab: it is the game as it stands, and stays so.
 
 ## What every game has
 
 ### The room master
 
-- Whoever created a room with a game is its room master, for as long as the room lasts, with a
-  crown by their name on the roster. Freeplay has none. "Room master" is the name, in what players
-  read and in the code: never "game master".
-- Only the master changes the game's settings, starts it and ends it.
+- Whoever created a room is its room master, for as long as the room lasts, with a crown by their
+  name on the roster. `global`, which nobody creates, has none. "Room master" is the name, in what
+  players read and in the code: never "game master".
+- Only the master changes the game's settings, starts it and ends it; in a freeplay room, the
+  room's music, all it has to set.
 - When the master leaves, the room closes for everyone, who get the disconnected page saying the
   room master ended the room. Any way of leaving counts: the LEAVE ROOM button, a closed tab, a
   lost connection, a reloaded page. A master whose page comes back after one of those is told the
@@ -40,8 +41,7 @@ no room master, no GAME tab and no banner: it is the game as it stands, and stay
 - A closed room's code is free to be created again once its session has idled out, about a minute
   on.
 
-The master is `GameState.master`, kept by `Game` (`modes/game.ts`, what every mode with a game
-shares): the player whose join made the room, which the Room is told by its host (`JoinOptions.made`:
+The master is `GameState.master`, kept by `GameMode` (`modes/mode.ts`, what every mode shares): the player whose join made the room, which the Room is told by its host (`JoinOptions.made`:
 the lobby's word, `made=1` on the join whose request started the room's session, and on a bare
 server a create). It isn't whoever is seated first, since someone told the code can be in before
 the room's maker. A page can say `made=1` for itself before the maker's does, and is believed: the
@@ -102,8 +102,9 @@ message (`GameAction`), which the Room hands its mode (`asked`); the mode is ste
 
 ### The GAME tab
 
-The menu's third tab, there only in a room with a game, and the one the master's menu opens on
-(`Tab.shown` and `Tab.first`, `ui/menu/rows.ts`; `theGame` in `ui/menu/tabs.ts`). It names the mode,
+The menu's fourth tab, there in a room with a master, and the one the master's menu opens on in a
+room with a game (`Tab.shown` and `Tab.first`, `ui/menu/rows.ts`; `theGame` in `ui/menu/tabs.ts`).
+In a game it names the mode,
 and has START GAME in the lobby and END GAME in a game, the master's to press and greyed for
 everyone else; the menu goes as either is pressed. START is there to press once the game is set up
 to start, the mode's rule (`Rules.starts`, which the Room holds the master's START to), and says
@@ -112,9 +113,24 @@ it (`MODE_SETTINGS`, the client's `modes/index.ts`, a section to each mode, ther
 mode): everyone sees the same ones, changing as the master changes them, only the master's live,
 and only in the lobby. A change goes up as a `settings` message, which the Room hands its mode to
 read (`GameMode.changed`; `Game.changed` takes one from the master, in the lobby, and the mode's
-own `set` reads it). Its rows are the menu's own kinds with the few new ones the modes need (a
+own `set` reads it). First among every mode's settings is its music (`modes/music.ts`), below. Its
+rows are the menu's own kinds with the few new ones the modes need (a
 board of players in columns, `Board` in `ui/menu/rows.ts`), and it has to stay clean and easy on a
 phone: a player is dragged to a team, or tapped and then the team.
+
+### Music
+
+Each game has a soundtrack (`GameState.soundtrack`, `modes/soundtracks.ts`), heard by everyone in
+the room over all other music while the game is played (see Player classes in CLAUDE.md for the
+tiers), and each lobby a theme (`GameState.theme`), heard among the music round the player (a
+building's or a dragon's near enough plays over it). Every soundtrack is a row in `SOUNDTRACKS`
+with the stages it fits (`lobby`, or a mode), and the client's `MUSIC` row credits and plays it.
+The master's SOUNDTRACK, first in the settings, is `random` (its row's word in `MODE_MUSIC`: a
+racing game deals one for each race), `none` or any track: a random deal picks among the tracks
+that fit the mode, never the last one where another fits (`deal`), as the game begins and, in a game
+of rounds, as each begins (`Game.deal`). A lobby's theme is dealt from the lobby's tracks as each
+lobby begins and isn't anyone's to change. A freeplay room's theme is none until its master picks
+one (MUSIC); `global` has none. How loud a mode's soundtrack plays is `MODE_MUSIC` in the client.
 
 ### Refused commands
 
@@ -369,15 +385,17 @@ the legend, no hint, no OUT on touch.
 ```
 packages/shared/src/modes/
   index.ts      the registry: each mode's id, name and line, what makes its game (makeMode) and its rules (rulesOf)
-  mode.ts       GameMode: what the Room tells a mode and asks it, with freeplay's answers
   rules.ts      Rules: what the Room and the client both ask of a game's state, with freeplay's answers
-  game.ts       Game: what every mode with a game shares: the master, settings, the phases, start and end, its bots
+  mode.ts       GameMode: what the Room tells a mode and asks it, with freeplay's answers; the master and the room's theme
+  soundtracks.ts the tracks a game or a lobby plays, what each fits, and dealing one
+  game.ts       Game: what every mode with a game shares: settings, the soundtrack, the phases, start and end, its bots
   bots.ts       a game's bots: their levels, looks and names, and the changes its master makes to them
   shootout/     its state (state.ts), rules (rules.ts) and referee (referee.ts): teams, spawn sites, points
   racing/       its state (state.ts), rules (rules.ts) and referee (referee.ts): the series, a race's clocks, places
 packages/client/src/modes/
   index.ts      what each mode adds to the client, by mode: its settings' rows, what its game has on the HUD
   bots.ts       the rows every game's settings have for its bots: how many, and one on a board with its level
+  music.ts      the row every mode's settings start with: a game's soundtrack, or a freeplay room's theme
   shootout/     its settings (settings.ts: the board of teams, the clock) and its HUD (hud.ts: points and clock)
   racing/       its settings (settings.ts: how many races, the racers) and its HUD (hud.ts: the grid's
                 count, a racer's place, the clock on the rest, the leaderboard)

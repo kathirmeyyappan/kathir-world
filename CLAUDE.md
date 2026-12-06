@@ -214,9 +214,13 @@ anything that can wait off the path everyone pays:
   race's start (a part and its picture, about 75 KB) are fetched with him as he first comes to
   start one (`wantStartLights`, `render/lakitu/StartLights.ts`), five seconds before the grid is
   let go; the count never waits on them, and until they're here he isn't drawn.
+- Music is streamed from the music volume (`audio/music.ts`, see Player classes), a piece's first
+  two segments sent for as it becomes likely and the rest as it plays, a few seconds of it decoded
+  at a time and let go once it has faded; nothing of it is up front.
 - A sound is fetched by everyone up front unless it's `lazy` in `SOUNDS` (`Sfx.soon`, `Sfx.want`).
   Every look's voice is lazy: an intro is fetched as it's said within earshot, and a look's jumps,
-  long jumps, hurts and kills (with its death and its theme for its own player) as it's first seen worn
+  long jumps, hurts and kills (with its death for its own player) as it's first seen worn, and its theme
+  (see Player classes) as its player takes it or, where everyone hears it, as it's first seen worn
   (`Game.wantVoice`); a jump not here yet is the swoosh.
 
 Fetch on demand whatever only some players will see or hear, so long as it can arrive a moment
@@ -1228,8 +1232,9 @@ put its lines for the new clips in the PR. Level the file itself to its set's lo
 the `volume` its set has (the comment in `SOUNDS` ranks the kinds of line against each other),
 never a `volume` of its own to make up for a quiet file. A new kind of sound that should be level
 with others goes in a set in the script; one meant to differ from its neighbours (a soft landing
-and a hard one, the two guns, a tentacle's light plop and its heavy one), and a dragon's roars,
-cries and theme, each set to carry across the world, stay out of them.
+and a hard one, the two guns, a tentacle's light plop and its heavy one), and a dragon's roars
+and cries, each set to carry across the world, stay out of them. Music isn't in `SOUNDS` (see
+Player classes): a piece's loudness is its row's, measured as it's cut.
 
 Craft a character with love: look at it in every state before the PR, and put the shots in it.
 Standing and idling, walking, holding and aiming each weapon, firing, hit, dead, on a ladder, astride a Yoshi; from the front,
@@ -1456,24 +1461,38 @@ the cry it rises with, each a `Call` with a take heard up close and, where the r
 recorded from afar that plays instead past `FAR` metres) and its theme in its row in `VOICES`, and
 how far back it's watched from in `DRAGON_BOOMS` (`game/View.ts`).
 
-A player hears one theme at a time (`Game.ts` `music`), and none while their look's death plays
-(see Avatars). A look can have a theme of its own
-(`VOICES`' `theme`, a loop, with an intro if it has one), and to whoever wears it that's the only
-music there is, wherever they go: no dragon's or building's plays over it. Its `heardBy` says who
-else hears it: `everyone` round the wearer, from where they are (a dragon's, so one is heard
-coming), or the `wearer` alone (Elizabeth's, Katsura's theme from Gintama), heard flat at its
-volume. A player wearing no theme of their own hears the nearest of those round them: a living
-player's that everyone hears, from its head, or a building's (`PLACE_THEMES` in `audio/Sfx.ts`: the
-Krusty Krab's hornpipe, SpongeBob's house's rag, Tung Tung Tower's tower music on every floor up to
-the roof), measured from its walls (`toKrustyKrab`, `toPineapple`, `toTower`) and heard flat across
-its grounds, the only one heard from inside them; kept until another is `THEME_HYSTERESIS` nearer,
-one crossing into the next over the sounds' `swell` and `fade`. A worn theme runs for as long as
-anyone the player could hear it from wears it, and a building's for the rest of the visit, each
-from the first frame its recording is here (`Game.running`, so it begins from the top however long
-it took to arrive), and one taken up again is heard from where it has got to (`setLoops`'
-`elapsed`). A look's own theme is sent for as its player takes it (`Game.wantVoice`). Anything that
-should one day carry a theme of its own (a power-up, say) is one more source for the player's own
-in `music`. A looping track is cut on exact samples and encoded
+Music is apart from every other sound (`audio/music.ts`): every piece the game plays as music is
+a row in `MUSIC`, credited (`Credit`, its title and where it's from), and none of it is in the
+repo. `scripts/music.py cut` makes a piece from any source ffmpeg reads (an MP4 included: its
+lead-in, its loop's two ends), as segments of about 10 s, each checked to decode to its exact
+length, in a folder named for their content, and prints its row; `upload` puts them on the Modal
+Volume `kathir-world-music`, which the room containers and the lobby mount read-only and serve
+under `/music` (`static.ts`, `infra/lobby.py`), and `pull` brings them down for dev. A piece
+plays streamed (`Streams`): a few seconds decoded ahead, scheduled end to end on the audio clock,
+so its lead-in joins its loop without a gap, and all but its first two segments let go once it has
+faded, so music costs memory by the segment however long or many the pieces are
+(`__world.debug().audio` counts it). A player hears one piece at a time, by tier
+(`game/Conductor.ts`): nothing while their look's death plays (see Avatars), the playing piece
+gone as it starts and the one above coming back after; over a game's final results its
+`RESULTS_MUSIC`; while a game is played (its phase `playing`, so from everyone's new body at its
+start) its soundtrack (`GameState.soundtrack`, see Game modes), whatever they wear; a look's own
+theme (`VOICES`' `theme`), to whoever wears it; and otherwise the nearest of what's round them. Its
+`heardBy` says who else hears a look's theme: `everyone` round the wearer, from where they are (a
+dragon's, so one is heard coming), or the `wearer` alone (Elizabeth's, Katsura's theme from
+Gintama). The nearest round them is a living player's theme that everyone hears, from its head, a
+building's (`PLACE_THEMES` in `audio/Sfx.ts`: the Krusty Krab's hornpipe, SpongeBob's house's rag,
+Tung Tung Tower's tower theme on every floor up to the roof), measured from its walls
+(`toKrustyKrab`, `toPineapple`, `toTower`) and heard flat across its grounds, the only one heard
+from inside them, or the room's theme (`GameState.theme`), taken as `ROOM_THEME` metres off, so
+either of the others near enough plays over it; kept until another is `THEME_HYSTERESIS` nearer,
+one crossing into the next over the pieces' `swell` and `fade`. Each runs on from the first frame
+its opening is here for as long as it could be heard (a building's for the rest of the visit), so
+one taken up again is heard from where it has got to. A soundtrack and a room's theme are played
+at a loudness (`MODE_MUSIC`, `musicLevel`), not their rows' volumes, and sent for as they're dealt;
+a look's theme as its player takes it or it's first seen worn (`Game.wantVoice`). What's playing
+is credited beside a spinning disc (`ui/NowPlaying.ts`) in the menu's head and, on a mouse device,
+under the corner's buttons. Anything that should one day carry music of its own (a power-up, say)
+is one more tier in the conductor. A looping sound is cut on exact samples and encoded
 with LAME (ffmpeg's `libmp3lame`), whose header the browsers' decoders read to trim the padding,
 so the loop and the join from its intro are gapless; check a new one decodes to its exact sample
 count before trusting it. A new class is a spec
@@ -1819,11 +1838,11 @@ draws, a button able
 to come and go, to be greyed, and to warn of what it does and go at a second press
 (`ui/pressTwice.ts`, as every way out of a room warns its room master that leaving closes it); and
 `menu.css` is its look. Its tabs are PLAY, COMMANDS (the commands card's buttons, below, each group a `commands` row,
-pressed as the card's are, `Game.useCommand`), SETTINGS and, in a room with a game, GAME. A tab can come and go (`Tab.shown`) and be the one the menu opens on
-(`Tab.first`): the GAME tab is there in a room with a game, and its room master's menu opens on it
-(see Game modes). A section can come and go too (`Section.shown`): each mode's settings are a
-section of the GAME tab (`modes/index.ts` `MODE_SETTINGS`, the mode's own rows), there in a room of
-that mode. What a mode's game has on the HUD while it's played is its to say the same way
+pressed as the card's are, `Game.useCommand`), SETTINGS and, in a room with a room master, GAME. A tab can come and go (`Tab.shown`) and be the one the menu opens on
+(`Tab.first`): the GAME tab is there in a room with a room master, and their menu opens on it in
+a room with a game (see Game modes). A section can come and go too (`Section.shown`): each mode's
+settings are a section of the GAME tab (`modes/index.ts` `MODE_SETTINGS`, the mode's own rows,
+first among them its music, `modes/music.ts`), there in a room of that mode. What a mode's game has on the HUD while it's played is its to say the same way
 (`MODE_HUD`: the line over the view, the top right, a leaderboard, the track's map before a race),
 drawn by the shared `ui/GameBanner.ts`, `ui/Scores.ts`, `ui/Results.ts` and `ui/TrackPreview.ts`. A
 new setting is a row in `tabs.ts`, and a new kind of row a type and a case in `rows.ts`. The PLAY
