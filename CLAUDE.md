@@ -1503,7 +1503,8 @@ under `/music` (`static.ts`, `infra/lobby.py`), and `pull` brings down whatever 
 that isn't here yet, which `npm run dev` runs first (`predev`; without Modal, dev runs without the
 music). A piece
 plays streamed (`Streams`): a few seconds decoded ahead, scheduled end to end on the audio clock,
-so its lead-in joins its loop without a gap, and all but its first two segments let go once it has
+each segment crossfaded into the next over the 80 ms it runs on with (no MP3 starts or ends
+exactly on its samples), so its lead-in joins its loop without a seam, and all but its first two segments let go once it has
 faded, so music costs memory by the segment however long or many the pieces are
 (`__world.debug().audio` counts it). A player hears one piece at a time, by tier
 (`game/Conductor.ts`): nothing while their look's death plays (see Avatars), the playing piece
@@ -1543,7 +1544,8 @@ branch) and gets back one command to run. The whole of it is yours:
 1. **Fetch** them into the scratchpad, in a directory of their own. From a shared Drive folder,
    list it with the Drive connector (`search_files`, `parentId = '<folder>'`) and fetch each file's
    bytes with curl from `https://drive.usercontent.google.com/download?id=<id>&export=download&confirm=t`,
-   so the audio never passes through the context.
+   so the audio never passes through the context. Files uploaded to a session's chat live only in
+   that session's container: cut them there.
 2. **Name** each: its id (kebab case, the piece's own name: `gusty-garden-galaxy`), its title as the
    source titles it, its `from` (the game or show in full: `The Legend of Zelda: Breath of the
    Wild`), and its fit (Game modes: `lobby` for something bright or calm to wait to, a mode's own
@@ -1558,7 +1560,10 @@ branch) and gets back one command to run. The whole of it is yours:
    piece that never repeats is said to: give it `--whole`, which loops it from its first sound to
    its last with a rest. A loop at half or twice the length you'd expect, a lead-in that's most of
    the file or a join it refuses wants a listen and `--loop A B`. Nothing is levelled: the cut
-   keeps its source's loudness, which cuts.json records and every use plays it against.
+   keeps its source's loudness, which cuts.json records and every use plays it against. Each
+   segment runs `OVERLAP` (80 ms) on into the next, and the player crossfades over it (`overlap`
+   in cuts.json), since no MP3 starts or ends exactly on its samples: segments butted end to end
+   click at every join.
 4. **Check** each in `npm run dev`: put it on the stereo (SETTINGS) or press its ▶ in the guide's
    Music tab, and let it run past its loop's end. Where you can't tell a join by its numbers, cut
    the few seconds either side of it into a file and send it to Kathir to listen to.
@@ -1569,7 +1574,16 @@ branch) and gets back one command to run. The whole of it is yours:
    which unpacks it into place and puts every cut on the Volume (it needs his Modal login, which a
    session doesn't have, and the scripts' Python packages, `pip install -r
    packages/client/scripts/requirements.txt`). A deploy serves only what's on the Volume, so a piece whose cut isn't
-   there never starts.
+   there never starts. Put the exact `music.py cut` command for each piece in the PR, where its
+   source came from beside it, so it can be cut again.
+
+A change to how `music.py` segments or encodes means cutting every piece again from its source.
+Neither the sources nor anything that could stand in for them is in git or on the Volume (a cut's
+decoded audio carries its old joins), so each comes from where it was handed over, as its PR
+says: the building, dragon and Katsura themes from before the Volume are in git
+(`35872741^:packages/client/public/assets/sounds/`, a `-start` file the lead-in before its loop).
+Re-run each piece's own command, keep its row's `loudness` where only the cutting changed (so
+nothing plays louder or quieter), and check every join before handing over the zip.
 
 ## Karts
 

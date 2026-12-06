@@ -1,8 +1,8 @@
 // Music: every piece the game plays as music (a look's theme, a building's, a game's soundtrack, a
 // room's theme), each credited, streamed rather than held. A piece is cut into segments of a few
 // seconds (scripts/music.py) served from the music volume, and a playing piece keeps only the next
-// few decoded, scheduled end to end on the audio clock so its lead-in joins its loop and its loop
-// comes round without a gap; whatever has played is let go, and all of it once the piece has faded
+// few decoded, scheduled end to end on the audio clock, each crossfaded into the next over the
+// overlap it runs on with, so its lead-in joins its loop and its loop comes round without a seam; whatever has played is let go, and all of it once the piece has faded
 // out. What the player hears of it, and when, is game/Conductor.ts.
 import type { MusicId, Vec3 } from '@world/shared';
 import { lobbyUrl, pageMeta } from '../net/lobbyUrl';
@@ -13,6 +13,7 @@ import { distance, falloff, place } from './space';
 interface Cut {
   cut: string; // its segments' folder on the music volume, named for their content
   rate: number; // its segments' sample rate
+  overlap: number; // frames each segment runs on past its length into the next, crossfaded over
   intro: number[]; // frames in each segment of its lead-in, played once
   loop: number[]; // frames in each segment of its loop, which comes round after the lead-in
   loudness: number; // its recording's loudness, dB, as scripts/sound-levels.py measures it
@@ -217,10 +218,11 @@ export class Streams {
       stream.decoding = false;
       if (!buffer || stream.gone) return;
       const when = ctx.currentTime + LEAD;
-      const offset = Math.min(first.offset + (when - asked), buffer.duration - 0.01);
-      this.schedule(stream, buffer, when, offset);
+      const length = segment(cut, first.n).frames / cut.rate;
+      const offset = Math.min(first.offset + (when - asked), length - 0.01);
+      this.schedule(stream, buffer, when, offset, length, false);
       stream.next = first.n + 1;
-      stream.at = when - offset + buffer.duration;
+      stream.at = when - offset + length;
       gain.gain.setValueAtTime(0, when);
       if (w.how.swell) gain.gain.linearRampToValueAtTime(volume, when + w.how.swell);
       else gain.gain.setValueAtTime(volume, when);
@@ -239,17 +241,40 @@ export class Streams {
       stream.decoding = false;
       if (stream.gone) return;
       if (!buffer) return void (stream.at = -1);
+      const length = segment(stream.cut, n).frames / stream.cut.rate;
       const late = Math.max(0, this.ctx.currentTime + LEAD - stream.at);
-      if (late < buffer.duration) this.schedule(stream, buffer, stream.at + late, late);
-      stream.at += buffer.duration;
+      if (late < length) this.schedule(stream, buffer, stream.at + late, late, length, late === 0);
+      stream.at += length;
       stream.next = n + 1;
     });
   }
 
-  private schedule(stream: Stream, buffer: AudioBuffer, when: number, offset: number): void {
+  // Plays `buffer` from `offset` at `when`, out over its overlap once its `length` is through, and in
+  // over the overlap the last runs on with if it `follows` one.
+  private schedule(
+    stream: Stream,
+    buffer: AudioBuffer,
+    when: number,
+    offset: number,
+    length: number,
+    follows: boolean,
+  ): void {
+    const overlap = Math.max(0, Math.min(stream.cut.overlap / stream.cut.rate, buffer.duration - length));
     const src = new AudioBufferSourceNode(this.ctx, { buffer });
-    src.connect(stream.gain);
+    const fadesIn = follows && overlap > 0;
+    const fade = new GainNode(this.ctx, { gain: fadesIn ? 0 : 1 });
+    src.connect(fade).connect(stream.gain);
+    const ends = when - offset + length;
+    if (fadesIn) {
+      fade.gain.setValueAtTime(0, when);
+      fade.gain.linearRampToValueAtTime(1, when + overlap);
+    }
+    if (overlap > 0) {
+      fade.gain.setValueAtTime(1, ends);
+      fade.gain.linearRampToValueAtTime(0, ends + overlap);
+    }
     src.start(when, offset);
+    src.stop(ends + overlap);
     stream.sources.add(src);
     this.decoded += bytesOf(buffer);
     src.addEventListener('ended', () => {

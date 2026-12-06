@@ -1,203 +1,230 @@
 {
   "rake-hornpipe": {
-    "cut": "rake-hornpipe-9b363080",
+    "cut": "rake-hornpipe-3d7a9c4c",
     "rate": 44100,
     "intro": [],
     "loop": [441000, 441000, 441000, 441000, 441000, 441000, 375291],
-    "loudness": -18.4
+    "loudness": -18.4,
+    "overlap": 3528
   },
   "twelfth-street-rag": {
-    "cut": "twelfth-street-rag-dbd87ae5",
+    "cut": "twelfth-street-rag-31e4b44b",
     "rate": 22050,
     "intro": [],
     "loop": [220500, 220500, 220500, 220500, 220500, 220500, 220500, 220500, 220500, 220500, 220500, 220500, 159831],
-    "loudness": -18.1
+    "loudness": -18.1,
+    "overlap": 1764
   },
   "battle-with-colgera": {
-    "cut": "battle-with-colgera-cc9bf750",
+    "cut": "battle-with-colgera-5df04538",
     "rate": 44100,
-    "intro": [74970],
+    "intro": [97020],
     "loop": [441000, 441000, 441000, 441000, 441000, 441000, 441000, 441000, 441000, 441000, 312823],
-    "loudness": -14.5
+    "loudness": -14.5,
+    "overlap": 3528
   },
   "the-light-dragon": {
-    "cut": "the-light-dragon-8a3d3e16",
+    "cut": "the-light-dragon-0dbd4155",
     "rate": 22050,
     "intro": [],
     "loop": [
       220500, 220500, 220500, 220500, 220500, 220500, 220500, 220500, 220500, 220500, 220500, 220500, 220500, 220500,
       52584
     ],
-    "loudness": -25.7
+    "loudness": -25.7,
+    "overlap": 1764
   },
   "tower-theme": {
-    "cut": "tower-theme-34b7f9ff",
+    "cut": "tower-theme-870856fd",
     "rate": 24000,
     "intro": [],
     "loop": [240000, 240000, 240000, 240000, 240000, 5546],
-    "loudness": -19.9
+    "loudness": -19.9,
+    "overlap": 1920
   },
   "katsuras-theme": {
-    "cut": "katsuras-theme-b8f696ad",
+    "cut": "katsuras-theme-7c76fb35",
     "rate": 24000,
-    "intro": [99840],
+    "intro": [111840],
     "loop": [240000, 240000, 240000, 240000, 139391],
-    "loudness": -18.3
+    "loudness": -18.3,
+    "overlap": 1920
   },
   "gusty-garden-galaxy": {
-    "cut": "gusty-garden-galaxy-3ded356d",
+    "cut": "gusty-garden-galaxy-f14e8df4",
     "rate": 44100,
     "intro": [441000, 441000, 205777],
     "loop": [441000, 441000, 441000, 441000, 441000, 441000, 441000, 441000, 441000, 441000, 324863],
-    "loudness": -14.7
+    "loudness": -14.7,
+    "overlap": 3528
   },
   "sky-station-galaxy": {
-    "cut": "sky-station-galaxy-35de425c",
+    "cut": "sky-station-galaxy-380569fb",
     "rate": 44100,
     "intro": [441000, 441000, 40506],
     "loop": [441000, 441000, 441000, 441000, 441000, 441000, 186885],
-    "loudness": -11.7
+    "loudness": -11.7,
+    "overlap": 3528
   },
   "yoshi-star-galaxy": {
-    "cut": "yoshi-star-galaxy-a2522c5e",
+    "cut": "yoshi-star-galaxy-ee3b3923",
     "rate": 44100,
     "intro": [441000, 441000, 441000, 91791],
     "loop": [441000, 441000, 441000, 441000, 441000, 130779],
-    "loudness": -13.8
+    "loudness": -13.8,
+    "overlap": 3528
   },
   "bowsers-castle": {
-    "cut": "bowsers-castle-532519e0",
+    "cut": "bowsers-castle-a222cf6d",
     "rate": 48000,
     "intro": [480000, 267500],
     "loop": [480000, 480000, 480000, 480000, 480000, 480000, 480000, 480000, 480000, 49656],
-    "loudness": -12.4
+    "loudness": -12.4,
+    "overlap": 3840
   },
   "jump-up-super-star": {
-    "cut": "jump-up-super-star-668f0552",
+    "cut": "jump-up-super-star-0e4c616e",
     "rate": 48000,
     "intro": [480000, 480000, 480000, 360039],
     "loop": [
       480000, 480000, 480000, 480000, 480000, 480000, 480000, 480000, 480000, 480000, 480000, 480000, 480000, 480000,
       480000, 480000, 480000, 480000, 480000, 480000, 338823
     ],
-    "loudness": -9.1
+    "loudness": -9.1,
+    "overlap": 3840
   },
   "underground-power-plant": {
-    "cut": "underground-power-plant-fe836ffb",
+    "cut": "underground-power-plant-4dfd8132",
     "rate": 48000,
     "intro": [303783],
     "loop": [480000, 480000, 480000, 480000, 480000, 224809],
-    "loudness": -11.6
+    "loudness": -11.6,
+    "overlap": 3840
   },
   "fossil-falls": {
-    "cut": "fossil-falls-fb47084c",
+    "cut": "fossil-falls-28a13f12",
     "rate": 44100,
     "intro": [441000, 365043],
     "loop": [441000, 441000, 441000, 441000, 441000, 441000, 441000, 441000, 441000, 441000, 345130],
-    "loudness": -10.4
+    "loudness": -10.4,
+    "overlap": 3528
   },
   "hyrule-field": {
-    "cut": "hyrule-field-2e7950d7",
+    "cut": "hyrule-field-86640ea6",
     "rate": 48000,
     "intro": [480000, 225158],
     "loop": [
       480000, 480000, 480000, 480000, 480000, 480000, 480000, 480000, 480000, 480000, 480000, 480000, 480000, 480000,
       38400
     ],
-    "loudness": -31.6
+    "loudness": -31.6,
+    "overlap": 3840
   },
   "vah-ruta-battle": {
-    "cut": "vah-ruta-battle-7ef551e6",
+    "cut": "vah-ruta-battle-f455e860",
     "rate": 44100,
     "intro": [441000, 126163],
     "loop": [441000, 441000, 441000, 441000, 352800],
-    "loudness": -12.2
+    "loudness": -12.2,
+    "overlap": 3528
   },
   "rito-village": {
-    "cut": "rito-village-8263637b",
+    "cut": "rito-village-48a17b78",
     "rate": 44100,
     "intro": [441000, 441000, 22637],
     "loop": [441000, 441000, 441000, 441000, 441000, 441000, 441000, 441000, 441000, 141750],
-    "loudness": -20.1
+    "loudness": -20.1,
+    "overlap": 3528
   },
   "kakariko-village": {
-    "cut": "kakariko-village-1be186cc",
+    "cut": "kakariko-village-effbedc2",
     "rate": 48000,
     "intro": [480000, 480000, 480000, 55202],
     "loop": [480000, 480000, 480000, 480000, 480000, 480000, 480000, 480000, 480000, 480000, 10166],
-    "loudness": -20.3
+    "loudness": -20.3,
+    "overlap": 3840
   },
   "korok-forest": {
-    "cut": "korok-forest-b49a2e8e",
+    "cut": "korok-forest-b890b29d",
     "rate": 44100,
     "intro": [441000, 156494],
     "loop": [441000, 441000, 441000, 441000, 441000, 441000, 441000, 248064],
-    "loudness": -17.8
+    "loudness": -17.8,
+    "overlap": 3528
   },
   "totk-main-theme": {
-    "cut": "totk-main-theme-7cc7a1fa",
+    "cut": "totk-main-theme-846a96de",
     "rate": 44100,
     "intro": [],
     "loop": [
       441000, 441000, 441000, 441000, 441000, 441000, 441000, 441000, 441000, 441000, 441000, 441000, 441000, 441000,
       338010
     ],
-    "loudness": -15.9
+    "loudness": -15.9,
+    "overlap": 3528
   },
   "gerudo-town": {
-    "cut": "gerudo-town-d7e3eee6",
+    "cut": "gerudo-town-facbbe96",
     "rate": 48000,
     "intro": [480000, 480000, 267689],
     "loop": [480000, 480000, 480000, 480000, 480000, 480000, 480000, 480000, 480000, 480000, 480000, 400000],
-    "loudness": -20.4
+    "loudness": -20.4,
+    "overlap": 3840
   },
   "molduga-battle": {
-    "cut": "molduga-battle-769147d8",
+    "cut": "molduga-battle-9694b371",
     "rate": 44100,
     "intro": [441000, 441000, 441000, 441000, 441000, 441000, 441000, 441000, 441000, 441000, 441000, 110145],
     "loop": [441000, 441000, 441000, 441000, 441000, 441000, 441000, 81000],
-    "loudness": -11.9
+    "loudness": -11.9,
+    "overlap": 3528
   },
   "hatsujouki-desu-ka-konoyaro": {
-    "cut": "hatsujouki-desu-ka-konoyaro-b9961789",
+    "cut": "hatsujouki-desu-ka-konoyaro-200818b5",
     "rate": 48000,
     "intro": [],
     "loop": [480000, 480000, 480000, 480000, 480000, 480000, 480000, 480000, 480000, 480000, 480000, 359830],
-    "loudness": -11.7
+    "loudness": -11.7,
+    "overlap": 3840
   },
   "kimochi-warii": {
-    "cut": "kimochi-warii-3a30c1de",
+    "cut": "kimochi-warii-ea43ba77",
     "rate": 44100,
     "intro": [],
     "loop": [441000, 441000, 441000, 441000, 441000, 441000, 441000, 441000, 441000, 294424],
-    "loudness": -10.2
+    "loudness": -10.2,
+    "overlap": 3528
   },
   "shogun-kayo": {
-    "cut": "shogun-kayo-cea7a5f9",
+    "cut": "shogun-kayo-c9c030a7",
     "rate": 48000,
     "intro": [480000, 480000, 447595],
     "loop": [480000, 480000, 480000, 480000, 480000, 480000, 480000, 108367],
-    "loudness": -9.8
+    "loudness": -9.8,
+    "overlap": 3840
   },
   "luffys-fierce-attack": {
-    "cut": "luffys-fierce-attack-ca9d3365",
+    "cut": "luffys-fierce-attack-371eff35",
     "rate": 44100,
     "intro": [441000, 340217],
     "loop": [441000, 441000, 441000, 441000, 441000, 441000, 45796],
-    "loudness": -7.6
+    "loudness": -7.6,
+    "overlap": 3528
   },
   "the-very-very-very-strongest": {
-    "cut": "the-very-very-very-strongest-84256fe2",
+    "cut": "the-very-very-very-strongest-f5f89264",
     "rate": 44100,
     "intro": [],
     "loop": [441000, 441000, 441000, 441000, 441000, 441000, 441000, 441000, 441000, 441000, 339135],
-    "loudness": -14.8
+    "loudness": -14.8,
+    "overlap": 3528
   },
   "overtaken": {
-    "cut": "overtaken-bd6bfb3c",
+    "cut": "overtaken-831f68f4",
     "rate": 48000,
     "intro": [],
     "loop": [480000, 480000, 480000, 480000, 480000, 480000, 480000, 480000, 480000, 480000, 480000, 480000, 11035],
-    "loudness": -16.3
+    "loudness": -16.3,
+    "overlap": 3840
   }
 }
