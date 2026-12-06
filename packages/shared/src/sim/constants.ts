@@ -68,9 +68,6 @@ export const INPUT_WAIT_TICKS = 10;
 
 export const CUBE_BASE_Y = 3;
 export const CUBE_FLOAT_AMPLITUDE = 0.3;
-export const CUBE_BOUNDARY = 8;
-export const CUBE_MIN_CENTER_DISTANCE = 10;
-export const CUBE_MIN_SPACING = 8;
 
 export const MAX_PLAYERS = 64;
 export const MAX_BOTS = 32;

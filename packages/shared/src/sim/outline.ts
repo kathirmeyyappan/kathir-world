@@ -16,7 +16,7 @@ import {
   type Stretch,
 } from './roads';
 
-export const MAIN_DISC: Disc = { kind: 'disc', x: 0, z: 0, r: 50 }; // the cubes' home
+export const MAIN_DISC: Disc = { kind: 'disc', x: 0, z: 0, r: 50 };
 export const ANNEX: Disc = { kind: 'disc', x: 112, z: 0, r: 30 }; // Tung Tung Tower's grounds
 export const FLOOR_BRIDGE: Bridge = { kind: 'bridge', ax: 40, az: 0, bx: 92, bz: 0, halfWidth: 8 };
 
@@ -381,7 +381,7 @@ const EAST: Road[] = [
 export const ROADS: Road[] = [...CIRCUIT, ...WEB, ...REACHES, ...EAST];
 
 // The floor the buildings stand on: where people are on foot, and all of the world the bots' map
-// walks (botMap/ground.ts). The main disc first: it's the cubes' home (sim/cubes.ts).
+// walks (botMap/ground.ts).
 export const BUILDINGS_OUTLINE: WorldPart[] = [
   MAIN_DISC,
   ANNEX,

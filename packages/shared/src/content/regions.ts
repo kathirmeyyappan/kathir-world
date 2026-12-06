@@ -9,7 +9,7 @@ import { PINEAPPLE_LEVELS } from './pineapple';
 import { TERRACE_DECK } from './terrace';
 import { TUNG_TUNG_TOWER_INSIDE, TUNG_TUNG_TOWER_LEVELS } from './tower';
 
-// The floor in the middle of the world, out to where the cubes wander.
+// The floor in the middle of the world.
 export const MIDDLE: Region = { ...MAIN_DISC, y: 0 };
 export const TERRACE: Region = TERRACE_DECK;
 // Ground floor, the three floors above it, then the roof.
