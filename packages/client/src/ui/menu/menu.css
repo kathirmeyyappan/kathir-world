@@ -386,6 +386,60 @@
   background: rgba(255, 255, 255, 0.05);
 }
 
+/* A volume: its name, then a speaker that mutes it, a slider and what it's at. */
+#menu .slider .name {
+  flex: 0 0 8em; /* the same in each, so their sliders line up */
+  white-space: nowrap;
+}
+#menu .slider .controls {
+  display: flex;
+  flex: 0 1 300px;
+  align-items: center;
+  gap: 10px;
+}
+#menu .slider .speaker {
+  display: flex;
+  padding: 5px 7px;
+}
+#menu .slider .speaker .icon {
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
+}
+#menu .slider input {
+  flex: 1;
+  min-width: 0;
+  height: 12px;
+  margin: 0;
+  appearance: none;
+  background: rgba(var(--accent-rgb), 0.18);
+  border: 2px solid var(--accent);
+  box-shadow: 3px 3px 0 #000;
+  cursor: pointer;
+}
+#menu .slider input::-webkit-slider-thumb {
+  width: 12px;
+  height: 22px;
+  appearance: none;
+  background: var(--accent);
+  border: 2px solid #000;
+  border-radius: 0;
+}
+#menu .slider input::-moz-range-thumb {
+  width: 12px;
+  height: 22px;
+  background: var(--accent);
+  border: 2px solid #000;
+  border-radius: 0;
+}
+#menu .slider .reading {
+  min-width: 3ch;
+  text-align: right;
+}
+#menu .slider.off :is(.speaker, input, .reading) {
+  opacity: 0.5;
+}
+
 /* A stepper: its name, then an AUTO button (lit while the game has the choice) and the value
    between < and > in one box, and a warning under them while there is one. On a phone the controls
    take a line of their own, under the name, so each button is a fair target. */
@@ -820,7 +874,8 @@
     flex-wrap: wrap;
     gap: 4px 12px;
   }
-  #menu .row .value {
+  #menu .row .value,
+  #menu .slider .controls {
     flex: 1 1 100%;
     min-width: 0;
   }

@@ -6,7 +6,7 @@ import type { Control } from '@world/shared';
 import { kbd } from '../../input/controls';
 import type { Row as Command } from '../commands';
 import { IS_TOUCH } from '../../input/touch';
-import { pixelSvg } from '../pixelIcons';
+import { pixelSvg, SPEAKER, SPEAKER_MUTED } from '../pixelIcons';
 import { named, type Listed } from '../emblem';
 import { pressTwice } from '../pressTwice';
 
@@ -24,7 +24,7 @@ export interface Section {
   wide?: boolean; // takes the room of two where a tab's sections stand side by side (a phone on its side)
 }
 
-export type Row = Toggle | Stepper | Field | Select | Buttons | Links | Share | Words | Board | Commands;
+export type Row = Toggle | Slider | Stepper | Field | Select | Buttons | Links | Share | Words | Board | Commands;
 
 // A setting with a few values: its button reads the one it's on and moves it to the next.
 export interface Toggle {
@@ -33,6 +33,15 @@ export interface Toggle {
   control?: Control; // its control in play, shown where this device has a key for it
   value: () => string;
   press: () => void;
+}
+
+// A volume: a speaker that mutes it and unmutes it, and a slider from 0 to 100.
+export interface Slider {
+  kind: 'slider';
+  label: string;
+  value: () => number;
+  muted: () => boolean;
+  set: (value: number, muted: boolean) => void;
 }
 
 // A setting stepped through its values, < and > either side of the one it's on. With `auto`, a
@@ -181,6 +190,8 @@ export function draw(row: Row): Drawn {
   switch (row.kind) {
     case 'toggle':
       return toggle(row);
+    case 'slider':
+      return slider(row);
     case 'stepper':
       return stepper(row);
     case 'field':
@@ -332,6 +343,44 @@ function toggle(row: Toggle): Drawn {
     button.classList.toggle('off', value === 'OFF');
   };
   el.append(name, button);
+  return { el, refresh };
+}
+
+function slider(row: Slider): Drawn {
+  const el = element('div', 'row slider');
+  const speaker = element('button', 'speaker');
+  const range = element('input');
+  range.type = 'range';
+  range.min = '0';
+  range.max = '100';
+  const reading = element('span', 'reading');
+  reading.translate = false;
+  speaker.addEventListener('click', () => {
+    row.set(row.value(), !row.muted());
+    refresh();
+  });
+  range.addEventListener('input', () => {
+    row.set(range.valueAsNumber, false);
+    refresh();
+  });
+  // Its keys move the slider, not the menu's highlight or the game.
+  range.addEventListener('keydown', (e) => e.stopPropagation());
+  let shown = '';
+  const refresh = () => {
+    const value = row.value();
+    const muted = row.muted() || value === 0;
+    if (document.activeElement !== range) range.valueAsNumber = value;
+    reading.textContent = String(value);
+    const now = muted ? 'muted' : 'on';
+    if (now === shown) return;
+    shown = now;
+    speaker.replaceChildren(pixelSvg(muted ? SPEAKER_MUTED : SPEAKER, 'icon'));
+    speaker.setAttribute('aria-label', muted ? 'unmute' : 'mute');
+    el.classList.toggle('off', muted);
+  };
+  const controls = element('div', 'controls');
+  controls.append(speaker, range, reading);
+  el.append(element('span', 'name', row.label), controls);
   return { el, refresh };
 }
 

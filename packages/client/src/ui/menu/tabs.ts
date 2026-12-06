@@ -10,6 +10,7 @@ import {
   MAX_ROOM_ID_LENGTH,
   RENAME_SECONDS,
   cleanName,
+  isMusicId,
   isValidRoomId,
   rulesOf,
   type AvatarId,
@@ -20,16 +21,17 @@ import {
   type KartId,
 } from '@world/shared';
 import { skinChoice, skinChoices, skinCommand, skinOf } from '../../app/skins';
-import type { Credit } from '@world/shared';
 import type { Channel, Sfx } from '../../audio/Sfx';
+import type { Conductor } from '../../game/Conductor';
 import type { View } from '../../game/View';
 import { MODE_SETTINGS } from '../../modes';
+import { TRACKS } from '../../modes/music';
 import { commandSections, type Row as Command } from '../commands';
 import { GLOBAL_ROOM, SERVED_BY_ROOM_HOST, leaveRoom, roomLink, switchRoom } from '../../net/lobby';
 import type { Picture } from '../../render/Picture';
 import type { Listed } from '../emblem';
 import type { Minimap } from '../Minimap';
-import { BOOK, GITHUB } from '../pixelIcons';
+import { BOOK, GITHUB, NOTES } from '../pixelIcons';
 import type { Field, Note, Row, Section, Select, Tab } from './rows';
 
 const GUIDE_URL = '/guide/';
@@ -61,7 +63,7 @@ export interface MenuHooks {
   refusedCommand: (command: Command) => string | null;
   useCommand: (command: Command) => void;
   pointCommand: (command: Command) => void;
-  playing: () => Credit | null; // the music playing, credited at the top
+  conductor: Conductor; // the music: what's playing, credited at the top, and the player's stereo
 }
 
 // The player as the menu last saw them (Menu.sync, once a frame): their name, and the body the
@@ -84,7 +86,10 @@ export function menuTabs(hooks: MenuHooks, me: Me): Tab[] {
   return [
     { title: 'PLAY', sections: [you(hooks, me), ...(hooks.online ? [thisRoom(hooks)] : []), switching(hooks, me)] },
     { title: 'COMMANDS', sections: commands(hooks) },
-    { title: 'SETTINGS', sections: [sound(hooks.sfx), seeing(hooks.view), picture(hooks.picture), more()] },
+    {
+      title: 'SETTINGS',
+      sections: [sound(hooks.sfx, hooks.conductor), seeing(hooks.view), picture(hooks.picture), more()],
+    },
     {
       title: 'GAME',
       sections: [theGame(hooks), ...settings(hooks)],
@@ -289,14 +294,24 @@ function go(code: string, me: Me): void {
   switchRoom(code, { name: me.name, ...skinOf(skinChoice(me)) });
 }
 
-function sound(sfx: Sfx): Section {
-  const channel = (label: string, c: Channel): Row => ({
-    kind: 'toggle',
+function sound(sfx: Sfx, conductor: Conductor): Section {
+  const volume = (label: string, c: Channel): Row => ({
+    kind: 'slider',
     label,
-    value: () => (sfx.isMuted(c) ? 'OFF' : 'ON'),
-    press: () => sfx.setMuted(c, !sfx.isMuted(c)),
+    value: () => sfx.level(c).of,
+    muted: () => sfx.level(c).muted,
+    set: (of, muted) => sfx.setLevel(c, { of, muted }),
   });
-  return { title: 'SOUND', rows: [channel('MUSIC', 'music'), channel('SOUND EFFECTS', 'effects')] };
+  const stereo: Row = {
+    kind: 'select',
+    label: 'STEREO',
+    icon: NOTES,
+    choices: [{ value: 'none', label: 'None', note: 'the music round you' }, ...TRACKS],
+    value: () => conductor.stereo ?? 'none',
+    pick: (value) => conductor.setStereo(isMusicId(value) ? value : null),
+    hint: 'a piece of your own, in place of all other music',
+  };
+  return { title: 'SOUND', rows: [volume('MUSIC', 'music'), volume('SOUND EFFECTS', 'effects'), stereo] };
 }
 
 function seeing(view: View): Section {

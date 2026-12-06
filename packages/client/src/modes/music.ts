@@ -16,7 +16,7 @@ export const MODE_MUSIC: Record<GameModeId, { plays: number; random: string } | 
   shootout: { plays: -42.6, random: 'Random' },
 };
 
-const TRACKS: Choice[] = MUSIC_IDS.map((id) => ({ value: id, label: MUSIC[id].title, note: MUSIC[id].from }));
+export const TRACKS: Choice[] = MUSIC_IDS.map((id) => ({ value: id, label: MUSIC[id].title, note: MUSIC[id].from }));
 const NONE: Choice = { value: 'none', label: 'None', note: '' };
 
 export function musicRow(hooks: ModeHooks, mode: GameModeId): Select {

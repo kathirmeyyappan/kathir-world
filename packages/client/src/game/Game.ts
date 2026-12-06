@@ -480,7 +480,7 @@ export class Game {
       refusedCommand: (row) => this.refusedCommand(row),
       useCommand: (row) => this.useCommand(row, (back) => this.menu.hide(back)),
       pointCommand: (row) => this.wantCommand(row.tap, false),
-      playing: () => this.conductor.playing,
+      conductor: this.conductor,
     });
     if (!IS_TOUCH) document.getElementById('room-panel')!.before(this.nowPlaying.el);
     // Closing it back into the world is a click or a key press, which lets us take the mouse too.
