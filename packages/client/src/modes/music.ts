@@ -3,7 +3,7 @@
 import { MUSIC, MUSIC_IDS, type GameModeId, type ThemeControl } from '@world/shared';
 import type { Choice } from '../app/Picker';
 import type { Button, Row } from '../ui/menu/rows';
-import { NOTES } from '../ui/pixelIcons';
+import { BACK, NEXT, NOTES, PAUSE, PLAY } from '../ui/pixelIcons';
 import { settable } from './bots';
 import type { ModeHooks } from './index';
 
@@ -25,8 +25,15 @@ export function musicRows(hooks: ModeHooks, mode: GameModeId): Row[] {
   const can = () => settable(hooks);
   const theme = () => hooks.game().theme;
   const shuffling = () => theme().pick === 'shuffle';
-  const control = (label: string, to: ThemeControl, enabled: () => boolean, shown?: () => boolean): Button => ({
+  const control = (
+    label: string,
+    icon: string[],
+    to: ThemeControl,
+    enabled: () => boolean,
+    shown?: () => boolean,
+  ): Button => ({
     label,
+    icon,
     press: () => hooks.set({ control: to }),
     enabled: () => can() && enabled(),
     shown,
@@ -45,20 +52,22 @@ export function musicRows(hooks: ModeHooks, mode: GameModeId): Row[] {
       {
         kind: 'buttons',
         buttons: [
-          control('<<', 'back', shuffling),
+          control('Back', BACK, 'back', shuffling),
           control(
-            '||',
+            'Pause',
+            PAUSE,
             'pause',
             () => theme().on !== null,
             () => !theme().paused,
           ),
           control(
-            '▶',
+            'Play',
+            PLAY,
             'play',
             () => true,
             () => theme().paused,
           ),
-          control('>>', 'next', shuffling),
+          control('Next', NEXT, 'next', shuffling),
         ],
       },
     ];

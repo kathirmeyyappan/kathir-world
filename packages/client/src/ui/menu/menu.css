@@ -557,6 +557,21 @@
 #menu .buttons > * {
   flex: 1;
 }
+/* A row of icons alone: small buttons, centred. */
+#menu .buttons.icons {
+  flex-direction: row;
+  justify-content: center;
+}
+#menu .buttons.icons > * {
+  flex: none;
+  display: flex;
+  padding: 5px 7px;
+}
+#menu .buttons.icons .icon {
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
+}
 #menu .buttons .danger {
   background: rgba(255, 59, 78, 0.18);
   border-color: #ff3b4e;

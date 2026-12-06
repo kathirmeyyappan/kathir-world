@@ -131,7 +131,8 @@ export interface Setting {
 }
 
 export interface Button {
-  label: string;
+  label: string; // its words, or with an icon what it's called
+  icon?: string[]; // a pixel icon drawn in its words' place (pixelIcons.ts)
   press: () => void;
   shown?: () => boolean; // whether it's there right now; always, unless said
   enabled?: () => boolean; // whether it can be pressed right now, or is greyed; always, unless said
@@ -526,8 +527,17 @@ function buttons(row: Buttons): Drawn {
     if (text) warning.scrollIntoView({ block: 'nearest' });
   };
   const live: (() => void)[] = []; // each button that comes and goes, greys or refuses, brought up to date
+  line.classList.toggle(
+    'icons',
+    row.buttons.every((b) => b.icon),
+  );
   for (const b of row.buttons) {
-    const button = element('button', '', b.label);
+    const button = element('button', '', b.icon ? '' : b.label);
+    if (b.icon) {
+      button.append(pixelSvg(b.icon, 'icon'));
+      button.setAttribute('aria-label', b.label);
+      button.title = b.label;
+    }
     if (b.danger) button.classList.add('danger');
     let refusing = false; // its refusal is what's said under the buttons
     const press = () => {
