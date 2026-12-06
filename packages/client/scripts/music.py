@@ -96,7 +96,7 @@ def decode(path: Path, rate: int, channels: int, start: float = 0, end: float | 
 def loudness(pcm: np.ndarray, rate: int) -> float:
     import numpy as np
 
-    """The loudness of `pcm` as sound-levels.py measures a file's, over its first minute, dB."""
+    """The loudness of `pcm` as sound-levels.py measures a file's, dB."""
     with tempfile.NamedTemporaryFile(suffix=".wav") as wav:
         subprocess.run(
             ["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(rate), "-ac", str(pcm.shape[1]), "-i", "-"]
@@ -104,7 +104,7 @@ def loudness(pcm: np.ndarray, rate: int) -> float:
             input=np.ascontiguousarray(pcm, dtype=np.float32).tobytes(),
             check=True,
         )
-        return float(levels.loudness(levels.samples(Path(wav.name), 60)))
+        return float(levels.loudness(levels.samples(Path(wav.name), len(pcm) / rate + 1)))
 
 
 def rate_of(path: Path) -> int:
@@ -306,8 +306,9 @@ def cut(args: argparse.Namespace) -> None:
         into.mkdir(parents=True, exist_ok=True)
         for p in files:
             shutil.move(str(p), into / p.name)
-    played = np.concatenate([decode(into / f"{i}.mp3", rate, channels) for i in range(len(files))])
-    loud = loudness(played, rate)
+    # Measured over the loop, which is what's heard of it for as long as it plays.
+    looped = range(len(intro_lengths), len(files))
+    loud = loudness(np.concatenate([decode(into / f"{i}.mp3", rate, channels) for i in looped]), rate)
     kb = sum(p.stat().st_size for p in into.iterdir()) / 1000
     print(f"wrote {into.relative_to(CLIENT)}: {len(files)} segments, {kb:.0f} KB, file loudness {loud:.1f} dB")
     credit = {"title": args.title, "from": args.source_from, "fit": args.fit}
