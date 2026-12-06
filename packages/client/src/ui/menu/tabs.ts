@@ -84,7 +84,10 @@ export interface Me {
 // the room has a game.
 export function menuTabs(hooks: MenuHooks, me: Me): Tab[] {
   return [
-    { title: 'PLAY', sections: [you(hooks, me), ...(hooks.online ? [thisRoom(hooks)] : []), switching(hooks, me)] },
+    {
+      title: 'PLAY',
+      sections: [you(hooks, me), ...(hooks.online ? [thisRoom(hooks)] : []), switching(hooks, me), more()],
+    },
     { title: 'COMMANDS', sections: commands(hooks) },
     {
       title: 'ROOM',
@@ -92,10 +95,7 @@ export function menuTabs(hooks: MenuHooks, me: Me): Tab[] {
       shown: () => hooks.game().master !== null,
       first: () => hooks.master() && hooks.game().phase !== null,
     },
-    {
-      title: 'SETTINGS',
-      sections: [sound(hooks.sfx, hooks.conductor), seeing(hooks.view), picture(hooks.picture), more()],
-    },
+    { title: 'SETTINGS', sections: [sound(hooks.sfx, hooks.conductor), seeing(hooks.view), picture(hooks.picture)] },
   ];
 }
 
@@ -309,7 +309,7 @@ function sound(sfx: Sfx, conductor: Conductor): Section {
     choices: [{ value: 'none', label: 'None', note: 'the music round you' }, ...TRACKS],
     value: () => conductor.stereo ?? 'none',
     pick: (value) => conductor.setStereo(isMusicId(value) ? value : null),
-    hint: 'play selected soundtrack in place of all other music',
+    hint: 'FOR YOU ONLY: play selected soundtrack in place of all other music',
   };
   return { title: 'SOUND', rows: [volume('MUSIC', 'music'), volume('SOUND EFFECTS', 'effects'), stereo] };
 }
