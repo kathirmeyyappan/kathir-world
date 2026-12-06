@@ -543,6 +543,10 @@
 #menu .field .note[data-tone='hint'] {
   color: rgba(255, 255, 255, 0.38);
 }
+#menu .field .name + .note {
+  min-height: 0;
+  margin: 0 0 6px;
+}
 
 /* The home screen's links (styles.css), as a row: the room round it is its section's. */
 #menu .home-links {
