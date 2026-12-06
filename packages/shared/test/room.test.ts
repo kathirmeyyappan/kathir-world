@@ -74,6 +74,7 @@ import {
   KARTS,
   RESCUE,
   SEATED,
+  SOUNDTRACK_MODES,
   stranded,
   type BotRequest,
   type GameState,
@@ -279,7 +280,7 @@ test('a room with a game has a room master: whoever made it, told to everyone, w
   const idd = free.join('dave', d, { made: true })!;
   assert.deepEqual(
     told(d),
-    { mode: 'freeplay', master: null, phase: null, until: null, bots: [] },
+    { mode: 'freeplay', master: null, phase: null, until: null, bots: [], soundtrack: null },
     'no master, and no game',
   );
   free.receive(idd, { t: 'game', do: 'start' });
@@ -573,7 +574,7 @@ test("a shootout: the teams start apart indoors in their colours; a kill of the 
   assert.equal(sees(idc), 'plain');
 });
 
-test("a race: racers start held on the grid in karts there's no getting out of; the first over the line starts the clock on the rest; whoever's kart blows up, or who runs out of time, is out of it and a ghost; places score, the next race puts everyone still here back on a grid, and after the last the results stand", () => {
+test("a race: racers start held on the grid in karts there's no getting out of; the first over the line starts the clock on the rest; whoever's kart blows up, or who runs out of time, is out of it and a ghost; places score, the next race puts everyone still here back on a grid, to another soundtrack, and after the last the results stand", () => {
   const room = new Room('race', { seed: 9, mode: 'racing', pickupAreas: [] });
   const a = link();
   const ida = room.join('alice', a, { made: true })!;
@@ -587,12 +588,16 @@ test("a race: racers start held on the grid in karts there's no getting out of; 
   };
   const round = () => game().round!;
   room.receive(ida, { t: 'settings', change: { races: 2 } });
+  room.receive(idb, { t: 'settings', change: { soundtrack: 'none' } });
+  assert.deepEqual(game().soundtrack, { pick: 'random', on: null }, "the soundtrack is its master's to set");
   room.receive(ida, { t: 'game', do: 'start' });
   while (game().phase !== 'playing') room.step();
   assert.ok(
     [ida, idb, idc].every((id) => player(id).riding),
     'everyone in a kart on the grid',
   );
+  const first = game().soundtrack!.on;
+  assert.ok(first && SOUNDTRACK_MODES[first].includes('racing'), `to one of racing's soundtracks: ${first}`);
   assert.equal(rulesOf(game()).track(game()), trackOf(round().track), 'its track is the floor in play');
 
   const from = { ...kart(ida).pos };
@@ -631,6 +636,7 @@ test("a race: racers start held on the grid in karts there's no getting out of; 
     [ida, idb, idc].every((id) => player(id).riding && !player(id).ghost),
     'the next race: all back on a grid',
   );
+  assert.notEqual(game().soundtrack!.on, first, 'to another of its soundtracks');
   room.leave(idb);
   assert.ok(game().racers[1].gone && round().out.includes(idb), 'a leaver is out of it, and stays on the board');
   while (room.tick < round().go) room.step();

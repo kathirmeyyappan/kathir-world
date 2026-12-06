@@ -57,7 +57,7 @@ export class GameMode {
 
   // The game as everyone in the room is told of it.
   get state(): GameState {
-    return { mode: this.id, master: null, phase: null, until: null, bots: [] };
+    return { mode: this.id, master: null, phase: null, until: null, bots: [], soundtrack: null };
   }
 
   // What someone joining right now is.
