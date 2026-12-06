@@ -8,7 +8,7 @@
 import { AVATARS, type Appearance } from '../avatars';
 import { classOf } from '../classes';
 import type { Structures } from '../collision';
-import { EYE_HEIGHT, STEP_UP, TICK_RATE } from '../constants';
+import { EYE_HEIGHT, TICK_RATE } from '../constants';
 import { captive } from '../eating';
 import { paired } from '../mounts';
 import type { GearState } from '../gear';
@@ -182,8 +182,8 @@ export class Garage {
     seat(p, k);
   }
 
-  // Gets `p` out of the kart they drive, standing beside it (its left, its right, behind it or in
-  // front, the first a body fits, else on top of it), with what they put away handed back. The kart
+  // Gets `p` out of the kart they drive, standing behind it (or as near behind as a body fits,
+  // on through it to its front, else on top of it), with what they put away handed back. The kart
   // rolls on with no keys held, slowing to a stop, and any drift or trick it was in goes with its
   // driver, giving it no boost.
   getOut(p: PlayerState): void {
@@ -199,7 +199,14 @@ export class Garage {
     p.gear = keep.stowed.gear;
     keep.stowed = { item: null, gear: null };
     keep.left.add(p.id);
-    const feet = this.beside(k, p);
+    const { length, height } = bodyOf(k);
+    const { radius, top } = AVATARS[p.avatar].hitbox;
+    const end = length / 2 + radius + 0.2;
+    const feet = this.structures.stepOff(k.pos, k.yaw, -end, end, top, radius) ?? {
+      x: k.pos.x,
+      y: k.pos.y + height,
+      z: k.pos.z,
+    };
     p.pos = { x: feet.x, y: feet.y + EYE_HEIGHT, z: feet.z };
     p.vx = p.vy = p.vz = 0;
     p.facing = k.yaw;
@@ -308,26 +315,6 @@ export class Garage {
 
   // Where someone getting out of `k` stands: its left, its right, behind it or in front, the first
   // that's ground within a step of its own with room for their body, else on top of it.
-  private beside(k: Kart, p: PlayerState): Vec3 {
-    const { width, length, height } = bodyOf(k);
-    const { radius, top } = AVATARS[p.avatar].hitbox;
-    const f = noseOf(k.yaw);
-    const side = width / 2 + radius + 0.2;
-    const end = length / 2 + radius + 0.2;
-    for (const [across, along] of [
-      [-side, 0],
-      [side, 0],
-      [0, -end],
-      [0, end],
-    ]) {
-      const x = k.pos.x + f.z * across + f.x * along;
-      const z = k.pos.z - f.x * across + f.z * along;
-      const feet = this.structures.groundAt(x, z, k.pos.y + STEP_UP);
-      if (Math.abs(feet - k.pos.y) <= STEP_UP && this.structures.fits(x, z, feet, top, radius))
-        return { x, y: feet, z };
-    }
-    return { x: k.pos.x, y: k.pos.y + height, z: k.pos.z };
-  }
 
   // Gets `p` into empty kart `id` at their asking, from beside it: the way in for a bot, which no
   // touch gets in (`runInto`).

@@ -2093,6 +2093,7 @@ test('a saddle: a person coming down on its back rides it, their keys walking it
   send(ids[1], ['exit']);
   room.step();
   assert.deepEqual([bob.mounted?.as, alice.mounted, bob.item?.id], ['off', null, 'gun'], 'he gets off');
+  assert.ok(bob.pos.z < alice.pos.z - 0.5 && bob.pos.y === alice.pos.y, `behind her: ${bob.pos.z}, ${alice.pos.z}`);
   drop();
   assert.equal(bob.mounted?.as, 'off', 'and is not taken straight back on');
   for (let i = 0; i < MOUNT.off * TICK_RATE; i++) tick(room);
@@ -2182,9 +2183,9 @@ test('a kart is got into by walking into it, driven, and got out of with E, what
   assert.equal(out.riding, null);
   assert.equal(out.item?.id, 'gun', 'the gun handed back');
   assert.equal(room.garage.list[0].driver, null);
-  assert.ok(Math.hypot(out.pos.x - k.pos.x, out.pos.z - k.pos.z) > KARTS.standard.body.width / 2, 'stood beside it');
+  assert.ok(out.pos.z < k.pos.z - KARTS.standard.body.length / 2, `stood behind it: ${out.pos.z}, ${k.pos.z}`);
   assert.equal(room.garage.list[0].id, kart);
-  // Standing beside it they stay out, and jumping down onto it they're back in.
+  // Standing by it they stay out, and jumping down onto it they're back in.
   for (let i = 0; i < TICK_RATE; i++) tick(room);
   assert.equal(out.riding, null, 'still out');
   out.pos = { x: k.pos.x, y: k.pos.y + KARTS.standard.body.height + EYE_HEIGHT, z: k.pos.z };
