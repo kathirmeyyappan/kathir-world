@@ -133,7 +133,8 @@ so a room goes through most of them before any comes back), as the game begins a
 of rounds, as each begins (`Game.deal`). A room's theme is the lobby shuffle (`GameMode.shuffle`:
 the lobby's tracks in an order dealt at the room's first step, `SHUFFLE_SECONDS` each, moved on as
 each lobby begins), in a game's lobby and `global` always, and in freeplay until its master picks
-none or a track (MUSIC). How loud a mode's soundtrack plays is `MODE_MUSIC` in the client.
+none or a track (MUSIC), under which they can pause it and, on the shuffle, skip back and on
+(`THEME_CONTROLS`). How loud a mode's soundtrack plays is `MODE_MUSIC` in the client.
 
 ### Refused commands
 

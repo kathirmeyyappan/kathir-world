@@ -289,7 +289,7 @@ test("a room has a master: whoever made it, told to everyone, whose leaving ends
       until: null,
       bots: [],
       soundtrack: null,
-      theme: { pick: 'shuffle', on: null },
+      theme: { pick: 'shuffle', on: null, paused: false },
     },
     'a master, the shuffle, and no game',
   );
@@ -297,13 +297,19 @@ test("a room has a master: whoever made it, told to everyone, whose leaving ends
   const first = told(d).theme.on;
   assert.ok(first && MUSIC[first].fit.includes('lobby'), `the shuffle is on a lobby piece: ${first}`);
   for (let i = 0; i < SHUFFLE_SECONDS * TICK_RATE; i++) free.step();
-  assert.notEqual(told(d).theme.on, first, 'and moves on');
+  const second = told(d).theme.on;
+  assert.notEqual(second, first, 'and moves on');
+  free.receive(idd, { t: 'settings', change: { control: 'pause' } });
+  for (let i = 0; i < SHUFFLE_SECONDS * TICK_RATE; i++) free.step();
+  assert.deepEqual(told(d).theme, { pick: 'shuffle', on: second, paused: true }, 'held while paused');
+  free.receive(idd, { t: 'settings', change: { control: 'back' } });
+  assert.deepEqual(told(d).theme, { pick: 'shuffle', on: first, paused: false }, 'and back to the last');
   free.receive(idd, { t: 'game', do: 'start' });
   assert.equal(told(d).phase, null, 'nothing to start');
   free.receive(ide, { t: 'settings', change: { theme: 'rake-hornpipe' } });
   assert.equal(told(e).theme.pick, 'shuffle', "the theme is its master's to set");
   free.receive(idd, { t: 'settings', change: { theme: 'rake-hornpipe' } });
-  assert.deepEqual(told(e).theme, { pick: 'rake-hornpipe', on: 'rake-hornpipe' });
+  assert.deepEqual(told(e).theme, { pick: 'rake-hornpipe', on: 'rake-hornpipe', paused: false });
   free.leave(idd);
   assert.deepEqual(ends, [MASTER_LEFT, MASTER_LEFT], 'and ends with its master leaving');
 

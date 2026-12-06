@@ -17,21 +17,27 @@ export interface Soundtrack {
 // What a room's theme is set to: the shuffle through the lobby's pieces, nothing, or one by name.
 export type ThemePick = 'shuffle' | 'none' | MusicId;
 
-// A room's theme: as set, and the piece it's on.
+// A room's theme: as set, the piece it's on, and whether its master has paused it.
 export interface Theme {
   pick: ThemePick;
   on: MusicId | null;
+  paused: boolean;
 }
+
+// What a freeplay room's master can do to its theme as it plays: back and next only on the shuffle.
+export const THEME_CONTROLS = ['back', 'pause', 'play', 'next'] as const;
+export type ThemeControl = (typeof THEME_CONTROLS)[number];
 
 // Seconds the shuffle stays on each piece.
 export const SHUFFLE_SECONDS = 240;
 
 // A change its room master makes: a game's soundtrack, or a freeplay room's theme.
-export type MusicChange = { soundtrack: SoundtrackPick } | { theme: ThemePick };
+export type MusicChange = { soundtrack: SoundtrackPick } | { theme: ThemePick } | { control: ThemeControl };
 
 export function isMusicChange(v: unknown): v is MusicChange {
   if (typeof v !== 'object' || v === null) return false;
   if ('soundtrack' in v) return v.soundtrack === 'random' || v.soundtrack === 'none' || isMusicId(v.soundtrack);
+  if ('control' in v) return THEME_CONTROLS.some((c) => c === v.control);
   return 'theme' in v && (v.theme === 'shuffle' || v.theme === 'none' || isMusicId(v.theme));
 }
 

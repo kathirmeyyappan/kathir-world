@@ -620,7 +620,7 @@ body {
 }
 .picker li {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 24px;
   padding: 3px 11px;
   cursor: pointer;

@@ -42,6 +42,7 @@ interface Contender extends Wanted {
 export class Conductor {
   private holder: string | null = null; // the holder of the contender playing
   private readonly clocks = new Map<string, number>(); // when each piece began (ms), by its clock's name
+  private last = 0; // the last update's time (ms)
   private mourningUntil = 0; // when the look's death sound ends (performance.now)
   private wanted = new Set<MusicId>();
   playing: Credit | null = null; // what's sounding, for the now-playing line
@@ -76,6 +77,7 @@ export class Conductor {
     const pick = this.pick(game, me, living, ear, now, sounding);
     for (const name of this.clocks.keys())
       if (!sounding.has(name) && !name.startsWith('place:')) this.clocks.delete(name);
+    this.last = now;
     this.playing = pick && pick.share > 0 && this.sfx.musicReady(pick.id) ? MUSIC[pick.id] : null;
     return pick ? [pick] : [];
   }
@@ -100,8 +102,9 @@ export class Conductor {
     const music = MODE_MUSIC[game.mode];
     const soundtrack = game.phase === 'playing' && music ? (game.soundtrack?.on ?? null) : null;
     const track = soundtrack && clock(`soundtrack:${soundtrack}`, soundtrack);
-    const theme = game.theme.on;
+    const theme = game.theme.paused ? null : game.theme.on;
     const room = theme && clock(`room:${theme}`, theme);
+    if (game.theme.paused && game.theme.on) this.freeze(`room:${game.theme.on}`, now, sounding);
 
     if (now < this.mourningUntil) return this.hold(null);
     if (this.stereo) {
@@ -186,6 +189,14 @@ export class Conductor {
       this.wanted.add(id);
       this.sfx.wantMusic(id);
     }
+  }
+
+  // Keeps a paused piece's clock where it stopped, so it plays on from there.
+  private freeze(name: string, now: number, sounding: Set<string>): void {
+    const began = this.clocks.get(name);
+    if (began === undefined) return;
+    sounding.add(name);
+    this.clocks.set(name, began + now - this.last);
   }
 
   // Seconds piece `id` has been running by its clock `name`, which starts on the first frame its

@@ -8,7 +8,7 @@ import type { BannerLine, Said } from '../ui/GameBanner';
 import type { Row } from '../ui/menu/rows';
 import type { Leaderboard } from '../ui/Results';
 import type { Tally } from '../ui/Scores';
-import { musicRow } from './music';
+import { musicRows } from './music';
 import { racingHud } from './racing/hud';
 import { racingSettings } from './racing/settings';
 import { SHOOTOUT_BRIEFING } from './shootout/briefing';
@@ -26,9 +26,9 @@ export interface ModeHooks {
 // The rows of each mode's settings in the menu's ROOM tab: everyone sees them as they stand, and
 // they're the room master's to change, in the lobby.
 export const MODE_SETTINGS: Record<GameModeId, (hooks: ModeHooks) => Row[]> = {
-  freeplay: (hooks) => [musicRow(hooks, 'freeplay')],
-  racing: (hooks) => [musicRow(hooks, 'racing'), ...racingSettings(hooks)],
-  shootout: (hooks) => [musicRow(hooks, 'shootout'), ...shootoutSettings(hooks)],
+  freeplay: (hooks) => musicRows(hooks, 'freeplay'),
+  racing: (hooks) => [...musicRows(hooks, 'racing'), ...racingSettings(hooks)],
+  shootout: (hooks) => [...musicRows(hooks, 'shootout'), ...shootoutSettings(hooks)],
 };
 
 // The moment a game is shown at: who's looking, the Room's tick as their next frame will meet it
