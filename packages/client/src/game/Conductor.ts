@@ -19,6 +19,8 @@ import { MODE_MUSIC } from '../modes/music';
 const THEME_HYSTERESIS = 15;
 // How far off the room's theme is taken to be, against the themes round the player.
 const ROOM_THEME_METRES = 45;
+// The room's theme, a notch under a building's: it's what plays when nothing else is near.
+const ROOM_THEME: Playing = { ...THEME, plays: THEME.plays - 3 };
 
 // A living player as the music takes them: who, in what look, and where (the eye point). The
 // player themselves and everyone else heard: no ghost but them.
@@ -141,7 +143,7 @@ export class Conductor {
               id: game.theme,
               at: null,
               elapsed: room || 0,
-              how: THEME,
+              how: ROOM_THEME,
               share: 1,
               metres: ROOM_THEME_METRES,
               inside: false,

@@ -1487,7 +1487,7 @@ theme (`VOICES`' `theme`), to whoever wears it; and otherwise the nearest of wha
 dragon's, so one is heard coming), or the `wearer` alone (Elizabeth's, Katsura's theme from
 Gintama). How loud a piece plays is where it's used, not the piece's (`Playing`: dB as
 `sound-levels.py` measures them, against its cut's `loudness`; its falloff, swell and fade): a
-look's theme's in `VOICES`, a building's and a room's `THEME`, a soundtrack's `MODE_MUSIC`, so
+look's theme's in `VOICES`, a building's `THEME`, a room's 3 dB under it, a soundtrack's `MODE_MUSIC`, so
 every piece used alike is as loud. The nearest round them is a living player's theme that everyone hears, from its head, a
 building's (`PLACE_THEMES` in `audio/Sfx.ts`: the Krusty Krab's hornpipe, SpongeBob's house's rag,
 Tung Tung Tower's tower theme on every floor up to the roof), measured from its walls

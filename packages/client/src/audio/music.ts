@@ -41,7 +41,7 @@ export interface Falloff {
   reach?: number; // metres past which it's silent
 }
 
-// A building's theme, flat over its grounds and gone a way past its walls; a room's, as loud.
+// A building's theme, flat over its grounds and gone a way past its walls.
 export const THEME = { plays: -42.6, heard: { half: 15, reach: 45 }, swell: 2.5, fade: 2.5 } satisfies Playing;
 
 // What plays over a game's results: none yet, so the world's own music plays there.
