@@ -23,7 +23,7 @@ export interface ModeHooks {
   listed: (id: string) => Listed; // a player as a board lists them
 }
 
-// The rows of each mode's settings in the menu's GAME tab: everyone sees them as they stand, and
+// The rows of each mode's settings in the menu's ROOM tab: everyone sees them as they stand, and
 // they're the room master's to change, in the lobby.
 export const MODE_SETTINGS: Record<GameModeId, (hooks: ModeHooks) => Row[]> = {
   freeplay: (hooks) => [musicRow(hooks, 'freeplay')],
