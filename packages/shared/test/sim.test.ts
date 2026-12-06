@@ -5,6 +5,7 @@ import { gunzipSync } from 'node:zlib';
 import { MAP_SOURCES } from '../src/sim/botMap';
 import { climb, gap, layRoad, level, padded, span, split } from '../src/sim/roads';
 import {
+  HOME_GROUND,
   ISLANDS,
   ROADS,
   TRACK_LENGTH,
@@ -318,21 +319,22 @@ test("the drop's face is a wall to a body below the floor, and shots stop on the
   assert.equal(WORLD_STRUCTURES.raycast(from, { x: 0, y: -1, z: 0 }, 20), EYE_HEIGHT, 'the floor stops a shot');
 });
 
-test('cubes spawn apart, all live in the main disc and cover it evenly', () => {
+test('cubes spawn apart and wander the floor round the middle, all the way round it', () => {
   const rng = createRng(7);
-  const cubes = createCubes(['a', 'b', 'c', 'd', 'e', 'f'], rng);
+  const cubes = createCubes(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'], rng);
   for (let i = 0; i < cubes.length; i++)
     for (let j = i + 1; j < cubes.length; j++)
-      assert.ok(Math.hypot(cubes[i].pos.x - cubes[j].pos.x, cubes[i].pos.z - cubes[j].pos.z) >= 7.9);
-  const quadrants = new Set<string>();
+      assert.ok(Math.hypot(cubes[i].pos.x - cubes[j].pos.x, cubes[i].pos.z - cubes[j].pos.z) >= 11.9);
+  const octants = new Set<number>();
   for (let t = 0; t < 30 * 60 * 10; t++) {
     stepCubes(cubes, TICK_DT, rng);
     for (const c of cubes) {
-      assert.ok(Math.hypot(c.pos.x, c.pos.z) <= 50 - 7.9, 'cube stays in the main disc');
-      if (t % 30 === 0) quadrants.add(`${c.pos.x > 0}${c.pos.z > 0}${Math.hypot(c.pos.x, c.pos.z) > 25}`);
+      assert.ok(Math.hypot(c.pos.x, c.pos.z) > 30, 'cube keeps out of the middle');
+      assert.ok(HOME_GROUND.edge(c.pos.x, c.pos.z) < -7, 'cube stays over the floor');
+      if (t % 30 === 0) octants.add(Math.floor(((Math.atan2(c.pos.z, c.pos.x) + Math.PI) / (2 * Math.PI)) * 8));
     }
   }
-  assert.equal(quadrants.size, 8, 'over ten minutes the cubes visit every quadrant, inner and outer');
+  assert.equal(octants.size, 8, 'over ten minutes the cubes go all the way round');
 });
 
 test("pickups drift about their own areas, never leaving them or crossing a ring's hole, at their height", () => {

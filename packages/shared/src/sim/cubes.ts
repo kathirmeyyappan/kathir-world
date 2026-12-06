@@ -1,40 +1,40 @@
 // Floating info cubes. Simulated on the server only; clients interpolate the broadcast positions.
-// All cubes live in the main disc and wander it evenly: each new target is uniform over the disc,
-// far from where the cube is now, and away from the other cubes' targets. A cube goes straight
-// from one point in the disc to another, so it never leaves it.
-import {
-  CUBE_BASE_Y,
-  CUBE_BOUNDARY,
-  CUBE_FLOAT_AMPLITUDE,
-  CUBE_MIN_CENTER_DISTANCE,
-  CUBE_MIN_SPACING,
-} from './constants';
+// They wander a ring round the middle of the world, out on the open floor between the buildings, so
+// the middle stays clear: each new target a short way round the ring from where the cube is, with
+// floor all the way there, and away from the other cubes' targets.
+import { CUBE_BASE_Y, CUBE_FLOAT_AMPLITUDE } from './constants';
+import { HOME_GROUND } from './outline';
+import { nextPointInRegion, randomPointInRegion, type Region } from './regions';
 import type { Rng } from './rng';
 import type { CubeState } from './types';
-import type { Disc } from './ground';
-import { MAIN_DISC } from './outline';
-import { randomPointInDisc } from './regions';
 
-const MIN_TARGET_TRAVEL = 20; // a new target is at least this far away, so cubes cross the area
-const MIN_TARGET_SPACING = 12; // and this far from the other cubes' targets, so they spread out
+const AREA: Region = { kind: 'ring', x: 0, z: 0, inner: 34, r: 70, y: 0 };
+const EDGE = 8; // metres a cube keeps inside the floor's edge
+const MIN_TARGET_TRAVEL = 15;
+const MIN_TARGET_SPACING = 12;
 
-export function createCubes(ids: string[], rng: Rng, home: Disc = MAIN_DISC): CubeState[] {
-  const positions = distribute(ids.length, home, rng);
-  const cubes: CubeState[] = ids.map((id, i) => ({
-    id,
-    pos: { x: positions[i].x, y: CUBE_BASE_Y, z: positions[i].z },
-    rot: { x: 0, y: rng() * Math.PI * 2 },
-    target: { x: positions[i].x, z: positions[i].z },
-    time: rng() * Math.PI * 2,
-    wanderSpeed: 0.3 + rng() * 0.5,
-    floatFrequency: 1.2 + rng() * 0.6,
-    rotationSpeed: 0.2 + rng() * 0.3,
-  }));
-  for (const c of cubes) c.target = pickTarget(c, cubes, home, rng);
+type Spot = { x: number; z: number };
+
+export function createCubes(ids: string[], rng: Rng): CubeState[] {
+  const cubes: CubeState[] = [];
+  for (const id of ids) {
+    const p = pickTarget(null, cubes, rng);
+    cubes.push({
+      id,
+      pos: { x: p.x, y: CUBE_BASE_Y, z: p.z },
+      rot: { x: 0, y: rng() * Math.PI * 2 },
+      target: p,
+      time: rng() * Math.PI * 2,
+      wanderSpeed: 0.3 + rng() * 0.5,
+      floatFrequency: 1.2 + rng() * 0.6,
+      rotationSpeed: 0.2 + rng() * 0.3,
+    });
+  }
+  for (const c of cubes) c.target = pickTarget(c, cubes, rng);
   return cubes;
 }
 
-export function stepCubes(cubes: CubeState[], dt: number, rng: Rng, home: Disc = MAIN_DISC): void {
+export function stepCubes(cubes: CubeState[], dt: number, rng: Rng): void {
   for (const c of cubes) {
     c.time += dt;
     c.pos.y = CUBE_BASE_Y + Math.sin(c.time * c.floatFrequency) * CUBE_FLOAT_AMPLITUDE;
@@ -45,7 +45,7 @@ export function stepCubes(cubes: CubeState[], dt: number, rng: Rng, home: Disc =
     const dz = c.target.z - c.pos.z;
     const dist = Math.hypot(dx, dz);
     if (dist < 0.5) {
-      c.target = pickTarget(c, cubes, home, rng);
+      c.target = pickTarget(c, cubes, rng);
     } else {
       const speed = c.wanderSpeed * Math.min(dist / 5, 1);
       c.pos.x += (dx / dist) * speed * dt;
@@ -54,57 +54,26 @@ export function stepCubes(cubes: CubeState[], dt: number, rng: Rng, home: Disc =
   }
 }
 
-// Uniform over the disc, but rejected when too close to the cube's current spot or to another
-// cube's target. Falls back to plain uniform after enough tries so it can never stall.
-function pickTarget(c: CubeState, cubes: CubeState[], disc: Disc, rng: Rng): { x: number; z: number } {
-  for (let i = 0; i < 40; i++) {
-    const p = randomPointInDisc(disc, CUBE_BOUNDARY, rng);
-    if (Math.hypot(p.x - c.pos.x, p.z - c.pos.z) < MIN_TARGET_TRAVEL) continue;
-    if (Math.hypot(p.x - disc.x, p.z - disc.z) < CUBE_MIN_CENTER_DISTANCE) continue;
-    if (cubes.some((o) => o !== c && Math.hypot(p.x - o.target.x, p.z - o.target.z) < MIN_TARGET_SPACING)) continue;
-    return p;
+// Somewhere in the area for the cube to head for (or, with no cube, to start one at), spacing from
+// the other cubes' targets given up after enough tries. With nothing found it stays put and tries
+// again next tick, so it can never stall.
+function pickTarget(c: CubeState | null, cubes: CubeState[], rng: Rng): Spot {
+  const from = c?.pos;
+  for (let i = 0; i < 80; i++) {
+    const p = from ? nextPointInRegion(AREA, 0, from, rng) : randomPointInRegion(AREA, 0, rng);
+    if (from && Math.hypot(p.x - from.x, p.z - from.z) < MIN_TARGET_TRAVEL) continue;
+    if (!onFloor(from ?? p, p)) continue;
+    if (i < 40 && cubes.some((o) => o !== c && Math.hypot(p.x - o.target.x, p.z - o.target.z) < MIN_TARGET_SPACING))
+      continue;
+    return { x: p.x, z: p.z };
   }
-  return randomPointInDisc(disc, CUBE_BOUNDARY, rng);
+  const stay = from ?? AREA;
+  return { x: stay.x, z: stay.z };
 }
 
-// Rings of evenly spaced slots with jitter inside one disc, falling back to random placement
-// if a slot collides.
-function distribute(count: number, disc: Disc, rng: Rng): { x: number; z: number }[] {
-  const out: { x: number; z: number }[] = [];
-  const maxRadius = disc.r - 12;
-  const rings = Math.ceil(Math.sqrt(count));
-  const at = (a: number, r: number) => ({ x: disc.x + Math.cos(a) * r, z: disc.z + Math.sin(a) * r });
-  for (let ring = 1; ring <= rings && out.length < count; ring++) {
-    const ringRadius = (ring / rings) * maxRadius;
-    const slots = Math.min(Math.floor((2 * Math.PI * ringRadius) / CUBE_MIN_SPACING), count - out.length);
-    for (let i = 0; i < slots && out.length < count; i++) {
-      const a = (i / slots) * Math.PI * 2 + ring * 0.5 + (rng() - 0.5) * 0.3;
-      const r = ringRadius + (rng() - 0.5) * (maxRadius / rings) * 0.5;
-      const p = at(a, r);
-      if (valid(p, out, disc)) out.push(p);
-    }
-  }
-  while (out.length < count) {
-    let placed = false;
-    for (let i = 0; i < 50 && !placed; i++) {
-      const p = at(
-        rng() * Math.PI * 2,
-        CUBE_MIN_CENTER_DISTANCE + Math.sqrt(rng()) * Math.max(0, maxRadius - CUBE_MIN_CENTER_DISTANCE),
-      );
-      if (valid(p, out, disc)) {
-        out.push(p);
-        placed = true;
-      }
-    }
-    if (!placed)
-      out.push(
-        at(rng() * Math.PI * 2, CUBE_MIN_CENTER_DISTANCE + rng() * Math.max(0, maxRadius - CUBE_MIN_CENTER_DISTANCE)),
-      );
-  }
-  return out;
-}
-
-function valid(p: { x: number; z: number }, existing: { x: number; z: number }[], disc: Disc): boolean {
-  if (Math.hypot(p.x - disc.x, p.z - disc.z) < CUBE_MIN_CENTER_DISTANCE) return false;
-  return existing.every((o) => Math.hypot(p.x - o.x, p.z - o.z) >= CUBE_MIN_SPACING);
+function onFloor(a: Spot, b: Spot): boolean {
+  const steps = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 2));
+  for (let i = 0; i <= steps; i++)
+    if (HOME_GROUND.edge(a.x + ((b.x - a.x) * i) / steps, a.z + ((b.z - a.z) * i) / steps) > -EDGE) return false;
+  return true;
 }

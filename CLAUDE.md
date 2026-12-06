@@ -420,7 +420,7 @@ wire: server and client both build the world from that file.
   its side facing the tower), and back from the dead (see Death and respawn) in
   `RESPAWN_AREAS` (half the time the main disc, otherwise the ground floor inside a building), each
   area by its `weight`, standing on its floor (or anything within a step of it) with headroom, so a
-  building's ground floor can be a spawn point and roofs, decks and wall tops never are. Info cubes wander the main disc at about 3 m and
+  building's ground floor can be a spawn point and roofs, decks and wall tops never are. Info cubes wander a ring round the middle (34 to 70 m out) at about 3 m and
   pass through structures, so tall pieces there will have cubes floating through them.
 - Seal what players walk on: a floor with gaps drops people through it, and a body stands wherever
   its middle is, so a hair's gap between two tops is a gap (overlap pieces that meet edge to edge,
