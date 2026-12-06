@@ -309,7 +309,7 @@ function sound(sfx: Sfx, conductor: Conductor): Section {
     choices: [{ value: 'none', label: 'None', note: 'the music round you' }, ...TRACKS],
     value: () => conductor.stereo ?? 'none',
     pick: (value) => conductor.setStereo(isMusicId(value) ? value : null),
-    hint: 'a piece of your own, in place of all other music',
+    hint: 'play selected soundtrack in place of all other music',
   };
   return { title: 'SOUND', rows: [volume('MUSIC', 'music'), volume('SOUND EFFECTS', 'effects'), stereo] };
 }
