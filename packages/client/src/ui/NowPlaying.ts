@@ -10,12 +10,24 @@ const DISC = `<svg class="disc" viewBox="0 0 16 16" aria-hidden="true">
 <circle cx="8" cy="8" r="1.1" fill="#05070c"/>
 </svg>`;
 
+const SCROLL_SPEED = 30; // px/s
+
 export class NowPlaying {
   readonly el = document.createElement('div');
+  private readonly track = document.createElement('div');
+  private readonly line = document.createElement('span');
   private shown: Credit | null = null;
 
   constructor() {
     this.el.className = 'now-playing hidden';
+    this.el.innerHTML = DISC;
+    this.track.className = 'track';
+    this.track.append(this.line);
+    const credit = document.createElement('div');
+    credit.className = 'credit';
+    credit.append(Object.assign(document.createElement('small'), { textContent: 'now playing' }), this.track);
+    this.el.append(credit);
+    new ResizeObserver(() => this.fit()).observe(this.track);
   }
 
   set(credit: Credit | null): void {
@@ -23,9 +35,19 @@ export class NowPlaying {
     this.shown = credit;
     this.el.classList.toggle('hidden', !credit);
     if (!credit) return;
-    const text = document.createElement('span');
-    text.append(Object.assign(document.createElement('b'), { textContent: credit.title }), ` from ${credit.from}`);
-    this.el.innerHTML = DISC;
-    this.el.append(text);
+    this.line.replaceChildren(
+      Object.assign(document.createElement('b'), { textContent: credit.title }),
+      ` from ${credit.from}`,
+    );
+    this.fit();
+  }
+
+  // A credit too long for its line scrolls to its end and back.
+  private fit(): void {
+    const over = this.line.scrollWidth - this.track.clientWidth;
+    const scrolls = over > 0 && this.track.clientWidth > 0;
+    this.track.classList.toggle('scrolls', scrolls);
+    this.line.style.setProperty('--over', `${-Math.max(over, 0)}px`);
+    this.line.style.setProperty('--scroll', `${2 + over / SCROLL_SPEED}s`);
   }
 }

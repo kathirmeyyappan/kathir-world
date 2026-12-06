@@ -773,9 +773,41 @@ body {
     transform: rotate(360deg);
   }
 }
+.now-playing .credit {
+  min-width: 0;
+}
+.now-playing small {
+  display: block;
+  font-size: 9px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: #8fa0b5;
+}
+.now-playing .track {
+  overflow: hidden;
+  white-space: nowrap;
+}
+.now-playing .track span {
+  display: inline-block;
+}
+.now-playing .track.scrolls span {
+  animation: credit-scroll var(--scroll) ease-in-out infinite alternate;
+}
+@keyframes credit-scroll {
+  0%,
+  15% {
+    transform: translateX(0);
+  }
+  85%,
+  100% {
+    transform: translateX(var(--over));
+  }
+}
 #corner .now-playing {
   padding: 6px 10px;
   background: rgba(10, 10, 15, 0.65);
+  border: 2px solid rgba(100, 181, 246, 0.6);
+  font-size: 15px;
 }
 #menu .head .now-playing {
   margin: 0 0 0 auto;

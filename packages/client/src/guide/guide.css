@@ -77,7 +77,7 @@ h3.ability {
 }
 
 .soundboard button,
-.music th button {
+.music button {
   padding: 4px 10px;
   border: 1px solid var(--line);
   background: var(--cell);
@@ -85,14 +85,32 @@ h3.ability {
 }
 
 .soundboard button:hover,
-.music th button:hover {
+.music button:hover {
   border-color: var(--second);
 }
 
 .soundboard button:active,
-.music th button:active {
+.music button:active {
   background: var(--second);
   color: var(--panel);
+}
+
+/* Every piece of music, a line each. */
+.music {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.music div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+
+.music button {
+  white-space: nowrap;
 }
 
 /* Between what every entry has and what only some do: a character's own moves. */
