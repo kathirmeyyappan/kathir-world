@@ -29,7 +29,7 @@ export const THEME_CONTROLS = ['back', 'pause', 'play', 'next'] as const;
 export type ThemeControl = (typeof THEME_CONTROLS)[number];
 
 // Seconds the shuffle stays on each piece.
-export const SHUFFLE_SECONDS = 240;
+export const SHUFFLE_SECONDS = 150;
 
 // A change its room master makes: a game's soundtrack, or a freeplay room's theme.
 export type MusicChange = { soundtrack: SoundtrackPick } | { theme: ThemePick } | { control: ThemeControl };
