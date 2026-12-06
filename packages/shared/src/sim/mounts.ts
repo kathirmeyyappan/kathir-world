@@ -5,9 +5,10 @@
 // run); what either held or wore is put away until they part. Either ends it with the exit action
 // (`part`): the rider gets off, or the steed, once the ride has settled, throws them off, and that
 // back doesn't take them on again at once. The Room's part is one call a tick (`stepMounts`).
-import { saddleOf, type Saddle } from './avatars';
+import { AVATARS, saddleOf, type Saddle } from './avatars';
 import { classOf } from './classes';
 import type { Structures } from './collision';
+import { EYE_HEIGHT } from './constants';
 import { captive } from './eating';
 import type { GearState } from './gear';
 import type { ItemState } from './items';
@@ -33,7 +34,7 @@ export const MOUNT = {
   settle: 3, // seconds into a ride before its steed can throw the rider off
   off: 1, // seconds a back doesn't take on again a rider who got off it
   shaken: 3, // and one it threw off
-  hop: 3, // m/s up a rider gets off at
+  hop: 3, // m/s up a rider gets off at where there's no room round the steed
   // The throw a steed gets its rider off with (walker.ts `throwWalker`): back off its tail, and up.
   shake: { speed: 5, lift: 7, grip: 4 },
 };
@@ -89,9 +90,10 @@ export function canPart(p: Pick<PlayerState, 'mounted'>): boolean {
   return !!m && m.as !== 'off' && (m.as === 'rider' || m.settling <= 0);
 }
 
-// The exit action of `p`, paired with `other`: a rider gets off with a hop, and a steed throws its
-// rider off its tail, where it can. Each has back what was put away.
-export function part(p: PlayerState, other: PlayerState): void {
+// The exit action of `p`, paired with `other`: a rider gets off behind the steed (or as near behind
+// as a body fits, on through it to its front, else with a hop where they sit), and a steed throws
+// its rider off its tail, where it can. Each has back what was put away.
+export function part(p: PlayerState, other: PlayerState, structures: Structures): void {
   if (!canPart(p)) return;
   const [rider, steed] = p.mounted?.as === 'rider' ? [p, other] : [other, p];
   free(rider);
@@ -101,7 +103,17 @@ export function part(p: PlayerState, other: PlayerState): void {
   const { speed, lift, grip } = MOUNT.shake;
   if (thrown)
     throwWalker(rider, { x: -Math.sin(steed.facing) * speed, y: lift, z: -Math.cos(steed.facing) * speed }, grip);
-  else rider.vy = MOUNT.hop;
+  else {
+    const { radius, top } = AVATARS[rider.avatar].hitbox;
+    const end = AVATARS[steed.avatar].hitbox.radius + radius + 0.2;
+    const at = { x: steed.pos.x, y: steed.pos.y - EYE_HEIGHT, z: steed.pos.z };
+    const feet = structures.stepOff(at, steed.facing, -end, end, top, radius);
+    if (feet) {
+      rider.pos = { x: feet.x, y: feet.y + EYE_HEIGHT, z: feet.z };
+      rider.vx = rider.vy = rider.vz = 0;
+      rider.facing = steed.facing;
+    } else rider.vy = MOUNT.hop;
+  }
 }
 
 // One tick of the riding among `players`, each having taken its own step: a pair either of whom

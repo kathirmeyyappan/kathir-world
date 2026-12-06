@@ -6,6 +6,9 @@
 // door is swung, and frost (frost.ts) lies on faces or not as it's sprayed and melted: those two
 // are what changes after building, so a Room keeps its own.
 import { LADDER_GAP, LADDER_REACH, PLAYER_RADIUS, STEP_UP } from './constants';
+
+// Metres between the spots `stepOff` tries.
+const STEP_OFF = 0.25;
 import { FLOOR, Frost, cellOf, faceCoords, type Face } from './frost';
 import type { Ground } from './ground';
 import { WORLD_GROUND } from './outline';
@@ -256,6 +259,21 @@ export class Structures {
       if (!clear) return false;
     }
     return true;
+  }
+
+  // Where a body `height` tall and `radius` wide stands getting off something whose feet are at
+  // `at`, facing `yaw`: the first spot it fits on ground within a step of `at`, tried from `from`
+  // metres along the way it faces (behind it, negative) on toward `to`; or null where none does.
+  stepOff(at: Vec3, yaw: number, from: number, to: number, height: number, radius: number): Vec3 | null {
+    const fx = Math.sin(yaw);
+    const fz = Math.cos(yaw);
+    for (let d = from; d <= to + 1e-6; d += STEP_OFF) {
+      const x = at.x + fx * d;
+      const z = at.z + fz * d;
+      const y = this.groundAt(x, z, at.y + STEP_UP);
+      if (Math.abs(y - at.y) <= STEP_UP && this.fits(x, z, y, height, radius)) return { x, y, z };
+    }
+    return null;
   }
 
   // Where a body `height` tall and `radius` wide, put down with its feet at `feet`, comes to rest:

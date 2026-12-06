@@ -1341,7 +1341,8 @@ body as their own (`stepPaired`, which the Room and the rider's prediction both 
 jump and flutter, its tongue, the run, at the saddle's `walk` in its own walk's place (10 m/s,
 16 run), and the rider is sat on the saddle every tick; the steed's own frames move nothing, only
 its look and its exit. Either ends it with the exit action (E, the touch OUT button; `part`): the
-rider hops off, or the steed, once the ride is `MOUNT.settle` (3 s) old, throws them off its tail
+rider gets off behind it (as a driver gets out behind their kart: the nearest spot behind with
+room, else on through it to its front, `Structures.stepOff`), or the steed, once the ride is `MOUNT.settle` (3 s) old, throws them off its tail
 (`canPart`, which the hint, the legend and the OUT button ask too, so a steed is offered E only
 once it works), and that back doesn't take them on again for `MOUNT.off` or `MOUNT.shaken` seconds
 (`as: 'off'`). A pair either of whom can no longer be in

@@ -549,7 +549,7 @@ export class Room {
     }
     if (me.mounted && paired(me)) {
       const other = this.seats.get(me.mounted.with)?.state;
-      if (pressed('exit') && other) part(me, other);
+      if (pressed('exit') && other) part(me, other, this.structures);
       seat.held = frame.actions;
       return;
     }
