@@ -1567,7 +1567,8 @@ branch) and gets back one command to run. The whole of it is yours:
    -r <name>.zip <cut>...`), send him the zip, and give him the one command, in the PR and the
    chat, to run from the repo before the PR merges: `npm run music:upload -- <path to the zip>`,
    which unpacks it into place and puts every cut on the Volume (it needs his Modal login, which a
-   session doesn't have). A deploy serves only what's on the Volume, so a piece whose cut isn't
+   session doesn't have, and the scripts' Python packages, `pip install -r
+   packages/client/scripts/requirements.txt`). A deploy serves only what's on the Volume, so a piece whose cut isn't
    there never starts.
 
 ## Karts

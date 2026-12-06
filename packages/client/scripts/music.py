@@ -1,7 +1,7 @@
 """Cuts a piece of music into what the game streams (audio/music.ts), and moves the cuts to and from
 the Modal Volume the game serves them from. CLAUDE.md's "Adding music" is the whole process.
 
-    pip install numpy          (and ffmpeg on the path; `modal` for upload and pull)
+    pip install -r packages/client/scripts/requirements.txt   (and ffmpeg on the path)
     python packages/client/scripts/music.py cut <id> <source> --title T --from F [--fit lobby racing ...]
         [--loop A B | --whole] [--start S]
     python packages/client/scripts/music.py upload [cuts.zip]   (npm run music:upload [-- cuts.zip])
