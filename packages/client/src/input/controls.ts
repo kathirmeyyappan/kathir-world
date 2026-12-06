@@ -36,10 +36,11 @@ export function kbd(control: Control): string {
   return `<kbd translate="no" data-control="${control}"${hidden}>${capOf(control)}</kbd>`;
 }
 
-// What goes inside a key cap for a name a hint gives in brackets ("[X]", "[south]"): the name, or
-// for a face button all four as a diamond, the one meant a solid dot and the rest faint rings.
+// What goes inside a key cap for a name a hint gives in brackets ("[X]", "[south]"), named for the
+// player's device: the name, or on a pad for a face button all four as a diamond, the one meant a
+// solid dot and the rest faint rings. A key and a pad input can share a name (L, R).
 export function cap(name: string): string {
-  if (!isPadInput(name)) return name;
+  if (current !== 'pad' || !isPadInput(name)) return name;
   if (name === 'L' || name === 'R') return shoulder(name);
   if (name === 'plus' || name === 'minus') return small(name);
   if (!isFace(name)) return PAD_WORDS[name];
