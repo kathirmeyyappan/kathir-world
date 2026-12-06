@@ -343,6 +343,13 @@
 #menu section.wide > h2 + .field {
   margin: 8px 0 24px;
 }
+/* With its controls under it, the room after it is theirs. */
+#menu section.wide > h2 + .field:has(+ .asked .icons) {
+  margin-bottom: 10px;
+}
+#menu section.wide > h2 + .field + .asked:has(.icons) {
+  margin: 0 0 24px;
+}
 #menu .field .name .icon {
   width: 14px;
   height: 14px;
