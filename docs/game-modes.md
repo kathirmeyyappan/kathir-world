@@ -128,7 +128,8 @@ catalogue, `content/music.ts`), and its `fit` is the stages it's dealt to by cha
 mode; none, only picked by name).
 The master's SOUNDTRACK, first in the settings, is `random` (its row's word in `MODE_MUSIC`: a
 racing game deals one for each race), `none` or any track: a random deal picks among the tracks
-that fit the mode, never the last one where another fits (`deal`), as the game begins and, in a game
+that fit the mode, none of them among the latest half as many the room has dealt (`deal`, `Game.heard`,
+so a room goes through most of them before any comes back), as the game begins and, in a game
 of rounds, as each begins (`Game.deal`). A lobby's theme is dealt from the lobby's tracks as each
 lobby begins and isn't anyone's to change. A freeplay room's theme is none until its master picks
 one (MUSIC); `global` has none. How loud a mode's soundtrack plays is `MODE_MUSIC` in the client.

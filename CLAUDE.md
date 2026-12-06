@@ -1508,7 +1508,7 @@ faded, so music costs memory by the segment however long or many the pieces are
 (`__world.debug().audio` counts it). A player hears one piece at a time, by tier
 (`game/Conductor.ts`): nothing while their look's death plays (see Avatars), the playing piece
 gone as it starts and the one above coming back after; the piece on their stereo, if they've put
-one on (SETTINGS, kept on the device: any piece in the catalogue, in place of every tier under
+one on (SETTINGS, for as long as the page is open: any piece in the catalogue, in place of every tier under
 it); over a game's final results its
 `RESULTS_MUSIC`; while a game is played (its phase `playing`, so from everyone's new body at its
 start) its soundtrack (`GameState.soundtrack`, see Game modes), whatever they wear; a look's own
