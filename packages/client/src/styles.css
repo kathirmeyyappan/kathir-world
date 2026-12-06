@@ -326,6 +326,7 @@ body {
 }
 .home-news a {
   color: var(--accent-soft);
+  white-space: nowrap;
 }
 .home-news a:hover,
 .home-news a:focus-visible {
