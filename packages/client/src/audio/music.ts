@@ -68,6 +68,7 @@ export interface Wanted {
 const AHEAD = 4; // seconds of a piece decoded and scheduled ahead of the audio clock
 const LINGER = 0.25; // seconds a piece goes unwanted before it goes out
 const LEAD = 0.05; // seconds from a piece's first segment decoding to its being heard
+const FEED_MS = 500; // how often streams are topped up, off the frame loop so a hidden tab keeps playing
 
 export function bytesOf(buffer: AudioBuffer): number {
   return buffer.length * buffer.numberOfChannels * 4;
@@ -123,7 +124,11 @@ export class Streams {
   constructor(
     private readonly ctx: AudioContext,
     private readonly out: AudioNode,
-  ) {}
+  ) {
+    setInterval(() => {
+      for (const stream of this.playing.values()) this.feed(stream);
+    }, FEED_MS);
+  }
 
   // The listener, which a placed piece falls off from.
   listen(at: Vec3): void {
@@ -159,10 +164,9 @@ export class Streams {
       stream.near.gain.setTargetAtTime(this.near(w), t, 0.05);
     }
     for (const [key, stream] of this.playing) {
-      if (t - stream.wanted >= LINGER) {
-        this.release(stream, stream.how.fade);
-        this.playing.delete(key);
-      } else this.feed(stream);
+      if (t - stream.wanted < LINGER) continue;
+      this.release(stream, stream.how.fade);
+      this.playing.delete(key);
     }
   }
 
