@@ -40,7 +40,6 @@ import {
   GAME_MODES,
   MUSIC,
   MUSIC_IDS,
-  type MusicId,
 } from '@world/shared';
 import { BodyView, type Shown, type Thing } from '../render/BodyView';
 import { emblemBadge, named } from '../ui/emblem';
@@ -72,8 +71,7 @@ import {
   MODE_ORDER,
   MUSIC_TEXT,
 } from './content';
-import { audition, PLACE_THEMES } from '../audio/Sfx';
-import { VOICES } from '../audio/voices';
+import { audition } from '../audio/Sfx';
 import { botDiagram } from './botDiagrams';
 import { linesOf, type Line } from './sounds';
 import { cubeThing, gearThing, itemThing, kartThing, pickupThing } from './things';
@@ -807,23 +805,11 @@ function musicPanel(): HTMLElement {
     play.addEventListener('click', () => audition(id));
     const name = el('th');
     name.append(play, el('span', 'shortcuts', ` from ${from}`));
-    const row = table.insertRow();
-    row.append(name, el('td', '', playsAt(id).join(', ') || 'when a room master picks it'));
+    table.insertRow().append(name);
   }
   card.append(el('h2', '', 'Music'), el('p', 'summary', MUSIC_TEXT), table);
   panel.append(card);
   return panel;
-}
-
-// Where a piece plays on its own: the buildings and looks it's the theme of, and what it's dealt to.
-function playsAt(id: MusicId): string[] {
-  return [
-    ...PLACE_THEMES.filter((p) => p.theme === id).map((p) => `in ${p.name}`),
-    ...AVATAR_IDS.filter((a) => VOICES[a].theme?.music === id).map((a) => `worn as ${CHARACTERS[a].title}`),
-    ...MUSIC[id].fit.map((stage) =>
-      stage === 'lobby' ? 'game lobbies' : `${GAME_MODES[stage].name.toLowerCase()} games`,
-    ),
-  ];
 }
 
 function commandsPanel(): HTMLElement {

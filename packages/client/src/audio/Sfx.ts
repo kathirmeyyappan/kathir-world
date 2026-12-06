@@ -621,13 +621,12 @@ export const DRAGON_VOICES: Record<AvatarsOf<'asian-dragon'>, DragonVoice | null
 // a point to them, 0 inside), and the only one heard from inside them.
 export interface PlaceTheme {
   theme: MusicId;
-  name: string;
   walls: (p: Vec3) => number;
 }
 export const PLACE_THEMES: PlaceTheme[] = [
-  { theme: 'rake-hornpipe', name: 'the Krusty Krab', walls: toKrustyKrab },
-  { theme: 'twelfth-street-rag', name: 'SpongeBob’s house', walls: toPineapple },
-  { theme: 'tower-theme', name: 'Tung Tung Tower', walls: toTower },
+  { theme: 'rake-hornpipe', walls: toKrustyKrab },
+  { theme: 'twelfth-street-rag', walls: toPineapple },
+  { theme: 'tower-theme', walls: toTower },
 ];
 
 // The voice of whoever wears `avatar`, if it has one.
