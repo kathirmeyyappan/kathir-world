@@ -1,7 +1,7 @@
 """Cuts a piece of music into what the game streams (audio/music.ts), and moves the cuts to and from
 the Modal Volume the game serves them from. CLAUDE.md's "Adding music" is the whole process.
 
-    pip install numpy          (and ffmpeg on the path; `modal` for upload and pull)
+    pip install -r packages/client/scripts/requirements.txt   (and ffmpeg on the path)
     python packages/client/scripts/music.py cut <id> <source> --title T --from F [--fit lobby racing ...]
         [--loop A B | --whole] [--start S]
     python packages/client/scripts/music.py upload [cuts.zip]   (npm run music:upload [-- cuts.zip])
@@ -76,16 +76,11 @@ def bitrate(rate: int, channels: int) -> str:
 
 NUDGE = 1152  # samples a boundary may move to land on a length LAME decodes exactly (one frame)
 
-_levels = importlib.util.spec_from_file_location("levels", CLIENT / "scripts/sound-levels.py")
-assert _levels and _levels.loader
-levels = importlib.util.module_from_spec(_levels)
-_levels.loader.exec_module(levels)
-
 
 def decode(path: Path, rate: int, channels: int, start: float = 0, end: float | None = None) -> np.ndarray:
+    """`path` from `start` to `end` seconds as float32 samples, (frames, channels)."""
     import numpy as np
 
-    """`path` from `start` to `end` seconds as float32 samples, (frames, channels)."""
     span = ["-ss", str(start)] + (["-to", str(end)] if end is not None else [])
     raw = subprocess.run(
         ["ffmpeg", "-v", "error", *span, "-i", str(path), "-ac", str(channels), "-ar", str(rate), "-f", "f32le", "-"],
@@ -96,9 +91,9 @@ def decode(path: Path, rate: int, channels: int, start: float = 0, end: float | 
 
 
 def loudness(pcm: np.ndarray, rate: int) -> float:
+    """The loudness of `pcm` as sound-levels.py measures a file's, dB."""
     import numpy as np
 
-    """The loudness of `pcm` as sound-levels.py measures a file's, dB."""
     with tempfile.NamedTemporaryFile(suffix=".wav") as wav:
         subprocess.run(
             ["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(rate), "-ac", str(pcm.shape[1]), "-i", "-"]
@@ -106,6 +101,10 @@ def loudness(pcm: np.ndarray, rate: int) -> float:
             input=np.ascontiguousarray(pcm, dtype=np.float32).tobytes(),
             check=True,
         )
+        spec = importlib.util.spec_from_file_location("levels", CLIENT / "scripts/sound-levels.py")
+        assert spec and spec.loader
+        levels = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(levels)
         return float(levels.loudness(levels.samples(Path(wav.name), len(pcm) / rate + 1)))
 
 
@@ -121,9 +120,9 @@ def rate_of(path: Path) -> int:
 
 
 def encode(pcm: np.ndarray, rate: int, out: Path) -> int:
+    """Encodes `pcm` to `out` with LAME; the frames it decodes back to."""
     import numpy as np
 
-    """Encodes `pcm` to `out` with LAME; the frames it decodes back to."""
     channels = pcm.shape[1]
     subprocess.run(
         ["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(rate), "-ac", str(channels), "-i", "-"]
