@@ -1237,7 +1237,8 @@ test('the dead: a person comes back after 10 s, or at once when they ask, in the
   room.step();
   assert.equal(player(idb).hearts, MAX_HEARTS);
 
-  // Dead again as a dragon, bob asks to come back: at once, on foot.
+  // Dead again as a dragon, bob asks to come back: at once, on foot. Out on open floor, where it fits.
+  player(idb).pos = { x: 20, y: EYE_HEIGHT, z: 20 };
   room.receive(idb, { t: 'chat', text: '/light-dragon' });
   assert.equal(player(idb).avatar, 'light-dragon');
   player(idb).dead = true;
