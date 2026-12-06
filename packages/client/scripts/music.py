@@ -1,0 +1,202 @@
+"""Cuts a piece of music into what the game streams (audio/music.ts), and moves the cuts to and from
+the Modal Volume the game serves them from.
+
+    pip install numpy          (and ffmpeg on the path; `modal` for upload and pull)
+    python packages/client/scripts/music.py cut <id> <source> [--loop A B] [--start S] [--intro FILE]
+    python packages/client/scripts/music.py upload
+    python packages/client/scripts/music.py pull
+
+`cut` takes the source (any file ffmpeg reads: an MP4, an MP3) from `--start` to the end of its loop:
+the lead-in from S up to A, then the loop from A to B, which comes round to A again. Without `--loop`
+the source from S is the loop whole, and with `--intro` too the intro is another file, as the game's
+older themes were cut. Each
+part is split into SEGMENT-second MP3s encoded with LAME, whose header tells a decoder the padding to
+trim, so every segment decodes to its exact length and the game plays them end to end without a gap;
+each is checked, and a boundary that LAME misses is moved a few samples on. Only a few segments are
+decoded at a time, so a long piece costs memory by the segment, not by its length. The segments go in
+`public/music/<id>-<hash>/` (kept out of git; Vite serves them in dev), named for their content so a
+browser keeps them for good, and the script prints the piece's row for MUSIC.
+
+Mono unless `--stereo`: what's heard of the music is mostly one channel, and a decoded second channel
+doubles what each segment costs. The rate is the source's unless `--rate`; the browser decodes to its
+own rate whatever the file's, so a lower rate shrinks the download and nothing else. `--level` sets
+the loudness of the file (as sound-levels.py measures it), which a piece's `plays` is then reckoned
+from; leave it out to keep the source's.
+
+`upload` puts every cut in public/music on the Volume (overwriting a cut already there is harmless:
+a cut's name is its content), and `pull` brings every cut on the Volume down for dev.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import importlib.util
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+import numpy as np
+
+CLIENT = Path(__file__).resolve().parents[1]
+CUTS = CLIENT / "public/music"
+VOLUME = "kathir-world-music"  # MUSIC_VOLUME in infra/config.py
+SEGMENT = 10.0  # seconds a segment runs, the last of each part shorter
+
+
+# What LAME is asked for: a source's own rate and channels at about what its own encoding had.
+def bitrate(rate: int, channels: int) -> str:
+    return "128k" if channels == 2 else "48k" if rate <= 24000 else "64k"
+
+
+NUDGE = 1152  # samples a boundary may move to land on a length LAME decodes exactly (one frame)
+
+_levels = importlib.util.spec_from_file_location("levels", CLIENT / "scripts/sound-levels.py")
+assert _levels and _levels.loader
+levels = importlib.util.module_from_spec(_levels)
+_levels.loader.exec_module(levels)
+
+
+def decode(path: Path, rate: int, channels: int, start: float = 0, end: float | None = None) -> np.ndarray:
+    """`path` from `start` to `end` seconds as float32 samples, (frames, channels)."""
+    span = ["-ss", str(start)] + (["-to", str(end)] if end is not None else [])
+    raw = subprocess.run(
+        ["ffmpeg", "-v", "error", *span, "-i", str(path), "-ac", str(channels), "-ar", str(rate), "-f", "f32le", "-"],
+        capture_output=True,
+        check=True,
+    ).stdout
+    return np.frombuffer(raw, dtype=np.float32).reshape(-1, channels)
+
+
+def loudness(pcm: np.ndarray, rate: int) -> float:
+    """The loudness of `pcm` as sound-levels.py measures a file's, over its first minute, dB."""
+    with tempfile.NamedTemporaryFile(suffix=".wav") as wav:
+        subprocess.run(
+            ["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(rate), "-ac", str(pcm.shape[1]), "-i", "-"]
+            + [wav.name],
+            input=np.ascontiguousarray(pcm, dtype=np.float32).tobytes(),
+            check=True,
+        )
+        return float(levels.loudness(levels.samples(Path(wav.name), 60)))
+
+
+def rate_of(path: Path) -> int:
+    out = subprocess.run(
+        ["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=sample_rate", "-of", "csv=p=0"]
+        + [str(path)],
+        capture_output=True,
+        check=True,
+        text=True,
+    ).stdout
+    return int(out.strip())
+
+
+def encode(pcm: np.ndarray, rate: int, out: Path) -> int:
+    """Encodes `pcm` to `out` with LAME; the frames it decodes back to."""
+    channels = pcm.shape[1]
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(rate), "-ac", str(channels), "-i", "-"]
+        + ["-c:a", "libmp3lame", "-b:a", bitrate(rate, channels), "-write_xing", "1", str(out)],
+        input=np.ascontiguousarray(pcm, dtype=np.float32).tobytes(),
+        check=True,
+    )
+    return len(decode(out, rate, channels))
+
+
+def split(part: np.ndarray, rate: int, into: Path, first: int) -> list[int]:
+    """Writes `part` as segments numbered from `first` into `into`; each one's length in frames."""
+    lengths: list[int] = []
+    at = 0
+    size = int(SEGMENT * rate)
+    while at < len(part):
+        end = min(at + size, len(part))
+        for nudge in range(NUDGE + 1):
+            stop = min(end + nudge, len(part))
+            path = into / f"{first + len(lengths)}.mp3"
+            if encode(part[at:stop], rate, path) == stop - at:
+                break
+            if stop == len(part):
+                sys.exit(f"segment {path.name} of {stop - at} frames won't decode to its length")
+        else:
+            sys.exit(f"no length within {NUDGE} frames of {end - at} decodes exactly")
+        lengths.append(stop - at)
+        at = stop
+    return lengths
+
+
+def cut(args: argparse.Namespace) -> None:
+    source = Path(args.source)
+    channels = 2 if args.stereo else 1
+    rate = args.rate or rate_of(source)
+    if args.intro:
+        intro = decode(Path(args.intro), rate, channels)
+        loop = decode(source, rate, channels)
+    elif args.loop:
+        a, b = args.loop
+        intro = decode(source, rate, channels, args.start, a)
+        loop = decode(source, rate, channels, a, b)
+    else:
+        intro = np.zeros((0, channels), dtype=np.float32)
+        loop = decode(source, rate, channels, args.start)
+    if args.level is not None:
+        now = loudness(np.concatenate([intro, loop]), rate)
+        gain = 10 ** ((args.level - now) / 20)
+        intro, loop = intro * gain, loop * gain
+        peak = float(np.abs(np.concatenate([intro, loop])).max())
+        if peak > 1:
+            print(f"warning: peaks at {20 * np.log10(peak):.1f} dBFS at this level", file=sys.stderr)
+    with tempfile.TemporaryDirectory() as tmp:
+        work = Path(tmp)
+        intro_lengths = split(intro, rate, work, 0)
+        loop_lengths = split(loop, rate, work, len(intro_lengths))
+        files = sorted(work.iterdir(), key=lambda p: int(p.stem))
+        digest = hashlib.sha256(b"".join(p.read_bytes() for p in files)).hexdigest()[:8]
+        name = f"{args.id}-{digest}"
+        into = CUTS / name
+        into.mkdir(parents=True, exist_ok=True)
+        for p in files:
+            shutil.move(str(p), into / p.name)
+    played = np.concatenate([decode(into / f"{i}.mp3", rate, channels) for i in range(len(files))])
+    loud = loudness(played, rate)
+    kb = sum(p.stat().st_size for p in into.iterdir()) / 1000
+    print(f"wrote {into.relative_to(CLIENT)}: {len(files)} segments, {kb:.0f} KB, file loudness {loud:.1f} dB")
+    print(
+        f"  '{args.id}': {{ cut: '{name}', rate: {rate}, intro: {intro_lengths}, loop: {loop_lengths}, "
+        f"loudness: {loud:.1f}, ... }},"
+    )
+
+
+def upload(_: argparse.Namespace) -> None:
+    for cut_dir in sorted(CUTS.iterdir()):
+        if cut_dir.is_dir():
+            subprocess.run(["modal", "volume", "put", "--force", VOLUME, str(cut_dir), f"/{cut_dir.name}"], check=True)
+
+
+def pull(_: argparse.Namespace) -> None:
+    CUTS.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["modal", "volume", "get", "--force", VOLUME, "/", str(CUTS)], check=True)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = parser.add_subparsers(required=True)
+    c = sub.add_parser("cut")
+    c.add_argument("id")
+    c.add_argument("source")
+    c.add_argument("--loop", nargs=2, type=float, metavar=("A", "B"))
+    c.add_argument("--start", type=float, default=0.0)
+    c.add_argument("--intro")
+    c.add_argument("--stereo", action="store_true")
+    c.add_argument("--rate", type=int)
+    c.add_argument("--level", type=float)
+    c.set_defaults(run=cut)
+    sub.add_parser("upload").set_defaults(run=upload)
+    sub.add_parser("pull").set_defaults(run=pull)
+    args = parser.parse_args()
+    args.run(args)
+
+
+if __name__ == "__main__":
+    main()

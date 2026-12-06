@@ -80,6 +80,7 @@ import {
   SIGHT,
 } from '@world/shared';
 import { Footsteps } from '../audio/Footsteps';
+import { Conductor } from './Conductor';
 import { Driving } from './Driving';
 import { TOY_PLAYS, TOY_SHOWN } from './toys';
 import { Rescuers } from '../render/lakitu/Rescuers';
@@ -93,7 +94,6 @@ import {
   kartLoops,
   levelAt,
   loopsOf,
-  PLACE_THEMES,
   Sfx,
   voiceOf,
   type SoundId,
@@ -138,6 +138,7 @@ import { CommandsMenu } from '../ui/CommandsMenu';
 import { refusedBy, type Row as CommandRow } from '../ui/commands';
 import { Alert } from '../ui/Alert';
 import { Iris } from '../ui/Iris';
+import { NowPlaying } from '../ui/NowPlaying';
 import { Condition } from '../ui/Condition';
 import { KartGauge } from '../ui/KartGauge';
 import { EdgeFlash } from '../ui/EdgeFlash';
@@ -229,10 +230,6 @@ const DEATH_SOUND_DELAY = 0.5; // seconds from dying to the look's death sound: 
 const CRY_GAP_MS = 600; // a player's cries, at a hit or a boost, come no closer together than this, however short the cry
 const DIRGE = 'dirge'; // who says the look's death sound (Sfx.play's `by`): nobody's voice, so it cuts no cry and a respawn can end it
 type Line = 'hurt' | 'kill' | 'boost' | 'enter' | 'death'; // the lines of a look's voice that are a list of takes (voices.ts)
-// Metres nearer than the player or building whose theme is playing another has to be to take the
-// theme over, so two at a like distance don't trade it back and forth.
-const THEME_HYSTERESIS = 15;
-
 // A living player as the music and a dragon's cries take them: who, in what look, where (the eye
 // point), and for a dragon whether it has risen out of the ground yet (null for anyone on foot).
 // The player themselves and everyone else heard: no ghost but them.
@@ -243,23 +240,6 @@ interface Living {
   risen: boolean | null;
 }
 
-// A theme as Sfx.setLoops plays it (Game `music`).
-interface Music {
-  key: string;
-  id: SoundId;
-  at: Vec3 | null;
-  elapsed: number;
-  level: number;
-}
-
-// One of the themes round a player with none of their own: `metres` from the ear, `holder` the
-// player or building it comes from, and `inside` whether the player is within the building's walls,
-// where nothing else may play over it.
-interface Contender extends Music {
-  metres: number;
-  inside: boolean;
-  holder: string;
-}
 const LOOK_HOLD = Math.PI / 2 - 0.01; // radians either side of facing a ladder the look may turn while on it
 const SWING_HALF_LIFE = 0.08; // seconds: the camera's swing round a ladder is mostly over in a third of a second
 
@@ -309,13 +289,6 @@ export class Game {
   private readonly cried = new Set<string>(); // the dragons heard crying on their way out of the ground
   private readonly criedOut = new Map<string, number>(); // when each player may next cry out (performance.now)
   private readonly arriving = new Map<string, number>(); // players who joined and haven't been drawn yet: when (performance.now)
-  private themeOf: string | null = null; // the player or building whose theme is playing (Contender.holder)
-  // When each theme worn round the player began (ms; `running`): it runs on from then for as long as
-  // anyone the player could hear it from wears it.
-  private readonly wornClocks = new Map<SoundId, number>();
-  // When each building's theme began (ms; `running`): it runs on from then for the rest of the visit.
-  private readonly placeClocks = new Map<SoundId, number>();
-  private mourningUntil = 0; // when the look's death sound, played as the player died, ends (performance.now)
   private bobbing = 0; // share of the full head bob in play: eased up with the walk and down when it stops
   private readonly skyByMesh = new Map<string, SkyObject>();
   private readonly bubble = new Bubble();
@@ -325,7 +298,15 @@ export class Game {
   private readonly minimap = new Minimap();
   // The room's game, as the Room last told of it, and the Room's tick as of its last snapshot, which
   // the game's clocks are read against.
-  private game: GameState = { mode: FREEPLAY, master: null, phase: null, until: null, bots: [], soundtrack: null };
+  private game: GameState = {
+    mode: FREEPLAY,
+    master: null,
+    phase: null,
+    until: null,
+    bots: [],
+    soundtrack: null,
+    theme: null,
+  };
   private tick = 0;
   private readonly banner = new GameBanner();
   private readonly results = new Results();
@@ -350,6 +331,7 @@ export class Game {
   private readonly commandHint = new CommandHint();
   private readonly areaTitle = new AreaTitle();
   private readonly commandsMenu = new CommandsMenu();
+  private readonly nowPlaying = new NowPlaying();
   private readonly menu: Menu;
   private readonly damageFlash = new EdgeFlash(document.getElementById('damage-flash')!, 160);
   private readonly healFlash = new EdgeFlash(document.getElementById('heal-flash')!, 900);
@@ -381,6 +363,7 @@ export class Game {
   private hoveredSky: SkyObject | null = null;
   private hoveredFrame: HungFrame | null = null;
   private readonly sfx = new Sfx();
+  readonly conductor = new Conductor(this.sfx, boomLength);
   private readonly footsteps = new Footsteps(this.sfx, WORLD_STRUCTURES);
   // Other players' tap shots this tick, heard before the tick's snapshot says where they stood and
   // looked; `hitMe` once a hit on the local player from them comes in.
@@ -497,7 +480,9 @@ export class Game {
       refusedCommand: (row) => this.refusedCommand(row),
       useCommand: (row) => this.useCommand(row, (back) => this.menu.hide(back)),
       pointCommand: (row) => this.wantCommand(row.tap, false),
+      playing: () => this.conductor.playing,
     });
+    if (!IS_TOUCH) document.getElementById('room-panel')!.before(this.nowPlaying.el);
     // Closing it back into the world is a click or a key press, which lets us take the mouse too.
     this.menu.onOpenChange = (open, back) => {
       if (open) this.commandHint.retire();
@@ -1067,8 +1052,7 @@ export class Game {
     // none comes back under it (`music`).
     const said = this.line(this.myId, 'death');
     if (!said || !this.sfx.play(said.sound, null, { delay: DEATH_SOUND_DELAY, by: DIRGE })) return;
-    this.sfx.endLoops('music', DEATH_SOUND_DELAY);
-    this.mourningUntil = performance.now() + (DEATH_SOUND_DELAY + this.sfx.seconds(said.sound)) * 1000;
+    this.conductor.mourn(DEATH_SOUND_DELAY, DEATH_SOUND_DELAY + this.sfx.seconds(said.sound));
   }
 
   // The local player is in a new body, `me` (the Room's `rebody`: back from the dead, or put
@@ -1090,7 +1074,7 @@ export class Game {
     if (!this.death.up) return;
     this.death.hide();
     this.sfx.hush(DIRGE);
-    this.mourningUntil = 0;
+    this.conductor.unmourn();
     if (!IS_TOUCH) Promise.resolve(this.canvasEl.requestPointerLock?.()).catch(() => this.startGate.show());
   }
 
@@ -1252,9 +1236,9 @@ export class Game {
       Object.values(tongueSounds(avatar) ?? {}),
       mount ? [mount] : undefined,
       mine ? voice.death : undefined,
-      mine && voice.theme ? [voice.theme.sound] : undefined,
     ];
     for (const id of lines.flatMap((l) => l ?? [])) this.sfx.want(id);
+    if (voice.theme && (mine || voice.theme.heardBy === 'everyone')) this.sfx.wantMusic(voice.theme.music);
   }
 
   // What a command pointed at or `sent` is about to need, sent for ahead of the server's answer: a
@@ -1749,7 +1733,8 @@ export class Game {
       ),
     ];
     this.cryOut(living);
-    const music = this.music(living);
+    this.sfx.setMusic(this.conductor.update(this.game, this.myId, living, this.camera.position));
+    this.nowPlaying.set(this.conductor.playing);
     this.sfx.setLoops([
       ...loopsOf({ ...self, item: self.item?.id ?? null, gear: self.gear?.id ?? null, dead: this.dead }).map((id) => ({
         key: this.myId,
@@ -1759,7 +1744,6 @@ export class Game {
       ...heard.flatMap((rp) => loopsOf(rp).map((id) => ({ key: rp.id, id, at: rp }))),
       ...karts.flatMap((k) => this.kartLoops(k)),
       ...stepLoops,
-      ...(music ? [music] : []),
     ]);
     this.pickups.update(
       sampled.pickups,
@@ -1793,92 +1777,6 @@ export class Game {
       if (body.risen) this.cried.delete(body.id);
       else if (!this.cried.has(body.id) && this.sfx.call(voice.cry, body.at)) this.cried.add(body.id);
     }
-  }
-
-  // The one theme the player hears. None while their look's death sound plays: that's all the music
-  // there is until it ends. Their own look's, if it has one (voices.ts `Theme`), wherever
-  // they are: nothing plays over a character's theme. Without one, the nearest of the themes round
-  // them: a living player's that everyone hears (a dragon's, from its head), or a building's
-  // (PLACE_THEMES) from its walls across its grounds, the only one heard from inside them; kept
-  // until another is THEME_HYSTERESIS nearer, one crossing into the next over the sounds' swell and
-  // fade. A worn theme runs for as long as anyone the player could hear it from wears it, heard or
-  // not, and a building's for the rest of the visit, so one taken up again is heard from where it
-  // has got to.
-  private music(living: Living[]): Music | null {
-    const now = performance.now();
-    const worn = living.flatMap((body) => {
-      const theme = VOICES[body.avatar].theme;
-      return theme && (body.id === this.myId || theme.heardBy === 'everyone') ? [{ ...body, theme }] : [];
-    });
-    const sounds = new Set(worn.map((w) => w.theme.sound));
-    for (const sound of this.wornClocks.keys()) if (!sounds.has(sound)) this.wornClocks.delete(sound);
-    const elapsed = new Map([...sounds].map((sound) => [sound, this.running(this.wornClocks, sound, now)]));
-
-    if (now < this.mourningUntil) {
-      this.themeOf = null;
-      return null;
-    }
-    const mine = worn.find((w) => w.id === this.myId);
-    if (mine) {
-      this.themeOf = mine.id;
-      const { sound, heardBy } = mine.theme;
-      return {
-        key: 'own',
-        id: sound,
-        at: null,
-        elapsed: elapsed.get(sound)!,
-        // A theme everyone hears comes from the wearer's body, so they hear their own as from the
-        // boom's length off, and the camera closing in on the head (at a wall) doesn't swell it.
-        level: heardBy === 'everyone' ? heard(sound, boomLength(mine.avatar)) : 1,
-      };
-    }
-
-    const ear = this.camera.position;
-    const feet = living.find((body) => body.id === this.myId)?.at;
-    const contenders: Contender[] = [
-      ...worn.map((w) => ({
-        key: 'worn',
-        id: w.theme.sound,
-        at: w.at,
-        elapsed: elapsed.get(w.theme.sound)!,
-        level: 1,
-        metres: Vector3.Distance(ear, new Vector3(w.at.x, w.at.y, w.at.z)),
-        inside: false,
-        holder: w.id,
-      })),
-      ...PLACE_THEMES.flatMap((p) => {
-        const metres = p.walls(ear);
-        const level = heard(p.theme, metres);
-        if (level <= 0) return [];
-        return [
-          {
-            key: 'place',
-            id: p.theme,
-            at: null,
-            elapsed: this.running(this.placeClocks, p.theme, now),
-            level,
-            metres,
-            inside: feet !== undefined && p.walls(feet) === 0,
-            holder: `place:${p.theme}`,
-          },
-        ];
-      }),
-    ];
-    const nearest = contenders.sort((a, b) => a.metres - b.metres)[0];
-    const kept = contenders.find((c) => c.holder === this.themeOf);
-    const playing =
-      contenders.find((c) => c.inside) ??
-      (kept && nearest && kept.metres < nearest.metres + THEME_HYSTERESIS ? kept : nearest);
-    this.themeOf = playing?.holder ?? null;
-    return playing ?? null;
-  }
-
-  // Seconds a theme has been running by `clocks`, which it joins on the first frame its recording
-  // is here, so it begins from the top however long it took to arrive; 0 until then.
-  private running(clocks: Map<SoundId, number>, sound: SoundId, now: number): number {
-    if (!clocks.has(sound) && this.sfx.ready(sound)) clocks.set(sound, now);
-    const began = clocks.get(sound);
-    return began === undefined ? 0 : (now - began) / 1000;
   }
 
   // The player's own body: where prediction has it (its eye point `at`, corrected but not trailing a
@@ -2004,6 +1902,7 @@ export class Game {
     remotes: { id: string; name: string; x: number; y: number; z: number }[];
     sky: { id: string; x: number; z: number }[];
     frost: number; // cells frosted over
+    audio: { sounds: number; music: number }; // bytes of decoded audio held
   } {
     const remotes = this.interp
       .sample(performance.now(), this.myId)
@@ -2019,6 +1918,7 @@ export class Game {
       remotes,
       sky,
       frost: WORLD_STRUCTURES.frost.size,
+      audio: this.sfx.decodedBytes(),
     };
   }
 }

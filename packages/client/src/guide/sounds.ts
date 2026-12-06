@@ -5,13 +5,14 @@
 // same (the jump's swoosh, the thuds of a step, the hurt sound) is left out. A new look's sound,
 // or a new move's, is listed here too.
 import { chainOf, type AvatarId } from '@world/shared';
+import type { MusicId } from '../audio/music';
 import { voiceOf, type SoundId } from '../audio/Sfx';
 import { mountSound, shimmerOf, swingOf, tongueSounds, twirlOf, VOICES } from '../audio/voices';
 import { GAITS } from '../render/avatars/gaits';
 
 export interface Line {
   label: string;
-  id: SoundId;
+  id: SoundId | MusicId;
   rate?: number; // speed and pitch together, as the game plays it
 }
 
@@ -20,7 +21,7 @@ const SWOOSH: SoundId = 'jump'; // every look's jump, unless its voice has one o
 // A jump's sound by where it falls in a chain of jumps (Voice.jump).
 const JUMPS = ['Jump', 'Double jump', 'Triple jump'];
 
-function takes(name: string, ids: readonly SoundId[] | undefined, rate?: number): Line[] {
+function takes(name: string, ids: readonly (SoundId | MusicId)[] | undefined, rate?: number): Line[] {
   if (!ids) return [];
   return ids.map((id, i) => ({ label: ids.length > 1 ? `${name} ${i + 1}` : name, id, rate }));
 }
@@ -75,6 +76,6 @@ export function linesOf(avatar: AvatarId): Line[] {
           ...(dragon.cry.far ? [{ label: 'Rise (far)', id: dragon.cry.far }] : []),
         ]
       : []),
-    ...takes('Theme', voice.theme ? [voice.theme.sound] : undefined),
+    ...takes('Theme', voice.theme ? [voice.theme.music] : undefined),
   ];
 }

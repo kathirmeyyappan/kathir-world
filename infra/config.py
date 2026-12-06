@@ -5,6 +5,8 @@ APP_NAME = "kathir-world"
 # the room page sends them to pick a room, unless the join came from the room host or a local dev page.
 LAUNCHER_URL = "https://world.kathirm.com"
 REPO = Path(__file__).resolve().parent.parent
+MUSIC_VOLUME = "kathir-world-music"  # VOLUME in packages/client/scripts/music.py
+MUSIC_DIR = Path("/music")
 
 ROOM_PORT = 8000
 # A session ends this long after its last request. Node closes a room 30 s after the last person

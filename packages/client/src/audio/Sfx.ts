@@ -4,9 +4,9 @@
 // and ITEM_SOUNDS, GEAR_SOUNDS and DRAGON_VOICES which item, gear or dragon makes which, so a
 // new weapon is a row in each (the Records make the compiler ask). Other players' sounds are placed
 // where they are and fade with distance (falloff); the local player's own play flat. Everything
-// goes through one limiter, so a pile of shots at once gets squashed rather than clipping. Music and
-// everything else come through a channel each, so either can be muted on its own, and the device
-// keeps the choice.
+// goes through one limiter, so a pile of shots at once gets squashed rather than clipping. Music
+// (music.ts, streamed) and everything else come through a channel each, so either can be muted on
+// its own, and the device keeps the choice.
 import {
   forwardSpeed,
   isDragonAvatar,
@@ -23,6 +23,8 @@ import {
   type Vec3,
   type Spark,
 } from '@world/shared';
+import { bytesOf, isMusic, Streams, type MusicId, type Wanted } from './music';
+import { audioSpace, distance, falloff, glide, place } from './space';
 
 // Safari's Audio Session API (iOS 17 and on), not yet in TypeScript's DOM types.
 declare global {
@@ -212,7 +214,6 @@ export type SoundId =
   | 'roar-2'
   | 'roar-3'
   | 'dragon-cry'
-  | 'dragon-theme'
   | 'colgera-roar-1'
   | 'colgera-roar-2'
   | 'colgera-roar-3'
@@ -221,13 +222,8 @@ export type SoundId =
   | 'colgera-roar-far-3'
   | 'colgera-cry'
   | 'colgera-cry-far'
-  | 'colgera-theme'
   | 'race-count'
-  | 'race-go'
-  | 'krusty-krab-theme'
-  | 'spongebob-house-theme'
-  | 'tower-theme'
-  | 'elizabeth-theme';
+  | 'race-go';
 
 interface SoundSpec {
   file: string; // in public/assets/sounds
@@ -237,11 +233,10 @@ interface SoundSpec {
   loop?: boolean;
   intro?: string; // played once first, ending on the sample the loop starts on
   swell?: number; // seconds it takes to rise from silence to its volume (a loop FADE, a one-shot ATTACK)
-  // Seconds a loop takes to go out once it's no longer wanted (FADE: music crosses over slowly), and
+  // Seconds a loop takes to go out once it's no longer wanted (FADE unless given), and
   // a one-shot takes to die away into its end (none unless given: for a recording cut off mid-sound).
   fade?: number;
   lazy?: boolean; // fetched the first time it's wanted, not up front: one few will hear, or that can wait a moment for itself
-  music?: boolean; // on the music channel, not the effects'
 }
 
 // Loops are MP3s cut on exact samples and encoded with LAME, whose header tells the browser's decoder
@@ -488,28 +483,15 @@ const SOUNDS: Record<SoundId, SoundSpec> = {
   'yoshi-ride': { file: 'yoshi-ride.mp3', half: 6, reach: 30, volume: 0.14, lazy: true },
   hurt: { file: 'hurt.mp3', half: 6, reach: 30, volume: 0.3 }, // your own damage, and a corpse poofing
   // A dragon's (the light dragon's own cries): its roars carry across the whole world, faint from
-  // the far side, as does the cry it rises out of the ground with; its theme plays from its head,
-  // soft a way off and gone before the far side (nothing in the world is 300 m from anything).
+  // the far side, as does the cry it rises out of the ground with.
   'roar-1': { file: 'roar-1.mp3', half: 60, volume: 0.35 },
   'roar-2': { file: 'roar-2.mp3', half: 60, volume: 0.35 },
   'roar-3': { file: 'roar-3.mp3', half: 60, volume: 0.35 },
   'dragon-cry': { file: 'dragon-cry.mp3', half: 60, volume: 0.35, swell: 0.3 },
-  'dragon-theme': {
-    file: 'dragon-theme.mp3',
-    half: 25,
-    reach: 300,
-    volume: 0.22,
-    loop: true,
-    swell: 2.5,
-    fade: 2.5,
-    lazy: true,
-    music: true,
-  },
   // Colgera's, from the game's own rip, each call in two takes: one up close, carrying like the light
   // dragon's, and one recorded from a way off, dull with the distance, played past FAR metres instead
   // (as loud there as the close one would have been, then falling off slower, the distance being in
-  // the take). Its theme (the battle theme's last movement, cut to loop on itself after its lead-in)
-  // falls off like the light dragon's, a little louder, the music being the bigger of the two.
+  // the take).
   'colgera-roar-1': { file: 'colgera-roar-1.mp3', half: 60, volume: 0.35 },
   'colgera-roar-2': { file: 'colgera-roar-2.mp3', half: 60, volume: 0.35 },
   'colgera-roar-3': { file: 'colgera-roar-3.mp3', half: 60, volume: 0.35 },
@@ -518,69 +500,6 @@ const SOUNDS: Record<SoundId, SoundSpec> = {
   'colgera-roar-far-3': { file: 'colgera-roar-far-3.mp3', half: 120, volume: 0.26 },
   'colgera-cry': { file: 'colgera-cry.mp3', half: 60, volume: 0.35, swell: 0.3 },
   'colgera-cry-far': { file: 'colgera-cry-far.mp3', half: 120, volume: 0.26, swell: 0.3 },
-  'colgera-theme': {
-    file: 'colgera-theme.mp3',
-    intro: 'colgera-theme-start.mp3',
-    half: 25,
-    reach: 300,
-    volume: 0.26,
-    loop: true,
-    swell: 2.5,
-    fade: 2.5,
-    lazy: true,
-    music: true,
-  },
-  // A building's own theme (PLACE_THEMES), quieter than a dragon's: heard flat, at the share of its
-  // volume left the metres from its walls, over its grounds and gone a little past them. The Krusty
-  // Krab's and the house's are whole cues, each ending with a breath of silence before it comes round
-  // again; the tower's is one pass of the game's own loop.
-  'krusty-krab-theme': {
-    file: 'krusty-krab-theme.mp3',
-    half: 15,
-    reach: 45,
-    volume: 0.065,
-    loop: true,
-    swell: 2.5,
-    fade: 2.5,
-    lazy: true,
-    music: true,
-  },
-  'spongebob-house-theme': {
-    file: 'spongebob-house-theme.mp3',
-    half: 15,
-    reach: 45,
-    volume: 0.05,
-    loop: true,
-    swell: 2.5,
-    fade: 2.5,
-    lazy: true,
-    music: true,
-  },
-  'tower-theme': {
-    file: 'tower-theme.mp3',
-    half: 15,
-    reach: 45,
-    volume: 0.065,
-    loop: true,
-    swell: 2.5,
-    fade: 2.5,
-    lazy: true,
-    music: true,
-  },
-  // A look's theme for its wearer alone (voices.ts `Theme`): never placed, heard flat at its volume,
-  // as loud as a building's from inside it. Elizabeth's is Katsura's theme from Gintama, its lead-in
-  // and then the song's first half, cut to loop back into itself. It starts from the top as the look
-  // is put on, the intro's opening hit with nothing swelling over it, and fades out as it's taken off.
-  'elizabeth-theme': {
-    file: 'elizabeth-theme.mp3',
-    intro: 'elizabeth-theme-start.mp3',
-    half: 15,
-    volume: 0.065,
-    loop: true,
-    fade: 2.5,
-    lazy: true,
-    music: true,
-  },
 };
 
 // Metres from a call past which its far take, if it has one, is the one played.
@@ -699,12 +618,12 @@ export const DRAGON_VOICES: Record<AvatarsOf<'asian-dragon'>, DragonVoice | null
 // `music`): one more for the nearest to win, at its distance from the walls (`walls`, metres from
 // a point to them, 0 inside), and the only one heard from inside them.
 export interface PlaceTheme {
-  theme: SoundId;
+  theme: MusicId;
   walls: (p: Vec3) => number;
 }
 export const PLACE_THEMES: PlaceTheme[] = [
-  { theme: 'krusty-krab-theme', walls: toKrustyKrab },
-  { theme: 'spongebob-house-theme', walls: toPineapple },
+  { theme: 'rake-hornpipe', walls: toKrustyKrab },
+  { theme: 'twelfth-street-rag', walls: toPineapple },
   { theme: 'tower-theme', walls: toTower },
 ];
 
@@ -748,7 +667,6 @@ interface Voice {
   stop: () => void;
   wanted: number; // when it was last asked for, in the audio clock
   fade: number; // seconds it takes to go out
-  channel: Channel;
 }
 
 // Takes a loop's voice out over `seconds` from `t` (the audio clock), then stops it.
@@ -773,6 +691,8 @@ export class Sfx {
   private readonly arriving = new Map<string, Promise<void>>(); // every file sent for, settled once it's here or has failed
   private readonly wanted = new Set<SoundId>(); // sounds asked for ahead of time (want)
   private readonly loops = new Map<string, Voice>();
+  private streams: Streams | null = null;
+  private readonly wantedMusic = new Set<MusicId>(); // pieces asked for ahead of time (wantMusic)
 
   constructor() {
     const unlock = () => {
@@ -796,6 +716,8 @@ export class Sfx {
           return node;
         };
         this.channels = { music: channel('music'), effects: channel('effects') };
+        this.streams = new Streams(ctx, this.channels.music);
+        for (const id of this.wantedMusic) this.streams.want(id);
         this.load(ctx);
       }
       void this.ctx.resume();
@@ -830,6 +752,7 @@ export class Sfx {
   listen(pos: Vec3, yaw: number): void {
     if (!this.ctx) return;
     this.heard = pos;
+    this.streams?.listen(pos);
     const l = this.ctx.listener;
     const t = this.ctx.currentTime;
     const [x, y, z] = audioSpace(pos);
@@ -918,7 +841,7 @@ export class Sfx {
 
   // Whether a sound's recording, and its intro if it has one, has arrived: a loop asked for now
   // would start at once.
-  ready(id: SoundId): boolean {
+  private ready(id: SoundId): boolean {
     const spec = SOUNDS[id];
     return this.buffers.has(spec.file) && (!spec.intro || this.buffers.has(spec.intro));
   }
@@ -945,12 +868,8 @@ export class Sfx {
   // The loops that should be sounding this frame, each keyed by who's making it, and where (null
   // for one played flat), at `level` of its volume and `rate` times its recorded pace (an engine's
   // revs; a loop with an intro keeps to 1, or the two wouldn't join), all followed from frame to
-  // frame. A loop that hasn't been listed for LINGER fades out, over its `fade`. `elapsed` is how
-  // far into it a loop already is when it starts: a theme that has been running since it began,
-  // heard again from where it has got to rather than from the top.
-  setLoops(
-    wanted: { key: string; id: SoundId; at: Vec3 | null; elapsed?: number; level?: number; rate?: number }[],
-  ): void {
+  // frame. A loop that hasn't been listed for LINGER fades out, over its `fade`.
+  setLoops(wanted: { key: string; id: SoundId; at: Vec3 | null; level?: number; rate?: number }[]): void {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
     for (const w of wanted) {
@@ -966,7 +885,7 @@ export class Sfx {
         voice.pace?.setTargetAtTime(rate, t, 0.05);
         continue;
       }
-      const started = this.startLoop(w.id, w.at, w.elapsed ?? 0, level, rate);
+      const started = this.startLoop(w.id, w.at, level, rate);
       if (started) this.loops.set(key, started);
     }
     for (const [key, voice] of this.loops) {
@@ -976,21 +895,39 @@ export class Sfx {
     }
   }
 
-  // Fades every loop on `channel` out over `seconds`, sooner than its own fade, for a sound that
-  // has to be heard alone (a death's song over the music).
-  endLoops(channel: Channel, seconds: number): void {
-    if (!this.ctx) return;
-    for (const [key, voice] of this.loops) {
-      if (voice.channel !== channel) continue;
-      release(voice, this.ctx.currentTime, seconds);
-      this.loops.delete(key);
-    }
+  // Bytes of decoded audio held: every sound's that has arrived, and the music's segments scheduled.
+  decodedBytes(): { sounds: number; music: number } {
+    let sounds = 0;
+    for (const buffer of this.buffers.values()) sounds += bytesOf(buffer);
+    return { sounds, music: this.streams?.decoded ?? 0 };
   }
 
-  // A loop fading in to `level` of its volume at `rate` times its pace, `elapsed` seconds along: in
-  // its intro, if it has one, or round its body as many times as that takes; null until its files
-  // have arrived.
-  private startLoop(id: SoundId, at: Vec3 | null, elapsed: number, level: number, rate: number): Voice | null {
+  // The music that should be sounding this frame (music.ts `Streams`).
+  setMusic(wanted: Wanted[]): void {
+    this.streams?.set(wanted);
+  }
+
+  // Fades all the music out over `seconds`, sooner than its own fade, for a sound that has to be
+  // heard alone (a death's song).
+  endMusic(seconds: number): void {
+    this.streams?.end(seconds);
+  }
+
+  // Whether a piece of music would start at once from its top.
+  musicReady(id: MusicId): boolean {
+    return this.streams?.ready(id) ?? false;
+  }
+
+  // Sends for a piece of music's opening ahead of its being wanted, as soon as there's sound to
+  // fetch it with.
+  wantMusic(id: MusicId): void {
+    this.wantedMusic.add(id);
+    this.streams?.want(id);
+  }
+
+  // A loop fading in to `level` of its volume at `rate` times its pace, after its intro if it has
+  // one; null until its files have arrived.
+  private startLoop(id: SoundId, at: Vec3 | null, level: number, rate: number): Voice | null {
     const ctx = this.ctx!;
     const spec = SOUNDS[id];
     const buffer = this.buffer(id);
@@ -1003,16 +940,14 @@ export class Sfx {
     const sources: AudioBufferSourceNode[] = [];
     const loop = new AudioBufferSourceNode(ctx, { buffer, loop: true, playbackRate: rate });
     voice.pace = loop.playbackRate;
-    const lead = intro?.duration ?? 0;
-    if (intro && elapsed < lead) {
+    if (intro) {
       const lead = new AudioBufferSourceNode(ctx, { buffer: intro });
       lead.connect(voice.gain);
-      lead.start(t, elapsed);
+      lead.start(t);
       sources.push(lead);
     }
     loop.connect(voice.gain);
-    if (elapsed < lead) loop.start(t + lead - elapsed);
-    else loop.start(t, (elapsed - lead) % buffer.duration);
+    loop.start(t + (intro?.duration ?? 0));
     sources.push(loop);
     voice.stop = () => sources.forEach((src) => src.stop());
     return voice;
@@ -1027,8 +962,7 @@ export class Sfx {
     const gain = new GainNode(ctx, { gain: spec.volume * level });
     const near = new GainNode(ctx, { gain: at ? falloff(distance(at, this.heard), spec) : 1 });
     gain.connect(near);
-    const on: Channel = spec.music ? 'music' : 'effects';
-    const channel = this.channels![on];
+    const channel = this.channels!.effects;
     let panner: PannerNode | null = null;
     if (at) {
       panner = new PannerNode(ctx, { panningModel: 'equalpower', rolloffFactor: 0 });
@@ -1045,7 +979,6 @@ export class Sfx {
       stop: () => {},
       wanted: ctx.currentTime,
       fade: spec.fade ?? FADE,
-      channel: on,
     };
   }
 
@@ -1093,14 +1026,34 @@ export class Sfx {
 }
 
 let auditioned: HTMLAudioElement | null = null; // the sound last played off the game, stopped for the next
+let auditionedMusic: { streams: Streams; timer: number } | null = null; // the piece of music likewise
+let auditionCtx: AudioContext | null = null;
 
-// A sound by itself, where there's no game to play it in (the home screen): fetched as it's played,
-// at its own volume and at `rate` (speed and pitch together, as `play` takes it), in place of the
-// last one played this way (null only stops that one), and not at all with effects muted. It starts on a person's own click, which is what lets a page make sound.
-export function audition(id: SoundId | null, rate = 1): void {
+// A sound or a piece of music by itself, where there's no game to play it in (the home screen, the
+// guide): fetched as it's played, at its own volume and, for a sound, at `rate` (speed and pitch
+// together, as `play` takes it), in place of the last one played this way (null only stops that
+// one), and not at all with its channel muted. It starts on a person's own click, which is what lets a page make sound.
+export function audition(id: SoundId | MusicId | null, rate = 1): void {
   auditioned?.pause();
   auditioned = null;
-  if (!id || loadMuted().has('effects')) return;
+  if (auditionedMusic) {
+    clearInterval(auditionedMusic.timer);
+    auditionedMusic.streams.end(0.3);
+    auditionedMusic = null;
+  }
+  if (!id) return;
+  const muted = loadMuted();
+  if (isMusic(id)) {
+    if (muted.has('music')) return;
+    auditionCtx ??= new AudioContext();
+    void auditionCtx.resume();
+    const streams = new Streams(auditionCtx, auditionCtx.destination);
+    const wanted: Wanted = { key: 'audition', id, at: null, elapsed: 0, level: 1 };
+    streams.set([wanted]);
+    auditionedMusic = { streams, timer: window.setInterval(() => streams.set([wanted]), 100) };
+    return;
+  }
+  if (muted.has('effects')) return;
   const spec = SOUNDS[id];
   auditioned = Object.assign(new Audio(`/assets/sounds/${spec.file}`), {
     volume: spec.volume,
@@ -1118,36 +1071,4 @@ function loadMuted(): Set<Channel> {
   } catch {
     return new Set();
   }
-}
-
-// Web Audio is right-handed and the world is left-handed (Babylon's default), so z flips on the way
-// in; without it left and right would swap.
-function audioSpace(p: Vec3): [number, number, number] {
-  return [p.x, p.y, -p.z];
-}
-
-// The share of a sound's volume left `d` metres away: nearly all of it close by, half at `half`,
-// then falling with the square of the distance (a quarter as loud at twice as far), so a fight
-// nearby is loud and one across the map is faint; and with a `reach`, tapering to nothing there.
-function falloff(d: number, spec: SoundSpec): number {
-  const taper = spec.reach === undefined ? 1 : Math.max(0, 1 - d / spec.reach);
-  return taper / (1 + (d / spec.half) ** 2);
-}
-
-function distance(a: Vec3, b: Vec3): number {
-  return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
-}
-
-function place(panner: PannerNode, at: Vec3, t: number): void {
-  const [x, y, z] = audioSpace(at);
-  panner.positionX.setValueAtTime(x, t);
-  panner.positionY.setValueAtTime(y, t);
-  panner.positionZ.setValueAtTime(z, t);
-}
-
-function glide(panner: PannerNode, to: Vec3, t: number): void {
-  const [x, y, z] = audioSpace(to);
-  panner.positionX.linearRampToValueAtTime(x, t);
-  panner.positionY.linearRampToValueAtTime(y, t);
-  panner.positionZ.linearRampToValueAtTime(z, t);
 }

@@ -68,6 +68,8 @@ export interface Select {
   choices: Choice[];
   value: () => string; // the choice it's on, by its value
   pick: (value: string) => void;
+  can?: () => boolean; // whether it can be changed now; always, unless said
+  icon?: string[]; // a pixel icon before its label (pixelIcons.ts)
   hint?: string; // said under it, dimmed
 }
 
@@ -442,7 +444,9 @@ function select(row: Select): Drawn {
   const el = element('div', 'field');
   const box = element('div', 'picker');
   const picker = new Picker(box, row.choices, row.pick);
-  el.append(element('div', 'name', row.label), box);
+  const name = element('div', 'name', row.label);
+  if (row.icon) name.prepend(pixelSvg(row.icon, 'icon'));
+  el.append(name, box);
   // Its note only ever says its hint, so one with none has no line kept for it.
   if (row.hint) {
     const note = element('div', 'note', row.hint);
@@ -454,6 +458,7 @@ function select(row: Select): Drawn {
   // The box follows what the row is about, which the pick changes only once the game has heard of it.
   let shown: string | undefined;
   const refresh = () => {
+    picker.enabled = row.can?.() ?? true;
     const now = row.value();
     if (now === shown) return;
     shown = now;

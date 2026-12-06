@@ -3,6 +3,7 @@
 // jump, a hit, a kill, a kart's boost, dying, and a theme of its own. Each line but the jump is a
 // list of takes, one picked each time. Anything a row leaves out is the sound every body makes there.
 import { poundOf, saddleOf, strikeOf, tongueOf, type AvatarId } from '@world/shared';
+import type { MusicId } from './music';
 import type { SoundId } from './Sfx';
 
 // A look's own music, looped for as long as someone wears it (Game.ts `music`). To its wearer it's
@@ -10,7 +11,7 @@ import type { SoundId } from './Sfx';
 // says who else hears it: `everyone` round the wearer, from where they are (a dragon's, heard
 // coming), or the `wearer` alone (Elizabeth's), when it's heard flat at its volume.
 export interface Theme {
-  sound: SoundId;
+  music: MusicId;
   heardBy: 'everyone' | 'wearer';
 }
 
@@ -37,7 +38,7 @@ export interface Voice {
   shimmer?: SoundId; // its float (sim/avatars.ts `Float`), looped for as long as it lasts: silent unless given
   flutter?: SoundId[]; // its cry as a float begins, stopped as the float ends: none unless given
   twirl?: SoundId; // its ground pound turning over in the air (sim/avatars.ts `Pound`): the whirl every look makes unless given
-  // Its theme, sent for as its own player takes the look (Sfx.want), with the death.
+  // Its theme, sent for as its own player takes the look (Sfx.wantMusic), with the death.
   theme?: Theme;
 }
 
@@ -183,9 +184,9 @@ export const VOICES: Record<AvatarId, Voice> = {
   sahur: { enter: ['sahur-enter'] },
   mike: { enter: [], hurt: ['mike-hurt'], boost: ['mike-hurt'], death: ['mike-death'] },
   sulley: { enter: [] },
-  elizabeth: { enter: [], theme: { sound: 'elizabeth-theme', heardBy: 'wearer' } },
-  'light-dragon': { enter: [], theme: { sound: 'dragon-theme', heardBy: 'everyone' } },
-  colgera: { enter: [], theme: { sound: 'colgera-theme', heardBy: 'everyone' } },
+  elizabeth: { enter: [], theme: { music: 'katsuras-theme', heardBy: 'wearer' } },
+  'light-dragon': { enter: [], theme: { music: 'the-light-dragon', heardBy: 'everyone' } },
+  colgera: { enter: [], theme: { music: 'battle-with-colgera', heardBy: 'everyone' } },
 };
 
 // The sounds of moves only some looks have, beside what they say: what the game plays for each

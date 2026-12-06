@@ -16,7 +16,7 @@ set's loudness and give it the set's `volume`: a `volume` of its own to make up 
 what this catches. A line a look also cries at a kart's boost (audio/voices.ts `boost`) is in a
 second set there, at the one volume every such cry plays at (`BOOST_CRY`) whichever line it's
 borrowed from. Sounds that are meant to differ from their neighbours (a soft landing and a hard
-one, the two guns, the light and heavy plop of a tentacle), and a dragon's roars, cries and theme,
+one, the two guns, the light and heavy plop of a tentacle), and a dragon's roars and cries,
 which are each recorded and set to carry across the world, are in no set and only listed.
 """
 

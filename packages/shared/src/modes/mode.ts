@@ -8,6 +8,10 @@ import type { AvatarId } from '../sim/avatars';
 import type { PlayerState, Vec3 } from '../sim/types';
 import type { Plays } from './bots';
 import type { GameAction, GameModeId, GameState } from './index';
+import { isMusicChange, type SoundtrackId } from './soundtracks';
+
+// What everyone is told as the room closes behind its master.
+export const MASTER_LEFT = 'the room master ended the room';
 
 // What a mode can do to the room it's the game of.
 export interface ModeRoom {
@@ -50,6 +54,12 @@ export interface Joiner {
 }
 
 export class GameMode {
+  // The room master's id: the player who made the room, whose it is for as long as it lasts. Null in
+  // a room nobody made (global), and until its maker is in it: someone they told the code to can be
+  // seated first, and isn't its master for that.
+  protected master: string | null = null;
+  protected theme: SoundtrackId | null = null; // the room's theme (soundtracks.ts), its master's to set
+
   constructor(
     readonly id: GameModeId,
     protected readonly room: ModeRoom,
@@ -57,7 +67,15 @@ export class GameMode {
 
   // The game as everyone in the room is told of it.
   get state(): GameState {
-    return { mode: this.id, master: null, phase: null, until: null, bots: [], soundtrack: null };
+    return {
+      mode: this.id,
+      master: this.master,
+      phase: null,
+      until: null,
+      bots: [],
+      soundtrack: null,
+      theme: this.theme,
+    };
   }
 
   // What someone joining right now is.
@@ -65,11 +83,17 @@ export class GameMode {
     return 'player';
   }
 
-  // Someone took a seat. `made`: theirs is the join that made the room.
-  joined(_player: PlayerState, _made: boolean): void {}
+  // Someone took a seat. `made`: theirs is the join that made the room, whose master they are.
+  joined(player: PlayerState, made: boolean): void {
+    if (!made || this.master !== null || player.bot) return;
+    this.master = player.id;
+    this.room.publish();
+  }
 
-  // Someone's seat went.
-  left(_player: PlayerState): void {}
+  // Someone's seat went. The room is its master's: it goes when they do, however they went.
+  left(player: PlayerState): void {
+    if (player.id === this.master) this.room.close(MASTER_LEFT);
+  }
 
   // Whether someone dead is brought back in a new body: a person, always. A bot that isn't lies a
   // while and its seat is dropped, which ends its run.
@@ -84,9 +108,13 @@ export class GameMode {
   // ground past the edge, a crash).
   died(_victim: PlayerState, _killer: PlayerState | null): void {}
 
-  // A player asked for a change to the game's settings (a `settings` message), which are its
-  // mode's own to read.
-  changed(_player: PlayerState, _change: unknown): void {}
+  // A player asked for a change to the game's settings (a `settings` message): the room's theme,
+  // its master's to set.
+  changed(player: PlayerState, change: unknown): void {
+    if (player.id !== this.master || !isMusicChange(change) || !('theme' in change)) return;
+    this.theme = change.theme;
+    this.room.publish();
+  }
 
   // A step of the room is beginning.
   step(): void {}

@@ -153,7 +153,11 @@ function linkFor(ws: WebSocket): ClientLink {
 }
 
 const serveStatic = STATIC_DIR
-  ? createStaticHandler(STATIC_DIR, { 'world-lobby': process.env.LOBBY_URL, 'world-home': process.env.HOME_URL })
+  ? createStaticHandler(
+      STATIC_DIR,
+      { 'world-lobby': process.env.LOBBY_URL, 'world-home': process.env.HOME_URL },
+      process.env.MUSIC_DIR,
+    )
   : null;
 
 const http = createServer((req, res) => {

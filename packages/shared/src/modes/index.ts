@@ -10,11 +10,11 @@ import { Racing } from './racing/referee';
 import { RACING_RULES } from './racing/rules';
 import { Shootout } from './shootout/referee';
 import { SHOOTOUT_RULES } from './shootout/rules';
-import type { Soundtrack } from './soundtracks';
+import type { Soundtrack, SoundtrackId } from './soundtracks';
 
 export * from './bots';
-export { MASTER_LEFT, RESULTS_SECONDS, START_SECONDS, type Phase } from './game';
-export type { GameMode, Joining, ModeRoom } from './mode';
+export { RESULTS_SECONDS, START_SECONDS, type Phase } from './game';
+export { MASTER_LEFT, type GameMode, type Joining, type ModeRoom } from './mode';
 export { FREEPLAY_DYING } from './rules';
 export type { Dying, Rules, Side, Sight, Standing } from './rules';
 export * from './racing/state';
@@ -97,13 +97,14 @@ export function refusal(game: GameState, player: { ghost: boolean }, command: Co
 // A room's game as everyone in it is told of it.
 export interface GameState {
   mode: GameModeId; // set as the room is created, for good
-  // The room master's id (game.ts). Null in freeplay, which has none, and in a room whose maker
-  // isn't in it yet.
+  // The room master's id (mode.ts): whoever made the room. Null in global, which nobody made, and
+  // in a room whose maker isn't in it yet.
   master: string | null;
   phase: Phase | null; // where the game is (game.ts); null in freeplay, which has no game to be anywhere in
   until: number | null; // the tick the phase's clock runs out at, where it has one: the start's countdown
   bots: GameBot[]; // the bots its game brings (bots.ts), as set: the first is bot 1. None in freeplay
   soundtrack: Soundtrack | null; // the music its game is played to (soundtracks.ts); null in freeplay
+  theme: SoundtrackId | null; // the room's theme (soundtracks.ts), heard among the world's others
 }
 
 // What a player asks of the game (a `game` message): its master's to ask, starting it and ending it.

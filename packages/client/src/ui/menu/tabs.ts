@@ -20,6 +20,7 @@ import {
   type KartId,
 } from '@world/shared';
 import { skinChoice, skinChoices, skinCommand, skinOf } from '../../app/skins';
+import type { Credit } from '../../audio/music';
 import type { Channel, Sfx } from '../../audio/Sfx';
 import type { View } from '../../game/View';
 import { MODE_SETTINGS } from '../../modes';
@@ -60,6 +61,7 @@ export interface MenuHooks {
   refusedCommand: (command: Command) => string | null;
   useCommand: (command: Command) => void;
   pointCommand: (command: Command) => void;
+  playing: () => Credit | null; // the music playing, credited at the top
 }
 
 // The player as the menu last saw them (Menu.sync, once a frame): their name, and the body the
@@ -76,7 +78,8 @@ export interface Me {
   kart: KartId | null; // the kart they drive, or none
 }
 
-// The GAME tab is there in a room with a game, and is the one its room master's menu opens on.
+// The GAME tab is there in a room with a master, and is the one its master's menu opens on where
+// the room has a game.
 export function menuTabs(hooks: MenuHooks, me: Me): Tab[] {
   return [
     { title: 'PLAY', sections: [you(hooks, me), ...(hooks.online ? [thisRoom(hooks)] : []), switching(hooks, me)] },
@@ -85,8 +88,8 @@ export function menuTabs(hooks: MenuHooks, me: Me): Tab[] {
     {
       title: 'GAME',
       sections: [theGame(hooks), ...settings(hooks)],
-      shown: () => hooks.game().phase !== null,
-      first: hooks.master,
+      shown: () => hooks.game().master !== null,
+      first: () => hooks.master() && hooks.game().phase !== null,
     },
   ];
 }
@@ -116,7 +119,7 @@ function settings(hooks: MenuHooks): Section[] {
     rows: MODE_SETTINGS[mode](hooks),
     shown: () => hooks.game().mode === mode,
     wide: true,
-  })).filter((section) => section.rows.length > 0);
+  }));
 }
 
 // The room's game (docs/game-modes.md): what it is, and the START that begins it from its lobby and
@@ -128,6 +131,7 @@ function theGame(hooks: MenuHooks): Section {
   const unready = () => (lobby() ? rulesOf(hooks.game()).starts(hooks.game()) : null);
   return {
     title: 'THIS GAME',
+    shown: () => hooks.game().phase !== null,
     rows: [
       { kind: 'words', big: true, text: () => GAME_MODES[hooks.game().mode].name },
       { kind: 'words', text: () => GAME_MODES[hooks.game().mode].blurb },
