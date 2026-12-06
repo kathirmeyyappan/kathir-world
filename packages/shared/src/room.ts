@@ -159,6 +159,8 @@ export class Room {
   private readonly cubes: CubeState[];
   private readonly pickups: PickupField;
   private readonly rng: Rng;
+  // Never seeded, so every room's music is dealt afresh, and the catalogue moves nothing in the world
+  private readonly musicRng = createRng((Math.random() * 2 ** 32) >>> 0);
   private readonly mode: GameMode; // its game (modes/)
   private ended: string | null = null; // why it ended itself, once it has
   private readonly onEmpty?: () => void;
@@ -176,6 +178,7 @@ export class Room {
     this.mode = makeMode(opts.mode ?? FREEPLAY, {
       tick: () => this.tick,
       random: () => this.rng(),
+      musicRandom: () => this.musicRng(),
       publish: () => this.broadcast({ t: 'game', game: this.mode.state }),
       close: (reason) => this.end(reason),
       people: () => this.players.filter((p) => !p.bot),

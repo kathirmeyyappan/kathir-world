@@ -19,6 +19,7 @@ export const MASTER_LEFT = 'the room master ended the room';
 export interface ModeRoom {
   tick(): number; // the room's tick as it stands
   random(): number; // the room's own dice, from 0 up to 1: a seeded room plays out the same
+  musicRandom(): number; // its dice for the music it deals, from 0 up to 1, never seeded
   publish(): void; // tells everyone in the room the game's state as it stands
   close(reason: string): void; // ends the room for everyone in it, who are told why
   people(): PlayerState[]; // everyone seated who isn't a bot
@@ -149,7 +150,7 @@ export class GameMode {
 
   // The shuffle moves on to its next piece.
   protected shuffle(): void {
-    if (this.order.length === 0) this.order = shuffled(() => this.room.random());
+    if (this.order.length === 0) this.order = shuffled(() => this.room.musicRandom());
     this.theme.on = this.order[this.turn++ % this.order.length];
     this.nextTurn = this.room.tick() + SHUFFLE_SECONDS * TICK_RATE;
     this.room.publish();

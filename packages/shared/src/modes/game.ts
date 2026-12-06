@@ -280,7 +280,7 @@ export abstract class Game extends GameMode {
 
   // The soundtrack it's played to from here: as it begins, and in a game of rounds as each does.
   protected deal(): void {
-    this.soundtrack.on = this.hear(deal(this.soundtrack.pick, this.id, this.heard, () => this.room.random()));
+    this.soundtrack.on = this.hear(deal(this.soundtrack.pick, this.id, this.heard, () => this.room.musicRandom()));
   }
 
   private hear(id: MusicId | null): MusicId | null {
