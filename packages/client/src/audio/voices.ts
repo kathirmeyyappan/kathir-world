@@ -2,17 +2,22 @@
 // expected to have (none, until its recording is added); the rest only some have: a jump, a long
 // jump, a hit, a kill, a kart's boost, dying, and a theme of its own. Each line but the jump is a
 // list of takes, one picked each time. Anything a row leaves out is the sound every body makes there.
-import { poundOf, saddleOf, strikeOf, tongueOf, type AvatarId } from '@world/shared';
+import { poundOf, saddleOf, strikeOf, tongueOf, type AvatarId, type MusicId } from '@world/shared';
+import { THEME, type Playing } from './music';
 import type { SoundId } from './Sfx';
 
-// A look's own music, looped for as long as someone wears it (Game.ts `music`). To its wearer it's
-// the only music there is: no dragon's or building's plays over it, wherever they go. `heardBy`
-// says who else hears it: `everyone` round the wearer, from where they are (a dragon's, heard
-// coming), or the `wearer` alone (Elizabeth's), when it's heard flat at its volume.
+// A look's own music, looped for as long as someone wears it (game/Conductor.ts). To its wearer
+// it's the only music there is: no dragon's or building's plays over it, wherever they go.
+// `heardBy` says who else hears it: `everyone` round the wearer, from where they are (a dragon's,
+// heard coming), or the `wearer` alone (Elizabeth's), flat.
 export interface Theme {
-  sound: SoundId;
+  music: MusicId;
   heardBy: 'everyone' | 'wearer';
+  how: Playing;
 }
+
+// A dragon's theme, from its head: soft a way off and gone before the far side.
+const DRAGON_THEME = { heard: { half: 25, reach: 300 }, swell: 2.5, fade: 2.5 };
 
 export interface Voice {
   // Its intro: said as a player comes in as this look or switches to it, heard by them and everyone
@@ -37,7 +42,7 @@ export interface Voice {
   shimmer?: SoundId; // its float (sim/avatars.ts `Float`), looped for as long as it lasts: silent unless given
   flutter?: SoundId[]; // its cry as a float begins, stopped as the float ends: none unless given
   twirl?: SoundId; // its ground pound turning over in the air (sim/avatars.ts `Pound`): the whirl every look makes unless given
-  // Its theme, sent for as its own player takes the look (Sfx.want), with the death.
+  // Its theme, sent for as its own player takes the look (Sfx.wantMusic), with the death.
   theme?: Theme;
 }
 
@@ -183,9 +188,18 @@ export const VOICES: Record<AvatarId, Voice> = {
   sahur: { enter: ['sahur-enter'] },
   mike: { enter: [], hurt: ['mike-hurt'], boost: ['mike-hurt'], death: ['mike-death'] },
   sulley: { enter: [] },
-  elizabeth: { enter: [], theme: { sound: 'elizabeth-theme', heardBy: 'wearer' } },
-  'light-dragon': { enter: [], theme: { sound: 'dragon-theme', heardBy: 'everyone' } },
-  colgera: { enter: [], theme: { sound: 'colgera-theme', heardBy: 'everyone' } },
+  elizabeth: {
+    enter: [],
+    theme: { music: 'katsuras-theme', heardBy: 'wearer', how: { plays: THEME.plays, fade: THEME.fade } },
+  },
+  'light-dragon': {
+    enter: [],
+    theme: { music: 'the-light-dragon', heardBy: 'everyone', how: { plays: -38.9, ...DRAGON_THEME } },
+  },
+  colgera: {
+    enter: [],
+    theme: { music: 'battle-with-colgera', heardBy: 'everyone', how: { plays: -26.2, ...DRAGON_THEME } },
+  },
 };
 
 // The sounds of moves only some looks have, beside what they say: what the game plays for each

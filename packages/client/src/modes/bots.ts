@@ -7,9 +7,11 @@ import type { ModeHooks } from './index';
 // The colour a bot still to come is listed in: its look's livery is its own whatever it's given.
 const UNPAINTED = '#ffffff';
 
-// Whether the game's settings are the player's to change: its room master's, in its lobby.
+// Whether the game's settings are the player's to change: its room master's, in its lobby or in a
+// room with no game.
 export function settable(hooks: ModeHooks): boolean {
-  return hooks.master() && hooks.game().phase === 'lobby';
+  const { phase } = hooks.game();
+  return hooks.master() && (phase === null || phase === 'lobby');
 }
 
 // How many bots the game brings, one more or one fewer at a press.

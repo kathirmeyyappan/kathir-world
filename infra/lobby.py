@@ -19,10 +19,11 @@ from typing import TYPE_CHECKING, Any, cast
 
 import modal
 
-from .common import app, events, lobby_image, rooms
+from .common import app, events, lobby_image, music, rooms
 from .config import (
     APP_NAME,
     LAUNCHER_URL,
+    MUSIC_DIR,
     ROOM_BOOT_SECONDS,
     ROOMS_CACHE_SECONDS,
     SESSION_IDLE_TIMEOUT,
@@ -155,6 +156,9 @@ def home_page(referer: str, room_url: str) -> str:
     return LAUNCHER_URL
 
 
+IMMUTABLE = "public, max-age=31536000, immutable"
+
+
 def build_api(
     warm: Callable[[], Coroutine[Any, Any, None]] = warm_room,
     logins: EventLog = LOGINS,
@@ -163,12 +167,20 @@ def build_api(
 
     from fastapi import FastAPI, HTTPException, Request
     from fastapi.middleware.cors import CORSMiddleware
-    from fastapi.responses import RedirectResponse
+    from fastapi.responses import FileResponse, RedirectResponse
 
     api = FastAPI()
-    # The launcher reads /rooms from its own origin.
+    # The launcher reads /rooms, and the guide /music, from its own origin.
     api.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET"])
     listing: dict[str, Any] = {"at": 0.0, "rooms": []}
+
+    # A segment of the music (packages/client/src/audio/music.ts), named for its content.
+    @api.get("/music/{cut}/{file}")
+    def music_segment(cut: str, file: str) -> FileResponse:
+        path = MUSIC_DIR / cut / file
+        if not re.fullmatch(r"[\w-]+", cut) or not re.fullmatch(r"\d+\.mp3", file) or not path.is_file():
+            raise HTTPException(404)
+        return FileResponse(path, media_type="audio/mpeg", headers={"cache-control": IMMUTABLE})
 
     @api.get("/join/{room_id}")
     async def join(
@@ -304,7 +316,12 @@ def build_api(
 
 # Not kept warm: the launcher pings /healthz on load, which wakes this container (and a Room, see
 # warm_room) before Join is clicked. The longer idle window gives the player five minutes to click it.
-@app.function(image=lobby_image, scaledown_window=1200, max_containers=1, volumes={str(EVENTS_DIR): events})
+@app.function(
+    image=lobby_image,
+    scaledown_window=1200,
+    max_containers=1,
+    volumes={str(EVENTS_DIR): events, str(MUSIC_DIR): music},
+)
 @modal.asgi_app()
 def lobby() -> "FastAPI":
     return build_api()

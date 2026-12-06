@@ -334,6 +334,22 @@
 #menu h2 + * {
   margin-top: 0;
 }
+/* Each section after the first shown is ruled off from the one over it. */
+#menu .panel > section:not([hidden]) ~ section {
+  padding-top: 20px;
+  border-top: 2px solid rgba(var(--accent-rgb), 0.2);
+}
+/* A game's music, first in its settings, is given room either side. */
+#menu section.wide > h2 + .field {
+  margin: 8px 0 24px;
+}
+#menu .field .name .icon {
+  width: 14px;
+  height: 14px;
+  margin-right: 8px;
+  vertical-align: -1px;
+  fill: var(--accent);
+}
 /* A game's settings (a section with a board of its players in it) give each row more room than a
    list of toggles has. */
 #menu section:has(.board) > :is(.row, .stepper, .board) + :is(.row, .stepper, .board) {
@@ -795,6 +811,10 @@
   }
   #menu .panel > section.wide {
     grid-column: span 2;
+  }
+  #menu .panel > section:not([hidden]) ~ section {
+    padding-top: 0;
+    border-top: none;
   }
   #menu .row {
     flex-wrap: wrap;

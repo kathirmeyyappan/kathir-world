@@ -586,6 +586,10 @@ body {
   border-color: var(--accent);
   box-shadow: 3px 3px 0 #000;
 }
+.card .picker .picked:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
 /* Its list, dropped under it as the chat's completions stand over the chat box. */
 .picker .options {
   position: absolute;
@@ -743,6 +747,39 @@ body {
   flex-direction: column;
   align-items: stretch;
   gap: 8px;
+}
+/* The music playing, beside its disc turning (ui/NowPlaying.ts): under the corner's buttons and in
+   the menu's head. */
+.now-playing {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 280px;
+  font: 13px var(--mono);
+  color: #dfe6ef;
+  text-shadow: 1px 1px 0 #000;
+}
+.now-playing b {
+  color: #fff;
+}
+.now-playing .disc {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  animation: disc-spin 2.4s linear infinite;
+}
+@keyframes disc-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+#corner .now-playing {
+  padding: 6px 10px;
+  background: rgba(10, 10, 15, 0.65);
+}
+#menu .head .now-playing {
+  margin: 0 0 0 auto;
+  align-self: center;
 }
 #hud .panel {
   min-width: 180px;

@@ -38,6 +38,8 @@ import {
   type KartId,
   type Region,
   GAME_MODES,
+  MUSIC,
+  MUSIC_IDS,
 } from '@world/shared';
 import { BodyView, type Shown, type Thing } from '../render/BodyView';
 import { emblemBadge, named } from '../ui/emblem';
@@ -67,6 +69,7 @@ import {
   type Place,
   MODES,
   MODE_ORDER,
+  MUSIC_TEXT,
 } from './content';
 import { audition } from '../audio/Sfx';
 import { botDiagram } from './botDiagrams';
@@ -791,6 +794,24 @@ function modesPanel(lightbox: Lightbox): HTMLElement {
   return panel;
 }
 
+// Every piece of music, credited, with where it plays and a button that plays it.
+function musicPanel(): HTMLElement {
+  const panel = el('div', 'cards');
+  const card = el('section', 'card wide');
+  const table = el('table', 'stats music');
+  for (const id of MUSIC_IDS) {
+    const { title, from } = MUSIC[id];
+    const play = el('button', '', `▶ ${title}`);
+    play.addEventListener('click', () => audition(id));
+    const name = el('th');
+    name.append(play, el('span', 'shortcuts', ` from ${from}`));
+    table.insertRow().append(name);
+  }
+  card.append(el('h2', '', 'Music'), el('p', 'summary', MUSIC_TEXT), table);
+  panel.append(card);
+  return panel;
+}
+
 function commandsPanel(): HTMLElement {
   const panel = el('div', 'cards');
   const controls = el('section', 'card wide');
@@ -829,6 +850,7 @@ function main(): void {
     ['items', 'ITEMS'],
     ['world', 'WORLD'],
     ['modes', 'GAME MODES'],
+    ['music', 'MUSIC'],
     ['bots', 'BOTS'],
     ['commands', 'COMMANDS'],
     ['gallery', 'GALLERY'],
@@ -845,6 +867,7 @@ function main(): void {
   const { panel: world, map: worldMap } = worldPanel(lightbox);
   panels.set('world', world);
   panels.set('modes', modesPanel(lightbox));
+  panels.set('music', musicPanel());
   panels.set('bots', botsPanel());
   panels.set('commands', commandsPanel());
   panels.set('gallery', galleryPanel(lightbox));

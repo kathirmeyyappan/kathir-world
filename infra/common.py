@@ -2,7 +2,7 @@
 
 import modal
 
-from .config import APP_NAME, REPO
+from .config import APP_NAME, MUSIC_VOLUME, REPO
 
 app = modal.App(APP_NAME)
 
@@ -14,7 +14,18 @@ room_image = (
         REPO,
         "/app",
         copy=True,
-        ignore=["node_modules", "dist", ".git", "docs", "infra", "modal-bots", "e2e", "__pycache__", "*.local"],
+        ignore=[
+            "node_modules",
+            "dist",
+            ".git",
+            "docs",
+            "infra",
+            "modal-bots",
+            "e2e",
+            "__pycache__",
+            "*.local",
+            "packages/client/public/music",
+        ],
     )
     .run_commands("npm ci", "npm run build")
 )
@@ -27,3 +38,7 @@ rooms = modal.Dict.from_name(f"{APP_NAME}-rooms", create_if_missing=True)
 
 # Event logs (see events.py), mounted at /events
 events = modal.Volume.from_name(f"{APP_NAME}-events", create_if_missing=True)
+
+# The game's music, cut into segments (packages/client/scripts/music.py `upload`), mounted read-only
+# at MUSIC_DIR by the room containers and the lobby, which serve it under /music.
+music = modal.Volume.from_name(MUSIC_VOLUME, create_if_missing=True).with_mount_options(read_only=True)

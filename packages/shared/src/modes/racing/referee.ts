@@ -164,11 +164,12 @@ export class Racing extends Game {
     if (player) this.room.haunt(player);
   }
 
-  // After a race's leaderboard: the next race, on a cleared world with every racer still here back
-  // on a grid, or after the last, the game's results.
+  // After a race's leaderboard: the next race, to a soundtrack of its own, on a cleared world with
+  // every racer still here back on a grid, or after the last, the game's results.
   private next(round: Round): void {
     if (round.number + 1 >= this.races) return this.finish();
     this.room.clear();
+    this.deal();
     this.round = this.setUp(round.number + 1);
     const here = new Map(this.room.everyone().map((p) => [p.id, p]));
     for (const racer of this.racers) {

@@ -1,0 +1,16 @@
+{
+  "rake-hornpipe": { "title": "The Rake Hornpipe", "from": "SpongeBob SquarePants", "fit": ["lobby"] },
+  "twelfth-street-rag": {
+    "title": "12th Street Rag",
+    "from": "SpongeBob SquarePants",
+    "fit": ["lobby", "racing", "shootout"]
+  },
+  "battle-with-colgera": {
+    "title": "Battle with Colgera",
+    "from": "The Legend of Zelda: Tears of the Kingdom",
+    "fit": ["racing"]
+  },
+  "the-light-dragon": { "title": "The Light Dragon", "from": "The Legend of Zelda: Tears of the Kingdom", "fit": [] },
+  "tower-theme": { "title": "Tower Theme", "from": "New Super Mario Bros. U", "fit": [] },
+  "katsuras-theme": { "title": "Katsura's Theme", "from": "Gintama", "fit": [] }
+}

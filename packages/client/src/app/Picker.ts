@@ -65,6 +65,11 @@ export class Picker {
     return this.choices[this.picked].value;
   }
 
+  set enabled(on: boolean) {
+    this.button.disabled = !on;
+    if (!on) this.close();
+  }
+
   // Picks the choice with `value`, or the first where there's no such choice.
   choose(value: string): void {
     this.picked = Math.max(

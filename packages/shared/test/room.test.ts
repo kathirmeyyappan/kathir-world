@@ -74,6 +74,7 @@ import {
   KARTS,
   RESCUE,
   SEATED,
+  MUSIC,
   stranded,
   type BotRequest,
   type GameState,
@@ -253,7 +254,7 @@ function told(l: { inbox: ServerMessage[] }): GameState {
   return last.game;
 }
 
-test('a room with a game has a room master: whoever made it, told to everyone, whose leaving ends the room; freeplay has none', () => {
+test("a room has a master: whoever made it, told to everyone, whose leaving ends the room, and in freeplay whose to set the room's theme; a room nobody made has none", () => {
   const ends: string[] = [];
   const room = new Room('derby', { seed: 1, mode: 'racing', onEnd: (why) => ends.push(why) });
   const closed: string[] = [];
@@ -275,17 +276,27 @@ test('a room with a game has a room master: whoever made it, told to everyone, w
   assert.equal(room.join('dave', link()), null, 'nobody is seated in it again');
 
   const free = new Room('free', { seed: 1, onEnd: (why) => ends.push(why) });
-  const d = link();
+  const [d, e] = [link(), link()];
   const idd = free.join('dave', d, { made: true })!;
+  const ide = free.join('erin', e)!;
   assert.deepEqual(
     told(d),
-    { mode: 'freeplay', master: null, phase: null, until: null, bots: [] },
-    'no master, and no game',
+    { mode: 'freeplay', master: idd, phase: null, until: null, bots: [], soundtrack: null, theme: null },
+    'a master, no theme, and no game',
   );
   free.receive(idd, { t: 'game', do: 'start' });
   assert.equal(told(d).phase, null, 'nothing to start');
+  free.receive(ide, { t: 'settings', change: { theme: 'rake-hornpipe' } });
+  assert.equal(told(e).theme, null, "the theme is its master's to set");
+  free.receive(idd, { t: 'settings', change: { theme: 'rake-hornpipe' } });
+  assert.equal(told(e).theme, 'rake-hornpipe');
   free.leave(idd);
-  assert.equal(ends.length, 1, "a freeplay room is nobody's to end");
+  assert.deepEqual(ends, [MASTER_LEFT, MASTER_LEFT], 'and ends with its master leaving');
+
+  const global = new Room('global', { seed: 1 });
+  const f = link();
+  global.join('frank', f);
+  assert.equal(told(f).master, null, 'nobody made global');
 });
 
 test("a game's flow: its master starts it from the lobby, counted down, on a world cleared with everyone in a new body, and ends it back to the lobby", () => {
@@ -544,7 +555,7 @@ test("a shootout: the teams start apart indoors in their colours; a kill of the 
   assert.deepEqual(game().points, [1, 2]);
   snipe(idc, ida);
   assert.deepEqual(game().points, [0, 2], "a teammate's kill: the death alone");
-  player(idd).pos.y += 100;
+  player(idd).pos.y += 300;
   while (!player(idd).dead) room.step();
   assert.deepEqual(game().points, [0, 1], 'a fall costs its team as any death does');
   assert.deepEqual(
@@ -573,7 +584,7 @@ test("a shootout: the teams start apart indoors in their colours; a kill of the 
   assert.equal(sees(idc), 'plain');
 });
 
-test("a race: racers start held on the grid in karts there's no getting out of; the first over the line starts the clock on the rest; whoever's kart blows up, or who runs out of time, is out of it and a ghost; places score, the next race puts everyone still here back on a grid, and after the last the results stand", () => {
+test("a race: racers start held on the grid in karts there's no getting out of; the first over the line starts the clock on the rest; whoever's kart blows up, or who runs out of time, is out of it and a ghost; places score, the next race puts everyone still here back on a grid, to another soundtrack, and after the last the results stand", () => {
   const room = new Room('race', { seed: 9, mode: 'racing', pickupAreas: [] });
   const a = link();
   const ida = room.join('alice', a, { made: true })!;
@@ -587,12 +598,19 @@ test("a race: racers start held on the grid in karts there's no getting out of; 
   };
   const round = () => game().round!;
   room.receive(ida, { t: 'settings', change: { races: 2 } });
+  room.receive(idb, { t: 'settings', change: { soundtrack: 'none' } });
+  assert.deepEqual(game().soundtrack, { pick: 'random', on: null }, "the soundtrack is its master's to set");
+  const lobby = game().theme;
+  assert.ok(lobby && MUSIC[lobby].fit.includes('lobby'), `its lobby has a theme: ${lobby}`);
   room.receive(ida, { t: 'game', do: 'start' });
   while (game().phase !== 'playing') room.step();
   assert.ok(
     [ida, idb, idc].every((id) => player(id).riding),
     'everyone in a kart on the grid',
   );
+  assert.equal(game().theme, null, 'until the game begins');
+  const first = game().soundtrack!.on;
+  assert.ok(first && MUSIC[first].fit.includes('racing'), `to one of racing's soundtracks: ${first}`);
   assert.equal(rulesOf(game()).track(game()), trackOf(round().track), 'its track is the floor in play');
 
   const from = { ...kart(ida).pos };
@@ -631,6 +649,7 @@ test("a race: racers start held on the grid in karts there's no getting out of; 
     [ida, idb, idc].every((id) => player(id).riding && !player(id).ghost),
     'the next race: all back on a grid',
   );
+  assert.notEqual(game().soundtrack!.on, first, 'to another of its soundtracks');
   room.leave(idb);
   assert.ok(game().racers[1].gone && round().out.includes(idb), 'a leaver is out of it, and stays on the board');
   while (room.tick < round().go) room.step();

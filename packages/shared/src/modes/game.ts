@@ -1,7 +1,7 @@
-// What every mode with a game shares (docs/game-modes.md), which freeplay has none of: its room
-// master, the player who made the room, whose it is for as long as it lasts, the flow the master
-// runs it through, and the bots it brings. A lobby, which is freeplay but for the game waiting to
-// be started; the start, counted down; the game; and the lobby again.
+// What every mode with a game shares (docs/game-modes.md), which freeplay has none of: the flow its
+// room master runs it through, the bots it brings and the music it's played to. A lobby, which is
+// freeplay but for the game waiting to be started; the start, counted down; the game; and the lobby
+// again.
 import { RESPAWN_AREAS, SPAWN_AREAS } from '../content/regions';
 import type { AvatarId } from '../sim/avatars';
 import { TICK_RATE } from '../sim/constants';
@@ -20,9 +20,8 @@ import {
 import type { GameAction, GameState } from './index';
 import { GameMode, type Joiner, type Joining } from './mode';
 import { kindOf, type Allowed, type Dying, type Rules } from './rules';
+import { deal, isMusicChange, type Soundtrack } from './soundtracks';
 
-// What everyone is told as the room closes behind its master.
-export const MASTER_LEFT = 'the room master ended the room';
 // Seconds from the master's START to the game, counted down for everyone.
 export const START_SECONDS = 5;
 // Seconds a game's results stand before everyone is back in the lobby.
@@ -65,9 +64,6 @@ export function gameRules(own: Playing): Rules {
 }
 
 export abstract class Game extends GameMode {
-  // The room master's id. Null until the player who made the room is in it: someone they told the
-  // code to can be seated first, and isn't its master for that.
-  private master: string | null = null;
   private phase: Phase = 'lobby';
   private until: number | null = null; // the tick the phase runs out at, where it's on a clock
   // The bots it brings (bots.ts), as set: the first is bot 1. And of those its last start asked
@@ -76,6 +72,7 @@ export abstract class Game extends GameMode {
   private readonly awaited = new Map<string, GameBot>();
   private givenUp = 0; // the tick from which the start no longer waits for them
   private keys = 0; // how many bots it has ever had, for the next one's key
+  private readonly soundtrack: Soundtrack = { pick: 'random', on: null };
 
   // The bot that plays its game.
   protected abstract readonly plays: Plays;
@@ -83,10 +80,12 @@ export abstract class Game extends GameMode {
   override get state(): GameState {
     return {
       ...super.state,
-      master: this.master,
       phase: this.phase,
       until: this.until,
       bots: this.bots.map((bot) => ({ ...bot })),
+      soundtrack: { ...this.soundtrack },
+      // Its lobby's theme, dealt as each lobby begins, is heard until the game is.
+      theme: this.phase === 'lobby' || this.phase === 'starting' ? this.theme : null,
     };
   }
 
@@ -101,22 +100,24 @@ export abstract class Game extends GameMode {
     return lobby ? 'player' : { away: 'a game is on' };
   }
 
-  // Whoever made the room is its master, and a bot the game asked for has come: into the game, if
-  // that's begun without it.
+  // A bot the game asked for has come: into the game, if that's begun without it. The room's maker
+  // is its master, and with them in it the first lobby begins.
   override joined(player: PlayerState, made: boolean): void {
     const bot = player.bot ? this.awaited.get(player.name) : undefined;
     if (bot) {
       this.awaited.delete(player.name);
       bot.id = player.id;
       if (this.playing) this.enter(player);
-    } else if (made && this.master === null && !player.bot) this.master = player.id;
-    else return;
-    this.room.publish();
+      this.room.publish();
+      return;
+    }
+    const master = this.master;
+    super.joined(player, made);
+    if (this.master !== master) this.dealTheme();
   }
 
-  // The room is its master's: it goes when they do, however they went. A bot of the game's that
-  // goes is still one of its bots: let back in for as long as the game lasts, and to come again
-  // with the next.
+  // A bot of the game's that goes is still one of its bots: let back in for as long as the game
+  // lasts, and to come again with the next.
   override left(player: PlayerState): void {
     const bot = this.botOf(player.id);
     if (bot) {
@@ -124,7 +125,7 @@ export abstract class Game extends GameMode {
       this.awaited.set(player.name, bot);
       this.room.publish();
     }
-    if (player.id === this.master) this.room.close(MASTER_LEFT);
+    super.left(player);
   }
 
   // A person always comes back from the dead, and so does a bot of the game's own from its start
@@ -141,11 +142,15 @@ export abstract class Game extends GameMode {
     else if (action === 'end' && this.phase !== 'lobby') this.toLobby();
   }
 
-  // Its settings are the master's to change, in the lobby: its bots, as every game's are, and
-  // its mode's own.
+  // Its settings are the master's to change, in the lobby: its soundtrack and its bots, as every
+  // game's are, and its mode's own.
   override changed(player: PlayerState, change: unknown): void {
     if (player.id !== this.master || this.phase !== 'lobby') return;
-    if (isBotsChange(change) ? this.setBots(change) : this.set(change)) this.room.publish();
+    if (isMusicChange(change)) {
+      if (!('soundtrack' in change)) return;
+      this.soundtrack.pick = change.soundtrack;
+    } else if (!(isBotsChange(change) ? this.setBots(change) : this.set(change))) return;
+    this.room.publish();
   }
 
   // Why the game can't be started as it's set up, or null: its mode's rule (rules.ts `starts`).
@@ -272,6 +277,16 @@ export abstract class Game extends GameMode {
     return null;
   }
 
+  // The soundtrack it's played to from here: as it begins, and in a game of rounds as each does.
+  protected deal(): void {
+    this.soundtrack.on = deal(this.soundtrack.pick, this.id, this.soundtrack.on, () => this.room.random());
+  }
+
+  // Its lobby's theme, as each lobby begins.
+  private dealTheme(): void {
+    this.theme = deal('random', 'lobby', this.theme, () => this.room.random());
+  }
+
   private start(): void {
     this.room.dropBots();
     this.to('starting', this.room.tick() + START_SECONDS * TICK_RATE);
@@ -282,6 +297,7 @@ export abstract class Game extends GameMode {
   // into it. A bot of its own still to come is taken in as it does.
   protected begin(): void {
     this.room.clear();
+    this.deal();
     for (const player of this.room.everyone()) this.enter(player);
     const seconds = this.runs();
     this.to('playing', seconds === null ? null : this.room.tick() + seconds * TICK_RATE);
@@ -295,6 +311,8 @@ export abstract class Game extends GameMode {
     this.room.dropBots();
     this.room.clear();
     for (const player of this.room.people()) this.room.embody(player, RESPAWN_AREAS);
+    this.soundtrack.on = null;
+    this.dealTheme();
     this.to('lobby');
   }
 

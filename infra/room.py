@@ -10,12 +10,13 @@ import subprocess
 import modal
 
 from .bot_sidecar import start_bot_sidecar
-from .common import app, room_image
+from .common import app, music, room_image
 from .config import (
     APP_NAME,
     BOT_SIDECAR_PORT,
     LAUNCHER_URL,
     MAX_SESSIONS_PER_CONTAINER,
+    MUSIC_DIR,
     ROOM_PORT,
     ROOM_SCALEDOWN_WINDOW,
     SESSION_QUEUE_TIMEOUT,
@@ -51,6 +52,7 @@ def lobby_url() -> str:
     min_containers=0,  # the lobby warms one up when the launcher loads (see lobby.py)
     max_containers=10,  # guard against runaway scaling
     scaledown_window=ROOM_SCALEDOWN_WINDOW,
+    volumes={str(MUSIC_DIR): music},
     startup_timeout=120,
     exit_grace_period=30,
     nonpreemptible=True,  # preempted rooms causing disconnects is hella annoying
@@ -70,6 +72,7 @@ class Room:
                 "PORT": str(ROOM_PORT),
                 "PATH": "/usr/local/bin:/usr/bin:/bin",
                 "STATIC_DIR": "/app/packages/client/dist",
+                "MUSIC_DIR": str(MUSIC_DIR),
                 "LOBBY_URL": lobby_url(),
                 "HOME_URL": LAUNCHER_URL,
                 "BOT_SPAWNER_URL": f"http://127.0.0.1:{BOT_SIDECAR_PORT}/bots",

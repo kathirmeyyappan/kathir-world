@@ -217,6 +217,8 @@ export interface Place extends Entry {
   photos: Photo[];
 }
 
+export const MUSIC_TEXT = 'These are the selected soundtracks used as music in the game.';
+
 export const PLACES: Place[] = [
   {
     id: 'pineapple',
