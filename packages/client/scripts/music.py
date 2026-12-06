@@ -4,7 +4,7 @@ the Modal Volume the game serves them from. CLAUDE.md's "Adding music" is the wh
     pip install numpy          (and ffmpeg on the path; `modal` for upload and pull)
     python packages/client/scripts/music.py cut <id> <source> --title T --from F [--fit lobby racing ...]
         [--loop A B | --whole] [--start S]
-    python packages/client/scripts/music.py upload        (npm run music:upload)
+    python packages/client/scripts/music.py upload [cuts.zip]   (npm run music:upload [-- cuts.zip])
     python packages/client/scripts/music.py pull
 
 `cut` takes any file ffmpeg reads (an MP3, an MP4) and finds where it loops: a rip of a game's track
@@ -33,9 +33,10 @@ own rate whatever the file's, so a lower rate shrinks the download and nothing e
 its source's loudness, which cuts.json records and every use reckons its `plays` from, so pieces
 used alike play alike however loud each was ripped.
 
-`upload` puts every cut cuts.json names on the Volume (overwriting a cut already there is harmless:
-a cut's name is its content), and `pull` brings down whatever cuts.json names that isn't here yet,
-for dev; `npm run dev` runs it first (`predev`), so nobody has to.
+`upload` puts every cut cuts.json names that isn't on the Volume yet there (a cut's name is its
+content, so one already there is the same), unpacking a zip of cut folders into public/music first
+if it's given one (what a cloud session hands over), and `pull` brings down whatever cuts.json names
+that isn't here yet, for dev; `npm run dev` runs it first (`predev`), so nobody has to.
 """
 
 from __future__ import annotations
@@ -49,6 +50,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import zipfile
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -329,11 +331,19 @@ def write_row(path: Path, id: str, row: dict[str, object]) -> None:
     path.write_text(json.dumps(rows, indent=2, ensure_ascii=False) + "\n")
 
 
-def upload(_: argparse.Namespace) -> None:
-    for name in sorted({row["cut"] for row in json.loads(CUT_ROWS.read_text()).values()}):
-        if not (CUTS / name).is_dir():
-            sys.exit(f"{name} is in cuts.json but not in {CUTS.relative_to(CLIENT)}: cut it again, or `pull` it")
-        subprocess.run(["modal", "volume", "put", "--force", VOLUME, str(CUTS / name), f"/{name}"], check=True)
+def upload(args: argparse.Namespace) -> None:
+    if args.cuts:
+        with zipfile.ZipFile(args.cuts) as cuts:
+            cuts.extractall(CUTS)
+    listed = subprocess.run(["modal", "volume", "ls", VOLUME, "/"], capture_output=True, text=True, check=True)
+    there = {line.strip().strip("/") for line in listed.stdout.splitlines()}
+    wanted = sorted({row["cut"] for row in json.loads(CUT_ROWS.read_text()).values()} - there)
+    missing = [name for name in wanted if not (CUTS / name).is_dir()]
+    if missing:
+        sys.exit(f"not on the Volume nor in {CUTS.relative_to(CLIENT)}: {', '.join(missing)}")
+    for name in wanted:
+        subprocess.run(["modal", "volume", "put", VOLUME, str(CUTS / name), f"/{name}"], check=True)
+    print(f"music: {len(wanted)} cuts uploaded, {len(there)} already on the Volume")
 
 
 # Brings down every cut in cuts.json not here yet, each whole or not at all; without Modal (not
@@ -376,7 +386,9 @@ def main() -> None:
     c.add_argument("--from", dest="source_from")
     c.add_argument("--fit", nargs="*", choices=["lobby", "racing", "shootout"])
     c.set_defaults(run=cut)
-    sub.add_parser("upload").set_defaults(run=upload)
+    u = sub.add_parser("upload")
+    u.add_argument("cuts", nargs="?", help="a zip of cut folders to unpack into public/music first")
+    u.set_defaults(run=upload)
     sub.add_parser("pull").set_defaults(run=pull)
     args = parser.parse_args()
     args.run(args)

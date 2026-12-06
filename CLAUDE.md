@@ -1562,10 +1562,13 @@ branch) and gets back one command to run. The whole of it is yours:
 4. **Check** each in `npm run dev`: put it on the stereo (SETTINGS) or press its ▶ in the guide's
    Music tab, and let it run past its loop's end. Where you can't tell a join by its numbers, cut
    the few seconds either side of it into a file and send it to Kathir to listen to.
-5. **Hand over**: commit music.json and cuts.json (the recordings stay out of git), and in the PR
-   and the chat give Kathir the one command, `npm run music:upload` (it needs his Modal login,
-   which a session doesn't have), to run before the PR merges: a deploy serves only what's on the
-   Volume, and a piece whose cut isn't there never starts.
+5. **Hand over**: commit music.json and cuts.json (the recordings stay out of git). The cuts are in
+   your `public/music`, not his: zip the new cut folders (`cd packages/client/public/music && zip
+   -r <name>.zip <cut>...`), send him the zip, and give him the one command, in the PR and the
+   chat, to run from the repo before the PR merges: `npm run music:upload -- <path to the zip>`,
+   which unpacks it into place and puts every cut on the Volume (it needs his Modal login, which a
+   session doesn't have). A deploy serves only what's on the Volume, so a piece whose cut isn't
+   there never starts.
 
 ## Karts
 
