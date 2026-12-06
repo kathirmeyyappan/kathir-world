@@ -28,7 +28,8 @@ the loudness of the file (as sound-levels.py measures it), which a piece's `play
 from; leave it out to keep the source's.
 
 `upload` puts every cut in public/music on the Volume (overwriting a cut already there is harmless:
-a cut's name is its content), and `pull` brings every cut on the Volume down for dev.
+a cut's name is its content), and `pull` brings down whatever cuts.json names that isn't here yet,
+for dev; `npm run dev` runs it first (`predev`), so nobody has to.
 """
 
 from __future__ import annotations
@@ -42,8 +43,10 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-import numpy as np
+if TYPE_CHECKING:
+    import numpy as np
 
 CLIENT = Path(__file__).resolve().parents[1]
 CUTS = CLIENT / "public/music"
@@ -67,6 +70,8 @@ _levels.loader.exec_module(levels)
 
 
 def decode(path: Path, rate: int, channels: int, start: float = 0, end: float | None = None) -> np.ndarray:
+    import numpy as np
+
     """`path` from `start` to `end` seconds as float32 samples, (frames, channels)."""
     span = ["-ss", str(start)] + (["-to", str(end)] if end is not None else [])
     raw = subprocess.run(
@@ -78,6 +83,8 @@ def decode(path: Path, rate: int, channels: int, start: float = 0, end: float | 
 
 
 def loudness(pcm: np.ndarray, rate: int) -> float:
+    import numpy as np
+
     """The loudness of `pcm` as sound-levels.py measures a file's, over its first minute, dB."""
     with tempfile.NamedTemporaryFile(suffix=".wav") as wav:
         subprocess.run(
@@ -101,6 +108,8 @@ def rate_of(path: Path) -> int:
 
 
 def encode(pcm: np.ndarray, rate: int, out: Path) -> int:
+    import numpy as np
+
     """Encodes `pcm` to `out` with LAME; the frames it decodes back to."""
     channels = pcm.shape[1]
     subprocess.run(
@@ -134,6 +143,8 @@ def split(part: np.ndarray, rate: int, into: Path, first: int) -> list[int]:
 
 
 def cut(args: argparse.Namespace) -> None:
+    import numpy as np
+
     source = Path(args.source)
     channels = 2 if args.stereo else 1
     rate = args.rate or rate_of(source)
@@ -193,9 +204,28 @@ def upload(_: argparse.Namespace) -> None:
             subprocess.run(["modal", "volume", "put", "--force", VOLUME, str(cut_dir), f"/{cut_dir.name}"], check=True)
 
 
+# Brings down every cut in cuts.json not here yet, each whole or not at all; without Modal (not
+# installed, not logged in, offline) it says so and leaves dev to run without that music.
 def pull(_: argparse.Namespace) -> None:
+    wanted = [row["cut"] for row in json.loads(CUT_ROWS.read_text()).values()]
+    missing = [name for name in wanted if not (CUTS / name).is_dir()]
+    if not missing:
+        return
+    if not shutil.which("modal"):
+        print(f"music: {len(missing)} pieces not here and no modal CLI to fetch them; dev runs without them")
+        return
     CUTS.mkdir(parents=True, exist_ok=True)
-    subprocess.run(["modal", "volume", "get", "--force", VOLUME, "/", str(CUTS)], check=True)
+    for name in missing:
+        with tempfile.TemporaryDirectory() as tmp:
+            got = subprocess.run(
+                ["modal", "volume", "get", VOLUME, f"/{name}", tmp], capture_output=True, text=True, check=False
+            )
+            if got.returncode != 0:
+                reason = (got.stderr.strip().splitlines() or ["unknown error"])[-1]
+                print(f"music: couldn't fetch from the {VOLUME} Volume ({reason}); dev runs without it")
+                return
+            shutil.move(str(Path(tmp) / name), CUTS / name)
+            print(f"music: fetched {name}")
 
 
 def main() -> None:

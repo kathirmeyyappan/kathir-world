@@ -1471,7 +1471,9 @@ ffmpeg reads (an MP4 included: its lead-in, its loop's two ends), as segments of
 checked to decode to its exact length, in a folder named for their content, and writes both its
 rows; `upload` puts them on the Modal
 Volume `kathir-world-music`, which the room containers and the lobby mount read-only and serve
-under `/music` (`static.ts`, `infra/lobby.py`), and `pull` brings them down for dev. A piece
+under `/music` (`static.ts`, `infra/lobby.py`), and `pull` brings down whatever `cuts.json` names
+that isn't here yet, which `npm run dev` runs first (`predev`; without Modal, dev runs without the
+music). A piece
 plays streamed (`Streams`): a few seconds decoded ahead, scheduled end to end on the audio clock,
 so its lead-in joins its loop without a gap, and all but its first two segments let go once it has
 faded, so music costs memory by the segment however long or many the pieces are

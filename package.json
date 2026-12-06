@@ -8,6 +8,7 @@
     "packages/*"
   ],
   "scripts": {
+    "predev": "python3 packages/client/scripts/music.py pull",
     "dev": "concurrently -n server,client -c yellow,cyan \"npm run dev -w @world/server\" \"npm run dev -w @world/client\"",
     "dev:server": "npm run dev -w @world/server",
     "dev:client": "npm run dev -w @world/client",
