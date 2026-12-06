@@ -555,7 +555,7 @@ test("a shootout: the teams start apart indoors in their colours; a kill of the 
   assert.deepEqual(game().points, [1, 2]);
   snipe(idc, ida);
   assert.deepEqual(game().points, [0, 2], "a teammate's kill: the death alone");
-  player(idd).pos.y += 100;
+  player(idd).pos.y += 300;
   while (!player(idd).dead) room.step();
   assert.deepEqual(game().points, [0, 1], 'a fall costs its team as any death does');
   assert.deepEqual(
