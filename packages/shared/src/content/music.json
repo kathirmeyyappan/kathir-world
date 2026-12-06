@@ -2,32 +2,32 @@
   "rake-hornpipe": {
     "title": "The Rake Hornpipe",
     "from": "SpongeBob SquarePants",
-    "fit": ["lobby"]
+    "fit": []
   },
   "twelfth-street-rag": {
     "title": "12th Street Rag",
     "from": "SpongeBob SquarePants",
-    "fit": ["lobby"]
+    "fit": []
   },
   "battle-with-colgera": {
     "title": "Battle with Colgera",
     "from": "The Legend of Zelda: Tears of the Kingdom",
-    "fit": ["racing", "shootout"]
+    "fit": []
   },
   "the-light-dragon": {
     "title": "The Light Dragon",
     "from": "The Legend of Zelda: Tears of the Kingdom",
-    "fit": ["lobby"]
+    "fit": []
   },
   "tower-theme": {
     "title": "Tower Theme",
     "from": "New Super Mario Bros. U",
-    "fit": ["shootout"]
+    "fit": []
   },
   "katsuras-theme": {
     "title": "Katsura's Theme",
     "from": "Gintama",
-    "fit": []
+    "fit": ["lobby", "shootout"]
   },
   "gusty-garden-galaxy": {
     "title": "Gusty Garden Galaxy",
@@ -57,7 +57,7 @@
   "underground-power-plant": {
     "title": "Underground Power Plant",
     "from": "Super Mario Odyssey",
-    "fit": ["shootout"]
+    "fit": ["lobby", "shootout"]
   },
   "fossil-falls": {
     "title": "Fossil Falls",
@@ -66,8 +66,8 @@
   },
   "hyrule-field": {
     "title": "Hyrule Field",
-    "from": "The Legend of Zelda: Ocarina of Time",
-    "fit": ["racing"]
+    "from": "The Legend of Zelda: Ocarina of Time (Nintendo Switch 2)",
+    "fit": ["lobby", "racing"]
   },
   "vah-ruta-battle": {
     "title": "Vah Ruta Battle",
@@ -92,7 +92,7 @@
   "totk-main-theme": {
     "title": "Main Theme",
     "from": "The Legend of Zelda: Tears of the Kingdom",
-    "fit": ["lobby"]
+    "fit": ["racing", "shootout"]
   },
   "gerudo-town": {
     "title": "Gerudo Town",

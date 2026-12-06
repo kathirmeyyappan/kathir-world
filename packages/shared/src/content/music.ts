@@ -18,8 +18,11 @@ export interface MusicSpec extends Credit {
   fit: readonly Stage[];
 }
 
-export const MUSIC_IDS = Object.keys(catalogue) as MusicId[];
 export const MUSIC: Record<MusicId, MusicSpec> = catalogue as Record<MusicId, MusicSpec>;
+// By title, as every list of them shows them
+export const MUSIC_IDS = (Object.keys(catalogue) as MusicId[]).sort((a, b) =>
+  MUSIC[a].title.localeCompare(MUSIC[b].title),
+);
 
 export function isMusicId(v: unknown): v is MusicId {
   return typeof v === 'string' && v in catalogue;
