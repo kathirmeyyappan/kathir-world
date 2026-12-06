@@ -2491,7 +2491,7 @@ body {
   display: flex;
   flex-direction: column;
   width: min(680px, 94vw);
-  max-height: 84vh;
+  max-height: 84dvh;
   overflow: hidden;
   background: var(--panel);
   border: 3px solid var(--accent);
@@ -3301,7 +3301,7 @@ body {
 }
 #commands .card {
   max-width: 720px;
-  max-height: 88vh;
+  max-height: 88dvh;
   display: flex;
   flex-direction: column;
 }
