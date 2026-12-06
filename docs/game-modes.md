@@ -121,7 +121,7 @@ phone: a player is dragged to a team, or tapped and then the team.
 ### Music
 
 Each game has a soundtrack (`GameState.soundtrack`, `modes/soundtracks.ts`), heard by everyone in
-the room over all other music while the game is played (see Player classes in CLAUDE.md for the
+the room over all other music while the game is played (see Music in CLAUDE.md for the
 tiers), and each lobby a theme (`GameState.theme`), heard among the music round the player (a
 building's or a dragon's near enough plays over it). Every piece of music can be either (the
 catalogue, `content/music.ts`), and its `fit` is the stages it's dealt to by chance (`lobby`, or a

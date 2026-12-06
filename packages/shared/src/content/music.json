@@ -1,16 +1,107 @@
 {
-  "rake-hornpipe": { "title": "The Rake Hornpipe", "from": "SpongeBob SquarePants", "fit": ["lobby"] },
+  "rake-hornpipe": {
+    "title": "The Rake Hornpipe",
+    "from": "SpongeBob SquarePants",
+    "fit": []
+  },
   "twelfth-street-rag": {
     "title": "12th Street Rag",
     "from": "SpongeBob SquarePants",
-    "fit": ["lobby", "racing", "shootout"]
+    "fit": []
   },
   "battle-with-colgera": {
     "title": "Battle with Colgera",
     "from": "The Legend of Zelda: Tears of the Kingdom",
+    "fit": []
+  },
+  "the-light-dragon": {
+    "title": "The Light Dragon",
+    "from": "The Legend of Zelda: Tears of the Kingdom",
+    "fit": []
+  },
+  "tower-theme": {
+    "title": "Tower Theme",
+    "from": "New Super Mario Bros. U",
+    "fit": []
+  },
+  "katsuras-theme": {
+    "title": "Katsura's Theme",
+    "from": "Gintama",
+    "fit": ["lobby", "shootout"]
+  },
+  "gusty-garden-galaxy": {
+    "title": "Gusty Garden Galaxy",
+    "from": "Super Mario Galaxy",
     "fit": ["racing"]
   },
-  "the-light-dragon": { "title": "The Light Dragon", "from": "The Legend of Zelda: Tears of the Kingdom", "fit": [] },
-  "tower-theme": { "title": "Tower Theme", "from": "New Super Mario Bros. U", "fit": [] },
-  "katsuras-theme": { "title": "Katsura's Theme", "from": "Gintama", "fit": [] }
+  "sky-station-galaxy": {
+    "title": "Sky Station Galaxy",
+    "from": "Super Mario Galaxy 2",
+    "fit": ["racing"]
+  },
+  "yoshi-star-galaxy": {
+    "title": "Yoshi Star Galaxy",
+    "from": "Super Mario Galaxy 2",
+    "fit": ["lobby", "racing"]
+  },
+  "bowsers-castle": {
+    "title": "Bowser's Castle",
+    "from": "Super Mario Odyssey",
+    "fit": ["shootout"]
+  },
+  "jump-up-super-star": {
+    "title": "Jump Up, Super Star!",
+    "from": "Super Mario Odyssey",
+    "fit": ["racing"]
+  },
+  "underground-power-plant": {
+    "title": "Underground Power Plant",
+    "from": "Super Mario Odyssey",
+    "fit": ["lobby", "shootout"]
+  },
+  "fossil-falls": {
+    "title": "Fossil Falls",
+    "from": "Super Mario Odyssey",
+    "fit": ["racing"]
+  },
+  "hyrule-field": {
+    "title": "Hyrule Field",
+    "from": "The Legend of Zelda: Ocarina of Time (Nintendo Switch 2)",
+    "fit": ["lobby", "racing"]
+  },
+  "vah-ruta-battle": {
+    "title": "Vah Ruta Battle",
+    "from": "The Legend of Zelda: Breath of the Wild",
+    "fit": ["shootout"]
+  },
+  "rito-village": {
+    "title": "Rito Village",
+    "from": "The Legend of Zelda: Breath of the Wild",
+    "fit": ["lobby"]
+  },
+  "kakariko-village": {
+    "title": "Kakariko Village",
+    "from": "The Legend of Zelda: Breath of the Wild",
+    "fit": ["lobby"]
+  },
+  "korok-forest": {
+    "title": "Korok Forest",
+    "from": "The Legend of Zelda: Breath of the Wild",
+    "fit": ["lobby"]
+  },
+  "totk-main-theme": {
+    "title": "Main Theme",
+    "from": "The Legend of Zelda: Tears of the Kingdom",
+    "fit": ["racing", "shootout"]
+  },
+  "gerudo-town": {
+    "title": "Gerudo Town",
+    "from": "The Legend of Zelda: Tears of the Kingdom",
+    "fit": ["lobby"]
+  },
+  "molduga-battle": {
+    "title": "Molduga Battle",
+    "from": "The Legend of Zelda: Tears of the Kingdom",
+    "fit": ["shootout"]
+  }
 }
