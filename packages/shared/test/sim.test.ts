@@ -331,6 +331,7 @@ test('cubes spawn apart and wander the floor round the middle, all the way round
     for (const c of cubes) {
       assert.ok(Math.hypot(c.pos.x, c.pos.z) > 30, 'cube keeps out of the middle');
       assert.ok(HOME_GROUND.edge(c.pos.x, c.pos.z) < -7, 'cube stays over the floor');
+      assert.ok(WORLD_STRUCTURES.fits(c.pos.x, c.pos.z, 2, 2, 1.2), 'cube keeps clear of structures');
       if (t % 30 === 0) octants.add(Math.floor(((Math.atan2(c.pos.z, c.pos.x) + Math.PI) / (2 * Math.PI)) * 8));
     }
   }

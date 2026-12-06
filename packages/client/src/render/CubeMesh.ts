@@ -10,12 +10,11 @@ import {
   StandardMaterial,
   Texture,
 } from '@babylonjs/core';
-import type { CubeContent, CubeSnapshot } from '@world/shared';
+import { CUBE_SIZE, type CubeContent, type CubeSnapshot } from '@world/shared';
 import { createShadowBlob } from './avatars/common';
 import type { Engine } from './Engine';
 import { loadPixelated } from './pixelate';
 
-const SIZE = 1.8;
 export const LOGO_PIXELS = 40;
 const FRAME_IDLE = new Color3(0.75, 0.78, 0.85);
 const FRAME_HOT = new Color3(1, 1, 1);
@@ -34,7 +33,7 @@ export class CubeMesh {
     readonly content: CubeContent,
   ) {
     const scene = engine.scene;
-    this.mesh = MeshBuilder.CreateBox(`cube-${content.id}`, { size: SIZE, wrap: true }, scene);
+    this.mesh = MeshBuilder.CreateBox(`cube-${content.id}`, { size: CUBE_SIZE, wrap: true }, scene);
     this.material = new StandardMaterial(`mat-${content.id}`, scene);
     this.material.diffuseColor = new Color3(0.9, 0.9, 0.95);
     this.material.emissiveColor = new Color3(0.35, 0.35, 0.4);
