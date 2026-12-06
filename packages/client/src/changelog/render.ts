@@ -71,8 +71,8 @@ function escape(text: string): string {
 
 function item(entry: Entry): string {
   const refs = [
-    ...entry.prs.map((n) => `<a class="pr" href="${REPO}/pull/${n}">#${n}</a>`),
     ...entry.issues.map((n) => `<a class="issue" href="${REPO}/issues/${n}">#${n}</a>`),
+    ...entry.prs.map((n) => `<a class="pr" href="${REPO}/pull/${n}">#${n}</a>`),
   ];
   return `<li>${escape(entry.content)}${refs.length ? ` (${refs.join(', ')})` : ''}</li>`;
 }
