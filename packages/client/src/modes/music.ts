@@ -18,6 +18,7 @@ export const MODE_MUSIC: Record<GameModeId, { plays: number; random: string } | 
 
 export const TRACKS: Choice[] = MUSIC_IDS.map((id) => ({ value: id, label: MUSIC[id].title, note: MUSIC[id].from }));
 const NONE: Choice = { value: 'none', label: 'None', note: '' };
+const SHUFFLE: Choice = { value: 'shuffle', label: 'Recommended lobby shuffle', note: '' };
 
 export function musicRow(hooks: ModeHooks, mode: GameModeId): Select {
   const soundtrack = MODE_MUSIC[mode];
@@ -27,9 +28,9 @@ export function musicRow(hooks: ModeHooks, mode: GameModeId): Select {
       kind: 'select',
       label: 'MUSIC',
       icon: NOTES,
-      choices: [NONE, ...TRACKS],
-      value: () => hooks.game().theme ?? 'none',
-      pick: (value) => hooks.set({ theme: value === 'none' ? null : value }),
+      choices: [SHUFFLE, NONE, ...TRACKS],
+      value: () => hooks.game().theme.pick,
+      pick: (value) => hooks.set({ theme: value }),
       can,
     };
   return {

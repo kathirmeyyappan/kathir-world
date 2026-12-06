@@ -611,6 +611,7 @@ body {
 }
 .picker ul {
   list-style: none;
+  overflow-x: hidden;
   overflow-y: auto;
   scrollbar-width: none;
 }
@@ -620,8 +621,7 @@ body {
 .picker li {
   display: flex;
   align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
+  gap: 24px;
   padding: 3px 11px;
   cursor: pointer;
 }
@@ -637,6 +637,11 @@ body {
   color: var(--accent);
 }
 .picker li .note {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: right;
   font: 14px var(--mono);
   color: rgba(255, 255, 255, 0.55);
   white-space: nowrap;

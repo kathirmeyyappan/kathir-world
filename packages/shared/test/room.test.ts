@@ -75,6 +75,7 @@ import {
   RESCUE,
   SEATED,
   MUSIC,
+  SHUFFLE_SECONDS,
   stranded,
   type BotRequest,
   type GameState,
@@ -281,15 +282,28 @@ test("a room has a master: whoever made it, told to everyone, whose leaving ends
   const ide = free.join('erin', e)!;
   assert.deepEqual(
     told(d),
-    { mode: 'freeplay', master: idd, phase: null, until: null, bots: [], soundtrack: null, theme: null },
-    'a master, no theme, and no game',
+    {
+      mode: 'freeplay',
+      master: idd,
+      phase: null,
+      until: null,
+      bots: [],
+      soundtrack: null,
+      theme: { pick: 'shuffle', on: null },
+    },
+    'a master, the shuffle, and no game',
   );
+  free.step();
+  const first = told(d).theme.on;
+  assert.ok(first && MUSIC[first].fit.includes('lobby'), `the shuffle is on a lobby piece: ${first}`);
+  for (let i = 0; i < SHUFFLE_SECONDS * TICK_RATE; i++) free.step();
+  assert.notEqual(told(d).theme.on, first, 'and moves on');
   free.receive(idd, { t: 'game', do: 'start' });
   assert.equal(told(d).phase, null, 'nothing to start');
   free.receive(ide, { t: 'settings', change: { theme: 'rake-hornpipe' } });
-  assert.equal(told(e).theme, null, "the theme is its master's to set");
+  assert.equal(told(e).theme.pick, 'shuffle', "the theme is its master's to set");
   free.receive(idd, { t: 'settings', change: { theme: 'rake-hornpipe' } });
-  assert.equal(told(e).theme, 'rake-hornpipe');
+  assert.deepEqual(told(e).theme, { pick: 'rake-hornpipe', on: 'rake-hornpipe' });
   free.leave(idd);
   assert.deepEqual(ends, [MASTER_LEFT, MASTER_LEFT], 'and ends with its master leaving');
 
@@ -600,7 +614,8 @@ test("a race: racers start held on the grid in karts there's no getting out of; 
   room.receive(ida, { t: 'settings', change: { races: 2 } });
   room.receive(idb, { t: 'settings', change: { soundtrack: 'none' } });
   assert.deepEqual(game().soundtrack, { pick: 'random', on: null }, "the soundtrack is its master's to set");
-  const lobby = game().theme;
+  room.step();
+  const lobby = game().theme.on;
   assert.ok(lobby && MUSIC[lobby].fit.includes('lobby'), `its lobby has a theme: ${lobby}`);
   room.receive(ida, { t: 'game', do: 'start' });
   while (game().phase !== 'playing') room.step();
@@ -608,7 +623,7 @@ test("a race: racers start held on the grid in karts there's no getting out of; 
     [ida, idb, idc].every((id) => player(id).riding),
     'everyone in a kart on the grid',
   );
-  assert.equal(game().theme, null, 'until the game begins');
+  assert.equal(game().theme.on, null, 'until the game begins');
   const first = game().soundtrack!.on;
   assert.ok(first && MUSIC[first].fit.includes('racing'), `to one of racing's soundtracks: ${first}`);
   assert.equal(rulesOf(game()).track(game()), trackOf(round().track), 'its track is the floor in play');
@@ -1216,12 +1231,12 @@ test('the dead: a person comes back after 10 s, or at once when they ask, in the
   room.step();
   assert.equal(player(idb).hearts, MAX_HEARTS);
 
-  // Dead again in another look and as a dragon, bob asks to come back: at once, in the look on foot.
-  room.receive(idb, { t: 'chat', text: '/elizabeth' });
+  // Dead again as a dragon, bob asks to come back: at once, on foot.
   room.receive(idb, { t: 'chat', text: '/light-dragon' });
+  assert.equal(player(idb).avatar, 'light-dragon');
   player(idb).dead = true;
   room.receive(idb, { t: 'respawn' });
-  assert.ok(!player(idb).dead && player(idb).avatar === 'elizabeth' && player(idb).dragon === null);
+  assert.ok(!player(idb).dead && player(idb).avatar === 'standard' && player(idb).dragon === null);
 });
 
 test('looks: /elizabeth is for good, and /red recolours', () => {

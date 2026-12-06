@@ -9,7 +9,8 @@ import type { PlayerState, Vec3 } from '../sim/types';
 import type { Plays } from './bots';
 import type { GameAction, GameModeId, GameState } from './index';
 import type { MusicId } from '../content/music';
-import { isMusicChange } from './soundtracks';
+import { TICK_RATE } from '../sim/constants';
+import { isMusicChange, SHUFFLE_SECONDS, shuffled, type Theme } from './soundtracks';
 
 // What everyone is told as the room closes behind its master.
 export const MASTER_LEFT = 'the room master ended the room';
@@ -59,7 +60,10 @@ export class GameMode {
   // a room nobody made (global), and until its maker is in it: someone they told the code to can be
   // seated first, and isn't its master for that.
   protected master: string | null = null;
-  protected theme: MusicId | null = null; // the room's theme (soundtracks.ts), its master's to set
+  protected readonly theme: Theme = { pick: 'shuffle', on: null }; // the room's theme (soundtracks.ts), its master's to set
+  private order: MusicId[] = []; // the shuffle's pieces, dealt at the room's first step
+  private turn = 0; // how many of them the shuffle has been on
+  private nextTurn = 0; // the tick the shuffle moves on at
 
   constructor(
     readonly id: GameModeId,
@@ -75,7 +79,7 @@ export class GameMode {
       until: null,
       bots: [],
       soundtrack: null,
-      theme: this.theme,
+      theme: { ...this.theme },
     };
   }
 
@@ -113,10 +117,22 @@ export class GameMode {
   // its master's to set.
   changed(player: PlayerState, change: unknown): void {
     if (player.id !== this.master || !isMusicChange(change) || !('theme' in change)) return;
-    this.theme = change.theme;
+    this.theme.pick = change.theme;
+    if (change.theme === 'shuffle') return this.shuffle();
+    this.theme.on = change.theme === 'none' ? null : change.theme;
     this.room.publish();
   }
 
   // A step of the room is beginning.
-  step(): void {}
+  step(): void {
+    if (this.theme.pick === 'shuffle' && this.room.tick() >= this.nextTurn) this.shuffle();
+  }
+
+  // The shuffle moves on to its next piece.
+  protected shuffle(): void {
+    if (this.order.length === 0) this.order = shuffled(() => this.room.random());
+    this.theme.on = this.order[this.turn++ % this.order.length];
+    this.nextTurn = this.room.tick() + SHUFFLE_SECONDS * TICK_RATE;
+    this.room.publish();
+  }
 }

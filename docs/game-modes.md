@@ -130,9 +130,10 @@ The master's SOUNDTRACK, first in the settings, is `random` (its row's word in `
 racing game deals one for each race), `none` or any track: a random deal picks among the tracks
 that fit the mode, none of them among the latest half as many the room has dealt (`deal`, `Game.heard`,
 so a room goes through most of them before any comes back), as the game begins and, in a game
-of rounds, as each begins (`Game.deal`). A lobby's theme is dealt from the lobby's tracks as each
-lobby begins and isn't anyone's to change. A freeplay room's theme is none until its master picks
-one (MUSIC); `global` has none. How loud a mode's soundtrack plays is `MODE_MUSIC` in the client.
+of rounds, as each begins (`Game.deal`). A room's theme is the lobby shuffle (`GameMode.shuffle`:
+the lobby's tracks in an order dealt at the room's first step, `SHUFFLE_SECONDS` each, moved on as
+each lobby begins), in a game's lobby and `global` always, and in freeplay until its master picks
+none or a track (MUSIC). How loud a mode's soundtrack plays is `MODE_MUSIC` in the client.
 
 ### Refused commands
 

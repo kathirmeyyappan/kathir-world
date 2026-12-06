@@ -100,7 +100,8 @@ export class Conductor {
     const music = MODE_MUSIC[game.mode];
     const soundtrack = game.phase === 'playing' && music ? (game.soundtrack?.on ?? null) : null;
     const track = soundtrack && clock(`soundtrack:${soundtrack}`, soundtrack);
-    const room = game.theme && clock(`room:${game.theme}`, game.theme);
+    const theme = game.theme.on;
+    const room = theme && clock(`room:${theme}`, theme);
 
     if (now < this.mourningUntil) return this.hold(null);
     if (this.stereo) {
@@ -146,11 +147,11 @@ export class Conductor {
         const holder = `place:${p.theme}`;
         return [{ key: 'place', id: p.theme, at: null, elapsed, how: THEME, share, metres, inside, holder }];
       }),
-      ...(game.theme
+      ...(theme
         ? [
             {
               key: 'room',
-              id: game.theme,
+              id: theme,
               at: null,
               elapsed: room || 0,
               how: ROOM_THEME,
@@ -180,7 +181,7 @@ export class Conductor {
   // Sends for the stereo's piece as it's put on, and the soundtrack and the room's theme as soon as
   // they're dealt.
   private fetchAhead(game: GameState): void {
-    for (const id of [this.stereo, game.soundtrack?.on, game.theme]) {
+    for (const id of [this.stereo, game.soundtrack?.on, game.theme.on]) {
       if (!id || this.wanted.has(id)) continue;
       this.wanted.add(id);
       this.sfx.wantMusic(id);
