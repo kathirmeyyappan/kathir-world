@@ -7,7 +7,7 @@
 // from where it began for as long as it could be heard (a building's for the rest of the visit), so
 // one taken up again is heard from where it has got to.
 import { Vector3 } from '@babylonjs/core';
-import { isMusicId, MUSIC, type AvatarId, type Credit, type GameState, type MusicId, type Vec3 } from '@world/shared';
+import { MUSIC, type AvatarId, type Credit, type GameState, type MusicId, type Vec3 } from '@world/shared';
 import { RESULTS_MUSIC, THEME, type Playing, type Wanted } from '../audio/music';
 import { falloff } from '../audio/space';
 import { PLACE_THEMES, type Sfx } from '../audio/Sfx';
@@ -22,7 +22,6 @@ const ROOM_THEME_METRES = 45;
 // The room's theme, a notch under a building's: it's what plays when nothing else is near.
 const ROOM_THEME: Playing = { ...THEME, plays: THEME.plays - 3 };
 const STEREO: Playing = { plays: THEME.plays, fade: THEME.fade };
-const STEREO_KEY = 'world.stereo'; // localStorage: the piece on this device's stereo
 
 // A living player as the music takes them: who, in what look, and where (the eye point). The
 // player themselves and everyone else heard: no ghost but them.
@@ -46,7 +45,7 @@ export class Conductor {
   private mourningUntil = 0; // when the look's death sound ends (performance.now)
   private wanted = new Set<MusicId>();
   playing: Credit | null = null; // what's sounding, for the now-playing line
-  stereo: MusicId | null = loadStereo();
+  stereo: MusicId | null = null;
 
   constructor(
     private readonly sfx: Sfx,
@@ -66,12 +65,6 @@ export class Conductor {
 
   setStereo(id: MusicId | null): void {
     this.stereo = id;
-    try {
-      if (id) localStorage.setItem(STEREO_KEY, id);
-      else localStorage.removeItem(STEREO_KEY);
-    } catch {
-      // Storage blocked: on for this page only.
-    }
   }
 
   // The pieces to play this frame (none or one), with the room's `game`, the player `me`, the
@@ -200,14 +193,5 @@ export class Conductor {
     if (!this.clocks.has(name) && this.sfx.musicReady(id)) this.clocks.set(name, now);
     const began = this.clocks.get(name);
     return began === undefined ? 0 : (now - began) / 1000;
-  }
-}
-
-function loadStereo(): MusicId | null {
-  try {
-    const id = localStorage.getItem(STEREO_KEY);
-    return id && isMusicId(id) ? id : null;
-  } catch {
-    return null;
   }
 }

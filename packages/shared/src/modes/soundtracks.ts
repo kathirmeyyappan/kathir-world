@@ -24,10 +24,16 @@ export function isMusicChange(v: unknown): v is MusicChange {
 }
 
 // The track `pick` comes to next, by `random` (0 up to 1): left to chance, one fit for `stage`
-// other than the `last`, where there's another.
-export function deal(pick: SoundtrackPick, stage: Stage, last: MusicId | null, random: () => number): MusicId | null {
+// that isn't among the latest half as many as there are of those `heard` (oldest first).
+export function deal(
+  pick: SoundtrackPick,
+  stage: Stage,
+  heard: readonly MusicId[],
+  random: () => number,
+): MusicId | null {
   if (pick !== 'random') return pick === 'none' ? null : pick;
   const fits = MUSIC_IDS.filter((id) => MUSIC[id].fit.includes(stage));
-  const fresh = fits.length > 1 ? fits.filter((id) => id !== last) : fits;
+  const recent = heard.slice(heard.length - Math.floor(fits.length / 2));
+  const fresh = fits.filter((id) => !recent.includes(id));
   return fresh.length > 0 ? fresh[Math.floor(random() * fresh.length)] : null;
 }

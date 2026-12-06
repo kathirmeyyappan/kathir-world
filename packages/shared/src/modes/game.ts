@@ -2,6 +2,7 @@
 // room master runs it through, the bots it brings and the music it's played to. A lobby, which is
 // freeplay but for the game waiting to be started; the start, counted down; the game; and the lobby
 // again.
+import type { MusicId } from '../content/music';
 import { RESPAWN_AREAS, SPAWN_AREAS } from '../content/regions';
 import type { AvatarId } from '../sim/avatars';
 import { TICK_RATE } from '../sim/constants';
@@ -73,6 +74,7 @@ export abstract class Game extends GameMode {
   private givenUp = 0; // the tick from which the start no longer waits for them
   private keys = 0; // how many bots it has ever had, for the next one's key
   private readonly soundtrack: Soundtrack = { pick: 'random', on: null };
+  private readonly heard: MusicId[] = []; // every piece dealt, oldest first
 
   // The bot that plays its game.
   protected abstract readonly plays: Plays;
@@ -279,12 +281,17 @@ export abstract class Game extends GameMode {
 
   // The soundtrack it's played to from here: as it begins, and in a game of rounds as each does.
   protected deal(): void {
-    this.soundtrack.on = deal(this.soundtrack.pick, this.id, this.soundtrack.on, () => this.room.random());
+    this.soundtrack.on = this.hear(deal(this.soundtrack.pick, this.id, this.heard, () => this.room.random()));
   }
 
   // Its lobby's theme, as each lobby begins.
   private dealTheme(): void {
-    this.theme = deal('random', 'lobby', this.theme, () => this.room.random());
+    this.theme = this.hear(deal('random', 'lobby', this.heard, () => this.room.random()));
+  }
+
+  private hear(id: MusicId | null): MusicId | null {
+    if (id) this.heard.push(id);
+    return id;
   }
 
   private start(): void {
