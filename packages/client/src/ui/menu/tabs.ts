@@ -80,21 +80,21 @@ export interface Me {
   kart: KartId | null; // the kart they drive, or none
 }
 
-// The GAME tab is there in a room with a master, and is the one its master's menu opens on where
+// The ROOM tab is there in a room with a master, and is the one its master's menu opens on where
 // the room has a game.
 export function menuTabs(hooks: MenuHooks, me: Me): Tab[] {
   return [
     { title: 'PLAY', sections: [you(hooks, me), ...(hooks.online ? [thisRoom(hooks)] : []), switching(hooks, me)] },
     { title: 'COMMANDS', sections: commands(hooks) },
     {
-      title: 'SETTINGS',
-      sections: [sound(hooks.sfx, hooks.conductor), seeing(hooks.view), picture(hooks.picture), more()],
-    },
-    {
-      title: 'GAME',
+      title: 'ROOM',
       sections: [theGame(hooks), ...settings(hooks)],
       shown: () => hooks.game().master !== null,
       first: () => hooks.master() && hooks.game().phase !== null,
+    },
+    {
+      title: 'SETTINGS',
+      sections: [sound(hooks.sfx, hooks.conductor), seeing(hooks.view), picture(hooks.picture), more()],
     },
   ];
 }

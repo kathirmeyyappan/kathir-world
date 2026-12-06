@@ -1888,10 +1888,10 @@ draws, a button able
 to come and go, to be greyed, and to warn of what it does and go at a second press
 (`ui/pressTwice.ts`, as every way out of a room warns its room master that leaving closes it); and
 `menu.css` is its look. Its tabs are PLAY, COMMANDS (the commands card's buttons, below, each group a `commands` row,
-pressed as the card's are, `Game.useCommand`), SETTINGS and, in a room with a room master, GAME. A tab can come and go (`Tab.shown`) and be the one the menu opens on
-(`Tab.first`): the GAME tab is there in a room with a room master, and their menu opens on it in
+pressed as the card's are, `Game.useCommand`), SETTINGS and, in a room with a room master, ROOM. A tab can come and go (`Tab.shown`) and be the one the menu opens on
+(`Tab.first`): the ROOM tab is there in a room with a room master, and their menu opens on it in
 a room with a game (see Game modes). A section can come and go too (`Section.shown`): each mode's
-settings are a section of the GAME tab (`modes/index.ts` `MODE_SETTINGS`, the mode's own rows,
+settings are a section of the ROOM tab (`modes/index.ts` `MODE_SETTINGS`, the mode's own rows,
 first among them its music, `modes/music.ts`), there in a room of that mode. What a mode's game has on the HUD while it's played is its to say the same way
 (`MODE_HUD`: the line over the view, the top right, a leaderboard, the track's map before a race),
 drawn by the shared `ui/GameBanner.ts`, `ui/Scores.ts`, `ui/Results.ts` and `ui/TrackPreview.ts`. A

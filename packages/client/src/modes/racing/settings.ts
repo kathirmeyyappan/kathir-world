@@ -1,4 +1,4 @@
-// Racing's settings in the menu's GAME tab (docs/game-modes.md): how many races a game is, the
+// Racing's settings in the menu's ROOM tab (docs/game-modes.md): how many races a game is, the
 // bots it brings and how good each is, and who's to race.
 import { RACES, isRacing, type RacingState } from '@world/shared';
 import type { Entry, Row } from '../../ui/menu/rows';

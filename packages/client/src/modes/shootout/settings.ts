@@ -1,4 +1,4 @@
-// Shootout's settings in the menu's GAME tab (docs/game-modes.md): how many teams, how long the
+// Shootout's settings in the menu's ROOM tab (docs/game-modes.md): how many teams, how long the
 // game runs, the bots it brings and how good each is, and who's on each team.
 import { CLOCK, MIN_TEAMS, TEAMS, isShootout, type ShootoutState } from '@world/shared';
 import { IS_TOUCH } from '../../input/touch';

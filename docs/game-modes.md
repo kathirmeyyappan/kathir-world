@@ -20,7 +20,7 @@ tense. **Only what's ticked there is built.**
 The home screen's CREATE tab has a GAME MODE row of them all, freeplay unless another is picked, with the
 mode's line under it. The modes are `GAME_MODES` (`packages/shared/src/modes/index.ts`: each one's
 id, name and line). `global` is always freeplay, and so is an offline room. Freeplay has
-no banner, and in `global` no room master and no GAME tab: it is the game as it stands, and stays so.
+no banner, and in `global` no room master and no ROOM tab: it is the game as it stands, and stays so.
 
 ## What every game has
 
@@ -100,7 +100,7 @@ good, which once a game has begun is those in it). The master asks for the start
 message (`GameAction`), which the Room hands its mode (`asked`); the mode is stepped with the room
 (`step`) and says what a join is made: a player, a ghost, or turned away (`joining`).
 
-### The GAME tab
+### The ROOM tab
 
 The menu's fourth tab, there in a room with a master, and the one the master's menu opens on in a
 room with a game (`Tab.shown` and `Tab.first`, `ui/menu/rows.ts`; `theGame` in `ui/menu/tabs.ts`).
@@ -427,7 +427,7 @@ everything else, and it will change as modes and features are added (`CLAUDE.md`
 | How does this player see that one?                | plainly, in their own colour           | name tags, pins, maps, the roster, the chat's names | `Rules.sees`, `Rules.side`      |
 | What is someone who joins now?                    | a player                               | joining                                             | `GameMode.joining`, `joined`    |
 | What does this player leaving do?                 | their seat goes                        | leaving                                             | `GameMode.left`                 |
-| Is the game set up to start?                      | there's none                           | the master's START; the GAME tab                    | `Rules.starts`                  |
+| Is the game set up to start?                      | there's none                           | the master's START; the ROOM tab                    | `Rules.starts`                  |
 
 **State and the wire.** A game's state (`GameState`: the mode, the master and the phase with its
 clock, and to come the settings, the points, a race's track and order) is one object a mode owns,
@@ -448,7 +448,7 @@ the room server as given (`LOBBY_SAYS`, the client's `net/lobby.ts`). A room its
 refuses every join from then on, and its code is free once its session has idled out.
 
 **The client.** What every mode shares is written once: the banner (the lobby's lines, the
-countdown, a race's last seconds), the results screen, the GAME tab, refused commands greyed, the
+countdown, a race's last seconds), the results screen, the ROOM tab, refused commands greyed, the
 roster's marks (crown, ghost, team), a ghost's drawing, and the mode's say in `ui/NameTags.ts`,
 `ui/Pins.ts`, `ui/MapCanvas.ts` and `ui/Death.ts`. A mode's client directory adds its settings'
 rows (`MODE_SETTINGS`) and what its game has on the HUD while it's played (`MODE_HUD`, a
@@ -500,7 +500,7 @@ be played.
       a closed room's code freed.
 - [x] The flow: the phases, START and END GAME, the banner and the countdown, back to the lobby;
       the lobby's bots killed at the start and no bot seated in a game.
-- [x] The GAME tab: there in a room with a game, opening first for its master, with START and END
+- [x] The ROOM tab: there in a room with a game, opening first for its master, with START and END
       GAME. Each mode's settings come with the mode.
 - [x] Refused commands, greyed where commands are offered.
 - [x] What no hearts means, per phase: the lobby's three seconds and no screen.
