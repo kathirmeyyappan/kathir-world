@@ -18,9 +18,9 @@ sample the first. `cut` prints how well the join matches (1 is exact) and refuse
 JOIN_FLOOR, which wants a `--loop` or `--whole`.
 
 Each part is split into SEGMENT-second MP3s encoded with LAME, whose header tells a decoder the
-padding to trim, so every segment decodes to its exact length; each is checked, and a boundary that
-LAME misses is moved a few samples on. Each segment carries on OVERLAP past its end into what follows
-it, which the game crossfades the next one in over, since no MP3 starts or ends exactly on its samples. Only a
+padding to trim, so every segment decodes to its exact length. Each carries on OVERLAP past its end
+into what follows it, which the game crossfades the next one in over, since no MP3 starts or ends
+exactly on its samples; each is checked, and an overlap that LAME misses runs a few samples longer. Only a
 few segments are decoded at a time, so a long piece costs memory by the segment, not by its length.
 The segments go in `public/music/<id>-<hash>/` (kept out of git; Vite serves them in dev), named for
 their content so a browser keeps them for good. The piece's rows go in the catalogue: its credit and
@@ -76,7 +76,7 @@ def bitrate(rate: int, channels: int) -> str:
     return "128k" if channels == 2 else "48k" if rate <= 24000 else "64k"
 
 
-NUDGE = 1152  # samples a boundary may move to land on a length LAME decodes exactly (one frame)
+NUDGE = 1152  # samples an overlap may run on to land on a length LAME decodes exactly (one frame)
 
 
 def decode(path: Path, rate: int, channels: int, start: float = 0, end: float | None = None) -> np.ndarray:
@@ -137,25 +137,22 @@ def encode(pcm: np.ndarray, rate: int, out: Path) -> int:
 
 def split(part: np.ndarray, then: np.ndarray, rate: int, into: Path, first: int) -> list[int]:
     """Writes `part` as segments numbered from `first` into `into`, each running on OVERLAP into what
-    follows it (`then` after the last); each one's length in frames, without that."""
+    follows it (`then` after the last), or a few samples more where LAME needs them to decode to its
+    exact length; each one's length in frames, without that."""
     import numpy as np
 
     lengths: list[int] = []
     at = 0
-    size = int(SEGMENT * rate)
-    run = np.concatenate([part, then[: int(OVERLAP * rate)]])
+    size, overlap = int(SEGMENT * rate), int(OVERLAP * rate)
+    run = np.concatenate([part, then[: overlap + NUDGE]])
     while at < len(part):
-        end = min(at + size, len(part))
-        for nudge in range(NUDGE + 1):
-            stop = min(end + nudge, len(part))
-            path = into / f"{first + len(lengths)}.mp3"
-            on = min(stop + int(OVERLAP * rate), len(run))
+        stop = min(at + size, len(part))
+        path = into / f"{first + len(lengths)}.mp3"
+        for on in range(stop + overlap, min(stop + overlap + NUDGE, len(run)) + 1):
             if encode(run[at:on], rate, path) == on - at:
                 break
-            if stop == len(part):
-                sys.exit(f"segment {path.name} of {stop - at} frames won't decode to its length")
         else:
-            sys.exit(f"no length within {NUDGE} frames of {end - at} decodes exactly")
+            sys.exit(f"no overlap within {NUDGE} frames of {overlap} decodes {path.name} exactly")
         lengths.append(stop - at)
         at = stop
     return lengths

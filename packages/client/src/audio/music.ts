@@ -261,14 +261,15 @@ export class Streams {
   ): void {
     const overlap = Math.max(0, Math.min(stream.cut.overlap / stream.cut.rate, buffer.duration - length));
     const src = new AudioBufferSourceNode(this.ctx, { buffer });
-    const fade = new GainNode(this.ctx);
+    const fadesIn = follows && overlap > 0;
+    const fade = new GainNode(this.ctx, { gain: fadesIn ? 0 : 1 });
     src.connect(fade).connect(stream.gain);
     const ends = when - offset + length;
+    if (fadesIn) {
+      fade.gain.setValueAtTime(0, when);
+      fade.gain.linearRampToValueAtTime(1, when + overlap);
+    }
     if (overlap > 0) {
-      if (follows) {
-        fade.gain.setValueAtTime(0, when);
-        fade.gain.linearRampToValueAtTime(1, when + overlap);
-      }
       fade.gain.setValueAtTime(1, ends);
       fade.gain.linearRampToValueAtTime(0, ends + overlap);
     }
