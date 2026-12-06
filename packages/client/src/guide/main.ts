@@ -794,20 +794,20 @@ function modesPanel(lightbox: Lightbox): HTMLElement {
   return panel;
 }
 
-// Every piece of music, credited, with where it plays and a button that plays it.
+// Every piece of music, credited, with a button that plays it.
 function musicPanel(): HTMLElement {
   const panel = el('div', 'cards');
   const card = el('section', 'card wide');
-  const table = el('table', 'stats music');
+  const list = el('div', 'music');
   for (const id of MUSIC_IDS) {
     const { title, from } = MUSIC[id];
     const play = el('button', '', `▶ ${title}`);
     play.addEventListener('click', () => audition(id));
-    const name = el('th');
-    name.append(play, el('span', 'shortcuts', ` from ${from}`));
-    table.insertRow().append(name);
+    const row = el('div');
+    row.append(play, el('span', 'shortcuts', from));
+    list.append(row);
   }
-  card.append(el('h2', '', 'Music'), el('p', 'summary', MUSIC_TEXT), table);
+  card.append(el('h2', '', 'Music'), el('p', 'summary', MUSIC_TEXT), list);
   panel.append(card);
   return panel;
 }

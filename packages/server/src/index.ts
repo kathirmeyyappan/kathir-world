@@ -136,7 +136,9 @@ function refusal(req: IncomingMessage, url: URL, key: string): string | null {
 
 // Whether a join made its room: the lobby's word (?made=1, on the join whose request started the
 // room's session), or on a bare server a create, which is only let in to a room that wasn't there.
+// The global room is nobody's.
 function made(req: IncomingMessage, url: URL): boolean {
+  if (url.searchParams.get('room') === GLOBAL_ROOM) return false;
   return lobbied(req) ? url.searchParams.get('made') === '1' : url.searchParams.get('mode') === 'create';
 }
 
