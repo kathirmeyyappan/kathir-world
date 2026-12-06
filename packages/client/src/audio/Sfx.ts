@@ -730,6 +730,8 @@ export class Sfx {
     // a tap is. Captured, so a handler that stops one from bubbling can't keep it from here.
     for (const event of ['pointerdown', 'pointerup', 'touchend', 'keydown'])
       window.addEventListener(event, unlock, { capture: true });
+    // A hidden tab draws no frames, so the world's sounds would hold wherever they were left
+    document.addEventListener('visibilitychange', () => this.fadeTo('effects'));
   }
 
   level(channel: Channel): Level {
@@ -743,12 +745,17 @@ export class Sfx {
     } catch {
       // Storage blocked: kept for this page only.
     }
+    this.fadeTo(channel);
+  }
+
+  private fadeTo(channel: Channel): void {
     const node = this.channels?.[channel];
     if (!node || !this.ctx) return;
     const t = this.ctx.currentTime;
     node.gain.cancelScheduledValues(t);
     node.gain.setValueAtTime(node.gain.value, t);
-    node.gain.linearRampToValueAtTime(gainOf(level), t + FADE);
+    const silent = channel === 'effects' && document.hidden;
+    node.gain.linearRampToValueAtTime(silent ? 0 : gainOf(this.levels[channel]), t + FADE);
   }
 
   // Where the listener is and which way they face (yaw 0 faces +z, like everything else).

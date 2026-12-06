@@ -8,11 +8,11 @@ import { settable } from './bots';
 import type { ModeHooks } from './index';
 
 // A game's soundtrack: how loud it plays (dB, as scripts/sound-levels.py measures it: about as loud
-// as a building's theme) and what its random pick is called. Null: the mode has none, and the room
+// as a building's theme, a race's over its engines) and what its random pick is called. Null: the mode has none, and the room
 // master picks the room's theme instead.
 export const MODE_MUSIC: Record<GameModeId, { plays: number; random: string } | null> = {
   freeplay: null,
-  racing: { plays: -40.6, random: 'Random track per race' },
+  racing: { plays: -30, random: 'Random track per race' },
   shootout: { plays: -42.6, random: 'Random' },
 };
 
