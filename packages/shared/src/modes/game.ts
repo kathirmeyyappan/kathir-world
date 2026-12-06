@@ -20,6 +20,7 @@ import {
 import type { GameAction, GameState } from './index';
 import { GameMode, type Joiner, type Joining } from './mode';
 import { kindOf, type Allowed, type Dying, type Rules } from './rules';
+import { dealSoundtrack, isSoundtrackChange, type Soundtrack } from './soundtracks';
 
 // What everyone is told as the room closes behind its master.
 export const MASTER_LEFT = 'the room master ended the room';
@@ -76,6 +77,7 @@ export abstract class Game extends GameMode {
   private readonly awaited = new Map<string, GameBot>();
   private givenUp = 0; // the tick from which the start no longer waits for them
   private keys = 0; // how many bots it has ever had, for the next one's key
+  private readonly soundtrack: Soundtrack = { pick: 'random', on: null };
 
   // The bot that plays its game.
   protected abstract readonly plays: Plays;
@@ -87,6 +89,7 @@ export abstract class Game extends GameMode {
       phase: this.phase,
       until: this.until,
       bots: this.bots.map((bot) => ({ ...bot })),
+      soundtrack: { ...this.soundtrack },
     };
   }
 
@@ -141,11 +144,13 @@ export abstract class Game extends GameMode {
     else if (action === 'end' && this.phase !== 'lobby') this.toLobby();
   }
 
-  // Its settings are the master's to change, in the lobby: its bots, as every game's are, and
-  // its mode's own.
+  // Its settings are the master's to change, in the lobby: its soundtrack and its bots, as every
+  // game's are, and its mode's own.
   override changed(player: PlayerState, change: unknown): void {
     if (player.id !== this.master || this.phase !== 'lobby') return;
-    if (isBotsChange(change) ? this.setBots(change) : this.set(change)) this.room.publish();
+    if (isSoundtrackChange(change)) this.soundtrack.pick = change.soundtrack;
+    else if (!(isBotsChange(change) ? this.setBots(change) : this.set(change))) return;
+    this.room.publish();
   }
 
   // Why the game can't be started as it's set up, or null: its mode's rule (rules.ts `starts`).
@@ -272,6 +277,11 @@ export abstract class Game extends GameMode {
     return null;
   }
 
+  // The soundtrack it's played to from here: as it begins, and in a game of rounds as each does.
+  protected deal(): void {
+    this.soundtrack.on = dealSoundtrack(this.soundtrack.pick, this.id, this.soundtrack.on, () => this.room.random());
+  }
+
   private start(): void {
     this.room.dropBots();
     this.to('starting', this.room.tick() + START_SECONDS * TICK_RATE);
@@ -282,6 +292,7 @@ export abstract class Game extends GameMode {
   // into it. A bot of its own still to come is taken in as it does.
   protected begin(): void {
     this.room.clear();
+    this.deal();
     for (const player of this.room.everyone()) this.enter(player);
     const seconds = this.runs();
     this.to('playing', seconds === null ? null : this.room.tick() + seconds * TICK_RATE);
@@ -295,6 +306,7 @@ export abstract class Game extends GameMode {
     this.room.dropBots();
     this.room.clear();
     for (const player of this.room.people()) this.room.embody(player, RESPAWN_AREAS);
+    this.soundtrack.on = null;
     this.to('lobby');
   }
 

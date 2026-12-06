@@ -10,6 +10,7 @@ import { Racing } from './racing/referee';
 import { RACING_RULES } from './racing/rules';
 import { Shootout } from './shootout/referee';
 import { SHOOTOUT_RULES } from './shootout/rules';
+import type { Soundtrack } from './soundtracks';
 
 export * from './bots';
 export { MASTER_LEFT, RESULTS_SECONDS, START_SECONDS, type Phase } from './game';
@@ -18,6 +19,7 @@ export { FREEPLAY_DYING } from './rules';
 export type { Dying, Rules, Side, Sight, Standing } from './rules';
 export * from './racing/state';
 export * from './shootout/state';
+export * from './soundtracks';
 
 export const GAME_MODE_IDS = ['freeplay', 'racing', 'shootout'] as const;
 export type GameModeId = (typeof GAME_MODE_IDS)[number];
@@ -101,6 +103,7 @@ export interface GameState {
   phase: Phase | null; // where the game is (game.ts); null in freeplay, which has no game to be anywhere in
   until: number | null; // the tick the phase's clock runs out at, where it has one: the start's countdown
   bots: GameBot[]; // the bots its game brings (bots.ts), as set: the first is bot 1. None in freeplay
+  soundtrack: Soundtrack | null; // the music its game is played to (soundtracks.ts); null in freeplay
 }
 
 // What a player asks of the game (a `game` message): its master's to ask, starting it and ending it.
