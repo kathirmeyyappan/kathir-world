@@ -52,7 +52,7 @@
 }
 #menu .card {
   max-width: 480px;
-  max-height: 90vh;
+  max-height: 90dvh;
   display: flex;
   flex-direction: column;
   cursor: default;
@@ -875,7 +875,7 @@
 @media (pointer: coarse) and (max-height: 500px) {
   #menu .card {
     max-width: min(760px, 94vw);
-    max-height: 94vh;
+    max-height: 94dvh;
   }
   #menu .panel {
     display: grid;
