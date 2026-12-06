@@ -5,8 +5,8 @@
 // new weapon is a row in each (the Records make the compiler ask). Other players' sounds are placed
 // where they are and fade with distance (falloff); the local player's own play flat. Everything
 // goes through one limiter, so a pile of shots at once gets squashed rather than clipping. Music
-// (music.ts, streamed) and everything else come through a channel each, so either can be muted on
-// its own, and the device keeps the choice.
+// (music.ts, streamed) and everything else come through a channel each, so each has its own level
+// (Level), and the device keeps it.
 import {
   forwardSpeed,
   isDragonAvatar,
@@ -659,7 +659,9 @@ const LINGER = 0.25;
 const LATE_MS = 1500; // how long after it was wanted a sound still on its way is worth playing (soon)
 const SILENT = 0.002; // a one-shot falling off below this share of its volume isn't played
 const SWEEP = 8; // metres either side of its nearest point that a whiz travels while it plays
-const MUTED_KEY = 'world.muted'; // localStorage: the channels muted on this device, as a JSON list
+const LEVELS_KEY = 'world.levels'; // localStorage: each channel's Level on this device
+const MUTED_KEY = 'world.muted'; // what LEVELS_KEY took over from: the channels muted, as a JSON list
+const DEFAULT_LEVEL = 50; // of 100, the level each sound was made for
 
 interface Voice {
   gain: GainNode; // its volume, and its fades in and out
@@ -681,9 +683,9 @@ function release(voice: Voice, t: number, seconds: number): void {
 
 export class Sfx {
   private ctx: AudioContext | null = null;
-  // Each into the limiter in front of the speakers; silent while muted.
+  // Each into the limiter in front of the speakers, at its level.
   private channels: Record<Channel, GainNode> | null = null;
-  private readonly muted = loadMuted();
+  private readonly levels = loadLevels();
   private heard: Vec3 = { x: 0, y: 0, z: 0 }; // the listener
   private readonly buffers = new Map<string, AudioBuffer>();
   // The one-shot each speaker is saying (play's `by`), and how many times each has been hushed:
@@ -713,7 +715,7 @@ export class Sfx {
         });
         limiter.connect(ctx.destination);
         const channel = (c: Channel) => {
-          const node = new GainNode(ctx, { gain: this.muted.has(c) ? 0 : 1 });
+          const node = new GainNode(ctx, { gain: gainOf(this.levels[c]) });
           node.connect(limiter);
           return node;
         };
@@ -730,24 +732,23 @@ export class Sfx {
       window.addEventListener(event, unlock, { capture: true });
   }
 
-  isMuted(channel: Channel): boolean {
-    return this.muted.has(channel);
+  level(channel: Channel): Level {
+    return this.levels[channel];
   }
 
-  setMuted(channel: Channel, muted: boolean): void {
-    if (muted) this.muted.add(channel);
-    else this.muted.delete(channel);
+  setLevel(channel: Channel, level: Level): void {
+    this.levels[channel] = level;
     try {
-      localStorage.setItem(MUTED_KEY, JSON.stringify([...this.muted]));
+      localStorage.setItem(LEVELS_KEY, JSON.stringify(this.levels));
     } catch {
-      // Storage blocked: muted for this page only.
+      // Storage blocked: kept for this page only.
     }
     const node = this.channels?.[channel];
     if (!node || !this.ctx) return;
     const t = this.ctx.currentTime;
     node.gain.cancelScheduledValues(t);
     node.gain.setValueAtTime(node.gain.value, t);
-    node.gain.linearRampToValueAtTime(muted ? 0 : 1, t + FADE);
+    node.gain.linearRampToValueAtTime(gainOf(level), t + FADE);
   }
 
   // Where the listener is and which way they face (yaw 0 faces +z, like everything else).
@@ -1034,7 +1035,7 @@ let auditionCtx: AudioContext | null = null;
 // A sound or a piece of music by itself, where there's no game to play it in (the home screen, the
 // guide): fetched as it's played, at its own volume (music as loud as a building's theme) and, for a sound, at `rate` (speed and pitch
 // together, as `play` takes it), in place of the last one played this way (null only stops that
-// one), and not at all with its channel muted. It starts on a person's own click, which is what lets a page make sound.
+// one), at its channel's level. It starts on a person's own click, which is what lets a page make sound.
 export function audition(id: SoundId | MusicId | null, rate = 1): void {
   auditioned?.pause();
   auditioned = null;
@@ -1044,34 +1045,59 @@ export function audition(id: SoundId | MusicId | null, rate = 1): void {
     auditionedMusic = null;
   }
   if (!id) return;
-  const muted = loadMuted();
+  const levels = loadLevels();
   if (isMusicId(id)) {
-    if (muted.has('music')) return;
     auditionCtx ??= new AudioContext();
     void auditionCtx.resume();
-    const streams = new Streams(auditionCtx, auditionCtx.destination);
+    const out = new GainNode(auditionCtx, { gain: gainOf(levels.music) });
+    out.connect(auditionCtx.destination);
+    const streams = new Streams(auditionCtx, out);
     const how = { plays: THEME.plays, fade: THEME.fade };
     const wanted: Wanted = { key: 'audition', id, at: null, elapsed: 0, how, share: 1 };
     streams.set([wanted]);
     auditionedMusic = { streams, timer: window.setInterval(() => streams.set([wanted]), 100) };
     return;
   }
-  if (muted.has('effects')) return;
   const spec = SOUNDS[id];
   auditioned = Object.assign(new Audio(`/assets/sounds/${spec.file}`), {
-    volume: spec.volume,
+    volume: Math.min(1, spec.volume * gainOf(levels.effects)),
     playbackRate: rate,
     preservesPitch: false,
   });
   void auditioned.play().catch(() => {});
 }
 
-function loadMuted(): Set<Channel> {
+// A channel's slider (0 to 100) and its speaker.
+export interface Level {
+  of: number;
+  muted: boolean;
+}
+
+// The default level is each sound as it was made; 100 is twice that.
+function gainOf(level: Level): number {
+  return level.muted ? 0 : level.of / DEFAULT_LEVEL;
+}
+
+function loadLevels(): Record<Channel, Level> {
+  const levels: Record<Channel, Level> = {
+    music: { of: DEFAULT_LEVEL, muted: false },
+    effects: { of: DEFAULT_LEVEL, muted: false },
+  };
   try {
-    const saved: unknown = JSON.parse(localStorage.getItem(MUTED_KEY) ?? '[]');
-    const channels: Channel[] = ['music', 'effects'];
-    return new Set(Array.isArray(saved) ? channels.filter((c) => saved.includes(c)) : []);
+    const saved: unknown = JSON.parse(localStorage.getItem(LEVELS_KEY) ?? 'null');
+    const muted: unknown = JSON.parse(localStorage.getItem(MUTED_KEY) ?? '[]');
+    for (const c of ['music', 'effects'] as const) {
+      const level: unknown = saved && typeof saved === 'object' ? (saved as Record<string, unknown>)[c] : null;
+      if (isLevel(level)) levels[c] = level;
+      else if (Array.isArray(muted) && muted.includes(c)) levels[c].muted = true;
+    }
   } catch {
-    return new Set();
+    // Unreadable: the defaults.
   }
+  return levels;
+}
+
+function isLevel(level: unknown): level is Level {
+  if (!level || typeof level !== 'object' || !('of' in level) || !('muted' in level)) return false;
+  return typeof level.of === 'number' && level.of >= 0 && level.of <= 100 && typeof level.muted === 'boolean';
 }

@@ -1479,7 +1479,9 @@ so its lead-in joins its loop without a gap, and all but its first two segments 
 faded, so music costs memory by the segment however long or many the pieces are
 (`__world.debug().audio` counts it). A player hears one piece at a time, by tier
 (`game/Conductor.ts`): nothing while their look's death plays (see Avatars), the playing piece
-gone as it starts and the one above coming back after; over a game's final results its
+gone as it starts and the one above coming back after; the piece on their stereo, if they've put
+one on (SETTINGS, kept on the device: any piece in the catalogue, in place of every tier under
+it); over a game's final results its
 `RESULTS_MUSIC`; while a game is played (its phase `playing`, so from everyone's new body at its
 start) its soundtrack (`GameState.soundtrack`, see Game modes), whatever they wear; a look's own
 theme (`VOICES`' `theme`), to whoever wears it; and otherwise the nearest of what's round them. Its
@@ -1911,6 +1913,10 @@ the room that's left with a clear gap between, always there (dim, its thumb fill
 while everything fits), with a thumb to drag and arrows to press, the bottom one blinking while
 there's more below. A new scrolling area goes in a `.scroller`, gets `railScroll(el)`, and has
 its native bar hidden.
+
+The SOUND rows are a slider from 0 to 100 for each of `Sfx`'s channels, music and effects, with
+a speaker that mutes it and keeps where the slider is (`Level`, kept on the device), 50 being
+each sound as it was made and 100 twice that, and the stereo (see Player classes).
 
 The picture's settings (`render/Picture.ts`, the PICTURE rows) are the size of its pixels (CSS
 pixels per rendered one, `PIXEL_SIZES`; the frame is drawn that much smaller and the browser blows

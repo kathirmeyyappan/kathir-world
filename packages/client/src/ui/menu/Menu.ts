@@ -137,7 +137,7 @@ export class Menu {
   // Every row brought up to date, and every section and tab that comes and goes: a tab that's gone
   // while it was the one shown gives way to the first.
   private refresh(): void {
-    this.playing.set(this.hooks.playing());
+    this.playing.set(this.hooks.conductor.playing);
     for (const d of this.drawn) d.refresh?.();
     for (const { spec, el } of this.sections) el.hidden = !there(spec);
     this.specs.forEach((tab, i) => (this.tabs[i].hidden = !there(tab)));
