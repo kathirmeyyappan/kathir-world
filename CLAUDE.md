@@ -214,14 +214,14 @@ anything that can wait off the path everyone pays:
   race's start (a part and its picture, about 75 KB) are fetched with him as he first comes to
   start one (`wantStartLights`, `render/lakitu/StartLights.ts`), five seconds before the grid is
   let go; the count never waits on them, and until they're here he isn't drawn.
-- Music is streamed from the music volume (`audio/music.ts`, see Player classes), a piece's first
+- Music is streamed from the music volume (`audio/music.ts`, see Music), a piece's first
   two segments sent for as it becomes likely and the rest as it plays, a few seconds of it decoded
   at a time and let go once it has faded; nothing of it is up front, its cuts (`audio/cuts.json`)
   included, fetched with the first piece wanted, so the catalogue costs nothing however long it gets.
 - A sound is fetched by everyone up front unless it's `lazy` in `SOUNDS` (`Sfx.soon`, `Sfx.want`).
   Every look's voice is lazy: an intro is fetched as it's said within earshot, and a look's jumps,
   long jumps, hurts and kills (with its death for its own player) as it's first seen worn, and its theme
-  (see Player classes) as its player takes it or, where everyone hears it, as it's first seen worn
+  (see Music) as its player takes it or, where everyone hears it, as it's first seen worn
   (`Game.wantVoice`); a jump not here yet is the swoosh.
 
 Fetch on demand whatever only some players will see or hear, so long as it can arrive a moment
@@ -1235,7 +1235,7 @@ never a `volume` of its own to make up for a quiet file. A new kind of sound tha
 with others goes in a set in the script; one meant to differ from its neighbours (a soft landing
 and a hard one, the two guns, a tentacle's light plop and its heavy one), and a dragon's roars
 and cries, each set to carry across the world, stay out of them. Music isn't in `SOUNDS` (see
-Player classes): a piece's loudness is its row's, measured as it's cut.
+Music): a piece's loudness is its row's, measured as it's cut.
 
 Craft a character with love: look at it in every state before the PR, and put the shots in it.
 Standing and idling, walking, holding and aiming each weapon, firing, hit, dead, on a ladder, astride a Yoshi; from the front,
@@ -1462,14 +1462,42 @@ the cry it rises with, each a `Call` with a take heard up close and, where the r
 recorded from afar that plays instead past `FAR` metres) and its theme in its row in `VOICES`, and
 how far back it's watched from in `DRAGON_BOOMS` (`game/View.ts`).
 
+A new class is a spec
+and its sim in a file of its own, a case in `PlayerClass`, and a row in `CLASSES`; nothing else
+has to know it exists, except the client's `createAvatar` for how it's drawn, `VIEWS`
+(`game/View.ts`) for how it's seen, and `BOARDS` (`ui/legend.ts`) for the key legend along the
+bottom, a board of cells read off the player's state every frame (a walker's swaps to the climb's
+keys on a ladder, keeping only the look's moves that work there). Every dragon is drawn by `render/avatars/Dragon.ts`: its model
+puts a bone at the eyes, one wherever it needs on the spine (`along` metres behind the eyes) and
+one hung on another for a part that moves on its own (the jaw; a wing, hung at its shoulder and
+listed in `wings`, which the renderer beats, each pair behind the one before), and the
+renderer carries each along the spine the sim moves; the pieces that go with a weak point (`DragonModel.weak`, a ring's
+crown of spikes, the crystal plate in its hollow and the ice sealing the hollow over and under it,
+drawn translucent so the crystal glows through) are hidden once the sim says it's shattered,
+with a burst of shards where it was (`render/Poof.ts` `shards`), so the ring is left a hole. A
+skin with a glow atlas (`DragonLook.glow`: `<id>-glow.png` beside its atlas, laid out alike, what
+shines on it in the dark: Colgera's eyes, crystals and the veins through its ice, from the rip's
+emission maps, with the self-light every skin has baked in) shines by that as light itself
+(`skinMaterial`'s `glow`); the model script's `Look` says what paints each material and what of
+it shines. The light dragon's is rigged by `scripts/dragon-model.py` (its
+docstring says how) from a Sketchfab GLB; Colgera's (`colgera`, the Tears of the Kingdom boss: three
+ring segments, each a rigid link of the spine, on a stiff spine with wings and arms) by
+`scripts/colgera-model.py` from the game's own rip, a Collada file whose every piece is rigid on a
+joint of a straight skeleton, so the sim's links are the rig's joint spacings and a bone sits at
+the middle of each link carrying the pieces hung on it (the script prints the shape for `AVATARS`).
+The helpers the model scripts share (reading a GLB, decimating, packing an atlas) are in
+`scripts/glb.py`.
+
+## Music
+
 Music is apart from every other sound (`audio/music.ts`): every piece the game plays as music is
 a row in the shared package's catalogue (`content/music.json`, read as `MUSIC`: its `Credit`, its
 title and where it's from, and the stages it's `fit` for, see Game modes) and a row of how it's
 cut in the client's `audio/cuts.json`, and none of its recording is in the repo. Every piece is in
 every music setting and the guide's Music tab. `scripts/music.py cut` makes a piece from any source
-ffmpeg reads (an MP4 included: its lead-in, its loop's two ends), as segments of about 10 s, each
+ffmpeg reads (an MP3, an MP4), finding its loop itself (below), as segments of about 10 s, each
 checked to decode to its exact length, in a folder named for their content, and writes both its
-rows; `upload` puts them on the Modal
+rows; `upload` (`npm run music:upload`) puts them on the Modal
 Volume `kathir-world-music`, which the room containers and the lobby mount read-only and serve
 under `/music` (`static.ts`, `infra/lobby.py`), and `pull` brings down whatever `cuts.json` names
 that isn't here yet, which `npm run dev` runs first (`predev`; without Modal, dev runs without the
@@ -1505,31 +1533,39 @@ under the corner's buttons. Anything that should one day carry music of its own 
 is one more tier in the conductor. A looping sound is cut on exact samples and encoded
 with LAME (ffmpeg's `libmp3lame`), whose header the browsers' decoders read to trim the padding,
 so the loop and the join from its intro are gapless; check a new one decodes to its exact sample
-count before trusting it. A new class is a spec
-and its sim in a file of its own, a case in `PlayerClass`, and a row in `CLASSES`; nothing else
-has to know it exists, except the client's `createAvatar` for how it's drawn, `VIEWS`
-(`game/View.ts`) for how it's seen, and `BOARDS` (`ui/legend.ts`) for the key legend along the
-bottom, a board of cells read off the player's state every frame (a walker's swaps to the climb's
-keys on a ladder, keeping only the look's moves that work there). Every dragon is drawn by `render/avatars/Dragon.ts`: its model
-puts a bone at the eyes, one wherever it needs on the spine (`along` metres behind the eyes) and
-one hung on another for a part that moves on its own (the jaw; a wing, hung at its shoulder and
-listed in `wings`, which the renderer beats, each pair behind the one before), and the
-renderer carries each along the spine the sim moves; the pieces that go with a weak point (`DragonModel.weak`, a ring's
-crown of spikes, the crystal plate in its hollow and the ice sealing the hollow over and under it,
-drawn translucent so the crystal glows through) are hidden once the sim says it's shattered,
-with a burst of shards where it was (`render/Poof.ts` `shards`), so the ring is left a hole. A
-skin with a glow atlas (`DragonLook.glow`: `<id>-glow.png` beside its atlas, laid out alike, what
-shines on it in the dark: Colgera's eyes, crystals and the veins through its ice, from the rip's
-emission maps, with the self-light every skin has baked in) shines by that as light itself
-(`skinMaterial`'s `glow`); the model script's `Look` says what paints each material and what of
-it shines. The light dragon's is rigged by `scripts/dragon-model.py` (its
-docstring says how) from a Sketchfab GLB; Colgera's (`colgera`, the Tears of the Kingdom boss: three
-ring segments, each a rigid link of the spine, on a stiff spine with wings and arms) by
-`scripts/colgera-model.py` from the game's own rip, a Collada file whose every piece is rigid on a
-joint of a straight skeleton, so the sim's links are the rig's joint spacings and a bone sits at
-the middle of each link carrying the pieces hung on it (the script prints the shape for `AVATARS`).
-The helpers the model scripts share (reading a GLB, decimating, packing an atlas) are in
-`scripts/glb.py`.
+count before trusting it.
+
+### Adding music
+
+Kathir hands over recordings (rips of a game's or a show's tracks, in a Drive folder, a zip or a
+branch) and gets back one command to run. The whole of it is yours:
+
+1. **Fetch** them into the scratchpad, in a directory of their own. From a shared Drive folder,
+   list it with the Drive connector (`search_files`, `parentId = '<folder>'`) and fetch each file's
+   bytes with curl from `https://drive.usercontent.google.com/download?id=<id>&export=download&confirm=t`,
+   so the audio never passes through the context.
+2. **Name** each: its id (kebab case, the piece's own name: `gusty-garden-galaxy`), its title as the
+   source titles it, its `from` (the game or show in full: `The Legend of Zelda: Breath of the
+   Wild`), and its fit (Game modes: `lobby` for something bright or calm to wait to, a mode's own
+   for what suits its game, a race's driving, a shootout's a fight; none, only played when picked).
+   Look over every piece's fit while you're there, so a mode's Random deals a spread. Run all of it
+   by Kathir in the chat and take his answer as given: a piece's credit and fit are his, as a
+   changelog row is.
+3. **Cut** each: `python3 packages/client/scripts/music.py cut <id> <file> --title T --from F --fit
+   ...`. It finds the loop (the lag the music repeats at for longest, measured to the sample,
+   started where its join matches best, with a crossfade baked across the join) and prints where,
+   how exactly the music repeats and how well the join matches, and refuses a join under 0.9. A
+   piece that never repeats is said to: give it `--whole`, which loops it from its first sound to
+   its last with a rest. A loop at half or twice the length you'd expect, a lead-in that's most of
+   the file or a join it refuses wants a listen and `--loop A B`. Nothing is levelled: the cut
+   keeps its source's loudness, which cuts.json records and every use plays it against.
+4. **Check** each in `npm run dev`: put it on the stereo (SETTINGS) or press its ▶ in the guide's
+   Music tab, and let it run past its loop's end. Where you can't tell a join by its numbers, cut
+   the few seconds either side of it into a file and send it to Kathir to listen to.
+5. **Hand over**: commit music.json and cuts.json (the recordings stay out of git), and in the PR
+   and the chat give Kathir the one command, `npm run music:upload` (it needs his Modal login,
+   which a session doesn't have), to run before the PR merges: a deploy serves only what's on the
+   Volume, and a piece whose cut isn't there never starts.
 
 ## Karts
 
@@ -1745,7 +1781,7 @@ wrenches its crash
 (`Driving.onKnock`), and a kart blowing up its bang. The kart the player drives is heard flat and
 any other from where it is, and only those within earshot are played at all, so a room full of
 karts costs the few that are near. A loop here is cut on exact samples and encoded as a theme's is
-(see Player classes), so it repeats without a gap.
+(see Music), so it repeats without a gap.
 
 A kart is in every menu a command or a key is: the commands card's `vehicle` group (its
 `command`), the guide's Items tab under Karts (standing empty in Mario's paint, its numbers read
@@ -1916,7 +1952,7 @@ its native bar hidden.
 
 The SOUND rows are a slider from 0 to 100 for each of `Sfx`'s channels, music and effects, with
 a speaker that mutes it and keeps where the slider is (`Level`, kept on the device), 50 being
-each sound as it was made and 100 twice that, and the stereo (see Player classes).
+each sound as it was made and 100 twice that, and the stereo (see Music).
 
 The picture's settings (`render/Picture.ts`, the PICTURE rows) are the size of its pixels (CSS
 pixels per rendered one, `PIXEL_SIZES`; the frame is drawn that much smaller and the browser blows
