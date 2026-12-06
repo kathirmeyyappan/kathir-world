@@ -79,7 +79,7 @@ export interface Select {
   pick: (value: string) => void;
   can?: () => boolean; // whether it can be changed now; always, unless said
   icon?: string[]; // a pixel icon before its label (pixelIcons.ts)
-  hint?: string; // said under it, dimmed
+  hint?: string; // said over its box, dimmed
 }
 
 export interface Note {
@@ -496,13 +496,14 @@ function select(row: Select): Drawn {
   const picker = new Picker(box, row.choices, row.pick);
   const name = element('div', 'name', row.label);
   if (row.icon) name.prepend(pixelSvg(row.icon, 'icon'));
-  el.append(name, box);
+  el.append(name);
   // Its note only ever says its hint, so one with none has no line kept for it.
   if (row.hint) {
     const note = element('div', 'note', row.hint);
     note.dataset.tone = 'hint';
     el.append(note);
   }
+  el.append(box);
   // Its list drops under the box, where the menu's body may end: opened, it is brought into view.
   box.addEventListener('click', () => box.querySelector('.options:not(.hidden)')?.scrollIntoView({ block: 'nearest' }));
   // The box follows what the row is about, which the pick changes only once the game has heard of it.

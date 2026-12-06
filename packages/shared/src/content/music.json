@@ -103,5 +103,35 @@
     "title": "Molduga Battle",
     "from": "The Legend of Zelda: Tears of the Kingdom",
     "fit": ["shootout"]
+  },
+  "hatsujouki-desu-ka-konoyaro": {
+    "title": "Hatsujouki desu ka Konoyaro",
+    "from": "Gintama",
+    "fit": ["lobby"]
+  },
+  "kimochi-warii": {
+    "title": "A~ Kimochi Warii, Futsukayoi da na Korya",
+    "from": "Gintama",
+    "fit": ["lobby", "shootout"]
+  },
+  "shogun-kayo": {
+    "title": "Shogun ka yo",
+    "from": "Gintama",
+    "fit": ["lobby", "shootout"]
+  },
+  "luffys-fierce-attack": {
+    "title": "Luffy's Fierce Attack",
+    "from": "One Piece",
+    "fit": ["shootout"]
+  },
+  "the-very-very-very-strongest": {
+    "title": "The Very, Very, Very Strongest",
+    "from": "One Piece",
+    "fit": ["shootout"]
+  },
+  "overtaken": {
+    "title": "Overtaken",
+    "from": "One Piece",
+    "fit": ["shootout"]
   }
 }
