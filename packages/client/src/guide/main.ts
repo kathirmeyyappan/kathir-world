@@ -820,7 +820,9 @@ function playsAt(id: MusicId): string[] {
   return [
     ...PLACE_THEMES.filter((p) => p.theme === id).map((p) => `in ${p.name}`),
     ...AVATAR_IDS.filter((a) => VOICES[a].theme?.music === id).map((a) => `worn as ${CHARACTERS[a].title}`),
-    ...MUSIC[id].fit.map((stage) => (stage === 'lobby' ? 'game lobbies' : `${GAME_MODES[stage].name.toLowerCase()} games`)),
+    ...MUSIC[id].fit.map((stage) =>
+      stage === 'lobby' ? 'game lobbies' : `${GAME_MODES[stage].name.toLowerCase()} games`,
+    ),
   ];
 }
 
