@@ -420,8 +420,8 @@ wire: server and client both build the world from that file.
   its side facing the tower), and back from the dead (see Death and respawn) in
   `RESPAWN_AREAS` (half the time the main disc, otherwise the ground floor inside a building), each
   area by its `weight`, standing on its floor (or anything within a step of it) with headroom, so a
-  building's ground floor can be a spawn point and roofs, decks and wall tops never are. Info cubes wander a ring round the middle (34 to 70 m out) at about 3 m,
-  never along a path that meets a structure (`sim/cubes.ts`), so a piece put there only narrows where they go.
+  building's ground floor can be a spawn point and roofs, decks and wall tops never are. Info cubes wander a ring round the middle (34 to 70 m out) at about 3 m and
+  pass through structures, so tall pieces there will have cubes floating through them.
 - Seal what players walk on: a floor with gaps drops people through it, and a body stands wherever
   its middle is, so a hair's gap between two tops is a gap (overlap pieces that meet edge to edge,
   as the Krusty Krab's roof boards do). Give each floor a single
@@ -849,7 +849,7 @@ the canvas can't become the frame's texture from afar.
   tells them so for as long as they touch it) plus a shape in `render/Pickups.ts`; the
   `Record<PickupKind, …>` there makes the compiler ask. The Room, the wire and the Python mirror
   already carry every kind.
-- Pickups pass through structures, so keep a region clear of stairs and walls at the
+- Pickups pass through structures like cubes, so keep a region clear of stairs and walls at the
   pickup's height. Test a new kind's effect once in `room.test.ts`; content changes need no test.
 
 ### Loading a landmark
