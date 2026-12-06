@@ -305,7 +305,7 @@ export class Game {
     until: null,
     bots: [],
     soundtrack: null,
-    theme: null,
+    theme: { pick: 'shuffle', on: null, paused: false },
   };
   private tick = 0;
   private readonly banner = new GameBanner();

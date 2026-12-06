@@ -14,13 +14,41 @@ export interface Soundtrack {
   on: MusicId | null;
 }
 
+// What a room's theme is set to: the shuffle through the lobby's pieces, nothing, or one by name.
+export type ThemePick = 'shuffle' | 'none' | MusicId;
+
+// A room's theme: as set, the piece it's on, and whether its master has paused it.
+export interface Theme {
+  pick: ThemePick;
+  on: MusicId | null;
+  paused: boolean;
+}
+
+// What a freeplay room's master can do to its theme as it plays: back and next only on the shuffle.
+export const THEME_CONTROLS = ['back', 'pause', 'play', 'next'] as const;
+export type ThemeControl = (typeof THEME_CONTROLS)[number];
+
+// Seconds the shuffle stays on each piece.
+export const SHUFFLE_SECONDS = 240;
+
 // A change its room master makes: a game's soundtrack, or a freeplay room's theme.
-export type MusicChange = { soundtrack: SoundtrackPick } | { theme: MusicId | null };
+export type MusicChange = { soundtrack: SoundtrackPick } | { theme: ThemePick } | { control: ThemeControl };
 
 export function isMusicChange(v: unknown): v is MusicChange {
   if (typeof v !== 'object' || v === null) return false;
   if ('soundtrack' in v) return v.soundtrack === 'random' || v.soundtrack === 'none' || isMusicId(v.soundtrack);
-  return 'theme' in v && (v.theme === null || isMusicId(v.theme));
+  if ('control' in v) return THEME_CONTROLS.some((c) => c === v.control);
+  return 'theme' in v && (v.theme === 'shuffle' || v.theme === 'none' || isMusicId(v.theme));
+}
+
+// The lobby's pieces in an order dealt by `random`.
+export function shuffled(random: () => number): MusicId[] {
+  const order = MUSIC_IDS.filter((id) => MUSIC[id].fit.includes('lobby'));
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  return order;
 }
 
 // The track `pick` comes to next, by `random` (0 up to 1): left to chance, one fit for `stage`

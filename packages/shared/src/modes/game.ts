@@ -86,8 +86,8 @@ export abstract class Game extends GameMode {
       until: this.until,
       bots: this.bots.map((bot) => ({ ...bot })),
       soundtrack: { ...this.soundtrack },
-      // Its lobby's theme, dealt as each lobby begins, is heard until the game is.
-      theme: this.phase === 'lobby' || this.phase === 'starting' ? this.theme : null,
+      // Its lobby's theme is heard until the game is.
+      theme: { ...this.theme, on: this.phase === 'lobby' || this.phase === 'starting' ? this.theme.on : null },
     };
   }
 
@@ -113,9 +113,7 @@ export abstract class Game extends GameMode {
       this.room.publish();
       return;
     }
-    const master = this.master;
     super.joined(player, made);
-    if (this.master !== master) this.dealTheme();
   }
 
   // A bot of the game's that goes is still one of its bots: let back in for as long as the game
@@ -241,6 +239,7 @@ export abstract class Game extends GameMode {
   // here (with no clock meanwhile); the game, where its mode gives it one, into its results; and
   // those back into the lobby.
   override step(): void {
+    super.step();
     if (this.until !== null && this.room.tick() < this.until) return;
     if (this.phase === 'starting') {
       if (this.gathered()) this.begin();
@@ -284,11 +283,6 @@ export abstract class Game extends GameMode {
     this.soundtrack.on = this.hear(deal(this.soundtrack.pick, this.id, this.heard, () => this.room.random()));
   }
 
-  // Its lobby's theme, as each lobby begins.
-  private dealTheme(): void {
-    this.theme = this.hear(deal('random', 'lobby', this.heard, () => this.room.random()));
-  }
-
   private hear(id: MusicId | null): MusicId | null {
     if (id) this.heard.push(id);
     return id;
@@ -319,7 +313,7 @@ export abstract class Game extends GameMode {
     this.room.clear();
     for (const player of this.room.people()) this.room.embody(player, RESPAWN_AREAS);
     this.soundtrack.on = null;
-    this.dealTheme();
+    this.shuffle();
     this.to('lobby');
   }
 

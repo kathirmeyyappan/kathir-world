@@ -1,9 +1,9 @@
 // What every mode's settings have for its music: a game's soundtrack, or a room's theme where the
 // mode has none (the shared package's modes/soundtracks.ts).
-import { MUSIC, MUSIC_IDS, type GameModeId } from '@world/shared';
+import { MUSIC, MUSIC_IDS, type GameModeId, type ThemeControl } from '@world/shared';
 import type { Choice } from '../app/Picker';
-import type { Select } from '../ui/menu/rows';
-import { NOTES } from '../ui/pixelIcons';
+import type { Button, Row } from '../ui/menu/rows';
+import { BACK, NEXT, NOTES, PAUSE, PLAY } from '../ui/pixelIcons';
 import { settable } from './bots';
 import type { ModeHooks } from './index';
 
@@ -18,27 +18,68 @@ export const MODE_MUSIC: Record<GameModeId, { plays: number; random: string } | 
 
 export const TRACKS: Choice[] = MUSIC_IDS.map((id) => ({ value: id, label: MUSIC[id].title, note: MUSIC[id].from }));
 const NONE: Choice = { value: 'none', label: 'None', note: '' };
+const SHUFFLE: Choice = { value: 'shuffle', label: 'Recommended lobby shuffle', note: '' };
 
-export function musicRow(hooks: ModeHooks, mode: GameModeId): Select {
+export function musicRows(hooks: ModeHooks, mode: GameModeId): Row[] {
   const soundtrack = MODE_MUSIC[mode];
   const can = () => settable(hooks);
+  const theme = () => hooks.game().theme;
+  const shuffling = () => theme().pick === 'shuffle';
+  const control = (
+    label: string,
+    icon: string[],
+    to: ThemeControl,
+    enabled: () => boolean,
+    shown?: () => boolean,
+  ): Button => ({
+    label,
+    icon,
+    press: () => hooks.set({ control: to }),
+    enabled: () => can() && enabled(),
+    shown,
+  });
   if (!soundtrack)
-    return {
+    return [
+      {
+        kind: 'select',
+        label: 'MUSIC',
+        icon: NOTES,
+        choices: [SHUFFLE, NONE, ...TRACKS],
+        value: () => theme().pick,
+        pick: (value) => hooks.set({ theme: value }),
+        can,
+      },
+      {
+        kind: 'buttons',
+        buttons: [
+          control('Back', BACK, 'back', shuffling),
+          control(
+            'Pause',
+            PAUSE,
+            'pause',
+            () => theme().on !== null,
+            () => !theme().paused,
+          ),
+          control(
+            'Play',
+            PLAY,
+            'play',
+            () => true,
+            () => theme().paused,
+          ),
+          control('Next', NEXT, 'next', shuffling),
+        ],
+      },
+    ];
+  return [
+    {
       kind: 'select',
-      label: 'MUSIC',
+      label: 'SOUNDTRACK',
       icon: NOTES,
-      choices: [NONE, ...TRACKS],
-      value: () => hooks.game().theme ?? 'none',
-      pick: (value) => hooks.set({ theme: value === 'none' ? null : value }),
+      choices: [{ value: 'random', label: soundtrack.random, note: '' }, NONE, ...TRACKS],
+      value: () => hooks.game().soundtrack?.pick ?? 'random',
+      pick: (value) => hooks.set({ soundtrack: value }),
       can,
-    };
-  return {
-    kind: 'select',
-    label: 'SOUNDTRACK',
-    icon: NOTES,
-    choices: [{ value: 'random', label: soundtrack.random, note: '' }, NONE, ...TRACKS],
-    value: () => hooks.game().soundtrack?.pick ?? 'random',
-    pick: (value) => hooks.set({ soundtrack: value }),
-    can,
-  };
+    },
+  ];
 }
