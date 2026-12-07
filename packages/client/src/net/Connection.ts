@@ -1,6 +1,13 @@
 // A Connection is the client's one channel to a room host. Two implementations:
 // WsConnection for a real server, LocalConnection for the offline mode that hosts a Room in-page.
-import { Room, type AvatarId, type BotPlacement, type ClientMessage, type ServerMessage } from '@world/shared';
+import {
+  Room,
+  type AvatarId,
+  type BotPlacement,
+  type ClientMessage,
+  type RoomOptions,
+  type ServerMessage,
+} from '@world/shared';
 
 export interface Connection {
   readonly kind: 'ws' | 'local';
@@ -95,8 +102,8 @@ export class LocalConnection implements Connection {
   private messageCb: ((msg: ServerMessage) => void) | null = null;
   private backlog: ServerMessage[] = [];
 
-  constructor(name: string, avatar: AvatarId | null = null, color: string | null = null) {
-    this.room = new Room('offline');
+  constructor(name: string, avatar: AvatarId | null = null, color: string | null = null, options: RoomOptions = {}) {
+    this.room = new Room('offline', options);
     this.room.start();
     this.id = this.room.join(
       name,

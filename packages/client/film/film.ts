@@ -68,7 +68,7 @@ async function main(): Promise<void> {
     page.on('pageerror', (e) => console.error('[page]', e.message));
     page.on('console', (m) => m.type() === 'error' && console.error('[console]', m.text()));
     const take = new Take(page, out);
-    await page.goto(`http://localhost:${PORT}/?offline&name=camera`);
+    await page.goto(`http://localhost:${PORT}/?offline&film&name=camera`);
     await page.addStyleTag({ content: BARE });
     while (!(await page.evaluate(() => !!window.__film))) await take.step(1000 / 30);
     await scene(take);

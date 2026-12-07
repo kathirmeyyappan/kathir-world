@@ -1,5 +1,5 @@
 // Patrick ordering from Squidward at the Krusty Krab's boat, Mrs. Puff and Larry at a table behind
-// them and Mr. Krabs walking the floor.
+// them and Mr. Krabs talking with SpongeBob in the far corner.
 import { KRUSTY_KRAB_PLACEMENT as KK } from '@world/shared';
 import { on, type Take } from '../take';
 
@@ -14,15 +14,12 @@ export default async function krustyKrab(take: Take): Promise<void> {
   const squid = await take.cast('Squidward', { avatar: 'squidward' }, inside(0, -2.6), inside(0, 3));
   const pat = await take.cast('Patrick', { avatar: 'patrick' }, inside(0, 1.1), inside(0, -3));
   await take.cast('Mrs. Puff', { avatar: 'puff' }, inside(-11.35, 2.35), inside(-10.15, 2.25));
-  await take.cast('Larry', { avatar: 'larry' }, inside(-10.1, 3.45), inside(-10.15, 2.25));
-  const krabs = await take.cast('Mr. Krabs', { avatar: 'krabs' }, inside(-2.6, 2.2), inside(-2.6, 8));
+  await take.cast('Larry', { avatar: 'larry' }, inside(-10.2, 1.1), inside(-10.15, 2.25));
+  await take.cast('Mr. Krabs', { avatar: 'krabs' }, inside(-13.3, -4.5), inside(-11, -4.7));
+  await take.cast('SpongeBob', { avatar: 'spongebob' }, inside(-11, -4.7), inside(-13.3, -4.5));
 
-  await take.camera({ from: inside(4.6, -1, 2.8), at: inside(-0.8, -0.1, 2.1), fov: 53 });
-  await take.settle();
-  await take.wait(1.4);
-  await krabs.walk();
-  await take.wait(0.3);
-  await take.shoot('order', { now: true });
+  await take.camera({ from: inside(5.5, 7.5, 3.4), at: inside(-2.85, -1.15, 3.3), fov: 58 });
+  await take.shoot('order');
   void squid;
   void pat;
 }
