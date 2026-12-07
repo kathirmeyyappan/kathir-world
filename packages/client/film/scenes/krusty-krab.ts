@@ -13,7 +13,7 @@ function inside(lx: number, lz: number, up = 0) {
 export default async function krustyKrab(take: Take): Promise<void> {
   const squid = await take.cast('Squidward', { avatar: 'squidward' }, inside(0, -2.6), inside(0, 3));
   const pat = await take.cast('Patrick', { avatar: 'patrick' }, inside(0, 1.1), inside(0, -3));
-  const puff = await take.cast('Mrs. Puff', { avatar: 'puff' }, inside(-6.5, 6.5), inside(6.84, 3.27));
+  const puff = await take.cast('Mrs. Puff', { avatar: 'puff' }, inside(-4.15, 7.45), inside(-5, 2.58));
   const larry = await take.cast('Larry', { avatar: 'larry' }, inside(-11.7, 2.4), inside(-10.15, 2.25));
   await larry.hold({ pitch: 0.6 });
   await take.cast('Mr. Krabs', { avatar: 'krabs' }, inside(-8, -2.2), inside(-6.6, -2.6));
