@@ -2,7 +2,15 @@
 // offline room on a dev build as `window.__film`. It seats actors in the room, holds their keys for
 // them a tick at a time, and puts the camera. Everything it's handed and gives back is plain data,
 // since the script calls it from outside the page.
-import { TICK_RATE, eyeOf, type InputFrame, type ItemAction, type PlayerState, type Vec3 } from '@world/shared';
+import {
+  TICK_RATE,
+  eyeOf,
+  type InputFrame,
+  type ItemAction,
+  type Kart,
+  type PlayerState,
+  type Vec3,
+} from '@world/shared';
 import type { BotPlacement } from '@world/shared';
 import type { LocalConnection, Seat } from '../net/Connection';
 import type { RemotePlayer } from '../net/Interpolation';
@@ -54,6 +62,7 @@ export interface Stage {
 export class Director {
   private readonly actors = new Map<string, Actor>();
   private players = new Map<string, PlayerState>(); // everyone, as the room last sent them
+  private karts: Kart[] = [];
   private tick = 0;
 
   constructor(
@@ -69,6 +78,7 @@ export class Director {
       if (msg.t !== 'snap') return;
       this.tick = msg.tick;
       this.players = new Map(msg.players.map((p) => [p.id, p]));
+      this.karts = msg.karts;
     });
     if (!seat) throw new Error(`${name} wasn't let in`);
     this.actors.set(seat.id, { seat, keys: { mx: 0, my: 0, yaw, pitch: 0, actions: [] }, tap: {}, seq: 0 });
@@ -98,6 +108,15 @@ export class Director {
   // The actor as the room last sent it, null once it's gone.
   where(id: string): PlayerState | null {
     return this.players.get(id) ?? null;
+  }
+
+  // The kart the actor drives, or else the empty one nearest it.
+  kart(id: string): Kart | null {
+    const driven = this.karts.find((k) => k.driver === id);
+    const me = this.players.get(id);
+    if (driven || !me) return driven ?? null;
+    const away = (k: Kart) => Math.hypot(k.pos.x - me.pos.x, k.pos.z - me.pos.z);
+    return this.karts.filter((k) => !k.driver).sort((a, b) => away(a) - away(b))[0] ?? null;
   }
 
   // Puts the camera, or with null hands it back to the player.
