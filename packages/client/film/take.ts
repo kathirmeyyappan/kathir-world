@@ -13,6 +13,7 @@ import {
   walkSpeedOf,
   type AvatarId,
   type ItemAction,
+  type Kart,
   type PlayerState,
   type Vec3,
 } from '@world/shared';
@@ -205,6 +206,26 @@ export class Actor {
   // Says `text` in the chat, or runs it as a command if it starts with a slash.
   async say(text: string): Promise<void> {
     await this.film.evaluate(([id, text]) => window.__film!.say(id, text), [this.id, text] as const);
+  }
+
+  // Drops a kart in front of it, walks up to it and gets in.
+  async board(): Promise<void> {
+    await this.say('/kart');
+    for (let t = 0; t < TICK_RATE * 5; t++) {
+      await this.take.step(1000 / TICK_RATE);
+      const kart = await this.kart();
+      if (kart?.driver === this.id) return void (await this.stop());
+      if (kart?.grounded) {
+        await this.walk();
+        await this.tap({ use: kart.id });
+      }
+    }
+    throw new Error(`${(await this.where()).name} couldn't get into a kart`);
+  }
+
+  // The kart it drives, or else the empty one nearest it.
+  async kart(): Promise<Kart | null> {
+    return this.film.evaluate((id) => window.__film!.kart(id), this.id);
   }
 
   async where(): Promise<PlayerState> {
