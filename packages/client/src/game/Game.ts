@@ -1914,6 +1914,14 @@ export class Game {
     this.camera.fov = shot.fov;
   }
 
+  // A frame drawn with no time passing, so nothing in the world moves: the film's held clock.
+  redraw(): void {
+    this.engine.engine.beginFrame();
+    this.frame(0);
+    this.engine.scene.render();
+    this.engine.engine.endFrame();
+  }
+
   // Whether everything wanted round the camera has been built or fetched.
   get loaded(): boolean {
     return this.loader.settled;

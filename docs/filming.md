@@ -61,6 +61,12 @@ table behind them, and Mr. Krabs talking with SpongeBob in the corner.
   `shoot(name, { now: true })`. Standing bodies idle, and one breath in four a head glances
   aside: if someone is caught looking away, wait a second longer.
 
+- **Panoramas.** `take.pan(name, { from, at, fov }, { shots, apart })` takes `shots` level frames
+  from one spot, `apart` degrees of yaw from one to the next and centred on `at`, with the clock
+  held so nothing moves between them, and lays them round a cylinder (`film/panorama.py`, numpy
+  and Pillow): `shots × apart` degrees across, 200 by default. The camera knows exactly where each
+  frame looks, so nothing is matched and no seam shows.
+
 ## Filming as an agent
 
 When Kathir asks for a scene, a skit or a set of stills:

@@ -1,8 +1,10 @@
 // What a scene (film/scenes/) is handed: the page, stepped a frame at a time on its stopped clock,
 // with its actors and its camera (src/film/Director.ts), and a camera shutter that waits for the
 // world round the camera to be there whole.
+import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { Page, Request } from 'playwright';
 import {
   EYE_HEIGHT,
@@ -81,11 +83,13 @@ export class Take {
     for (let ms = seconds * 1000; ms > 0; ms -= STEP) await this.step(Math.min(STEP, ms));
   }
 
-  // Runs on until everything round the camera has been built and fetched and stood still a while.
-  async settle(): Promise<void> {
+  // Runs on until everything round the camera has been built and fetched and stood still a while;
+  // `still`, drawing frames with the clock held, so nothing in the world moves meanwhile.
+  async settle({ still = false } = {}): Promise<void> {
     let quiet = 0;
     while (quiet < QUIET_FRAMES) {
-      await this.step(STEP);
+      if (still) await this.redraw();
+      else await this.step(STEP);
       const loaded = await this.page.evaluate(() => window.__film!.loaded);
       quiet = loaded && this.fetching.size === 0 ? quiet + 1 : 0;
     }
@@ -102,8 +106,38 @@ export class Take {
     return path;
   }
 
+  // A panorama, written to `<name>.png`: `shots` level frames from one spot, `apart` degrees of yaw
+  // from each to the next and centred on `at`, taken on the held clock and laid round a cylinder
+  // (film/panorama.py), `shots * apart` degrees across.
+  async pan(name: string, camera: { from: Vec3; at: Vec3; fov: number }, { shots = 5, apart = 40 } = {}) {
+    const centre = yawTo(camera.from, camera.at);
+    const frames: string[] = [];
+    for (let i = 0; i < shots; i++) {
+      const yaw = centre + ((i - (shots - 1) / 2) * apart * Math.PI) / 180;
+      const at = ahead(camera.from, yaw, 10);
+      // Exactly level, the floor's slab is drawn over everything below the horizon.
+      await this.camera({ from: camera.from, at: { ...at, y: at.y - 0.01 }, fov: camera.fov });
+      await this.settle({ still: true });
+      frames.push(await this.shoot(`${name}-${i}`, { now: true }));
+    }
+    const path = join(this.out, `${name}.png`);
+    const script = join(dirname(fileURLToPath(import.meta.url)), 'panorama.py');
+    execFileSync('python3', [script, path, String(camera.fov), String(apart), ...frames], { stdio: 'inherit' });
+    console.log(`shot ${path}`);
+    return path;
+  }
+
   async step(ms: number): Promise<void> {
     await this.page.evaluate((ms) => window.__clock!.step(ms), ms);
+    await this.pause();
+  }
+
+  private async redraw(): Promise<void> {
+    await this.page.evaluate(() => window.__film!.redraw());
+    await this.pause();
+  }
+
+  private async pause(): Promise<void> {
     // Lets the page's own work (a fetch answered, a decode) in between frames, as real time does.
     await new Promise((resolve) => setTimeout(resolve, 1));
   }
