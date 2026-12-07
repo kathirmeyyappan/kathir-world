@@ -7,16 +7,24 @@ const ROAD = ROADS[2]; // circuit west, north: six chicanes, 6 m up
 // Each racer's look, how far down the road it starts, across it (right of the middle) and how late
 // it puts its foot down, in seconds: a loose pack, not a grid.
 const GRID: [AvatarId, number, number, number][] = [
-  ['mario', 136, -3, 0],
-  ['luigi', 131, 4.5, 0.1],
-  ['peach', 125, -6, 0.25],
-  ['yoshi', 121, 1, 0.05],
-  ['wario', 114, 6, 0.3],
-  ['daisy', 110, -2.5, 0.15],
-  ['waluigi', 103, 3, 0.4],
-  ['sandy', 99, -5.5, 0.2],
-  ['spongebob', 92, 0.5, 0.35],
-  ['krabs', 84, 5, 0.5],
+  ['mario', 150, -3, 0],
+  ['luigi', 147, 5, 0.1],
+  ['peach', 143, -7, 0.25],
+  ['yoshi', 140, 1, 0.05],
+  ['sulley', 136, 6.5, 0.15],
+  ['wario', 133, -2, 0.3],
+  ['daisy', 129, 3.5, 0.15],
+  ['patrick', 126, -5.5, 0.2],
+  ['waluigi', 122, 0, 0.4],
+  ['mike', 119, 7, 0.1],
+  ['sandy', 115, -3.5, 0.2],
+  ['spongebob', 112, 3, 0.35],
+  ['squidward', 108, -7, 0.3],
+  ['plankton', 105, 0.5, 0.25],
+  ['krabs', 101, 5.5, 0.5],
+  ['puff', 98, -3, 0.45],
+  ['larry', 94, 2, 0.4],
+  ['sahur', 90, -5, 0.55],
 ];
 
 // The road's middle a metre at a time, each spot with the way it runs.
@@ -42,7 +50,7 @@ export default async function race(take: Take): Promise<void> {
   }
 
   const turn = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
-  for (let t = 0; t < 30 * 3.4; t++) {
+  for (let t = 0; t < 30 * 3.2; t++) {
     for (const [i, racer] of racers.entries()) {
       const kart = (await racer.kart())!;
       const to = middle[Math.min(middle.length - 1, nearest(kart.pos) + 14)];
