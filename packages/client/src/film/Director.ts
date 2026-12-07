@@ -47,6 +47,7 @@ interface Actor {
 // What the director needs of the game.
 export interface Stage {
   direct(direction: Direction | null): void;
+  redraw(): void;
   readonly loaded: boolean;
 }
 
@@ -102,6 +103,10 @@ export class Director {
   // Puts the camera, or with null hands it back to the player.
   camera(camera: Camera | null): void {
     this.stage.direct(camera && ((players) => shotOf(camera, players)));
+  }
+
+  redraw(): void {
+    this.stage.redraw();
   }
 
   get loaded(): boolean {

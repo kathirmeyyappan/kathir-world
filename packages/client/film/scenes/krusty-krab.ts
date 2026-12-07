@@ -19,7 +19,8 @@ export default async function krustyKrab(take: Take): Promise<void> {
   await take.cast('Mr. Krabs', { avatar: 'krabs' }, inside(-8, -2.2), inside(-6.6, -2.6));
   await take.cast('SpongeBob', { avatar: 'spongebob' }, inside(-6.6, -2.6), inside(-8, -2.2));
 
-  await take.camera({ from: inside(5.5, 7.5, 3.4), at: inside(-2.85, -1.15, 3.3), fov: 58 });
+  const from = inside(5.5, 7.5, 3.4);
+  await take.camera({ from, at: inside(-2.85, -1.15, 3.3), fov: 58 });
   await take.settle();
   await puff.walk();
   const mark = inside(-4.4, 6);
@@ -29,6 +30,7 @@ export default async function krustyKrab(take: Take): Promise<void> {
   };
   while ((await off()) > 0.3) await take.wait(1 / 30);
   await take.shoot('order', { now: true });
+  await take.pan('panorama', { from, at: { ...inside(-2.85, -1.15), y: from.y }, fov: 58 });
   void squid;
   void pat;
 }
