@@ -1,6 +1,6 @@
 // A Connection is the client's one channel to a room host. Two implementations:
 // WsConnection for a real server, LocalConnection for the offline mode that hosts a Room in-page.
-import { Room, type AvatarId, type ClientMessage, type ServerMessage } from '@world/shared';
+import { Room, type AvatarId, type BotPlacement, type ClientMessage, type ServerMessage } from '@world/shared';
 
 export interface Connection {
   readonly kind: 'ws' | 'local';
@@ -8,6 +8,12 @@ export interface Connection {
   onMessage(cb: (msg: ServerMessage) => void): void;
   onClose(cb: (reason: string) => void): void;
   close(): void;
+}
+
+export interface Seat {
+  id: string;
+  send(msg: ClientMessage): void;
+  leave(): void;
 }
 
 export class WsConnection implements Connection {
@@ -97,6 +103,13 @@ export class LocalConnection implements Connection {
       { send: (m) => this.deliver(m) },
       { avatar: avatar ?? undefined, color: color ?? undefined },
     )!;
+  }
+
+  // Seats someone else in the page's room, as a bot (so `placement` is honoured), played by whoever
+  // holds the seat: the film's actors (film/Director.ts). Null if the room turned them away.
+  seat(name: string, placement: BotPlacement, hear: (msg: ServerMessage) => void): Seat | null {
+    const id = this.room.join(name, { send: hear }, { ...placement, bot: true });
+    return id === null ? null : { id, send: (msg) => this.room.receive(id, msg), leave: () => this.room.leave(id) };
   }
 
   private deliver(msg: ServerMessage): void {

@@ -16,6 +16,14 @@ Babylon.js multiplayer 3D playground. `packages/shared` is the pure sim + protoc
   changes, edit the source and re-render the PNG with headless Chromium at 2x (a 1560 px viewport,
   `deviceScaleFactor: 2`, full page).
 
+## Filming
+
+Stills of the game that are meant to be looked at (a gallery photo, a guide's place, a scene or a
+skit Kathir asks for) are filmed with `npm run film -- <scene>`: 1x pixels on a stopped clock, the
+world settled round the camera, actors and a free camera scripted in `packages/client/film/scenes/`.
+`docs/filming.md` is how it works and the steps to follow, from the shot list he approves to the
+shots sent back.
+
 ## Changelog
 
 world.kathirm.com/changelog/ is written from `changelog.csv`, at the repo's root, as the client is
