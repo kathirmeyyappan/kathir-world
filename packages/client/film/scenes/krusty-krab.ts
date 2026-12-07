@@ -1,5 +1,5 @@
 // Patrick ordering from Squidward at the Krusty Krab's boat, Larry eating behind them, Mrs. Puff
-// on her way to a table and Mr. Krabs talking with SpongeBob in the far corner.
+// on her way to a table and Mr. Krabs talking with SpongeBob by the mast.
 import { KRUSTY_KRAB_PLACEMENT as KK } from '@world/shared';
 import { on, type Take } from '../take';
 
@@ -16,8 +16,8 @@ export default async function krustyKrab(take: Take): Promise<void> {
   const puff = await take.cast('Mrs. Puff', { avatar: 'puff' }, inside(-6.5, 6.5), inside(6.84, 3.27));
   const larry = await take.cast('Larry', { avatar: 'larry' }, inside(-11.7, 2.4), inside(-10.15, 2.25));
   await larry.hold({ pitch: 0.6 });
-  await take.cast('Mr. Krabs', { avatar: 'krabs' }, inside(-13.3, -4.5), inside(-11, -4.7));
-  await take.cast('SpongeBob', { avatar: 'spongebob' }, inside(-11, -4.7), inside(-13.3, -4.5));
+  await take.cast('Mr. Krabs', { avatar: 'krabs' }, inside(-8, -2.2), inside(-6.6, -2.6));
+  await take.cast('SpongeBob', { avatar: 'spongebob' }, inside(-6.6, -2.6), inside(-8, -2.2));
 
   await take.camera({ from: inside(5.5, 7.5, 3.4), at: inside(-2.85, -1.15, 3.3), fov: 58 });
   await take.settle();
