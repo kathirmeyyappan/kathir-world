@@ -1,5 +1,7 @@
 import { showHome } from './app/home';
+import type { Director } from './film/Director';
 import type { Game } from './game/Game';
+import { LocalConnection } from './net/Connection';
 import { leaveRoom } from './net/lobby';
 import { reloadOnStaleChunks } from './staleBuild';
 
@@ -7,6 +9,7 @@ declare global {
   interface Window {
     __world?: { debug: () => unknown; setLook: (yaw: number, pitch?: number) => void };
     __game?: Game; // dev builds only: the whole thing, for headless checks
+    __film?: Director; // dev builds, offline: a film script's handle (docs/filming.md)
   }
 }
 
@@ -27,7 +30,13 @@ async function main(): Promise<void> {
     document.getElementById('disconnected')!.classList.remove('hidden');
   });
   window.__world = { debug: () => game.debug(), setLook: (yaw, pitch) => game.setLook(yaw, pitch) };
-  if (import.meta.env.DEV) window.__game = game;
+  if (import.meta.env.DEV) {
+    window.__game = game;
+    if (connection instanceof LocalConnection) {
+      const { Director } = await import('./film/Director');
+      window.__film = new Director(connection, game);
+    }
+  }
   document.getElementById('disconnected-home')!.addEventListener('click', leaveRoom);
   game.start();
   stopReloading();

@@ -1,0 +1,90 @@
+# Filming
+
+`npm run film -- <scene>` films a scene: a script in `packages/client/film/scenes/` that seats
+actors in the world, moves them, puts the camera and takes shots. The shots are full-quality stills,
+1x pixels at twice the screen's density (3200 × 1800 by default), with nothing drawn over the
+world, left in `packages/client/film/out/<scene>/` (not committed).
+
+```bash
+npm run film -- krusty-krab                           # film/scenes/krusty-krab.ts
+npm run film -- krusty-krab --size 800x450 --scale 1  # a quick look at the framing
+```
+
+## How it works
+
+`film/film.ts` starts Vite and opens the game offline (`?offline`, the Room hosted in the page) in
+headless Chromium. Three things make every frame as good as the game can draw it:
+
+- **Pixels pinned at 1x** (`world.pixels` in localStorage, `render/Picture.ts`). Left on auto,
+  software GL falls behind and auto backs off to 2.5 or 3, which is why screenshots taken the
+  ordinary way are soft.
+- **A stopped clock** (`film/clock.ts`). Time stands still between the script's steps: each step
+  runs every timer due in it (the Room's ticks among them) and draws one frame, so the world runs
+  exactly the time the script says however slowly the machine draws.
+- **Settling before each shot** (`Take.shoot`). The world runs on until the loader has built and
+  fetched everything round the camera, nothing is being fetched, and it has stood so for a while,
+  so no shot has a part missing.
+
+In the page, `src/film/Director.ts` (`window.__film`, dev builds, offline only) seats the actors
+(`LocalConnection.seat`, as bots, so they stand where they're put in the look they're given),
+sends their keys every tick, and hands the game a camera of its own (`Game.direct`). While the film
+has the camera, the player's own body ("camera", the crew) and its hands aren't drawn, and the
+world streams in round the camera.
+
+## Writing a scene
+
+A scene's default export is played on a `Take` (`film/take.ts`):
+
+`film/scenes/krusty-krab.ts` is one to start from: Patrick ordering from Squidward, two at a
+table behind them, and Mr. Krabs caught mid-stride.
+
+
+- **Places.** World metres, yaw 0 facing +z. Place things in a landmark's own frame from its
+  constants in `@world/shared` (`KRUSTY_KRAB_PLACEMENT`, `PINEAPPLE_PLACEMENT`, the profiles'
+  boxes for where its tables and counters are), never coordinates read off a screenshot.
+  `on(x, z, up, under)` is the ground there, on top of the highest thing under `under` metres
+  (pass the ceiling's height indoors, or it finds the roof); `ahead(spot, yaw, metres, right)`
+  walks out from a spot.
+- **Actors.** `take.cast(name, { avatar, color }, feet, facing)` gives an `Actor`. Its look is fixed
+  for the take, and any look on foot works. A body with nothing in its hands turns only the way it
+  walks, so `cast` and `face` walk it one tick that way: leave it a step of room (a few tenths of a
+  metre) the way it's to face, or it says it couldn't turn. `face`, `walk`, `stop`, `walkTo`, `jump`, `tap` (one
+  tick of an action: `pound`, `tongue`, `strike`...), `hold` (keys and actions held: `run`,
+  `crouch`, `shoot`), `say` (a chat line, or a command: `/flamethrower`, `/kart`), `where`.
+- **Camera.** `{ from, at }` (each a spot or `{ actor, up }`, an actor's eyes) or
+  `{ follow, back, up, right, at }` (behind an actor as it faces), each with `fov` in degrees
+  (the game's own is about 65; 35 to 45 is a portrait lens, 50 to 60 a wide one). `null` hands it
+  back to the player.
+- **Time.** `take.wait(seconds)` runs the world on. Settling runs it on too, a second or more, so
+  to catch motion (a stride, a jump) `take.settle()` first, set it going, `wait` to the moment and
+  `shoot(name, { now: true })`. Standing bodies idle, and one breath in four a head glances
+  aside: if someone is caught looking away, wait a second longer.
+
+## Filming as an agent
+
+When Kathir asks for a scene, a skit or a set of stills:
+
+1. **Treatment.** Write the shot list in the chat: who is in it (their looks), where, what
+   happens, and each shot (what's in frame, from where, how wide). Get his yes before filming.
+2. **Scout.** Find each spot from the content (the landmark's constants, `on`), and film a first
+   pass small (`--size 800x450 --scale 1`) to check the framing. When which way someone faces is
+   in doubt, a shot from straight above settles it.
+3. **Look at every shot.** Read each PNG: is everyone in frame, facing the right way, unhidden by
+   a wall, a fence or each other, nobody cut off at the edge, nothing stray (a floating pickup) in
+   frame? A three-quarter view of each face reads better than a profile. Move the camera or the
+   actors and film again until it's right.
+4. **Final.** Film at full size and send him the shots (`SendUserFile`). Commit the scene if it's
+   one to keep, so a shot can be taken again after the world changes; the shots themselves stay
+   out of git.
+
+A frame at full size takes about 0.15 s on a cloud container's four cores, and a take's first
+settle (the world loading) a minute or two; a small pass is a couple of minutes, a full-size one a
+few.
+
+## What it can't do yet
+
+- **Video.** Every frame is already drawn on the script's clock, so a video is a shot each step and
+  ffmpeg to join them; not built yet.
+- **Sound.** None is recorded.
+- **Online.** Only offline: the stopped clock has to hold the Room too.
+- **Thinking actors.** Actors are puppets; the Modal bots don't play in films.

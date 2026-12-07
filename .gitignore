@@ -8,3 +8,4 @@ __pycache__/
 .venv/
 *.egg-info/
 packages/client/public/music/
+packages/client/film/out/
