@@ -2,8 +2,8 @@
 
 `npm run film -- <scene>` films a scene: a script in `packages/client/film/scenes/` that seats
 actors in the world, moves them, puts the camera and takes shots. The shots are full-quality stills,
-1x pixels at twice the screen's density (3200 × 1800 by default), with nothing drawn over the
-world, left in `packages/client/film/out/<scene>/` (not committed).
+1x pixels (1600 × 900, each doubled to 3200 × 1800 as a Retina screen shows it), with nothing drawn
+over the world, left in `packages/client/film/out/<scene>/` (not committed).
 
 ```bash
 npm run film -- krusty-krab                           # film/scenes/krusty-krab.ts
@@ -13,7 +13,7 @@ npm run film -- krusty-krab --size 800x450 --scale 1  # a quick look at the fram
 ## How it works
 
 `film/film.ts` starts Vite and opens the game offline (`?offline`, the Room hosted in the page) in
-headless Chromium. Three things make every frame as good as the game can draw it:
+headless Chromium. Four things make every frame as good as the game can draw it:
 
 - **Pixels pinned at 1x** (`world.pixels` in localStorage, `render/Picture.ts`). Left on auto,
   software GL falls behind and auto backs off to 2.5 or 3, which is why screenshots taken the
@@ -21,6 +21,7 @@ headless Chromium. Three things make every frame as good as the game can draw it
 - **A stopped clock** (`film/clock.ts`). Time stands still between the script's steps: each step
   runs every timer due in it (the Room's ticks among them) and draws one frame, so the world runs
   exactly the time the script says however slowly the machine draws.
+- **Nothing floating about** (`?film`: the room has no pickups), so no heart strays into a shot.
 - **Settling before each shot** (`Take.shoot`). The world runs on until the loader has built and
   fetched everything round the camera, nothing is being fetched, and it has stood so for a while,
   so no shot has a part missing.
@@ -35,8 +36,8 @@ world streams in round the camera.
 
 A scene's default export is played on a `Take` (`film/take.ts`):
 
-`film/scenes/krusty-krab.ts` is one to start from: Patrick ordering from Squidward, two at a
-table behind them, and Mr. Krabs caught mid-stride.
+`film/scenes/krusty-krab.ts` is one to start from: Patrick ordering from Squidward under the menu, two at a
+table behind them, and Mr. Krabs talking with SpongeBob in the corner.
 
 
 - **Places.** World metres, yaw 0 facing +z. Place things in a landmark's own frame from its

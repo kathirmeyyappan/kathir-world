@@ -251,7 +251,13 @@ export function showHome(): Promise<HomeResult> {
       const you = joiner();
       keep(you);
       hideForm();
-      resolve({ connection: new LocalConnection(you.name, you.avatar, you.color), roomId: 'offline', name: you.name });
+      // A film's room has nothing floating about to stray into a shot (docs/filming.md).
+      const options = params.has('film') ? { pickupAreas: [] } : {};
+      resolve({
+        connection: new LocalConnection(you.name, you.avatar, you.color, options),
+        roomId: 'offline',
+        name: you.name,
+      });
     });
 
     // On the room host, ?room= is where the lobby sent this page; anywhere else it's an invite.
