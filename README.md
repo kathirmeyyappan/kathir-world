@@ -13,7 +13,7 @@ Visit [world.kathirm.com](https://world.kathirm.com) to give it a shot. And read
 </p>
 
 <p>
-  <a href="packages/client/public/assets/guide/gallery/race-clip.mp4"><img src="packages/client/public/assets/guide/gallery/race-clip-thumb.jpg" width="32%" alt="The whole cast racing into the chicanes (video)" /></a>
+  <a href="packages/client/public/assets/guide/gallery/race-clip.mp4"><img src="packages/client/public/assets/guide/gallery/race-clip-play.jpg" width="32%" alt="The whole cast racing into the chicanes (video)" /></a>
   <a href="packages/client/public/assets/guide/gallery/krusty-krab-order.jpg"><img src="packages/client/public/assets/guide/gallery/krusty-krab-order-thumb.jpg" width="32%" alt="Lunch rush at the Krusty Krab" /></a>
   <a href="packages/client/public/assets/guide/gallery/sky-bridge-side.jpg"><img src="packages/client/public/assets/guide/gallery/sky-bridge-side-thumb.jpg" width="32%" alt="Fire meets ice over the sky bridge" /></a>
 </p>
