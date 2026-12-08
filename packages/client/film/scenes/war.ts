@@ -106,8 +106,8 @@ export default async function war(take: Take): Promise<void> {
         await cast(take, yoshi(k), at(KEEP, 24 + (k % 3) * 2.5, -12 + k * 2.4), KEEP.out + Math.cos(k * 2) * 1.2),
       );
     const pass = (t: number) => ({
-      from: lift(at(KEEP, 54, -20 + t * 4), 9 - t),
-      at: lift(at(KEEP, 18, -4 + t), 7),
+      from: lift(at(KEEP, 45, -16 + t * 4), 4.5 - t * 0.6),
+      at: lift(at(KEEP, 20, -4 + t), 5.5),
       fov: 42,
     });
     await take.camera(pass(0));
@@ -138,7 +138,7 @@ export default async function war(take: Take): Promise<void> {
     }
     for (const actor of crew) await actor.face(KEEP.out);
     const line = (t: number) => ({
-      from: lift(at(KEEP, 45 - t * 1.2, -1.5), 0.8),
+      from: lift(at(KEEP, 45 - t * 1.2, -1.5), 2),
       at: lift(at(KEEP, 22, -1.5), 6),
       fov: 48,
     });
@@ -154,8 +154,8 @@ export default async function war(take: Take): Promise<void> {
     for (const [k, look] of BIKINI.entries())
       crew.push(await cast(take, look, at(HOUSE, 24 + (k % 3) * 2.5, -7 + k * 2.1), HOUSE.out + Math.sin(k * 3) * 0.8));
     const rise = (t: number) => ({
-      from: lift(at(HOUSE, 52, 4), 1.2 + ease(t / 3) * 9),
-      at: lift(at(HOUSE, 6, 1), 9 + t),
+      from: lift(at(HOUSE, 38 + ease(t / 3) * 8, 3), 0.8 + ease(t / 3) * 7),
+      at: lift(at(HOUSE, 26 - ease(t / 3) * 20, 0), 1.5 + ease(t / 3) * 10),
       fov: 46,
     });
     await take.camera(rise(0));
