@@ -10,6 +10,7 @@ import {
   AVATARS,
   FREEPLAY,
   isAvatarId,
+  isGameModeId,
   type Appearance,
   type AvatarId,
   type GameModeId,
@@ -128,9 +129,14 @@ export interface Making {
 }
 const NOTHING_MADE: Making = { game: FREEPLAY, public: false };
 
-function madeQuery(query: URLSearchParams, making: Making): void {
+export function madeQuery(query: URLSearchParams, making: Making): void {
   if (making.game !== FREEPLAY) query.set('game', making.game);
   if (making.public) query.set('public', '1');
+}
+
+export function madeOf(query: URLSearchParams): Making {
+  const game = query.get('game');
+  return { game: isGameModeId(game) ? game : FREEPLAY, public: query.get('public') === '1' };
 }
 
 // The link into a running room: a friend's invite, or with `you`, this player's own way to another
