@@ -61,6 +61,8 @@ void main() {
   vRim = uv.x;
   vSide = uv.y;
   gl_Position = worldViewProjection * vec4(position, 1.0);
+  // A vertex in the camera's own plane (w 0) breaks its whole triangle's depth in SwiftShader.
+  if (abs(gl_Position.w) < 1e-3) gl_Position.w = 1e-3;
 }
 `;
 

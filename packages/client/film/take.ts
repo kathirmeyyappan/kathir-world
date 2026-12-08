@@ -115,9 +115,7 @@ export class Take {
     const frames: string[] = [];
     for (let i = 0; i < shots; i++) {
       const yaw = centre + ((i - (shots - 1) / 2) * apart * Math.PI) / 180;
-      const at = ahead(camera.from, yaw, 10);
-      // Exactly level, the floor's slab is drawn over everything below the horizon.
-      await this.camera({ from: camera.from, at: { ...at, y: at.y - 0.01 }, fov: camera.fov });
+      await this.camera({ from: camera.from, at: ahead(camera.from, yaw, 10), fov: camera.fov });
       await this.settle({ still: true });
       frames.push(await this.shoot(`${name}-${i}`, { now: true }));
     }
