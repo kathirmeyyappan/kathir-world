@@ -69,7 +69,16 @@ table behind them, and Mr. Krabs talking with SpongeBob in the corner.
 - **Video.** `take.roll(name, seconds, frame)` steps the world a frame at a time, calling `frame`
   with the seconds in before each (to drive the actors and move the camera, so a cut is a change of
   camera between two frames), and joins the frames into `<name>.mp4` with ffmpeg at 30 fps. Film
-  it at 1x (`--size 1920x1080 --scale 1`); `race-clip` is one.
+  it at 1x (`--size 1920x1080 --scale 1`); `race-clip` is one. What the room said happened
+  meanwhile (shots, hits, kills, a pound, a spray starting and stopping, a corpse's poof, each with
+  where its players were and where the camera stood) goes in `<name>.json`.
+- **Edits, with sound.** `take.edit(name, { clips, music, cues })` cuts rolls together into
+  `<name>.mp4` (`film/mix.py`, numpy and ffmpeg) and mixes its sound: each clip's game sounds where
+  they happened, as loud as the game plays them from the camera (`near` brings them closer), the
+  music from its cut's segments (`public/music`, fetched from the lobby where they're missing),
+  each piece placed and faded at seconds into the cut, and any other sound file laid over as a
+  cue. Set an actor's hearts first (`actor.hearts(n)`) so a kill lands when the shot wants it.
+  `war` is one: every shot staged afresh, the actors let go between them.
 
 ## Filming as an agent
 
@@ -94,6 +103,7 @@ few.
 
 ## What it can't do yet
 
-- **Sound.** None is recorded.
+- **Sound of what isn't sent.** Footsteps, jumps and a kart's engine are the client's own and
+  aren't in a roll's events; lay them as cues.
 - **Online.** Only offline: the stopped clock has to hold the Room too.
 - **Thinking actors.** Actors are puppets; the Modal bots don't play in films.

@@ -9,6 +9,7 @@ import {
   type ItemAction,
   type Kart,
   type PlayerState,
+  type ServerMessage,
   type Vec3,
 } from '@world/shared';
 import type { BotPlacement } from '@world/shared';
@@ -43,6 +44,21 @@ export interface Tap {
   use?: string;
 }
 
+// What the room said happened, for a film's sound (film/mix.py): when, by the page's clock in ms;
+// the message (a sprayer starting or stopping is `firing`, a corpse going `poof`); each player it names as they were; and
+// where the camera stood.
+export type Event =
+  | Extract<ServerMessage, { t: 'shot' | 'hit' | 'kill' | 'action' | 'boom' | 'fell' | 'crashed' }>
+  | { t: 'firing'; id: string; on: boolean }
+  | { t: 'poof'; id: string };
+export interface Heard {
+  at: number;
+  event: Event;
+  who: Record<string, { avatar: string; item: string | null; pos: Vec3 }>;
+  camera: Vec3 | null;
+}
+const HEARD = new Set<string>(['shot', 'hit', 'kill', 'action', 'boom', 'fell', 'crashed']);
+
 const FOV = 65; // degrees, the walker's own view
 
 interface Actor {
@@ -64,6 +80,9 @@ export class Director {
   private players = new Map<string, PlayerState>(); // everyone, as the room last sent them
   private karts: Kart[] = [];
   private tick = 0;
+  private heard: Heard[] = [];
+  private readonly logged = new WeakSet<object>(); // a message every seat is sent, logged once
+  private shot: Shot | null = null;
 
   constructor(
     private readonly room: LocalConnection,
@@ -75,7 +94,16 @@ export class Director {
   // Seats an actor, standing at `placement.spawn` (feet) in its look, and gives its id.
   cast(name: string, placement: BotPlacement, yaw = 0): string {
     const seat = this.room.seat(name, placement, (msg) => {
-      if (msg.t !== 'snap') return;
+      if (HEARD.has(msg.t) && !this.logged.has(msg)) {
+        this.logged.add(msg);
+        this.log(msg as Event);
+      }
+      if (msg.t !== 'snap' || msg.tick === this.tick) return;
+      for (const p of msg.players) {
+        if (p.firing !== !!this.players.get(p.id)?.firing) this.log({ t: 'firing', id: p.id, on: p.firing });
+      }
+      const here = new Set(msg.players.map((p) => p.id));
+      for (const p of this.players.values()) if (p.dead && !here.has(p.id)) this.log({ t: 'poof', id: p.id });
       this.tick = msg.tick;
       this.players = new Map(msg.players.map((p) => [p.id, p]));
       this.karts = msg.karts;
@@ -105,6 +133,19 @@ export class Director {
     this.actors.delete(id);
   }
 
+  // Sets the actor's hearts, so the next hit kills it or doesn't.
+  hearts(id: string, hearts: number): void {
+    const body = this.actor(id).seat.body();
+    if (body) body.hearts = hearts;
+  }
+
+  // What's been heard since this was last asked.
+  events(): Heard[] {
+    const heard = this.heard;
+    this.heard = [];
+    return heard;
+  }
+
   // The actor as the room last sent it, null once it's gone.
   where(id: string): PlayerState | null {
     return this.players.get(id) ?? null;
@@ -121,7 +162,7 @@ export class Director {
 
   // Puts the camera, or with null hands it back to the player.
   camera(camera: Camera | null): void {
-    this.stage.direct(camera && ((players) => shotOf(camera, players)));
+    this.stage.direct(camera && ((players) => (this.shot = shotOf(camera, players))));
   }
 
   redraw(): void {
@@ -130,6 +171,18 @@ export class Director {
 
   get loaded(): boolean {
     return this.stage.loaded;
+  }
+
+  private log(event: Event): void {
+    const ids = Object.entries(event).flatMap(([k, v]) =>
+      ['id', 'shooter', 'victim'].includes(k) && typeof v === 'string' ? [v] : [],
+    );
+    const who: Heard['who'] = {};
+    for (const id of ids) {
+      const p = this.players.get(id);
+      if (p) who[id] = { avatar: p.avatar, item: p.item?.id ?? null, pos: p.pos };
+    }
+    this.heard.push({ at: performance.now(), event, who, camera: this.shot?.from ?? null });
   }
 
   private actor(id: string): Actor {

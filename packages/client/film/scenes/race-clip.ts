@@ -56,7 +56,7 @@ export default async function raceClip(take: Take): Promise<void> {
   // Where the pack is, eased so the cameras that follow it glide.
   const middleOf = () =>
     karts.reduce((s, k) => ({ x: s.x + k.pos.x, y: s.y + k.pos.y, z: s.z + k.pos.z }), { x: 0, y: 0, z: 0 });
-  let pack = { ...middle[HEAD - 25] };
+  let pack: Vec3 = { ...middle[HEAD - 25] };
   let heading = middle[HEAD].yaw;
   const follow = () => {
     const sum = middleOf();
@@ -80,7 +80,7 @@ export default async function raceClip(take: Take): Promise<void> {
 
   // A camera standing still is placed as its shot begins, and turns to follow the pack.
   let shot = -1;
-  let from = pack;
+  let from: Vec3 = pack;
   await take.roll('race', 4 * SHOT, async (t) => {
     await drive(RUN_UP + t);
     follow();
