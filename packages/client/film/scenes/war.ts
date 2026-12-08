@@ -260,11 +260,11 @@ export default async function war(take: Take): Promise<void> {
       await actor.board();
       crew.push(actor);
     }
-    const low = { from: lift(at(HOUSE, 44, -5), 0.5), at: lift(at(HOUSE, 26, -3), 1.4), fov: 44 };
+    const low = { from: lift(at(HOUSE, 41, -15), 0.6), at: lift(at(HOUSE, 27, -3), 1.2), fov: 44 };
     await take.camera(low);
     await take.settle();
     for (const [k, actor] of crew.entries()) await actor.hold({ my: 1, mx: Math.sin(k * 1.9) * 0.15 });
-    await take.wait(0.9);
+    await take.wait(0.5);
     await roll('karts', 2, async () => {});
     await clear(take, crew);
   }
