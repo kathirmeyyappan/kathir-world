@@ -16,6 +16,14 @@ Babylon.js multiplayer 3D playground. `packages/shared` is the pure sim + protoc
   changes, edit the source and re-render the PNG with headless Chromium at 2x (a 1560 px viewport,
   `deviceScaleFactor: 2`, full page).
 
+## Filming
+
+Stills of the game that are meant to be looked at (a gallery photo, a guide's place, a scene or a
+skit Kathir asks for) are filmed with `npm run film -- <scene>`: 1x pixels on a stopped clock, the
+world settled round the camera, actors and a free camera scripted in `packages/client/film/scenes/`.
+`docs/filming.md` is how it works and the steps to follow, from the shot list he approves to the
+shots sent back.
+
 ## Changelog
 
 world.kathirm.com/changelog/ is written from `changelog.csv`, at the repo's root, as the client is
@@ -2059,8 +2067,8 @@ rows each time `MapCanvas` draws it until it's all there, coloured by the root o
 road's bank reads beside the tower), with its scale (`Elevation.legend`, which each page styles) and
 the height under the pointer. Any map shows it by handing `MapCanvas.draw` or `drawWorld` the
 picture; the menu's map does too. Its photos are in `public/assets/guide/places/`, taken in the game offline, each with a `-thumb` for its gallery. The Gallery tab is the game as it's
-played, three photos to a row (`GALLERY` in `guide/content.ts`, `public/assets/guide/gallery/`, taken the
-same way with the HUD hidden, 1600 × 900 with a 480 × 270 `-thumb`), and the README's Photo Gallery
+played, three photos to a row (`GALLERY` in `guide/content.ts`, `public/assets/guide/gallery/`, filmed
+with `npm run film` (see Filming) and halved to its 1x pixels, 1600 × 900 with a 480 × 270 `-thumb`), and the README's Photo Gallery
 shows the same files: a new one goes in both.
 
 A diagram in the guide (each bot's page has one but the dumb bot's, `guide/botDiagrams.ts`, keyed

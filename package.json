@@ -14,9 +14,10 @@
     "dev:server": "npm run dev -w @world/server",
     "dev:client": "npm run dev -w @world/client",
     "build": "npm run build -w @world/server && npm run build -w @world/client",
-    "typecheck": "tsc -p packages/shared && tsc -p packages/shared/test && tsc -p packages/shared/scripts && tsc -p packages/server && tsc -p packages/client && tsc -p packages/client/e2e",
+    "typecheck": "tsc -p packages/shared && tsc -p packages/shared/test && tsc -p packages/shared/scripts && tsc -p packages/server && tsc -p packages/client && tsc -p packages/client/e2e && tsc -p packages/client/film",
     "test": "node --import tsx --test packages/shared/test/*.test.ts packages/server/test/*.test.ts",
     "e2e": "node --import tsx packages/client/e2e/multiplayer.ts",
+    "film": "node --import tsx packages/client/film/film.ts",
     "bot-map": "node --import tsx packages/shared/scripts/writeBotMap.ts",
     "lint": "prettier --check . && eslint .",
     "format": "prettier --write ."

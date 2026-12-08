@@ -7,23 +7,13 @@ Visit [world.kathirm.com](https://world.kathirm.com) to give it a shot. And read
 ## Photo Gallery
 
 <p>
-  <a href="packages/client/public/assets/guide/gallery/sky-bridge.jpg"><img src="packages/client/public/assets/guide/gallery/sky-bridge-thumb.jpg" width="32%" alt="Fire against ice on the sky bridge" /></a>
-  <a href="packages/client/public/assets/guide/gallery/living-room.jpg"><img src="packages/client/public/assets/guide/gallery/living-room-thumb.jpg" width="32%" alt="Wario in SpongeBob's living room" /></a>
-  <a href="packages/client/public/assets/guide/gallery/kart-trick.jpg"><img src="packages/client/public/assets/guide/gallery/kart-trick-thumb.jpg" width="32%" alt="A trick in a kart over the road" /></a>
+  <a href="packages/client/public/assets/guide/gallery/sky-bridge-mario.jpg"><img src="packages/client/public/assets/guide/gallery/sky-bridge-mario-thumb.jpg" width="32%" alt="Mario and Luigi's duel on the sky bridge" /></a>
+  <a href="packages/client/public/assets/guide/gallery/sky-bridge-luigi.jpg"><img src="packages/client/public/assets/guide/gallery/sky-bridge-luigi-thumb.jpg" width="32%" alt="Luigi's side of the duel" /></a>
+  <a href="packages/client/public/assets/guide/gallery/sky-bridge-side.jpg"><img src="packages/client/public/assets/guide/gallery/sky-bridge-side-thumb.jpg" width="32%" alt="Fire meets ice over the sky bridge" /></a>
 </p>
 
 <p>
-  <a href="packages/client/public/assets/guide/gallery/cast.jpg"><img src="packages/client/public/assets/guide/gallery/cast-thumb.jpg" width="32%" alt="Everyone looking up at the light dragon" /></a>
-  <a href="packages/client/public/assets/guide/gallery/colgera.jpg"><img src="packages/client/public/assets/guide/gallery/colgera-thumb.jpg" width="32%" alt="Colgera rising in its storm" /></a>
-  <a href="packages/client/public/assets/guide/gallery/krusty-krab.jpg"><img src="packages/client/public/assets/guide/gallery/krusty-krab-thumb.jpg" width="32%" alt="Squidward taking an order in the Krusty Krab" /></a>
-</p>
-
-<p>
-  <a href="packages/client/public/assets/guide/gallery/pineapple.jpg"><img src="packages/client/public/assets/guide/gallery/pineapple-thumb.jpg" width="32%" alt="Outside SpongeBob's house" /></a>
-  <a href="packages/client/public/assets/guide/gallery/dragons-standoff.jpg"><img src="packages/client/public/assets/guide/gallery/dragons-standoff-thumb.jpg" width="32%" alt="Colgera and the light dragon before Tung Tung Tower" /></a>
-  <a href="packages/client/public/assets/guide/gallery/dragons-clash.jpg"><img src="packages/client/public/assets/guide/gallery/dragons-clash-thumb.jpg" width="32%" alt="Frost against fire before Tung Tung Tower" /></a>
-</p>
-
-<p>
-  <a href="packages/client/public/assets/guide/gallery/anime-building.jpg"><img src="packages/client/public/assets/guide/gallery/anime-building-thumb.jpg" width="32%" alt="Mike and Tung Tung Tung Sahur in the Anime Building" /></a>
+  <a href="packages/client/public/assets/guide/gallery/race-oncoming.jpg"><img src="packages/client/public/assets/guide/gallery/race-oncoming-thumb.jpg" width="32%" alt="The pack coming down the straight" /></a>
+  <a href="packages/client/public/assets/guide/gallery/race-chase.jpg"><img src="packages/client/public/assets/guide/gallery/race-chase-thumb.jpg" width="32%" alt="The leaders onto the boost pad" /></a>
+  <a href="packages/client/public/assets/guide/gallery/race-above.jpg"><img src="packages/client/public/assets/guide/gallery/race-above-thumb.jpg" width="32%" alt="The pack from above" /></a>
 </p>

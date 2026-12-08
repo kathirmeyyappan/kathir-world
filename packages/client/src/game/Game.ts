@@ -108,6 +108,7 @@ import { IS_TOUCH, onTap } from '../input/touch';
 import { MODE_BRIEFING, MODE_HUD, NOTHING, type Showing } from '../modes';
 import type { Connection } from '../net/Connection';
 import { Interpolation, drawnAs, type RemotePlayer } from '../net/Interpolation';
+import type { Direction, Shot } from '../film/shot';
 import { Prediction } from '../net/Prediction';
 import { createAvatar, wantLook, type Avatar } from '../render/avatars';
 import type { Saddle } from '../render/avatars/Saddle';
@@ -249,6 +250,8 @@ export class Game {
   private readonly finishLine: FinishLine;
   private track: Track | null = null; // the track in play, as the room's game has it (`Rules.track`)
   private readonly loader = new Loader(); // streams the world in round the player
+  private direction: Direction | null = null; // a film's camera, in the player's place
+  private filmed = false; // whether this frame is the film's camera's
   private readonly models: Models;
   private readonly frost: FrostLayer; // the ice sprayed over the world's surfaces (sim/frost.ts)
   // What a click uses, under the crosshair within reach: a door (sim/doors.ts).
@@ -1469,19 +1472,24 @@ export class Game {
     this.kick *= Math.pow(0.5, dt / KICK_HALF_LIFE);
     if (this.kick < 1e-4) this.kick = 0;
     this.camera.rotation.set(this.input.pitch - this.kick, this.input.yaw + this.swing, 0);
+    const shot = this.direction?.(sampled.players) ?? null;
+    this.filmed = !!shot;
+    if (shot) this.film(shot);
+    const atEyes = this.view.atEyes && !shot;
+    const centre = shot ? this.camera.position : eye;
 
     this.environment.setVisibility(this.scoped ? SCOPED_FOG_SCALE : 1);
-    this.environment.update(dt, eye);
+    this.environment.update(dt, centre);
     this.frost.update(dt, this.camera.position);
     this.interiors.update(this.camera, this.scoped ? this.scopeCone() : null);
     this.wallFrames.update(this.camera);
     const held = this.held;
     if (!held) this.setScoped(false);
-    this.viewmodel.show(held && !this.scoped && !this.dead && this.view.atEyes ? held.id : null, self.avatar);
+    this.viewmodel.show(held && !this.scoped && !this.dead && atEyes ? held.id : null, self.avatar);
     this.viewmodel.setFiring(self.firing);
     this.viewmodel.setGhost(self.ghost);
-    this.viewmodel.swing(this.view.atEyes && !this.dead ? self.strike : null, strikeOf(self.avatar), dt);
-    this.viewmodel.lick(this.view.atEyes && !this.dead ? self.tongue : null, tongueOf(self.avatar));
+    this.viewmodel.swing(atEyes && !this.dead ? self.strike : null, strikeOf(self.avatar), dt);
+    this.viewmodel.lick(atEyes && !this.dead ? self.tongue : null, tongueOf(self.avatar));
     this.viewmodel.update(dt);
     const showHint = held && !this.dead && !captive(self);
     // A driver on a mouse device, their hands empty, is told how to get out (unless Lakitu has
@@ -1694,7 +1702,7 @@ export class Game {
     this.frameBubble.update(this.camera, this.canvasEl);
     this.areaTitle.update(p);
 
-    this.loader.update(p.x, p.z);
+    this.loader.update(centre.x, centre.z);
     this.models.update();
     this.updateHover();
     // Red crosshair when a shot from here would land: same maths the server will run.
@@ -1793,7 +1801,7 @@ export class Game {
     }
     const own: Avatar = avatar;
     const shown = this.view.showsBody;
-    if (!shown && !own.setHeadless) {
+    if (this.filmed || (!shown && !own.setHeadless)) {
       own.hide();
       return;
     }
@@ -1888,6 +1896,35 @@ export class Game {
     else if (this.hoveredFrame) this.frameBubble.release();
     this.hoveredFrame = nextFrame;
     this.hud.setCrosshairHot(!!nextCube || !!nextSky || !!nextFrame || !!toy);
+  }
+
+  // Hands the camera to a film (film/Director.ts), or back to the player with null. While it's
+  // filmed, the player's own body and hands aren't drawn, and the world streams in round the camera.
+  direct(direction: Direction | null): void {
+    this.direction = direction;
+  }
+
+  private film(shot: Shot): void {
+    const { from, to } = shot;
+    const dx = to.x - from.x;
+    const dy = to.y - from.y;
+    const dz = to.z - from.z;
+    this.camera.position.set(from.x, from.y, from.z);
+    this.camera.rotation.set(Math.atan2(-dy, Math.hypot(dx, dz)), Math.atan2(dx, dz), 0);
+    this.camera.fov = shot.fov;
+  }
+
+  // A frame drawn with no time passing, so nothing in the world moves: the film's held clock.
+  redraw(): void {
+    this.engine.engine.beginFrame();
+    this.frame(0);
+    this.engine.scene.render();
+    this.engine.engine.endFrame();
+  }
+
+  // Whether everything wanted round the camera has been built or fetched.
+  get loaded(): boolean {
+    return this.loader.settled;
   }
 
   // Exposed for the end-to-end test.
