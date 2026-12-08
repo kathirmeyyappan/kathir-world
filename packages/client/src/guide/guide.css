@@ -711,6 +711,23 @@ h2.command .args {
   object-fit: cover;
 }
 
+/* A clip's thumb, marked to play. */
+.gallery button.video {
+  position: relative;
+}
+
+.gallery button.video::after {
+  content: '▶';
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 32px;
+  color: #fff;
+  text-shadow: 0 0 8px rgba(0, 0, 0, 0.8);
+}
+
 /* The photo gallery's own tab: the same photos big, three to a row. */
 .gallery.wall {
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -740,7 +757,8 @@ h2.command .args {
   max-width: 100%;
 }
 
-.lightbox img {
+.lightbox img,
+.lightbox video {
   display: block;
   max-width: 100%;
   max-height: calc(100vh - 110px);
