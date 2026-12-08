@@ -11,7 +11,7 @@ const MARIOS = ['mario', 'luigi', 'wario', 'waluigi', 'peach', 'daisy'];
 const BIKINI = ['spongebob', 'patrick', 'krabs', 'squidward', 'sandy', 'puff', 'larry', 'plankton', 'gary'];
 const ORDER = [
   'keep', 'waluigi', 'keep-track', 'keep-wide', 'living', 'house', 'house-track', 'charge', 'karts', 'above',
-  'puff', 'flame', 'pound', 'krabs', 'standoff', 'snipe', 'sahur',
+  'rush', 'puff', 'flame', 'pound', 'krabs', 'standoff', 'snipe', 'sahur',
 ]; // prettier-ignore
 // Each side armed in front of its stronghold: metres out from it, across, and what it holds.
 const MARIO_SQUAD: [string, number, number, string][] = [
@@ -121,32 +121,194 @@ function follower(crowd: Actor[] | (() => Promise<Vec3[]>)) {
   };
 }
 
-// Two fighters `apart` metres either side of `middle`, guns drawn, strafing and trading shots: what
-// goes on behind the shot. Returns what moves them, a frame at a time.
-async function duel(take: Take, a: string, b: string, middle: Vec3, yaw: number, apart = 4) {
-  const one = await cast(take, a, ahead(middle, yaw, -apart), middle);
-  const two = await cast(take, b, ahead(middle, yaw, apart), middle);
-  for (const f of [one, two]) {
-    await f.say('/gun');
-    await f.hearts(40); // what goes on behind lasts the shot
-  }
-  const phase = Math.random() * 6;
-  return {
-    actors: [one, two],
-    async fight(t: number) {
-      for (const [k, [me, them]] of [
-        [one, two],
-        [two, one],
-      ].entries()) {
-        const [mine, theirs] = await Promise.all([me.where(), them.where()]);
-        if (mine.dead || theirs.dead) continue;
-        await me.hold({ ...aim(mine, lift(feet(theirs), 1)), mx: Math.sin(t * 2.2 + phase + k * 2) > 0 ? 1 : -1 });
-        if (Math.floor((t + k * 0.21 + phase) / 0.42) !== Math.floor((t + k * 0.21 + phase - 1 / 30) / 0.42))
-          await me.tap({ actions: ['shoot'] });
-      }
-    },
-  };
+// A fight going on behind a shot: who's in it, and what moves them a frame at a time.
+interface Fight {
+  actors: Actor[];
+  step(t: number): Promise<void>;
 }
+
+let seed = 11;
+const rand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+const between = (a: number, b: number) => a + rand() * (b - a);
+// Whether a beat of `period` seconds, offset by `phase`, falls in the frame at `t`.
+const beat = (t: number, period: number, phase: number) =>
+  Math.floor((t + phase) / period) !== Math.floor((t + phase - 1 / 30) / period);
+
+// Bikini Bottom against the Mushroom Kingdom all round `middle`, between `ring` metres out and
+// within `arc` (yaws) and off the ways `away`, each of Bikini Bottom's not `used` in the shot set on by one or two of the
+// other side (a Yoshi as often as not, the only face that may be seen twice): gunfights, a spray
+// chasing someone down, a kart run at people and shot up, a Yoshi's tongue, a sniper and whoever
+// charges him. Some of them die as it goes.
+async function battle(
+  take: Take,
+  middle: Vec3,
+  used: string[],
+  {
+    ring: [r0, r1],
+    arc: [a, b] = [0, 2 * Math.PI],
+    seats = 22,
+    away = [],
+    sky,
+  }: { ring: number[]; arc?: number[]; seats?: number; away?: number[]; sky?: number },
+): Promise<Fight[]> {
+  const bikini = BIKINI.filter((l) => !used.includes(l));
+  const marios = MARIOS.filter((l) => !used.includes(l));
+  const mushroom = (yoshiOnly = false) =>
+    !yoshiOnly && marios.length && rand() < 0.55 ? marios.shift()! : yoshi(Math.floor(rand() * 9));
+  const kinds = ['guns', 'flame', 'kart', 'tongue', 'guns', 'sniper', 'flame', 'guns'] as const;
+  const fights: Fight[] = [];
+  const spot = (p: Vec3) => on(p.x, p.z, 0, 10);
+  const shooter =
+    (me: Actor, them: Actor, period: number, phase: number, back = 0) =>
+    async (t: number) => {
+      const [mine, theirs] = await Promise.all([me.where(), them.where()]);
+      if (mine.dead || theirs.dead) return me.hold({ my: 0, mx: 0, actions: [] });
+      await me.hold({ ...aim(mine, lift(feet(theirs), 1)), mx: Math.sin(t * 1.7 + phase * 3) > 0 ? 1 : -1, my: back });
+      if (beat(t, period, phase)) await me.tap({ actions: ['shoot'] });
+    };
+  let left = seats;
+  // Two on jetpacks, high off `sky` (a bearing), circling and trading shots until one falls.
+  if (sky !== undefined && bikini.length) {
+    const centre = ahead(middle, sky, r1 + 6);
+    const pilots = [
+      await cast(take, bikini.pop()!, lift(ahead(centre, sky + Math.PI / 2, -5), 14), centre),
+      await cast(take, mushroom(), lift(ahead(centre, sky + Math.PI / 2, 5), 14), centre),
+    ];
+    for (const [k, p] of pilots.entries()) {
+      await p.say('/jetpack');
+      await p.say('/gun');
+      await p.hearts(k === 0 ? 30 : 7);
+    }
+    const height = centre.y + 12;
+    const fly = (me: Actor, them: Actor, k: number) => async (t: number) => {
+      const [mine, theirs] = await Promise.all([me.where(), them.where()]);
+      if (mine.dead) return me.hold({ my: 0, mx: 0, actions: [] });
+      const up = mine.pos.y - EYE_HEIGHT < height + Math.sin(t * 1.9 + k * 2) * 1.5;
+      await me.hold({ ...aim(mine, lift(feet(theirs), 1)), mx: k ? 1 : -1, my: 0.3, actions: up ? ['thrust'] : [] });
+      if (!theirs.dead && beat(t, 0.4, k * 0.2)) await me.tap({ actions: ['shoot'] });
+    };
+    const [one, two] = [fly(pilots[0], pilots[1], 0), fly(pilots[1], pilots[0], 1)];
+    fights.push({ actors: pilots, step: async (t) => void (await one(t), await two(t)) });
+    left -= 2;
+  }
+  for (const [k, look] of bikini.entries()) {
+    if (left < 2) break;
+    const kind = kinds[k % kinds.length];
+    let bearing = a + ((k + between(0.3, 0.7)) / bikini.length) * (b - a);
+    for (const way of away)
+      if (Math.abs(Math.atan2(Math.sin(bearing - way), Math.cos(bearing - way))) < 0.5) bearing += 1;
+    const centre = spot(ahead(middle, bearing, between(r0, r1)));
+    const yaw = between(0, 2 * Math.PI);
+    const apart = between(3.5, 6);
+    const there = spot(ahead(centre, yaw, apart / 2));
+    const here = spot(ahead(centre, yaw, -apart / 2));
+    if (kind === 'kart') {
+      const driver = await cast(take, look, here, yaw);
+      try {
+        await driver.board();
+      } catch {
+        await driver.leave();
+        continue;
+      }
+      const gunner = await cast(take, mushroom(), spot(ahead(centre, yaw + 1.2, 7)), centre);
+      await gunner.say('/gun');
+      const shoot = shooter(gunner, driver, 0.3, rand());
+      const turn = between(0.4, 0.7) * (rand() < 0.5 ? 1 : -1);
+      fights.push({
+        actors: [driver, gunner],
+        async step(t) {
+          await driver.hold({ my: 1, mx: turn });
+          await shoot(t);
+        },
+      });
+      left -= 2;
+      continue;
+    }
+    const target = await cast(take, look, here, there);
+    const attacker = await cast(take, mushroom(kind === 'tongue'), there, here);
+    const [period, phase] = [between(0.35, 0.6), rand()];
+    if (kind === 'guns') {
+      for (const f of [target, attacker]) {
+        await f.say('/gun');
+        await f.hearts(between(5, 14));
+      }
+      const [one, two] = [
+        shooter(target, attacker, period, phase),
+        shooter(attacker, target, period * 1.1, phase + 0.2),
+      ];
+      fights.push({ actors: [target, attacker], step: async (t) => void (await one(t), await two(t)) });
+    } else if (kind === 'flame') {
+      // One burns the other, who runs from it and turns to shoot back now and then.
+      const [sprayer, prey] = [attacker, target];
+      await sprayer.say('/flamethrower');
+      await prey.say('/gun');
+      await prey.hearts(between(3, 6));
+      const back = shooter(prey, sprayer, 0.5, phase);
+      fights.push({
+        actors: [sprayer, prey],
+        async step(t) {
+          const [me, them] = await Promise.all([sprayer.where(), prey.where()]);
+          if (me.dead || them.dead) return sprayer.hold({ my: 0, actions: [] });
+          const far = Math.hypot(me.pos.x - them.pos.x, me.pos.z - them.pos.z);
+          await sprayer.hold({
+            ...aim(me, lift(feet(them), 1)),
+            my: far > 4 ? 1 : 0,
+            actions: far < 9 ? ['shoot'] : [],
+          });
+          if (Math.sin(t * 1.3 + phase * 6) > 0.4) await back(t);
+          else await prey.hold({ yaw: yawTo(feet(me), feet(them)) + Math.sin(t * 2) * 0.5, pitch: 0, my: 1, mx: 0 });
+        },
+      });
+    } else if (kind === 'tongue') {
+      // A Yoshi runs at someone shooting at him, and eats them.
+      await target.say('/gun');
+      const back = shooter(target, attacker, period, phase, -0.5);
+      fights.push({
+        actors: [target, attacker],
+        async step(t) {
+          const [me, them] = await Promise.all([attacker.where(), target.where()]);
+          await back(t);
+          if (me.dead || them.dead || them.eaten) return attacker.hold({ my: 0, actions: [] });
+          const far = Math.hypot(me.pos.x - them.pos.x, me.pos.z - them.pos.z);
+          await attacker.hold({ ...aim(me, lift(feet(them), 1)), my: far > 2.5 ? 1 : 0, actions: ['run'] });
+          if (far < 3.5 && beat(t, 0.7, phase)) await attacker.tap({ actions: ['tongue'] });
+        },
+      });
+    } else {
+      // A sniper picking at someone charging him with a gun, who closes and long-jumps in.
+      await target.say('/sniper');
+      await attacker.say('/gun');
+      await attacker.hearts(between(5, 9));
+      const jump = between(0.5, 2.5);
+      fights.push({
+        actors: [target, attacker],
+        async step(t) {
+          const [me, them] = await Promise.all([target.where(), attacker.where()]);
+          if (!me.dead && !them.dead) {
+            await target.hold({ ...aim(me, lift(feet(them), 1)), actions: ['scope'], mx: 0, my: 0 });
+            if (beat(t, 1.1, phase)) await target.tap({ actions: ['shoot'] });
+          }
+          if (them.dead || me.dead) return attacker.hold({ my: 0, actions: [] });
+          await attacker.hold({ ...aim(them, lift(feet(me), 1)), my: 1, actions: ['run'] });
+          if (Math.abs(t - jump) < 1 / 60) await attacker.jump();
+          if (beat(t, 0.45, phase)) await attacker.tap({ actions: ['shoot'] });
+        },
+      });
+    }
+    left -= 2;
+  }
+  return fights;
+}
+
+// Runs the fights a while before a shot, so it opens on them under way.
+async function warm(take: Take, fights: Fight[], seconds = 0.8): Promise<void> {
+  for (let t = 0; t < seconds; t += 1 / 30) {
+    for (const f of fights) await f.step(t);
+    await take.step(1000 / 30);
+  }
+}
+const fought = (fights: Fight[], t: number) => Promise.all(fights.map((f) => f.step(0.8 + t)));
+const fighters = (fights: Fight[]) => fights.flatMap((f) => f.actors);
 
 // Bodies dropped all at once from high round `middle`, between `from` and `to` metres out and
 // between yaws `a` and `b`, each a few metres higher than the last, so they die landing over a
@@ -196,6 +358,11 @@ export default async function war(take: Take): Promise<void> {
       await v.say('/gun');
       await v.hearts(1);
     }
+    const back = await battle(take, spot, ['krabs', 'luigi', 'daisy'], {
+      ring: [8, 22],
+      seats: 26,
+      away: [yaw, yaw + Math.PI],
+    });
     // Trailing the kart off its left, until it's on them, where the camera lets it go on.
     const tracked = follower(async () => [(await krabs.kart())!.pos]);
     const chase = (k: Vec3) => {
@@ -208,17 +375,19 @@ export default async function war(take: Take): Promise<void> {
     await krabs.hold({ my: 1 });
     for (let t = 0; t < 0.9; t += 1 / 30) {
       await take.camera(chase(await tracked()));
+      await Promise.all(back.map((f) => f.step(t - 0.1)));
       await take.step(1000 / 30);
     }
-    await roll('krabs', 2.4, async () => {
+    await roll('krabs', 2.4, async (t) => {
       await take.camera(chase(await tracked()));
+      await fought(back, t);
       const kart = await krabs.kart();
       for (const v of victims) {
         const me = await v.where();
         if (kart && !me.dead) await v.hold(aim(me, lift(kart.pos, 0.6)));
       }
     });
-    await clear(take, [krabs], victims);
+    await clear(take, [krabs], victims, fighters(back));
   }
 
   // The Mushroom Kingdom armed in front of Building 4's keep, the Yoshis behind.
@@ -357,6 +526,38 @@ export default async function war(take: Take): Promise<void> {
     await clear(take, crew);
   }
 
+  // Luigi sprints through the thick of it, firing ahead, the camera running beside him.
+  if (filming('rush')) {
+    const middle = on(12, 22, 0, 10);
+    const way = Math.PI / 2;
+    const luigi = await cast(take, 'luigi', ahead(middle, way, -12), way);
+    await luigi.say('/gun');
+    await luigi.hearts(40);
+    const back = await battle(take, middle, ['luigi'], {
+      ring: [4, 17],
+      seats: 30,
+      away: [way, way + Math.PI],
+      sky: Math.PI + 0.2,
+    });
+    const track = follower([luigi]);
+    const beside = (m: Vec3) => ({
+      from: lift(ahead(m, way, 2.2, -4.2), 1.3),
+      at: lift(ahead(m, way, 2), 1.1),
+      fov: 48,
+    });
+    await take.camera(beside(await track()));
+    await take.settle();
+    await warm(take, back);
+    await roll('rush', 3, async (t) => {
+      await fought(back, t);
+      await luigi.hold({ yaw: way, pitch: 0.04, my: 1, actions: ['run'] });
+      if (Math.round(t * 30) === 50) await luigi.jump();
+      if (beat(t, 0.3, 0)) await luigi.tap({ actions: ['shoot'] });
+      await take.camera(beside(await track()));
+    });
+    await clear(take, [luigi], fighters(back));
+  }
+
   // Bikini Bottom takes to its karts, the camera running alongside.
   if (filming('karts')) {
     const crew: Actor[] = [];
@@ -424,19 +625,16 @@ export default async function war(take: Take): Promise<void> {
       ring.push(await cast(take, yoshi(k), ahead(middle, (k * 2 * Math.PI) / 9, 5), middle));
       await ring[k].hearts(2);
     }
-    const back = [
-      await duel(take, 'sandy', 'peach', ahead(middle, 0.4, 22), 1.2),
-      await duel(take, 'larry', 'luigi', ahead(middle, 2.6, 24), 2.9),
-      await duel(take, 'krabs', 'wario', ahead(middle, 4.4, 14), 0.3),
-    ];
+    const back = await battle(take, middle, ['puff'], { ring: [10, 22], seats: 20 });
     const wheel = around(middle, [0.4, 0.4 - 3.4], [8, 7], [3.4, 2.6], 3.8, { fov: 50, rise: 1 });
     await take.camera(wheel(0));
     await take.settle();
+    await warm(take, back);
     const spin = (2 * Math.PI) / 2.4; // radians a second
     let next = 0;
     await roll('puff', 3.8, async (t) => {
       await take.camera(wheel(t));
-      for (const duel of back) await duel.fight(t);
+      await fought(back, t);
       const me = await puff.where();
       const yaw = spin * Math.max(0, t - 0.2);
       if (next < 9 && yaw >= (next * 2 * Math.PI) / 9) {
@@ -447,7 +645,7 @@ export default async function war(take: Take): Promise<void> {
       } else if (next < 9) await puff.hold({ yaw, pitch: 0.12 });
       else await puff.hold({ yaw: yawTo(middle, wheel(t).from), pitch: -0.2 });
     });
-    await clear(take, [puff], ring, ...back.map((d) => d.actors));
+    await clear(take, [puff], ring, fighters(back));
   }
 
   // Mario turns a flamethrower on Squidward, the camera swinging out from behind him.
@@ -457,10 +655,7 @@ export default async function war(take: Take): Promise<void> {
     await mario.say('/flamethrower');
     const squidward = await cast(take, 'squidward', ahead(spot, 0.4, 3.6), spot);
     await squidward.hearts(2);
-    const back = [
-      await duel(take, 'patrick', 'daisy', ahead(spot, 0.9, 18), 2.4),
-      await duel(take, 'gary', 'waluigi', ahead(spot, -0.5, 24), 0.2),
-    ];
+    const back = await battle(take, spot, ['mario', 'squidward'], { ring: [7, 22], seats: 28, sky: 0.7 });
     const swing = around(
       ahead(spot, 0.4, 1.8),
       [0.4 + Math.PI + 0.5, 0.4 + Math.PI / 2 + 0.1],
@@ -474,9 +669,10 @@ export default async function war(take: Take): Promise<void> {
     );
     await take.camera(swing(0));
     await take.settle();
+    await warm(take, back);
     await roll('flame', 2.2, async (t) => {
       await take.camera(swing(t));
-      for (const duel of back) await duel.fight(t);
+      await fought(back, t);
       const target = await squidward.where();
       await mario.hold({
         ...aim(await mario.where(), lift(feet(target), 1.1)),
@@ -484,7 +680,7 @@ export default async function war(take: Take): Promise<void> {
       });
       if (!target.dead) await squidward.hold({ my: -0.4 });
     });
-    await clear(take, [mario, squidward], ...back.map((d) => d.actors));
+    await clear(take, [mario, squidward], fighters(back));
   }
 
   // Wario ground-pounds Patrick and Plankton, the camera low and sliding in.
@@ -496,7 +692,7 @@ export default async function war(take: Take): Promise<void> {
       await cast(take, 'plankton', ahead(spot, 2.2, 2.1, 1.4), spot),
     ];
     for (const v of victims) await v.hearts(1);
-    const back = [await duel(take, 'sandy', 'yoshi', ahead(spot, 2.2, 20, 6), 0.9)];
+    const back = await battle(take, spot, ['wario', 'patrick', 'plankton'], { ring: [8, 22], seats: 28, sky: 1 });
     const slide = around(
       ahead(spot, 2.2, 1.3),
       [2.2 + Math.PI / 2 + 0.6, 2.2 + Math.PI / 2 - 0.15],
@@ -510,16 +706,17 @@ export default async function war(take: Take): Promise<void> {
     );
     await take.camera(slide(0));
     await take.settle();
+    await warm(take, back);
     await roll('pound', 2.2, async (t) => {
       await take.camera(slide(t));
-      for (const duel of back) await duel.fight(t);
+      await fought(back, t);
       const frame = Math.round(t * 30);
       if (frame === 3) await wario.hold({ my: 0.5 });
       if (frame === 4) await wario.jump();
       if (frame === 14) await wario.hold({ my: 0 });
       if (frame === 15) await wario.tap({ actions: ['pound'] });
     });
-    await clear(take, [wario], victims, ...back.map((d) => d.actors));
+    await clear(take, [wario], victims, fighters(back));
   }
 
   // Mario and SpongeBob, the last two standing near the bridge to the tower, guns drawn on each other.
@@ -594,12 +791,12 @@ export default async function war(take: Take): Promise<void> {
   // The standoff itself, the camera circling the two as it closes on them, the dead round them
   // going one by one.
   if (filming('standoff')) {
-    const middle = on(54, 0, 0, 10);
+    const middle = on(36, 0, 0, 10);
     const { mario, spongebob } = await standoff(middle);
-    const circle = around(middle, [-Math.PI / 2 - 1.1, -Math.PI / 2 + 2.3], [6.5, 3.6], [2.2, 1.6], 4.4, { fov: 44 });
+    const circle = around(middle, [-Math.PI / 2 - 1.3, -Math.PI / 2 + 1], [6, 4.6], [2.4, 1.7], 4.4, { fov: 44 });
     await take.camera(circle(0));
     await take.settle();
-    const dead = await fallen(take, middle, theDead, [0, 2 * Math.PI], [3.2, 7.5, 9]);
+    const dead = await fallen(take, middle, theDead, [0, 2 * Math.PI], [7.5, 9.5, 11]);
     await take.wait(5.6);
     await roll('standoff', 4.4, async (t) => take.camera(circle(t)));
     await clear(take, [mario, spongebob], dead);
