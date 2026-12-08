@@ -538,7 +538,7 @@ export default async function war(take: Take): Promise<void> {
 
   // Luigi sprints through the thick of it, firing ahead, the camera running beside him.
   if (filming('rush')) {
-    const middle = on(12, 22, 0, 10);
+    const middle = on(12, 15, 0, 10);
     const way = Math.PI / 2;
     const luigi = await cast(take, 'luigi', ahead(middle, way, -12), way);
     await luigi.say('/gun');
