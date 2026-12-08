@@ -316,9 +316,9 @@ export default async function war(take: Take): Promise<void> {
       await duel(take, 'gary', 'waluigi', ahead(spot, -0.5, 24), 0.2),
     ];
     const side = (t: number) => ({
-      from: lift(ahead(spot, 0.4 + Math.PI / 2, 4.6 + t * 0.3, -1.6), 1.1),
-      at: lift(ahead(spot, 0.4, 1.9), 1.2),
-      fov: 44,
+      from: lift(ahead(spot, 0.4 + Math.PI / 2, 6 + t * 0.3, -1.6), 1.4),
+      at: lift(ahead(spot, 0.4, 1.9), 1.7),
+      fov: 46,
     });
     await take.camera(side(0));
     await take.settle();
@@ -337,7 +337,7 @@ export default async function war(take: Take): Promise<void> {
 
   // Wario ground-pounds Patrick and Plankton.
   {
-    const spot = on(18, 22, 0, 10);
+    const spot = on(-26, 24, 0, 10);
     const wario = await cast(take, 'wario', spot, 2.2);
     const victims = [
       await cast(take, 'patrick', ahead(spot, 2.2, 2.3, -1.2), spot),
@@ -346,7 +346,7 @@ export default async function war(take: Take): Promise<void> {
     for (const v of victims) await v.hearts(1);
     const back = [await duel(take, 'sandy', 'yoshi', ahead(spot, 2.2, 20, 6), 0.9)];
     const low = {
-      from: lift(ahead(spot, 2.2 + Math.PI / 2, 7, -2), 0.4),
+      from: lift(ahead(spot, 2.2 + Math.PI / 2, 5.8, -1.5), 0.5),
       at: lift(ahead(spot, 2.2, 1.4), 1.6),
       fov: 46,
     };
