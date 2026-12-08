@@ -551,23 +551,23 @@ export default async function war(take: Take): Promise<void> {
       const { mario, spongebob } = await standoff(SNIPED);
       await mario.hearts(2);
       await spongebob.hearts(2);
-      const drift = around(SNIPED, [-Math.PI / 2 - 0.4, -Math.PI / 2 + 0.15], [8, 7], [1.5, 1.7], 2.6, { fov: 40 });
+      const drift = around(SNIPED, [-Math.PI / 2 - 0.4, -Math.PI / 2 + 0.15], [8, 7], [1.5, 1.7], 3.6, { fov: 40 });
       await take.camera(drift(0));
       await take.settle();
       const dead = await fallen(take, SNIPED, theDead.slice(0, 8), [0.6, 2.5], [3.5, 5.5, 7.5]);
       await sahur.hold(aim(await sahur.where(), lift(feet(await mario.where()), 1)));
       await take.wait(4.2);
-      await roll('snipe', 2.6, async (t) => {
+      await roll('snipe', 3.6, async (t) => {
         await take.camera(drift(t));
         const frame = Math.round(t * 30);
         const me = await sahur.where();
-        if (frame === 12) {
+        if (frame === 8) {
           await sahur.hold(aim(me, lift(feet(await mario.where()), 1)));
           await sahur.tap({ actions: ['shoot'] });
-          cue('mario-death.mp3', 0.55, 0.32);
+          cue('mario-death.mp3', 0.4, 0.32);
         }
-        if (frame === 40) await sahur.hold(aim(me, lift(feet(await spongebob.where()), 0.6)));
-        if (frame === 46) await sahur.tap({ actions: ['shoot'] });
+        if (frame === 44) await sahur.hold(aim(me, lift(feet(await spongebob.where()), 0.6)));
+        if (frame === 50) await sahur.tap({ actions: ['shoot'] });
       });
       await clear(take, [mario, spongebob], dead);
     }
