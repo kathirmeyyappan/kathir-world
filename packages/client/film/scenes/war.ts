@@ -170,7 +170,9 @@ async function battle(
     async (t: number) => {
       const [mine, theirs] = await Promise.all([seen(me), seen(them)]);
       if (mine.dead || theirs.dead) return me.hold({ my: 0, mx: 0, actions: [] });
-      await me.hold({ ...aim(mine, lift(feet(theirs), 1)), mx: Math.sin(t * 1.7 + phase * 3) > 0 ? 1 : -1, my: back });
+      // A sway of about a metre either side, so about half the shots go wide.
+      const sway = ahead(lift(feet(theirs), 1), yawTo(feet(mine), feet(theirs)), 0, Math.sin(t * 5 + phase * 9) * 1.1);
+      await me.hold({ ...aim(mine, sway), mx: Math.sin(t * 1.7 + phase * 3) > 0 ? 1 : -1, my: back });
       if (beat(t, period, phase)) await me.tap({ actions: ['shoot'] });
     };
   let left = seats;
