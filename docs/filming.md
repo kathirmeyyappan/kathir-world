@@ -21,7 +21,8 @@ headless Chromium. Four things make every frame as good as the game can draw it:
 - **A stopped clock** (`film/clock.ts`). Time stands still between the script's steps: each step
   runs every timer due in it (the Room's ticks among them) and draws one frame, so the world runs
   exactly the time the script says however slowly the machine draws.
-- **Nothing floating about** (`?film`: the room has no pickups), so no heart strays into a shot.
+- **Nothing floating about** (`?film`: the room has no pickups, and a body that goes leaves no heart), so
+  no heart strays into a shot.
 - **Settling before each shot** (`Take.shoot`). The world runs on until the loader has built and
   fetched everything round the camera, nothing is being fetched, and it has stood so for a while,
   so no shot has a part missing.

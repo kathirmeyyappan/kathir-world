@@ -261,8 +261,9 @@ export function showHome(): Promise<HomeResult> {
       const you = joiner();
       keep(you);
       hideForm();
-      // A film's room has nothing floating about to stray into a shot (docs/filming.md).
-      const options = params.has('film') ? { pickupAreas: [] } : {};
+      // A film's room has nothing floating about to stray into a shot, the dead's hearts included
+      // (docs/filming.md).
+      const options = params.has('film') ? { pickupAreas: [], corpseDrop: null } : {};
       resolve({
         connection: new LocalConnection(you.name, you.avatar, you.color, options),
         roomId: 'offline',

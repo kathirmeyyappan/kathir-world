@@ -70,6 +70,7 @@ import {
   stepPickups,
   takePickups,
   type PickupArea,
+  type PickupKind,
   type PickupField,
 } from './sim/pickups';
 import { becomeAvatar, createPlayer, stepPlayer } from './sim/player';
@@ -146,6 +147,7 @@ export interface RoomOptions {
   log?: (msg: string) => void;
   spawnBot?: BotSpawner; // absent: bots can't be called from this room
   pickupAreas?: PickupArea[]; // where pickups float; the world's own (content/pickups.ts) by default
+  corpseDrop?: PickupKind | null; // what a buried body leaves: CORPSE_DROP by default, null nothing
 }
 
 export class Room {
@@ -158,6 +160,7 @@ export class Room {
   private readonly history = new PositionHistory(); // where everyone was, for lag compensation
   private readonly cubes: CubeState[];
   private readonly pickups: PickupField;
+  private readonly corpseDrop: PickupKind | null;
   private readonly rng: Rng;
   // Never seeded, so every room's music is dealt afresh, and the catalogue moves nothing in the world
   private readonly musicRng = createRng((Math.random() * 2 ** 32) >>> 0);
@@ -226,6 +229,7 @@ export class Room {
     this.rng = createRng(opts.seed ?? (Math.random() * 2 ** 32) >>> 0);
     this.cubes = createCubes(CUBE_IDS, this.rng);
     this.pickups = createPickups(opts.pickupAreas ?? PICKUP_AREAS, this.rng);
+    this.corpseDrop = opts.corpseDrop === undefined ? CORPSE_DROP : opts.corpseDrop;
     this.onEmpty = opts.onEmpty;
     this.onEnd = opts.onEnd;
     this.log = opts.log ?? (() => {});
@@ -394,12 +398,13 @@ export class Room {
     if (this.ended === null && this.humanCount === 0) this.onEmpty?.(); // bots alone don't keep a room open
   }
 
-  // A dead body goes, which every client sees as a poof, and leaves CORPSE_DROP on whatever it was
-  // lying on (a long body, at points along it), each theirs to look at.
+  // A dead body goes, which every client sees as a poof, and leaves the room's corpse drop on
+  // whatever it was lying on (a long body, at points along it), each theirs to look at.
   private buryBody(body: PlayerState): void {
+    if (!this.corpseDrop) return;
     const from = { avatar: body.avatar, color: body.color };
     for (const at of classOf(body.avatar).lies(body, this.structures))
-      dropPickup(this.pickups, CORPSE_DROP, at, this.rng, from);
+      dropPickup(this.pickups, this.corpseDrop, at, this.rng, from);
   }
 
   // Karts are held to the track in play, where the room's game has one: the garage is handed it as
