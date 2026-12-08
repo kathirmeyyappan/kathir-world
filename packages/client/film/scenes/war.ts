@@ -233,7 +233,7 @@ export default async function war(take: Take): Promise<void> {
     // Down out of the sky onto them.
     const descend = move(
       { from: lift(at(KEEP, 62, -24), 17), at: lift(at(KEEP, 14, 0), 9), fov: 44 },
-      { from: lift(at(KEEP, 43, -9), 2.6), at: lift(at(KEEP, 27, 0), 2.4), fov: 44 },
+      { from: lift(at(KEEP, 40, -6), 2.2), at: lift(at(KEEP, 28, 0.5), 2), fov: 44 },
       3.2,
     );
     await take.camera(descend(0));
@@ -241,9 +241,9 @@ export default async function war(take: Take): Promise<void> {
     await roll('keep', 3.2, async (t) => take.camera(descend(t)));
     // Round Waluigi, close.
     const head = eyeOf(await crew[3].where());
-    const close = around(head, [KEEP.out - 0.55, KEEP.out + 0.25], [2.9, 2.5], [-0.05, -0.1], 2.4, {
-      fov: 32,
-      look: lift(head, -0.2),
+    const close = around(head, [KEEP.out - 0.55, KEEP.out + 0.25], [4.2, 3.5], [-0.1, -0.2], 2.4, {
+      fov: 34,
+      look: lift(head, -0.45),
     });
     await take.camera(close(0));
     await take.settle();
@@ -253,7 +253,7 @@ export default async function war(take: Take): Promise<void> {
     });
     // Along their faces.
     const track = (t: number) => {
-      const side = -8.5 + glide(t / 3) * 17;
+      const side = -8 + glide(t / 3) * 13.5;
       return { from: lift(at(KEEP, 34.5, side), 1.5), at: lift(at(KEEP, 30, side + 2), 1.6), fov: 36 };
     };
     await take.camera(track(0));
