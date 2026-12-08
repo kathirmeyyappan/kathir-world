@@ -157,11 +157,18 @@ async function battle(
     !yoshiOnly && marios.length && rand() < 0.55 ? marios.shift()! : yoshi(Math.floor(rand() * 9));
   const kinds = ['guns', 'flame', 'kart', 'tongue', 'guns', 'sniper', 'flame', 'guns'] as const;
   const fights: Fight[] = [];
+  // A fighter dead long enough is dropped from the room: seen as it last was, dead.
+  const last = new Map<Actor, PlayerState>();
+  const seen = async (a: Actor): Promise<PlayerState> => {
+    const state = await a.where().catch(() => ({ ...last.get(a)!, dead: true }));
+    last.set(a, state);
+    return state;
+  };
   const spot = (p: Vec3) => on(p.x, p.z, 0, 10);
   const shooter =
     (me: Actor, them: Actor, period: number, phase: number, back = 0) =>
     async (t: number) => {
-      const [mine, theirs] = await Promise.all([me.where(), them.where()]);
+      const [mine, theirs] = await Promise.all([seen(me), seen(them)]);
       if (mine.dead || theirs.dead) return me.hold({ my: 0, mx: 0, actions: [] });
       await me.hold({ ...aim(mine, lift(feet(theirs), 1)), mx: Math.sin(t * 1.7 + phase * 3) > 0 ? 1 : -1, my: back });
       if (beat(t, period, phase)) await me.tap({ actions: ['shoot'] });
@@ -181,7 +188,7 @@ async function battle(
     }
     const height = centre.y + 12;
     const fly = (me: Actor, them: Actor, k: number) => async (t: number) => {
-      const [mine, theirs] = await Promise.all([me.where(), them.where()]);
+      const [mine, theirs] = await Promise.all([seen(me), seen(them)]);
       if (mine.dead) return me.hold({ my: 0, mx: 0, actions: [] });
       const up = mine.pos.y - EYE_HEIGHT < height + Math.sin(t * 1.9 + k * 2) * 1.5;
       await me.hold({ ...aim(mine, lift(feet(theirs), 1)), mx: k ? 1 : -1, my: 0.3, actions: up ? ['thrust'] : [] });
@@ -247,7 +254,7 @@ async function battle(
       fights.push({
         actors: [sprayer, prey],
         async step(t) {
-          const [me, them] = await Promise.all([sprayer.where(), prey.where()]);
+          const [me, them] = await Promise.all([seen(sprayer), seen(prey)]);
           if (me.dead || them.dead) return sprayer.hold({ my: 0, actions: [] });
           const far = Math.hypot(me.pos.x - them.pos.x, me.pos.z - them.pos.z);
           await sprayer.hold({
@@ -266,7 +273,7 @@ async function battle(
       fights.push({
         actors: [target, attacker],
         async step(t) {
-          const [me, them] = await Promise.all([attacker.where(), target.where()]);
+          const [me, them] = await Promise.all([seen(attacker), seen(target)]);
           await back(t);
           if (me.dead || them.dead || them.eaten) return attacker.hold({ my: 0, actions: [] });
           const far = Math.hypot(me.pos.x - them.pos.x, me.pos.z - them.pos.z);
@@ -283,7 +290,7 @@ async function battle(
       fights.push({
         actors: [target, attacker],
         async step(t) {
-          const [me, them] = await Promise.all([target.where(), attacker.where()]);
+          const [me, them] = await Promise.all([seen(target), seen(attacker)]);
           if (!me.dead && !them.dead) {
             await target.hold({ ...aim(me, lift(feet(them), 1)), actions: ['scope'], mx: 0, my: 0 });
             if (beat(t, 1.1, phase)) await target.tap({ actions: ['shoot'] });
@@ -534,7 +541,7 @@ export default async function war(take: Take): Promise<void> {
     const luigi = await cast(take, 'luigi', ahead(middle, way, -12), way);
     await luigi.say('/gun');
     await luigi.hearts(40);
-    const back = await battle(take, middle, ['luigi'], {
+    const back = await battle(take, ahead(middle, way, 10), ['luigi'], {
       ring: [5, 16],
       arc: [Math.PI - 1.3, Math.PI + 1.3],
       seats: 30,
@@ -628,7 +635,7 @@ export default async function war(take: Take): Promise<void> {
       await ring[k].hearts(2);
     }
     const back = await battle(take, middle, ['puff'], { ring: [9, 18], seats: 20 });
-    const wheel = around(middle, [0.4, 0.4 - 3.4], [8, 7], [3.4, 2.6], 3.8, { fov: 50, rise: 1 });
+    const wheel = around(middle, [0.4, 0.4 - 3.4], [3.3, 2.8], [1.9, 1.3], 3.8, { fov: 58, rise: 1 });
     await take.camera(wheel(0));
     await take.settle();
     await warm(take, back);
