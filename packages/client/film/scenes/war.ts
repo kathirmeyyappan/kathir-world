@@ -326,7 +326,14 @@ export default async function war(take: Take): Promise<void> {
     const crew: Actor[] = [];
     const looks = [...MARIOS, ...YOSHIS.map((_, k) => yoshi(k))];
     for (const [k, look] of looks.entries())
-      crew.push(await cast(take, look, at(KEEP, 20 + (k % 3) * 2.2, -9 + ((k * 7) % 15) * 1.2), KEEP.out));
+      crew.push(
+        await cast(
+          take,
+          look,
+          k < 6 ? at(KEEP, 23 + (k % 2), MARIO_SQUAD[k][2] * 1.4) : at(KEEP, 20 - (k % 2) * 1.5, -11 + (k - 6) * 2.75),
+          KEEP.out,
+        ),
+      );
     const middle = follower(crew);
     const lead = (t: number, m: Vec3) => {
       const from = ahead(m, KEEP.out, 14 - t * 1.5, 3);
