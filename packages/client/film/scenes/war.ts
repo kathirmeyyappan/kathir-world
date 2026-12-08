@@ -239,7 +239,7 @@ async function battle(
     if (kind === 'guns') {
       for (const f of [target, attacker]) {
         await f.say('/gun');
-        await f.hearts(between(5, 14));
+        await f.hearts(between(8, 16));
       }
       const [one, two] = [
         shooter(target, attacker, period, phase),
@@ -251,7 +251,7 @@ async function battle(
       const [sprayer, prey] = [attacker, target];
       await sprayer.say('/flamethrower');
       await prey.say('/gun');
-      await prey.hearts(between(3, 6));
+      await prey.hearts(between(6, 10));
       const back = shooter(prey, sprayer, 0.5, phase);
       fights.push({
         actors: [sprayer, prey],
@@ -287,7 +287,7 @@ async function battle(
       // A sniper picking at someone charging him with a gun, who closes and long-jumps in.
       await target.say('/sniper');
       await attacker.say('/gun');
-      await attacker.hearts(between(5, 9));
+      await attacker.hearts(between(7, 11));
       const jump = between(0.5, 2.5);
       fights.push({
         actors: [target, attacker],
