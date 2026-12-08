@@ -17,7 +17,43 @@ import {
   type PlayerState,
   type Vec3,
 } from '@world/shared';
-import type { Camera, Director, Keys, Tap } from '../src/film/Director';
+import type { Camera, Director, Heard, Keys, Tap } from '../src/film/Director';
+
+// A stretch of a roll (`<roll>.mp4` in the scene's folder), from `from` to `to` seconds into it.
+export interface Clip {
+  roll: string;
+  from?: number;
+  to?: number;
+  quiet?: boolean; // its game's sounds left out
+}
+
+// A piece of music (a row of src/audio/cuts.json) played into the cut at `at` seconds, from `from`
+// seconds into it, until `until` (the cut's end unless given), in over `swell` and out over `fade`,
+// `level` dB as heard.
+export interface Music {
+  music: string;
+  at: number;
+  from?: number;
+  until?: number;
+  swell?: number;
+  fade?: number;
+  level?: number;
+}
+
+// A sound (a file in public/assets/sounds) at `at` seconds into the cut, `volume` loud.
+export interface Cue {
+  file: string;
+  at: number;
+  volume?: number;
+}
+
+export interface Edit {
+  out: string;
+  clips: Clip[];
+  music?: Music[];
+  cues?: Cue[];
+  near?: number; // how much nearer than they are the game's sounds are heard: a film's are close
+}
 
 declare global {
   interface Window {
@@ -129,10 +165,12 @@ export class Take {
   }
 
   // A video, written to `<name>.mp4`: `seconds` of the world, a frame every STEP, with `frame`
-  // called before each (given the seconds in) to move the actors and the camera.
+  // called before each (given the seconds in) to move the actors and the camera. What was heard
+  // meanwhile goes in `<name>.json`, each at its seconds in, for the edit's sound.
   async roll(name: string, seconds: number, frame: (t: number) => Promise<void>): Promise<string> {
     const dir = join(this.out, `${name}-frames`);
     mkdirSync(dir, { recursive: true });
+    const start = await this.heard();
     for (let i = 0; i < Math.round((seconds * 1000) / STEP); i++) {
       await frame((i * STEP) / 1000);
       await this.step(STEP);
@@ -143,8 +181,29 @@ export class Take {
     const output = ['-c:v', 'libx264', '-preset', 'slow', '-crf', '16', '-pix_fmt', 'yuv420p', path];
     execFileSync('ffmpeg', ['-y', '-loglevel', 'error', ...input, ...output], { stdio: 'inherit' });
     rmSync(dir, { recursive: true });
+    const heard = (await this.heard(start.at)).events.filter((h) => h.at <= seconds);
+    writeFileSync(join(this.out, `${name}.json`), JSON.stringify(heard));
     console.log(`rolled ${path}`);
     return path;
+  }
+
+  // The rolls cut together, written to `<name>.mp4`: each clip's stretch of its roll in turn, with
+  // its game's sounds, the music and any other sounds over them, all at seconds into the cut
+  // (film/mix.py).
+  edit(name: string, cut: Omit<Edit, 'out' | 'clips'> & { clips: Clip[] }): string {
+    const path = join(this.out, `${name}.mp4`);
+    const clips = cut.clips.map((c) => ({ ...c, roll: join(this.out, c.roll) }));
+    const edit = join(this.out, `${name}.edit.json`);
+    writeFileSync(edit, JSON.stringify({ ...cut, clips, out: path }, null, 1));
+    execFileSync('python3', [join(dirname(fileURLToPath(import.meta.url)), 'mix.py'), edit], { stdio: 'inherit' });
+    console.log(`cut ${path}`);
+    return path;
+  }
+
+  // Everything heard since last asked, its seconds after `since` (ms on the page's clock).
+  private async heard(since = 0): Promise<{ at: number; events: Heard[] }> {
+    const [at, heard] = await this.page.evaluate(() => [performance.now(), window.__film!.events()] as const);
+    return { at, events: heard.map((h) => ({ ...h, at: (h.at - since) / 1000 })) };
   }
 
   async step(ms: number): Promise<void> {
@@ -245,6 +304,16 @@ export class Actor {
   // The kart it drives, or else the empty one nearest it.
   async kart(): Promise<Kart | null> {
     return this.film.evaluate((id) => window.__film!.kart(id), this.id);
+  }
+
+  // Leaves the room: a corpse is buried, leaving its heart.
+  async leave(): Promise<void> {
+    await this.film.evaluate((id) => window.__film!.dismiss(id), this.id);
+  }
+
+  // Sets its hearts, so the next hit kills it or doesn't.
+  async hearts(hearts: number): Promise<void> {
+    await this.film.evaluate(([id, hearts]) => window.__film!.hearts(id, hearts), [this.id, hearts] as const);
   }
 
   async where(): Promise<PlayerState> {
