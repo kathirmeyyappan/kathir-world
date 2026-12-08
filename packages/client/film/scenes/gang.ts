@@ -12,6 +12,7 @@ const ROWS = [7, 6, 7]; // front to back
 const ACROSS = 4; // metres between karts in a row
 const BACK = 7; // metres between rows
 const HEADING = 0; // the way they face
+const DEAL = 1; // which lot of shuffles the line-up is picked from: another number, another line-up
 
 function shuffled<T>(list: T[], seed: number): T[] {
   const random = () => {
@@ -43,7 +44,7 @@ function mixed(spots: Vec3[]): AvatarId[] {
         }, 0),
       0,
     );
-  const tries = Array.from({ length: 3000 }, (_, seed) => shuffled(SHOWS.flat(), seed));
+  const tries = Array.from({ length: 3000 }, (_, i) => shuffled(SHOWS.flat(), DEAL * 3000 + i));
   return tries.reduce((best, order) => (crowding(order) < crowding(best) ? order : best));
 }
 
