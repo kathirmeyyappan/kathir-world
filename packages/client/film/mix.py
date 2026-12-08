@@ -23,6 +23,7 @@ RATE = 48000
 FPS = 30
 MUSIC_LEVEL = -20.0  # dB a piece is heard at unless its row says
 CRY_GAP = 0.6  # seconds a voice keeps quiet after its last cry
+LOUDNESS = -14  # LUFS the cut is levelled to, as video sites play it
 KILL_DELAY = 0.5  # seconds from a kill to the killer's line
 
 # What the game plays each kind of sound at, up close (src/audio/Sfx.ts SOUNDS), and the metres
@@ -205,8 +206,7 @@ def main() -> None:
         lay(mix, decode(SOUNDS / c["file"]), c["at"], c.get("volume", 0.3))
 
     mix = mix[: int(length * RATE)]
-    peak = float(np.percentile(np.abs(mix), 99.95)) or 1
-    mix = np.tanh(mix * (0.9 / peak) * 1.4) / np.tanh(1.4)  # a soft ceiling just under full scale
+    mix = np.tanh(mix / (float(np.abs(mix).max()) or 1))  # under full scale, levelled to LOUDNESS as it's encoded
     audio = out.with_suffix(".wav")
     subprocess.run(
         ["ffmpeg", "-y", "-v", "error", "-f", "f32le", "-ar", str(RATE), "-ac", "2", "-i", "-", str(audio)],
@@ -227,11 +227,11 @@ def main() -> None:
             "-i",
             str(audio),
             "-filter_complex",
-            trims + joined,
+            trims + joined + f";[{len(parts)}:a]loudnorm=I={LOUDNESS}:TP=-1.5,aresample=48000[a]",
             "-map",
             "[v]",
             "-map",
-            f"{len(parts)}:a",
+            "[a]",
             "-c:v",
             "libx264",
             "-preset",
