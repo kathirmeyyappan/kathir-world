@@ -416,7 +416,7 @@ export default async function war(take: Take): Promise<void> {
   // Mrs. Puff, alone in a ring of Yoshis, spins round with a gun and shoots every one of them, the
   // camera wheeling round her the other way.
   if (filming('puff')) {
-    const middle = on(6, 14, 0, 10);
+    const middle = on(-26, -8, 0, 10);
     const puff = await cast(take, 'puff', middle, 0);
     await puff.say('/gun');
     const ring: Actor[] = [];
@@ -427,9 +427,9 @@ export default async function war(take: Take): Promise<void> {
     const back = [
       await duel(take, 'sandy', 'peach', ahead(middle, 0.4, 22), 1.2),
       await duel(take, 'larry', 'luigi', ahead(middle, 2.6, 24), 2.9),
-      await duel(take, 'krabs', 'wario', ahead(middle, 4.4, 20), 0.3),
+      await duel(take, 'krabs', 'wario', ahead(middle, 4.4, 14), 0.3),
     ];
-    const wheel = around(middle, [0.4, 0.4 - 3.4], [8.5, 6.5], [3, 1.5], 3.8, { fov: 50, rise: 1 });
+    const wheel = around(middle, [0.4, 0.4 - 3.4], [8, 7], [3.4, 2.6], 3.8, { fov: 50, rise: 1 });
     await take.camera(wheel(0));
     await take.settle();
     const spin = (2 * Math.PI) / 2.4; // radians a second
