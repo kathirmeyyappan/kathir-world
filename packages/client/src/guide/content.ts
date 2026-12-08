@@ -205,6 +205,7 @@ export const GALLERY: Photo[] = [
   { file: 'race-oncoming', caption: 'The pack coming down the straight' },
   { file: 'race-chase', caption: 'The leaders onto the boost pad' },
   { file: 'race-above', caption: 'The pack from above' },
+  { file: 'krusty-krab-order', caption: 'Lunch rush at the Krusty Krab' },
 ];
 
 export interface Place extends Entry {
