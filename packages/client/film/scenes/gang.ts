@@ -1,6 +1,6 @@
 // Every character in a kart, parked in staggered rows on the west island, facing the camera.
 import { WEST_ISLAND, type AvatarId, type Vec3 } from '@world/shared';
-import { ahead, on, yawTo, type Take } from '../take';
+import { ahead, on, yawTo, type Actor, type Take } from '../take';
 
 const CAST: AvatarId[] = [
   'mario', 'luigi', 'wario', 'waluigi', 'peach', 'daisy', 'yoshi', 'spongebob', 'patrick', 'krabs',
@@ -34,21 +34,36 @@ export default async function gang(take: Take): Promise<void> {
   );
 
   // Back row first, so nobody walks through a kart that's yet to come down.
+  const actors: Actor[] = [];
   for (let k = spots.length - 1; k >= 0; k--) {
     const kart = spots[k];
     const away = yawTo(facing, kart);
     const stand = ahead(kart, away, 7);
     const actor = await take.cast(order[k], { avatar: order[k] }, on(stand.x, stand.z), yawTo(stand, facing));
     await actor.board();
+    actors[k] = actor;
   }
   await take.wait(1.5);
 
+  // Off the line together, every third one hopping as the shot is taken.
+  const TICKS = 30;
+  for (let t = 0; t < TICKS; t++) {
+    for (const [k, actor] of actors.entries()) {
+      await actor.hold({ my: 1, actions: k % 3 === 0 && t >= TICKS - 6 ? ['drift'] : [] });
+    }
+    await take.step(1000 / 30);
+  }
+  const karts = await Promise.all(actors.map(async (a) => (await a.kart())!));
+  const gone = karts.reduce((s, k, i) => s + (k.pos.z - spots[i].z) / karts.length, 0);
+  const lead = { ...front, z: front.z + gone };
+
   const lift = (p: Vec3, up: number) => ({ ...p, y: p.y + up });
-  const middle = ahead(front, HEADING, -BACK);
+  const middle = ahead(lead, HEADING, -BACK);
+  // Close and long, so only the middle of the pack is in frame and the ends are cut off.
   const angles = {
-    front: { from: lift(ahead(front, HEADING, 23), 4.5), at: lift(middle, 0.9), fov: 24 },
-    low: { from: lift(ahead(front, HEADING, 16), 0.7), at: lift(middle, 1.6), fov: 32 },
-    long: { from: lift(ahead(front, HEADING, 46), 4), at: lift(middle, 1), fov: 12 },
+    action: { from: lift(ahead(lead, HEADING, 9, 1.2), 1.1), at: lift(ahead(middle, HEADING, 0, 0.6), 1.2), fov: 24 },
+    'action-wide': { from: lift(ahead(lead, HEADING, 14, -1.5), 1.8), at: lift(middle, 1), fov: 22 },
+    'action-long': { from: lift(ahead(lead, HEADING, 30, 0.8), 1.6), at: lift(middle, 1.1), fov: 10 },
   };
   for (const [name, camera] of Object.entries(angles)) {
     await take.camera(camera);
