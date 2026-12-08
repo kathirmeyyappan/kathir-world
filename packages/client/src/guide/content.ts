@@ -204,7 +204,6 @@ export const GALLERY: Photo[] = [
   { file: 'sky-bridge-side', caption: 'Fire meets ice over the sky bridge' },
   { file: 'race-oncoming', caption: 'The pack coming down the straight' },
   { file: 'race-chase', caption: 'The leaders onto the boost pad' },
-  { file: 'race-pack', caption: 'In the middle of the pack' },
   { file: 'race-above', caption: 'The pack from above' },
 ];
 
