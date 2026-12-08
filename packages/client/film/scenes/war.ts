@@ -53,7 +53,10 @@ async function clear(take: Take, ...crews: Actor[][]): Promise<void> {
 async function duel(take: Take, a: string, b: string, middle: Vec3, yaw: number, apart = 4) {
   const one = await cast(take, a, ahead(middle, yaw, -apart), middle);
   const two = await cast(take, b, ahead(middle, yaw, apart), middle);
-  for (const f of [one, two]) await f.say('/gun');
+  for (const f of [one, two]) {
+    await f.say('/gun');
+    await f.hearts(40); // what goes on behind lasts the shot
+  }
   const phase = Math.random() * 6;
   return {
     actors: [one, two],
@@ -65,7 +68,7 @@ async function duel(take: Take, a: string, b: string, middle: Vec3, yaw: number,
         const [mine, theirs] = await Promise.all([me.where(), them.where()]);
         if (mine.dead || theirs.dead) continue;
         await me.hold({ ...aim(mine, lift(feet(theirs), 1)), mx: Math.sin(t * 2.2 + phase + k * 2) > 0 ? 1 : -1 });
-        if (Math.floor((t + k * 0.21) / 0.42) !== Math.floor((t + k * 0.21 - 1 / 30) / 0.42))
+        if (Math.floor((t + k * 0.21 + phase) / 0.42) !== Math.floor((t + k * 0.21 + phase - 1 / 30) / 0.42))
           await me.tap({ actions: ['shoot'] });
       }
     },
@@ -274,7 +277,7 @@ export default async function war(take: Take): Promise<void> {
       await duel(take, 'krabs', 'wario', ahead(middle, 4.4, 20), 0.3),
     ];
     const orbit = (t: number) => ({
-      from: lift(ahead(middle, -0.6 + t * 0.35, 11), 2.6),
+      from: lift(ahead(middle, -0.6 + t * 0.3, 9), 4.2),
       at: { actor: puff.id, up: -0.3 },
       fov: 46,
     });
