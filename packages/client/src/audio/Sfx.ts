@@ -701,10 +701,7 @@ export class Sfx {
   constructor() {
     const unlock = () => {
       if (!this.ctx) {
-        // iOS otherwise files a page's sound with alerts, silenced by the ring switch; the game's
-        // sound is media, like a video's, which plays whatever the switch says.
-        if (navigator.audioSession) navigator.audioSession.type = 'playback';
-        const ctx = new AudioContext();
+        const ctx = mediaContext();
         this.ctx = ctx;
         const limiter = new DynamicsCompressorNode(ctx, {
           threshold: -12,
@@ -1043,6 +1040,13 @@ let auditionCtx: AudioContext | null = null;
 // guide): fetched as it's played, at its own volume (music as loud as a building's theme) and, for a sound, at `rate` (speed and pitch
 // together, as `play` takes it), in place of the last one played this way (null only stops that
 // one), at its channel's level. It starts on a person's own click, which is what lets a page make sound.
+// iOS otherwise files a page's sound with alerts, silenced by the ring switch; the game's sound is
+// media, like a video's, which plays whatever the switch says.
+function mediaContext(): AudioContext {
+  if (navigator.audioSession) navigator.audioSession.type = 'playback';
+  return new AudioContext();
+}
+
 export function audition(id: SoundId | MusicId | null, rate = 1): void {
   auditioned?.pause();
   auditioned = null;
@@ -1054,7 +1058,7 @@ export function audition(id: SoundId | MusicId | null, rate = 1): void {
   if (!id) return;
   const levels = loadLevels();
   if (isMusicId(id)) {
-    auditionCtx ??= new AudioContext();
+    auditionCtx ??= mediaContext();
     void auditionCtx.resume();
     const out = new GainNode(auditionCtx, { gain: gainOf(levels.music) });
     out.connect(auditionCtx.destination);
