@@ -372,8 +372,8 @@ export default async function war(take: Take): Promise<void> {
     }
     const pack = follower(async () => (await Promise.all(crew.map((a) => a.kart()))).map((k) => k!.pos));
     const beside = (t: number, m: Vec3) => {
-      const from = ahead(m, HOUSE.out, 4 - t * 0.8, 11);
-      return { from: on(from.x, from.z, 1.2, 10), at: lift(ahead(m, HOUSE.out, 1.5), 0.9), fov: 42 };
+      const from = ahead(m, HOUSE.out, 6 - t * 1.2, 21);
+      return { from: on(from.x, from.z, 1.8, 10), at: lift(ahead(m, HOUSE.out, 2), 0.8), fov: 40 };
     };
     await take.camera(beside(0, await pack()));
     await take.settle();
