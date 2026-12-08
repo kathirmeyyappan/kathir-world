@@ -23,7 +23,7 @@ const MARIO_LINE: Record<string, number> = {
 };
 const BIKINI_LINE: Record<string, [number, number]> = {
   larry: [0, -7.3], sandy: [0, -5.2], krabs: [0, -3.1], spongebob: [0, -1], patrick: [0, 1], squidward: [0, 3.1],
-  puff: [0, 5.2], plankton: [3, -0.4], gary: [3, 1.2],
+  puff: [0, 5.2], plankton: [2, -0.3], gary: [2, 1.1],
 }; // prettier-ignore
 const yoshi = (k: number) => (k === 0 ? 'yoshi' : `${YOSHIS[k]}-yoshi`);
 
@@ -243,7 +243,7 @@ export default async function war(take: Take): Promise<void> {
       await actor.walkTo(at(HOUSE, 26 + front, side), { seconds: 4 });
     }
     for (const actor of crew) await actor.face(HOUSE.out);
-    const line = (t: number) => ({ from: lift(at(HOUSE, 40 - t, 0), 1.1), at: lift(at(HOUSE, 18, 0), 5.5), fov: 50 });
+    const line = (t: number) => ({ from: lift(at(HOUSE, 40 - t, 0), 1.1), at: lift(at(HOUSE, 18, 0), 3.6), fov: 50 });
     await take.camera(line(0));
     await take.settle();
     await roll('house-line', 2.6, async (t) => {
