@@ -167,7 +167,7 @@ export default async function war(take: Take): Promise<void> {
     await larry.walkTo(at(HOUSE, 30, 3.2));
     await spongebob.face(await larry.where().then(feet));
     await larry.face(await spongebob.where().then(feet));
-    const talk = { from: lift(at(HOUSE, 34.5, 2.3), 1.5), at: lift(at(HOUSE, 30, 2.1), 1.3), fov: 34 };
+    const talk = { from: lift(at(HOUSE, 37.5, 0.6), 1.8), at: lift(at(HOUSE, 30, 2.1), 1.4), fov: 36 };
     await take.camera(talk);
     await take.settle();
     await roll('larry', 3.4, async (t) => {
@@ -175,9 +175,9 @@ export default async function war(take: Take): Promise<void> {
       if (Math.floor(t * 30) === 50) cues.push({ file: 'spongebob-enter.mp3', at: length + 1.75, volume: 0.35 });
       if (Math.floor(t * 30) === 12) await larry.tap({ jump: true });
     });
-    for (const [k, actor] of crew.entries()) await actor.walkTo(at(HOUSE, 26, -8 + k * 2.1), { seconds: 3 });
+    for (const [k, actor] of crew.entries()) await actor.walkTo(at(HOUSE, 26, -7.6 + k * 1.9), { seconds: 3 });
     for (const actor of crew) await actor.face(HOUSE.out);
-    const line = (t: number) => ({ from: lift(at(HOUSE, 39 - t, 1), 0.7), at: lift(at(HOUSE, 18, 0), 5.5), fov: 50 });
+    const line = (t: number) => ({ from: lift(at(HOUSE, 40 - t, 0), 1.1), at: lift(at(HOUSE, 18, 0), 5.5), fov: 50 });
     await take.camera(line(0));
     await take.settle();
     await roll('house-line', 2.2, async (t) => take.camera(line(t)));
