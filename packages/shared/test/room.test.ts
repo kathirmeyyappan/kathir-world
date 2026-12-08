@@ -44,6 +44,7 @@ import {
   FROST_CELL,
   terrain,
   wall,
+  ramp,
   dragonShape,
   PINEAPPLE_DOOR,
   PINEAPPLE_HORN,
@@ -83,6 +84,7 @@ import {
   type ItemAction,
   type Region,
   type ServerMessage,
+  type Structure,
   type Vec3,
 } from '@world/shared';
 
@@ -2205,6 +2207,21 @@ test('a room has at most two karts for each player in it', () => {
   const me = room.players[0];
   for (let i = 0; i < 2; i++) assert.equal(typeof room.garage.drop(me, 'standard', room.playerCount), 'object');
   assert.equal(typeof room.garage.drop(me, 'standard', room.playerCount), 'string', 'a third refused');
+});
+
+test('a kart dropped on a climb of stacked pieces, as a graded road is banked, lands on the climb', () => {
+  // Lengths 4 m long, each rising 0.8 m: a wedge on a block as high as the lengths before it.
+  const climb = new Structures(
+    [0, 1, 2, 3].flatMap((k): Structure[] => [
+      ...(k > 0 ? [{ kind: 'box' as const, x: 0, z: 4 * k + 2, w: 20, d: 4, h: 0.8 * k }] : []),
+      ramp({ x: 0, z: 4 * k }, { x: 0, z: 4 * k + 4 }, 0.8, 20, 0.8 * k),
+    ]),
+  );
+  const { room } = kartRoomIn(climb, { x: 0, y: 0.6, z: 3 });
+  const kart = room.garage.drop(room.players[0], 'standard', room.playerCount);
+  assert.ok(typeof kart !== 'string');
+  for (let i = 0; i < TICK_RATE; i++) tick(room);
+  assert.ok(Math.abs(kart.pos.y - climb.groundAt(kart.pos.x, kart.pos.z, 10)) < 0.05, 'on the climb, not under it');
 });
 
 test('a kart is got into by walking into it, driven, and got out of with E, what the driver held put away meanwhile; a bot gets into one only by using it', () => {

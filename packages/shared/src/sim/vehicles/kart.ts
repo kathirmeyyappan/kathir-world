@@ -233,7 +233,7 @@ export function ride(
 // The kerb kart `k` rolls up onto, at the size it's built at: everything about how it meets the
 // ground is to its size, so one built bigger climbs what the model does, a pad's edge up a ramp
 // included, where its wider circles would else find a wall.
-function kerbOf(k: KartState): number {
+export function kerbOf(k: KartState): number {
   return STEP * k.size;
 }
 
