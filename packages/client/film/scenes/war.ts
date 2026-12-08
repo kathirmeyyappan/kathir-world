@@ -516,8 +516,8 @@ export default async function war(take: Take): Promise<void> {
     const middle = on(54, 0, 0, 10);
     const { mario, spongebob } = await standoff(middle);
     const wide = (t: number) => ({
-      from: lift(ahead(middle, -Math.PI / 2, 13 - t * 0.8, 0.5), 2.4),
-      at: lift(middle, 1.4),
+      from: lift(ahead(middle, -Math.PI / 2, 8.5 - t * 0.8, 0.5), 2),
+      at: lift(middle, 0.9),
       fov: 40,
     });
     await take.camera(wide(0));
