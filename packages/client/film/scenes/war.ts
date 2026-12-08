@@ -237,25 +237,24 @@ export default async function war(take: Take): Promise<void> {
     const drivers: Actor[] = [];
     for (let k = 0; k < 10; k++) {
       const look = k < 6 ? MARIOS[k] : yoshi(k);
-      runners.push(await cast(take, look, on(10 + (k % 5) * 4, -38 - Math.floor(k / 5) * 4 + (k % 2), 0, 10), 0));
+      runners.push(await cast(take, look, on(12 + (k % 5) * 3.5, -30 - Math.floor(k / 5) * 3.5 + (k % 2), 0, 10), 0));
     }
     for (let k = 0; k < 6; k++) {
-      const driver = await cast(take, BIKINI[k], on(12 + k * 4.2, 34 + (k % 2) * 4, 0, 10), Math.PI);
+      const driver = await cast(take, BIKINI[k], on(12 + k * 3.6, 34 + (k % 2) * 4, 0, 10), Math.PI);
       await driver.board();
       drivers.push(driver);
     }
     const above = (t: number) => ({
-      from: { x: -12 + t * 2, y: 30 - t, z: -14 + t * 2 },
-      at: { x: 22, y: 0, z: 2 + t },
-      fov: 50,
+      from: { x: 2 + t * 1.5, y: 16 - t, z: -12 + t * 2.5 },
+      at: { x: 21, y: 0, z: -2 + t * 1.5 },
+      fov: 48,
     });
     await take.camera(above(0));
     await take.settle();
-    await roll('above', 3, async (t) => {
-      await take.camera(above(t));
-      for (const r of runners) await r.hold({ my: 1, yaw: 0, actions: ['run'] });
-      for (const [k, d] of drivers.entries()) await d.hold({ my: t > k * 0.08 ? 1 : 0 });
-    });
+    for (const r of runners) await r.hold({ my: 1, yaw: 0, actions: ['run'] });
+    for (const d of drivers) await d.hold({ my: 1 });
+    await take.wait(0.8);
+    await roll('above', 3, async (t) => take.camera(above(t)));
     await clear(take, runners, drivers);
   }
 
