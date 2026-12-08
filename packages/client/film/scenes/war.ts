@@ -309,7 +309,7 @@ export default async function war(take: Take): Promise<void> {
     await roll('house', 3, async (t) => take.camera(crane(t)));
     // Low along their front, the small ones nearest.
     const track = (t: number) => {
-      const side = 8 - glide(t / 2.8) * 16;
+      const side = 7.5 - glide(t / 2.8) * 13.5;
       return { from: lift(at(HOUSE, 32, side), 1), at: lift(at(HOUSE, 26, side - 1.8), 1.3), fov: 40 };
     };
     await take.camera(track(0));
