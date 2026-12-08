@@ -1,6 +1,7 @@
 // A pack of racers down a straight of the circuit's west side, toward the bend with a boost pad on
 // it, framed so nothing but the road, the karts and the sky shows.
-import { ROADS, pointOn, lengthOf, type AvatarId, type Vec3 } from '@world/shared';
+import { ROADS, type AvatarId, type Vec3 } from '@world/shared';
+import { alongRoad } from '../road';
 import { ahead, type Actor, type Take } from '../take';
 
 const ROAD = ROADS[2]; // circuit west, north: six chicanes, 6 m up
@@ -27,18 +28,7 @@ const GRID: [AvatarId, number, number, number][] = [
   ['sahur', 90, -5, 0.55],
 ];
 
-// The road's middle a metre at a time, each spot with the way it runs.
-const middle = ROAD.middle[0].flatMap((t) => {
-  const n = Math.max(1, Math.round(lengthOf(t)));
-  return Array.from({ length: n }, (_, i) => pointOn(t, i / n));
-});
-
-const nearest = (p: Vec3) =>
-  middle.reduce(
-    (best, m, i) =>
-      Math.hypot(m.x - p.x, m.z - p.z) < Math.hypot(middle[best].x - p.x, middle[best].z - p.z) ? i : best,
-    0,
-  );
+const { middle, nearest } = alongRoad(ROAD);
 
 export default async function race(take: Take): Promise<void> {
   const racers: Actor[] = [];
