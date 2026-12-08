@@ -17,3 +17,7 @@ Visit [world.kathirm.com](https://world.kathirm.com) to give it a shot. And read
   <a href="packages/client/public/assets/guide/gallery/race-chase.jpg"><img src="packages/client/public/assets/guide/gallery/race-chase-thumb.jpg" width="32%" alt="The leaders onto the boost pad" /></a>
   <a href="packages/client/public/assets/guide/gallery/race-above.jpg"><img src="packages/client/public/assets/guide/gallery/race-above-thumb.jpg" width="32%" alt="The pack from above" /></a>
 </p>
+
+<p>
+  <a href="packages/client/public/assets/guide/gallery/krusty-krab-order.jpg"><img src="packages/client/public/assets/guide/gallery/krusty-krab-order-thumb.jpg" width="32%" alt="Lunch rush at the Krusty Krab" /></a>
+</p>
