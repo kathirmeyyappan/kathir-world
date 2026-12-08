@@ -2067,8 +2067,8 @@ rows each time `MapCanvas` draws it until it's all there, coloured by the root o
 road's bank reads beside the tower), with its scale (`Elevation.legend`, which each page styles) and
 the height under the pointer. Any map shows it by handing `MapCanvas.draw` or `drawWorld` the
 picture; the menu's map does too. Its photos are in `public/assets/guide/places/`, taken in the game offline, each with a `-thumb` for its gallery. The Gallery tab is the game as it's
-played, three photos to a row (`GALLERY` in `guide/content.ts`, `public/assets/guide/gallery/`, taken the
-same way with the HUD hidden, 1600 × 900 with a 480 × 270 `-thumb`), and the README's Photo Gallery
+played, three photos to a row (`GALLERY` in `guide/content.ts`, `public/assets/guide/gallery/`, filmed
+with `npm run film` (see Filming) and halved to its 1x pixels, 1600 × 900 with a 480 × 270 `-thumb`), and the README's Photo Gallery
 shows the same files: a new one goes in both.
 
 A diagram in the guide (each bot's page has one but the dumb bot's, `guide/botDiagrams.ts`, keyed
