@@ -817,8 +817,9 @@ export default async function war(take: Take): Promise<void> {
     const circle = around(middle, [-Math.PI / 2 - 1.3, -Math.PI / 2 + 1], [6, 4.6], [2.4, 1.7], 4.4, { fov: 44 });
     await take.camera(circle(0));
     await take.settle();
-    const dead = await fallen(take, middle, theDead, [0, 2 * Math.PI], [7.5, 9.5, 11]);
-    await take.wait(5.6);
+    // Behind the two from where the camera goes round, poofing through the middle of the shot.
+    const dead = await fallen(take, middle, theDead, [Math.PI / 2 - 1.1, Math.PI / 2 + 1.1], [3, 4.5, 6]);
+    await take.wait(4.4);
     await roll('standoff', 4.4, async (t) => take.camera(circle(t)));
     await clear(take, [mario, spongebob], dead);
   }
