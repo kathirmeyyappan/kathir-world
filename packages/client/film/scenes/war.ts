@@ -637,7 +637,7 @@ export default async function war(take: Take): Promise<void> {
       await ring[k].hearts(2);
     }
     const back = await battle(take, middle, ['puff'], { ring: [9, 18], seats: 20 });
-    const wheel = around(middle, [0.4, 0.4 - 3.4], [3.3, 2.8], [1.9, 1.3], 3.8, { fov: 58, rise: 1 });
+    const wheel = around(middle, [0.4, 0.4 - 3.4], [4.4, 3.9], [3, 2.3], 3.8, { fov: 64, rise: 1 });
     await take.camera(wheel(0));
     await take.settle();
     await warm(take, back);
