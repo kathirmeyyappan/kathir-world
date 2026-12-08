@@ -196,12 +196,22 @@ export default async function war(take: Take): Promise<void> {
       await v.say('/gun');
       await v.hearts(1);
     }
-    const chase = { follow: krabs.id, back: 5.5, up: 0.4, right: -3.2, at: lift(spot, 1.2), fov: 44 };
-    await take.camera(chase);
+    // Trailing the kart off its left, until it's on them, where the camera lets it go on.
+    const tracked = follower(async () => [(await krabs.kart())!.pos]);
+    const chase = (k: Vec3) => {
+      const along = Math.min((k.x - spot.x) * Math.sin(yaw) + (k.z - spot.z) * Math.cos(yaw) - 5.5, -4);
+      const from = ahead(spot, yaw, along, -3.4);
+      return { from: lift(from, 1.5), at: lift(mix(k, spot, 0.5), 0.9), fov: 46 };
+    };
+    await take.camera(chase(await tracked()));
     await take.settle();
     await krabs.hold({ my: 1 });
-    await take.wait(0.9);
+    for (let t = 0; t < 0.9; t += 1 / 30) {
+      await take.camera(chase(await tracked()));
+      await take.step(1000 / 30);
+    }
     await roll('krabs', 2.4, async () => {
+      await take.camera(chase(await tracked()));
       const kart = await krabs.kart();
       for (const v of victims) {
         const me = await v.where();
