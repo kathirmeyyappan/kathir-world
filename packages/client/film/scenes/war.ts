@@ -205,7 +205,7 @@ export default async function war(take: Take): Promise<void> {
     await larry.walkTo(at(HOUSE, 30, 3.2));
     await spongebob.face(await larry.where().then(feet));
     await larry.face(await spongebob.where().then(feet));
-    const talk = { from: lift(at(HOUSE, 37.5, 0.6), 1.8), at: lift(at(HOUSE, 30, 2.1), 1.4), fov: 36 };
+    const talk = { from: lift(at(HOUSE, 37, 2.6), 1.7), at: lift(at(HOUSE, 30, 2.1), 1.4), fov: 36 };
     await take.camera(talk);
     await take.settle();
     await roll('larry', 3.4, async (t) => {
