@@ -675,7 +675,7 @@ export default async function war(take: Take): Promise<void> {
     const swing = around(
       ahead(spot, 0.4, 1.8),
       [0.4 + Math.PI + 0.5, 0.4 + Math.PI / 2 + 0.1],
-      [4.5, 6],
+      [6, 6.5],
       [1.5, 1.3],
       2.2,
       {
