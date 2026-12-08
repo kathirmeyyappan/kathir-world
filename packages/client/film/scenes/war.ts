@@ -300,7 +300,7 @@ export default async function war(take: Take): Promise<void> {
       crew.push(await armed(take, look, at(HOUSE, out, side), HOUSE.out + Math.sin(k * 2.3) * 0.2, item));
     // Down the pineapple to them.
     const crane = move(
-      { from: lift(at(HOUSE, 22, -10), 19), at: lift(at(HOUSE, 4, 0), 10), fov: 46 },
+      { from: lift(at(HOUSE, 44, -16), 22), at: lift(at(HOUSE, 2, 0), 12), fov: 46 },
       { from: lift(at(HOUSE, 39, -5), 2.2), at: lift(at(HOUSE, 24, 0), 2.6), fov: 46 },
       3,
     );
