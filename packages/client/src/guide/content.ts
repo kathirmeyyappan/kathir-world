@@ -206,7 +206,6 @@ export const GALLERY: Photo[] = [
   { file: 'race-clip', caption: 'The whole cast racing into the chicanes', video: true },
   { file: 'krusty-krab-order', caption: 'Lunch rush at the Krusty Krab' },
   { file: 'sky-bridge-side', caption: 'Fire meets ice over the sky bridge' },
-  { file: 'race-chase', caption: 'The leaders onto the boost pad' },
   { file: 'sky-bridge-luigi', caption: 'Luigi’s side of the duel' },
   { file: 'race-above', caption: 'The pack from above' },
 ];
