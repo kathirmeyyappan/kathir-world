@@ -28,6 +28,8 @@ import {
   forgetRoom,
   homeUrl,
   joinRoom,
+  madeOf,
+  madeQuery,
   publicRooms,
   rememberRoom,
   NAME_KEY,
@@ -98,6 +100,13 @@ export function showHome(): Promise<HomeResult> {
     { value: 'public', label: 'PUBLIC' },
     { value: 'private', label: 'PRIVATE' },
   ]);
+  const making = (): Making => ({ game: game.value, public: open.value === 'public' });
+  // A create turned away comes back with what it would have made.
+  if (params.get('tab') === 'create') {
+    const made = madeOf(params);
+    game.choose(made.game);
+    open.choose(made.public ? 'public' : 'private');
+  }
 
   const globalRow = document.getElementById('home-global-row')!;
   let mode: JoinMode = 'join';
@@ -145,7 +154,9 @@ export function showHome(): Promise<HomeResult> {
   const showForm = (why = '', roomId = roomInput.value) => {
     if (HOME) {
       forgetRoom();
-      location.replace(homeUrl(why ? new URLSearchParams({ error: why, tab: mode, code: roomId }) : undefined));
+      const back = new URLSearchParams({ error: why, tab: mode, code: roomId });
+      if (mode === 'create') madeQuery(back, making());
+      location.replace(homeUrl(why ? back : undefined));
       return;
     }
     busy = false;
@@ -216,8 +227,7 @@ export function showHome(): Promise<HomeResult> {
         roomInput.focus();
         return;
       }
-      const making = { game: game.value, public: open.value === 'public' };
-      attempt(roomInput.value, mode, mode === 'create' ? making : undefined);
+      attempt(roomInput.value, mode, mode === 'create' ? making() : undefined);
     };
     joinBtn.addEventListener('click', joinTyped);
     roomInput.addEventListener('keydown', (e) => {

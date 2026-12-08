@@ -217,9 +217,14 @@ def build_api(
         room_url = cast(str, await room_server().get_url.aio()).rstrip("/")
 
         def refuse(reason: str) -> RedirectResponse:
-            back = urlencode({"error": reason, "tab": mode, "code": room_id})
+            back = {"error": reason, "tab": mode, "code": room_id}
+            # What a create would have made, so the form comes back as it was left.
+            if game:
+                back["game"] = game
+            if public == "1":
+                back["public"] = "1"
             target = home_page(request.headers.get("referer", ""), room_url)
-            return RedirectResponse(f"{target}/?{back}", status_code=302)
+            return RedirectResponse(f"{target}/?{urlencode(back)}", status_code=302)
 
         entry_info = await live_session(room_id, room_url)
         if mode == "create" and (always_open or entry_info is not None):
