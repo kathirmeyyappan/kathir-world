@@ -66,6 +66,10 @@ table behind them, and Mr. Krabs talking with SpongeBob in the corner.
   held so nothing moves between them, and lays them round a cylinder (`film/panorama.py`, numpy
   and Pillow): `shots × apart` degrees across, 200 by default. The camera knows exactly where each
   frame looks, so nothing is matched and no seam shows.
+- **Video.** `take.roll(name, seconds, frame)` steps the world a frame at a time, calling `frame`
+  with the seconds in before each (to drive the actors and move the camera, so a cut is a change of
+  camera between two frames), and joins the frames into `<name>.mp4` with ffmpeg at 30 fps. Film
+  it at 1x (`--size 1920x1080 --scale 1`); `race-clip` is one.
 
 ## Filming as an agent
 
@@ -90,8 +94,6 @@ few.
 
 ## What it can't do yet
 
-- **Video.** Every frame is already drawn on the script's clock, so a video is a shot each step and
-  ffmpeg to join them; not built yet.
 - **Sound.** None is recorded.
 - **Online.** Only offline: the stopped clock has to hold the Room too.
 - **Thinking actors.** Actors are puppets; the Modal bots don't play in films.

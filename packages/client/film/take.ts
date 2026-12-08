@@ -2,7 +2,7 @@
 // with its actors and its camera (src/film/Director.ts), and a camera shutter that waits for the
 // world round the camera to be there whole.
 import { execFileSync } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Page, Request } from 'playwright';
@@ -125,6 +125,25 @@ export class Take {
     const script = join(dirname(fileURLToPath(import.meta.url)), 'panorama.py');
     execFileSync('python3', [script, path, String(camera.fov), String(apart), ...frames], { stdio: 'inherit' });
     console.log(`shot ${path}`);
+    return path;
+  }
+
+  // A video, written to `<name>.mp4`: `seconds` of the world, a frame every STEP, with `frame`
+  // called before each (given the seconds in) to move the actors and the camera.
+  async roll(name: string, seconds: number, frame: (t: number) => Promise<void>): Promise<string> {
+    const dir = join(this.out, `${name}-frames`);
+    mkdirSync(dir, { recursive: true });
+    for (let i = 0; i < Math.round((seconds * 1000) / STEP); i++) {
+      await frame((i * STEP) / 1000);
+      await this.step(STEP);
+      writeFileSync(join(dir, `${String(i).padStart(5, '0')}.png`), await this.page.screenshot());
+    }
+    const path = join(this.out, `${name}.mp4`);
+    const input = ['-framerate', String(1000 / STEP), '-i', join(dir, '%05d.png')];
+    const output = ['-c:v', 'libx264', '-preset', 'slow', '-crf', '16', '-pix_fmt', 'yuv420p', path];
+    execFileSync('ffmpeg', ['-y', '-loglevel', 'error', ...input, ...output], { stdio: 'inherit' });
+    rmSync(dir, { recursive: true });
+    console.log(`rolled ${path}`);
     return path;
   }
 
