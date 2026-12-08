@@ -1,5 +1,5 @@
-// A pack of racers through the chicanes of the circuit's west side, into the bend with a boost pad
-// on it, seen from the air.
+// A pack of racers down a straight of the circuit's west side, toward the bend with a boost pad on
+// it, framed so nothing but the road, the karts and the sky shows.
 import { ROADS, pointOn, lengthOf, type AvatarId, type Vec3 } from '@world/shared';
 import { ahead, type Actor, type Take } from '../take';
 
@@ -50,7 +50,7 @@ export default async function race(take: Take): Promise<void> {
   }
 
   const turn = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
-  for (let t = 0; t < 30 * 3.2; t++) {
+  for (let t = 0; t < 30 * 1.6; t++) {
     for (const [i, racer] of racers.entries()) {
       const kart = (await racer.kart())!;
       const to = middle[Math.min(middle.length - 1, nearest(kart.pos) + 14)];
@@ -71,12 +71,16 @@ export default async function race(take: Take): Promise<void> {
     (s, k) => ({ x: s.x + k.pos.x / karts.length, y: s.y + k.pos.y / karts.length, z: s.z + k.pos.z / karts.length }),
     { x: 0, y: 0, z: 0 },
   );
-  const yaw = middle[nearest(c)].yaw;
+  // The straight they're on, from the bend behind them to the bend ahead, which has the pad on it.
+  const [from, to] = [middle[103], middle[147]];
+  const lift = (p: Vec3, up: number) => ({ ...p, y: p.y + up });
+  // Long lenses down the road and straight down onto it, so nothing but the road, the karts and the
+  // sky is in the picture.
   const angles = {
-    chase: { from: { ...ahead(c, yaw, -18, 12), y: c.y + 11 }, at: ahead(c, yaw, 4), fov: 50 },
-    oncoming: { from: { ...ahead(c, yaw, 24, -10), y: c.y + 13 }, at: c, fov: 50 },
-    overhead: { from: { ...ahead(c, yaw, -6, 5), y: c.y + 32 }, at: ahead(c, yaw, 4), fov: 50 },
-    outside: { from: { ...ahead(c, yaw, 6, -26), y: c.y + 9 }, at: ahead(c, yaw, 2), fov: 50 },
+    'down-the-road': { from: lift(ahead(to, from.yaw, 10), 3.4), at: lift(c, 0.8), fov: 12 },
+    'after-them': { from: lift(ahead(from, from.yaw, -24), 4), at: lift(ahead(c, from.yaw, 10), 0.8), fov: 12 },
+    'straight-down': { from: lift(ahead(c, from.yaw, 0, 1), 45), at: c, fov: 16 },
+    'in-the-pack': { from: lift(ahead(c, from.yaw, -14, 2), 1.1), at: lift(ahead(c, from.yaw, 20, -1), 2.8), fov: 50 },
   };
   for (const [name, camera] of Object.entries(angles)) {
     await take.camera(camera);
