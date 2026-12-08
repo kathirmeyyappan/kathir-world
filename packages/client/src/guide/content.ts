@@ -199,16 +199,13 @@ export interface Photo {
 
 // The gallery tab's photos (public/assets/guide/gallery/), which the README shows too.
 export const GALLERY: Photo[] = [
-  { file: 'sky-bridge', caption: 'Fire against ice on the sky bridge' },
-  { file: 'living-room', caption: 'Wario in SpongeBob’s living room' },
-  { file: 'kart-trick', caption: 'A trick in a kart over the road' },
-  { file: 'cast', caption: 'Everyone looking up at the light dragon' },
-  { file: 'colgera', caption: 'Colgera rising in its storm' },
-  { file: 'krusty-krab', caption: 'Squidward taking an order in the Krusty Krab' },
-  { file: 'pineapple', caption: 'Outside SpongeBob’s house' },
-  { file: 'dragons-standoff', caption: 'Colgera and the light dragon before Tung Tung Tower' },
-  { file: 'dragons-clash', caption: 'Frost against fire before Tung Tung Tower' },
-  { file: 'anime-building', caption: 'Mike and Tung Tung Tung Sahur in the Anime Building' },
+  { file: 'sky-bridge-mario', caption: 'Mario and Luigi’s duel on the sky bridge' },
+  { file: 'sky-bridge-luigi', caption: 'Luigi’s side of the duel' },
+  { file: 'sky-bridge-side', caption: 'Fire meets ice over the sky bridge' },
+  { file: 'race-oncoming', caption: 'The pack coming down the straight' },
+  { file: 'race-chase', caption: 'The leaders onto the boost pad' },
+  { file: 'race-pack', caption: 'In the middle of the pack' },
+  { file: 'race-above', caption: 'The pack from above' },
 ];
 
 export interface Place extends Entry {
