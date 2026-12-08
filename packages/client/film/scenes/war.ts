@@ -359,9 +359,10 @@ export default async function war(take: Take): Promise<void> {
       await v.hearts(1);
     }
     const back = await battle(take, spot, ['krabs', 'luigi', 'daisy'], {
-      ring: [8, 22],
+      ring: [7, 19],
+      arc: [yaw - 1.2, yaw + 1.2],
       seats: 26,
-      away: [yaw, yaw + Math.PI],
+      away: [yaw],
     });
     // Trailing the kart off its left, until it's on them, where the camera lets it go on.
     const tracked = follower(async () => [(await krabs.kart())!.pos]);
@@ -534,7 +535,8 @@ export default async function war(take: Take): Promise<void> {
     await luigi.say('/gun');
     await luigi.hearts(40);
     const back = await battle(take, middle, ['luigi'], {
-      ring: [4, 17],
+      ring: [5, 16],
+      arc: [Math.PI - 1.3, Math.PI + 1.3],
       seats: 30,
       away: [way, way + Math.PI],
       sky: Math.PI + 0.2,
@@ -625,7 +627,7 @@ export default async function war(take: Take): Promise<void> {
       ring.push(await cast(take, yoshi(k), ahead(middle, (k * 2 * Math.PI) / 9, 5), middle));
       await ring[k].hearts(2);
     }
-    const back = await battle(take, middle, ['puff'], { ring: [10, 22], seats: 20 });
+    const back = await battle(take, middle, ['puff'], { ring: [9, 18], seats: 20 });
     const wheel = around(middle, [0.4, 0.4 - 3.4], [8, 7], [3.4, 2.6], 3.8, { fov: 50, rise: 1 });
     await take.camera(wheel(0));
     await take.settle();
@@ -655,7 +657,12 @@ export default async function war(take: Take): Promise<void> {
     await mario.say('/flamethrower');
     const squidward = await cast(take, 'squidward', ahead(spot, 0.4, 3.6), spot);
     await squidward.hearts(2);
-    const back = await battle(take, spot, ['mario', 'squidward'], { ring: [7, 22], seats: 28, sky: 0.7 });
+    const back = await battle(take, spot, ['mario', 'squidward'], {
+      ring: [7, 18],
+      arc: [-1.2, 1],
+      seats: 28,
+      sky: 0.7,
+    });
     const swing = around(
       ahead(spot, 0.4, 1.8),
       [0.4 + Math.PI + 0.5, 0.4 + Math.PI / 2 + 0.1],
@@ -692,7 +699,12 @@ export default async function war(take: Take): Promise<void> {
       await cast(take, 'plankton', ahead(spot, 2.2, 2.1, 1.4), spot),
     ];
     for (const v of victims) await v.hearts(1);
-    const back = await battle(take, spot, ['wario', 'patrick', 'plankton'], { ring: [8, 22], seats: 28, sky: 1 });
+    const back = await battle(take, spot, ['wario', 'patrick', 'plankton'], {
+      ring: [6, 16],
+      arc: [0, 1.8],
+      seats: 28,
+      sky: 1,
+    });
     const slide = around(
       ahead(spot, 2.2, 1.3),
       [2.2 + Math.PI / 2 + 0.6, 2.2 + Math.PI / 2 - 0.15],
