@@ -104,7 +104,7 @@ export default async function war(take: Take): Promise<void> {
   };
   const cue = (file: string, at: number, volume: number) => said.push({ roll: rolling, file, at, volume });
 
-  // Mr. Krabs runs down Luigi and Daisy, who stand and shoot at his kart.
+  // Mr. Krabs runs down Luigi and Daisy, who draw on his kart and back away too late.
   {
     const spot = on(-20, 10, 0, 10);
     const yaw = 1.2;
@@ -118,7 +118,7 @@ export default async function war(take: Take): Promise<void> {
       await v.say('/gun');
       await v.hearts(1);
     }
-    const behind = { from: lift(ahead(spot, yaw, 6, 2.5), 1.4), at: lift(ahead(spot, yaw, -14), 0.8), fov: 42 };
+    const behind = { from: lift(ahead(spot, yaw, 6, 3.5), 1.4), at: lift(ahead(spot, yaw, -14), 0.8), fov: 42 };
     await take.camera(behind);
     await take.settle();
     await krabs.hold({ my: 1 });
@@ -128,8 +128,7 @@ export default async function war(take: Take): Promise<void> {
       for (const [k, v] of victims.entries()) {
         const me = await v.where();
         if (!kart || me.dead) continue;
-        await v.hold(aim(me, lift(kart.pos, 0.6)));
-        if (Math.round(t * 30) % 8 === k * 4) await v.tap({ actions: ['shoot'] });
+        await v.hold({ ...aim(me, lift(kart.pos, 0.6)), my: t > 0.9 + k * 0.2 ? -0.6 : 0 });
       }
     });
     await clear(take, [krabs], victims);
