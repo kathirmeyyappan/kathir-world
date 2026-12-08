@@ -127,15 +127,15 @@ export default async function war(take: Take): Promise<void> {
   };
   const cue = (file: string, at: number, volume: number) => said.push({ roll: rolling, file, at, volume });
 
-  // Mr. Krabs runs down Luigi and Daisy, who draw on his kart and back away too late.
+  // Mr. Krabs runs down Luigi and Daisy, who draw on his kart and stand their ground.
   {
     const spot = on(-20, 10, 0, 10);
     const yaw = 1.2;
     const krabs = await cast(take, 'krabs', ahead(spot, yaw, -30), yaw);
     await krabs.board();
     const victims = [
-      await cast(take, 'luigi', ahead(spot, yaw, 0, -1.2), yaw + Math.PI),
-      await cast(take, 'daisy', ahead(spot, yaw, 0.6, 1.3), yaw + Math.PI),
+      await cast(take, 'luigi', ahead(spot, yaw, 0, -0.3), yaw + Math.PI),
+      await cast(take, 'daisy', ahead(spot, yaw, 2.5, 0.4), yaw + Math.PI),
     ];
     for (const v of victims) {
       await v.say('/gun');
@@ -146,12 +146,11 @@ export default async function war(take: Take): Promise<void> {
     await take.settle();
     await krabs.hold({ my: 1 });
     await take.wait(0.6);
-    await roll('krabs', 2.6, async (t) => {
+    await roll('krabs', 2.6, async () => {
       const kart = await krabs.kart();
-      for (const [k, v] of victims.entries()) {
+      for (const v of victims) {
         const me = await v.where();
-        if (!kart || me.dead) continue;
-        await v.hold({ ...aim(me, lift(kart.pos, 0.6)), my: t > 0.9 + k * 0.2 ? -0.6 : 0 });
+        if (kart && !me.dead) await v.hold(aim(me, lift(kart.pos, 0.6)));
       }
     });
     await clear(take, [krabs], victims);
