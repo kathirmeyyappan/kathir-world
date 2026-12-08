@@ -3,11 +3,15 @@
 // face to face among the dead, until Tung Tung Tung Sahur snipes them both from Tung Tung Tower.
 // Every shot is staged afresh; the music and the game's sounds are mixed over the cut.
 import { EYE_HEIGHT, PINEAPPLE_PLACEMENT, eyeOf, type AvatarId, type PlayerState, type Vec3 } from '@world/shared';
-import { ahead, on, yawTo, type Actor, type Clip, type Cue, type Music, type Take } from '../take';
+import { ahead, on, yawTo, type Actor, type Cue, type Music, type Take } from '../take';
 
 const YOSHIS = ['green', 'red', 'blue', 'light-blue', 'yellow', 'pink', 'black', 'white', 'orange'];
 const MARIOS = ['mario', 'luigi', 'wario', 'waluigi', 'peach', 'daisy'];
 const BIKINI = ['spongebob', 'patrick', 'krabs', 'squidward', 'sandy', 'puff', 'larry', 'plankton', 'gary'];
+const ORDER = [
+  'keep', 'waluigi', 'keep-line', 'house', 'larry', 'house-line', 'charge', 'karts', 'above', 'puff', 'flame',
+  'pound', 'krabs', 'standoff', 'snipe', 'sahur',
+]; // prettier-ignore
 const yoshi = (k: number) => (k === 0 ? 'yoshi' : `${YOSHIS[k]}-yoshi`);
 
 // A stronghold, and the way out of it toward the middle of the world.
@@ -88,16 +92,48 @@ async function fallen(take: Take, middle: Vec3, looks: string[]): Promise<Actor[
 }
 
 export default async function war(take: Take): Promise<void> {
-  const clips: Clip[] = [];
-  const cues: Cue[] = [];
-  let length = 0;
-  const marks: Record<string, number> = {}; // seconds into the cut each shot starts
-  const roll = async (name: string, seconds: number, frame: (t: number) => Promise<void>) => {
-    marks[name] = length;
-    await take.roll(name, seconds, frame);
-    clips.push({ roll: name });
-    length += seconds;
+  // Each roll's seconds, and the sounds laid over it at seconds into it: the shots are filmed in
+  // whatever order stages best (a kart can't be dropped once the room has its fill of them) and cut
+  // in ORDER.
+  const seconds: Record<string, number> = {};
+  const said: (Cue & { roll: string })[] = [];
+  let rolling = '';
+  const roll = async (name: string, length: number, frame: (t: number) => Promise<void>) => {
+    [rolling, seconds[name]] = [name, length];
+    await take.roll(name, length, frame);
   };
+  const cue = (file: string, at: number, volume: number) => said.push({ roll: rolling, file, at, volume });
+
+  // Mr. Krabs runs down Luigi and Daisy, who stand and shoot at his kart.
+  {
+    const spot = on(-20, 10, 0, 10);
+    const yaw = 1.2;
+    const krabs = await cast(take, 'krabs', ahead(spot, yaw, -30), yaw);
+    await krabs.board();
+    const victims = [
+      await cast(take, 'luigi', ahead(spot, yaw, 0, -1.2), yaw + Math.PI),
+      await cast(take, 'daisy', ahead(spot, yaw, 0.6, 1.3), yaw + Math.PI),
+    ];
+    for (const v of victims) {
+      await v.say('/gun');
+      await v.hearts(1);
+    }
+    const behind = { from: lift(ahead(spot, yaw, 6, 2.5), 1.4), at: lift(ahead(spot, yaw, -14), 0.8), fov: 42 };
+    await take.camera(behind);
+    await take.settle();
+    await krabs.hold({ my: 1 });
+    await take.wait(0.6);
+    await roll('krabs', 2.6, async (t) => {
+      const kart = await krabs.kart();
+      for (const [k, v] of victims.entries()) {
+        const me = await v.where();
+        if (!kart || me.dead) continue;
+        await v.hold(aim(me, lift(kart.pos, 0.6)));
+        if (Math.round(t * 30) % 8 === k * 4) await v.tap({ actions: ['shoot'] });
+      }
+    });
+    await clear(take, [krabs], victims);
+  }
 
   // The Mushroom Kingdom at Building 4: a slow pass along the keep's front, the Yoshis hopping.
   {
@@ -174,8 +210,8 @@ export default async function war(take: Take): Promise<void> {
     await take.camera(talk);
     await take.settle();
     await roll('larry', 3.4, async (t) => {
-      if (t === 0) cues.push({ file: 'larry-enter.mp3', at: length + 0.2, volume: 0.4 });
-      if (Math.floor(t * 30) === 50) cues.push({ file: 'spongebob-enter.mp3', at: length + 1.75, volume: 0.35 });
+      if (t === 0) cue('larry-enter.mp3', 0.2, 0.4);
+      if (Math.floor(t * 30) === 50) cue('spongebob-enter.mp3', 1.75, 0.35);
       if (Math.floor(t * 30) === 12) await larry.tap({ jump: true });
     });
     for (const [k, actor] of crew.entries()) await actor.walkTo(at(HOUSE, 26, -7.6 + k * 1.9), { seconds: 3 });
@@ -363,36 +399,6 @@ export default async function war(take: Take): Promise<void> {
     await clear(take, [wario], victims, ...back.map((d) => d.actors));
   }
 
-  // Mr. Krabs runs down Luigi and Daisy, who stand and shoot at his kart.
-  {
-    const spot = on(-20, 10, 0, 10);
-    const yaw = 1.2;
-    const krabs = await cast(take, 'krabs', ahead(spot, yaw, -30), yaw);
-    await krabs.board();
-    const victims = [
-      await cast(take, 'luigi', ahead(spot, yaw, 0, -1.2), yaw + Math.PI),
-      await cast(take, 'daisy', ahead(spot, yaw, 0.6, 1.3), yaw + Math.PI),
-    ];
-    for (const v of victims) {
-      await v.say('/gun');
-      await v.hearts(1);
-    }
-    const behind = { from: lift(ahead(spot, yaw, 6, 2.5), 1.4), at: lift(ahead(spot, yaw, -14), 0.8), fov: 42 };
-    await take.camera(behind);
-    await take.settle();
-    await roll('krabs', 2.4, async (t) => {
-      await krabs.hold({ my: 1 });
-      const kart = await krabs.kart();
-      for (const [k, v] of victims.entries()) {
-        const me = await v.where();
-        if (!kart || me.dead) continue;
-        await v.hold(aim(me, lift(kart.pos, 0.6)));
-        if (Math.round(t * 30) % 8 === k * 4) await v.tap({ actions: ['shoot'] });
-      }
-    });
-    await clear(take, [krabs], victims);
-  }
-
   // Mario and SpongeBob, the last two standing on the bridge to the tower, guns drawn, the dead
   // round them going one by one; then each, close, eye to eye.
   const BRIDGE = on(60, 0, 0, 10);
@@ -472,7 +478,7 @@ export default async function war(take: Take): Promise<void> {
       if (frame === 12) {
         await sahur.hold(aim(me, lift(feet(await mario.where()), 1)));
         await sahur.tap({ actions: ['shoot'] });
-        cues.push({ file: 'mario-death.mp3', at: length + 0.55, volume: 0.32 });
+        cue('mario-death.mp3', 0.55, 0.32);
       }
       if (frame === 40) await sahur.hold(aim(me, lift(feet(await spongebob.where()), 0.6)));
       if (frame === 46) await sahur.tap({ actions: ['shoot'] });
@@ -491,16 +497,19 @@ export default async function war(take: Take): Promise<void> {
     await roll('sahur', 4.6, async (t) => {
       await take.camera(zoom(t));
       const frame = Math.round(t * 30);
-      if (frame === 0) cues.push({ file: 'sahur-enter.mp3', at: length + 0.5, volume: 0.45 });
+      if (frame === 0) cue('sahur-enter.mp3', 0.5, 0.45);
       if (frame === 45 || frame === 90) await sahur.tap({ actions: ['strike'] });
       if (frame === 70) await sahur.jump();
     });
   }
 
+  const start: Record<string, number> = {};
+  ORDER.reduce((at, name) => ((start[name] = at), at + seconds[name]), 0);
   const music: Music[] = [
-    { music: 'underground-power-plant', at: 0, until: marks.house, fade: 0.25 },
-    { music: 'twelfth-street-rag', at: marks.house, until: marks.charge, swell: 0.1, fade: 0.3 },
-    { music: 'luffys-fierce-attack', at: marks.charge, until: marks.standoff + 1.4, fade: 1.4, level: -17 },
+    { music: 'underground-power-plant', at: 0, until: start.house, fade: 0.25 },
+    { music: 'twelfth-street-rag', at: start.house, until: start.charge, swell: 0.1, fade: 0.3 },
+    { music: 'luffys-fierce-attack', at: start.charge, until: start.standoff + 1.4, fade: 1.4, level: -17 },
   ];
-  take.edit('war', { clips, music, cues, near: 2.5 });
+  const cues = said.map(({ roll, ...c }) => ({ ...c, at: start[roll] + c.at }));
+  take.edit('war', { clips: ORDER.map((roll) => ({ roll })), music, cues, near: 2.5 });
 }
