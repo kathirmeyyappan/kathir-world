@@ -36,9 +36,7 @@ const BIKINI_SQUAD: [string, number, number, string][] = [
 ]; // prettier-ignore
 const yoshi = (k: number) => (k === 0 ? 'yoshi' : `${YOSHIS[k]}-yoshi`);
 const SHOTS = process.env.SHOTS?.split(',');
-const LINES = readdirSync(new URL('../../public/assets/sounds/', import.meta.url)).filter((f) =>
-  /-(enter|hurt|kill|jump|leap)/.test(f),
-);
+const LINES = readdirSync(new URL('../../public/assets/sounds/', import.meta.url));
 const filming = (...names: string[]) => !SHOTS || names.some((n) => SHOTS.includes(n));
 
 // A stronghold, and the way out of it toward the middle of the world.
@@ -377,14 +375,21 @@ export default async function war(take: Take): Promise<void> {
   // `till`: the roll and the seconds into it the sound has faded out by.
   const cue = (file: string, at: number, volume: number, till?: [string, number], fade?: number) =>
     said.push({ roll: rolling, file, at, volume, till, fade });
-  // Voices from the fighting all round, under the shot's own: one every half second or so from
-  // `looks`, between `from` and `until` seconds into the roll just taken.
+  // Voices from all round, under the shot's own: one every half second or so from `looks`, between
+  // `from` and `until` seconds into the roll just taken; calls and jumps, and where they're
+  // `fighting`, hurts and kills too.
   let voice = 5;
   const pick = <T>(of: T[]) => of[((voice = (voice * 16807) % 2147483647) - 1) % of.length];
-  const chatter = (looks = [...MARIOS, ...BIKINI, 'yoshi'], from = 0, until = seconds[rolling]) => {
+  const chatter = ({
+    looks = [...MARIOS, ...BIKINI, 'yoshi'],
+    from = 0,
+    until = seconds[rolling],
+    fighting = true,
+  } = {}) => {
+    const kinds = fighting ? /-(enter|hurt|kill|jump|leap)/ : /-(enter|jump|leap)/;
     for (let at = from + 0.2; at < until - 0.3; at += 0.35 + (pick([0, 1, 2, 3, 4]) / 4) * 0.45) {
       const look = pick(looks);
-      cue(pick(LINES.filter((f) => f.startsWith(`${look}-`))), at, 0.06 + pick([0, 1, 2]) * 0.02);
+      cue(pick(LINES.filter((f) => f.startsWith(`${look}-`) && kinds.test(f))), at, 0.06 + pick([0, 1, 2]) * 0.02);
     }
   };
 
@@ -575,7 +580,7 @@ export default async function war(take: Take): Promise<void> {
       if (t === 0) cue('plankton-enter.mp3', 3.3, 0.45);
       await take.camera(pan(t));
     });
-    chatter(BIKINI, 0, 3);
+    chatter({ looks: BIKINI, until: 3, fighting: false });
     await take.open();
   }
 
@@ -589,7 +594,7 @@ export default async function war(take: Take): Promise<void> {
           take,
           look,
           k < 6
-            ? at(KEEP, 23 + (k % 2) + (k < 4 ? 4 : 0), MARIO_SQUAD[k][2] * 1.4)
+            ? at(KEEP, 23 + (k % 2) + (k < 2 ? 4 : 0), MARIO_SQUAD[k][2] * 1.4)
             : at(KEEP, 20 - (k % 2) * 1.5, -11 + (k - 6) * 2.75),
           KEEP.out,
         ),
@@ -607,19 +612,23 @@ export default async function war(take: Take): Promise<void> {
         const go = t > (k % 5) * 0.06;
         await actor.hold({ my: go ? 1 : 0, yaw: KEEP.out + Math.sin(k) * 0.05, actions: go ? ['run'] : [] });
       }
-      // Mario, Luigi, Wario and Waluigi each a triple jump, one after another, walking (a jump at a
-      // run is a long jump) a step ahead of the rest to keep up.
-      for (const [k, from] of [2, 8, 14, 20].entries())
+      // Mario and Luigi each a triple jump, walking (a jump at a run is a long jump) from a step
+      // ahead of the rest to keep up; Waluigi a long jump, Peach floating on, a Yoshi's hop and
+      // another's flutter.
+      for (const [k, from] of [2, 10].entries())
         if (frame >= from && frame < from + 75) {
           await crew[k].hold({ my: 1, yaw: KEEP.out + Math.sin(k) * 0.05, actions: [] });
           await crew[k].jump();
         }
-      if (frame === 22) await crew[5].jump(); // Daisy's long jump
-      if (frame === 26) await crew[4].jump(); // Peach, floating down
+      if (frame === 20) await crew[3].jump();
+      if (frame === 26) await crew[4].jump();
       if (frame > 26) await crew[4].hold({ actions: ['run', 'float'] });
+      if (frame === 34) await crew[8].jump();
+      if (frame === 14) await crew[11].jump();
+      if (frame > 14 && frame < 60) await crew[11].hold({ actions: ['run', 'float'] });
       await take.camera(lead(t, await middle()));
     });
-    chatter();
+    chatter({ looks: [...MARIOS, 'yoshi'], fighting: false });
     await take.open();
   }
 
@@ -683,12 +692,12 @@ export default async function war(take: Take): Promise<void> {
       await take.step(1000 / 30);
     }
     await roll('karts', 2.6, async (t) => take.camera(beside(t, await pack())));
-    chatter(BIKINI);
+    chatter({ looks: BIKINI, fighting: false });
     await take.open();
   }
 
-  // From above, the two sides closing on each other across the main disc until they meet: each kart
-  // steering for the nearest of them on foot, who stand and shoot at it once it's close.
+  // From above, the two sides charging at each other across the main disc, cut just before they
+  // meet: each kart steering for the nearest of them on foot, who fire at it as they run.
   if (filming('above')) {
     const runners: Actor[] = [];
     const drivers: Actor[] = [];
@@ -703,9 +712,9 @@ export default async function war(take: Take): Promise<void> {
       await driver.board();
       drivers.push(driver);
     }
-    // Down from high over the disc onto where they meet, cut as the karts plough in.
+    // Down from high over the disc onto where they'll meet.
     const above = (t: number) => {
-      const k = glide(t / 1.9);
+      const k = glide(t / 1.5);
       return {
         from: mix({ x: -4, y: 22, z: -14 }, { x: 5, y: 6.5, z: -15 }, k),
         at: mix({ x: 20, y: 0, z: -2 }, { x: 16, y: 0.8, z: -6 }, k),
@@ -737,7 +746,7 @@ export default async function war(take: Take): Promise<void> {
           continue;
         }
         const wide = ahead(lift(kart.pos, 0.8), 0, Math.sin(t * 5 + k) * 0.8);
-        await r.hold({ ...aim(me, wide), my: 0, actions: [] });
+        await r.hold({ ...aim(me, wide), my: 1, actions: ['run'] });
         const [way, reach] = [yawTo(me.pos, kart.pos), far(kart, me)];
         const blocked = them.some((p) => {
           if (p === me || p.dead) return false;
@@ -754,11 +763,11 @@ export default async function war(take: Take): Promise<void> {
       await clash(t);
       await take.step(1000 / 30);
     }
-    await roll('above', 1.9, async (t) => {
+    await roll('above', 1.5, async (t) => {
       await clash(t);
       await take.camera(above(t));
     });
-    chatter();
+    chatter({ fighting: false });
     await take.open();
   }
 
@@ -1064,5 +1073,7 @@ export default async function war(take: Take): Promise<void> {
     at: start[roll] + c.at,
     until: till && start[till[0]] + till[1],
   }));
-  take.edit('war', { clips: ORDER.map((roll) => ({ roll })), music, cues, near: 2.5 });
+  // Wario's line over the two he pounds, a cheer the shot ends on.
+  const clips = ORDER.map((roll) => ({ roll, kill: roll === 'pound' ? 0.6 : undefined }));
+  take.edit('war', { clips, music, cues, near: 2.5 });
 }

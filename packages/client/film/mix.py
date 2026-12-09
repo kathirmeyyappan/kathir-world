@@ -78,7 +78,9 @@ def music(name: str) -> np.ndarray:
     return np.concatenate([lead] + [loop] * 4)
 
 
-def game_sounds(mix: np.ndarray, heard: list[dict], start: float, offset: float, end: float, near: float) -> None:
+def game_sounds(
+    mix: np.ndarray, heard: list[dict], start: float, offset: float, end: float, near: float, kill: float
+) -> None:
     def gain(volume: float, half: float, h: dict, id: str | None) -> float:
         cam, who = h.get("camera"), h["who"].get(id or "")
         if not cam or not who:
@@ -113,7 +115,7 @@ def game_sounds(mix: np.ndarray, heard: list[dict], start: float, offset: float,
             lay(mix, decode(SOUNDS / HURT[0]), at, gain(HURT[1], HURT[2], h, e["victim"]))
             cry(h, e["victim"], "hurt", CRY)
         elif t == "kill":
-            cry(h, e["shooter"], "kill", KILL, KILL_DELAY)
+            cry(h, e["shooter"], "kill", kill, KILL_DELAY)
         elif t == "poof":
             lay(mix, decode(SOUNDS / HURT[0]), at, gain(HURT[1] * 0.6, HURT[2], h, e["id"]))
         elif t == "boom":
@@ -179,14 +181,14 @@ def main() -> None:
         roll = Path(clip["roll"])
         start = clip.get("from", 0.0)
         end = clip.get("to", duration(roll.with_suffix(".mp4")))
-        parts.append((roll, start, end, length, clip.get("quiet", False)))
+        parts.append((roll, start, end, length, clip.get("quiet", False), clip.get("kill", KILL)))
         length += end - start
 
     mix = np.zeros((int(length * RATE) + RATE, 2), np.float32)
-    for roll, start, end, offset, quiet in parts:
+    for roll, start, end, offset, quiet, kill in parts:
         if not quiet:
             heard = json.loads(roll.with_suffix(".json").read_text())
-            game_sounds(mix, heard, start, offset, end, near)
+            game_sounds(mix, heard, start, offset, end, near, kill)
 
     for m in edit.get("music", []):
         pcm = music(m["music"])
@@ -220,7 +222,7 @@ def main() -> None:
     )
 
     inputs = [arg for roll, *_ in parts for arg in ("-i", str(roll.with_suffix(".mp4")))]
-    trims = "".join(f"[{i}:v]trim={s}:{e},setpts=PTS-STARTPTS[v{i}];" for i, (_, s, e, _, _) in enumerate(parts))
+    trims = "".join(f"[{i}:v]trim={s}:{e},setpts=PTS-STARTPTS[v{i}];" for i, (_, s, e, *_) in enumerate(parts))
     joined = "".join(f"[v{i}]" for i in range(len(parts))) + f"concat=n={len(parts)}:v=1:a=0[v]"
     subprocess.run(
         [
