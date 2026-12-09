@@ -19,10 +19,11 @@ const root = join(here, '..', '..', '..');
 const PORT = 5197;
 
 // Nothing over the world: the game's HUD and cards, the home screen, the start press; but a
-// sniper's scope while the script looks down one (`Take.scope`).
+// sniper's scope while the script looks down one (`Take.scope`), and black for a cut to it (`Take.black`).
 const BARE = `
   body > *:not(#app), #app > *:not(#renderCanvas) { display: none !important; }
   body[data-scoped] #app > #scope { display: block !important; }
+  body[data-black] #renderCanvas { filter: brightness(0); }
 `;
 
 function vite(): Promise<ChildProcess> {

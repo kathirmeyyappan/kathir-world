@@ -41,7 +41,6 @@ A scene's default export is played on a `Take` (`film/take.ts`):
 `film/scenes/krusty-krab.ts` is one to start from: Patrick ordering from Squidward under the menu, two at a
 table behind them, and Mr. Krabs talking with SpongeBob in the corner.
 
-
 - **Places.** World metres, yaw 0 facing +z. Place things in a landmark's own frame from its
   constants in `@world/shared` (`KRUSTY_KRAB_PLACEMENT`, `PINEAPPLE_PLACEMENT`, the profiles'
   boxes for where its tables and counters are), never coordinates read off a screenshot.
@@ -75,7 +74,8 @@ table behind them, and Mr. Krabs talking with SpongeBob in the corner.
   it at 1x (`--size 1920x1080 --scale 1`); `race-clip` is one. What the room said happened
   meanwhile (shots, hits, kills, a pound, a spray starting and stopping, a corpse's poof, each with
   where its players were and where the camera stood) goes in `<name>.json`. `take.scope(true)` draws a sniper's
-  scope over the view until `take.scope(false)`, for a shot down one.
+  scope over the view until `take.scope(false)`, for a shot down one, and `take.black(true)` cuts
+  to black.
 - **Edits, with sound.** `take.edit(name, { clips, music, cues })` cuts rolls together into
   `<name>.mp4` (`film/mix.py`, numpy and ffmpeg) and mixes its sound: each clip's game sounds where
   they happened, as loud as the game plays them from the camera (`near` brings them closer), the
