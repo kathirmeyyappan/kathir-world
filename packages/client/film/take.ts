@@ -306,7 +306,7 @@ export class Actor {
     return this.film.evaluate((id) => window.__film!.kart(id), this.id);
   }
 
-  // Leaves the room: a corpse is buried, leaving its heart.
+  // Leaves the room, a corpse going in a poof.
   async leave(): Promise<void> {
     await this.film.evaluate((id) => window.__film!.dismiss(id), this.id);
   }
