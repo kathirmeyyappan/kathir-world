@@ -554,19 +554,20 @@ export default async function war(take: Take): Promise<void> {
     const crew: Actor[] = [];
     for (const [k, [look, out, side, item]] of BIKINI_SQUAD.entries())
       crew.push(await armed(take, look, at(HOUSE, out, side), HOUSE.out + Math.sin(k * 2.3) * 0.2, item));
-    const plankton = await cast(take, 'plankton', at(HOUSE, 29, -0.3), HOUSE.out);
+    const plankton = await cast(take, 'plankton', at(HOUSE, 34, -0.3), HOUSE.out); // out ahead of the rest
     await plankton.board();
     await plankton.hold({ yaw: HOUSE.out + Math.PI, pitch: -0.1 });
     const kart = (await plankton.kart())!;
     // He stands on his steering wheel, up over the seat and a little ahead of it.
     const wheel = lift(ahead(kart.pos, HOUSE.out, 0.35), 1.05);
-    const dune = at(HOUSE, 30, 0).y;
+    const dune = at(HOUSE, 34, 0).y;
     const pan = (t: number) => {
       const k = glide(t / 4);
       const side = 8 - 8.5 * Math.min(1, k * 1.4);
       const level = (p: Vec3, up: number) => ({ ...p, y: dune + up }); // over the sand, not each stone in it
-      const along = { from: level(at(HOUSE, 33, side), 1.3), at: level(at(HOUSE, 26, side - 1.5), 1.4), fov: 42 };
-      const close = { from: lift(ahead(kart.pos, HOUSE.out, 2.6, 0.4), 1.45), at: lift(wheel, 0.02), fov: 14 };
+      const along = { from: level(at(HOUSE, 38, side), 1.3), at: level(at(HOUSE, 28, side - 1.5), 1.4), fov: 40 };
+      // Low and looking up past him, so the pineapple stands behind him.
+      const close = { from: lift(ahead(kart.pos, HOUSE.out, 2, 0.3), 0.55), at: lift(wheel, 0.18), fov: 14 };
       const c = ease((t - 1.6) / 2.2);
       return {
         from: mix(along.from, close.from, c),
@@ -833,10 +834,15 @@ export default async function war(take: Take): Promise<void> {
     await take.camera(swing(0));
     await take.settle();
     await warm(take, back);
+    let screeched = false;
     await roll('flame', 2.2, async (t) => {
       await take.camera(swing(t));
       await fought(back, t);
       const target = await squidward.where();
+      if (target.dead && !screeched) {
+        cue('squidward-hurt-3.mp3', t, 0.45);
+        screeched = true;
+      }
       await mario.hold({
         ...aim(await mario.where(), lift(feet(target), 1.1)),
         actions: t > 0.25 && t < 1.7 ? ['shoot'] : [],
