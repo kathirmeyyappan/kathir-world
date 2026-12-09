@@ -567,7 +567,7 @@ export default async function war(take: Take): Promise<void> {
       const level = (p: Vec3, up: number) => ({ ...p, y: dune + up }); // over the sand, not each stone in it
       const along = { from: level(at(HOUSE, 38, side), 1.3), at: level(at(HOUSE, 28, side - 1.5), 1.4), fov: 40 };
       // Low and looking up past him, so the pineapple stands behind him.
-      const close = { from: lift(ahead(kart.pos, HOUSE.out, 2, 0.3), 0.55), at: lift(wheel, 0.18), fov: 14 };
+      const close = { from: lift(ahead(kart.pos, HOUSE.out, 2.2, 0.3), 0.5), at: lift(wheel, 0.05), fov: 26 };
       const c = ease((t - 1.6) / 2.2);
       return {
         from: mix(along.from, close.from, c),
