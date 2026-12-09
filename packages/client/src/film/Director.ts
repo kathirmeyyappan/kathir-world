@@ -3,6 +3,7 @@
 // them a tick at a time, and puts the camera. Everything it's handed and gives back is plain data,
 // since the script calls it from outside the page.
 import {
+  SIGHT,
   TICK_RATE,
   eyeOf,
   type InputFrame,
@@ -22,10 +23,10 @@ export type Mark = Vec3 | { actor: string; up?: number };
 
 // Where the camera stands: at `from` looking at `at`, or `follow`ing an actor, `back` metres behind
 // the way it faces, `up` over its eyes and `right` of it, looking at `at` (its eyes unless given).
-// `fov` is the vertical field of view in degrees.
-export type Camera =
-  | { from: Mark; at: Mark; fov?: number }
-  | { follow: string; back: number; up: number; right?: number; at?: Mark; fov?: number };
+// `fov` is the vertical field of view in degrees, and `sight` how far it sees (SIGHT unless given).
+export type Camera = (
+  { from: Mark; at: Mark } | { follow: string; back: number; up: number; right?: number; at?: Mark }
+) & { fov?: number; sight?: number };
 
 // What an actor holds down: the walk keys (`mx` right, `my` forward, each -1 to 1), its look in
 // radians (yaw 0 facing +z, pitch down positive) and the actions held.
@@ -221,9 +222,10 @@ function shotOf(camera: Camera, players: readonly RemotePlayer[]): Shot | null {
     return p ? lift(eyesOf(p), mark.up ?? 0) : null;
   };
   const fov = ((camera.fov ?? FOV) * Math.PI) / 180;
+  const sight = camera.sight ?? SIGHT;
   if ('from' in camera) {
     const [from, to] = [at(camera.from), at(camera.at)];
-    return from && to ? { from, to, fov } : null;
+    return from && to ? { from, to, fov, sight } : null;
   }
   const p = players.find((rp) => rp.id === camera.follow);
   const to = camera.at ? at(camera.at) : p && eyesOf(p);
@@ -236,7 +238,7 @@ function shotOf(camera: Camera, players: readonly RemotePlayer[]): Shot | null {
     y: eyes.y + camera.up,
     z: eyes.z - cos * camera.back - sin * right,
   };
-  return { from, to, fov };
+  return { from, to, fov, sight };
 }
 
 function eyesOf(p: RemotePlayer): Vec3 {
