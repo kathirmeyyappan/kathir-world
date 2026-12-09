@@ -1053,9 +1053,9 @@ export default async function war(take: Take): Promise<void> {
     {
       music: 'luffys-fierce-attack',
       at: start.charge - 0.6,
-      until: start.standoff + 4,
+      until: start.snipe,
       swell: 1.2,
-      fade: 3.5,
+      fade: 2.5,
       level: -17,
     },
   ];
