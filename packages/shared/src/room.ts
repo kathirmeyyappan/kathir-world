@@ -147,6 +147,7 @@ export interface RoomOptions {
   log?: (msg: string) => void;
   spawnBot?: BotSpawner; // absent: bots can't be called from this room
   pickupAreas?: PickupArea[]; // where pickups float; the world's own (content/pickups.ts) by default
+  cubes?: string[]; // the résumé cubes that wander the room: all of them (content/cubes.ts) by default
   corpseDrop?: PickupKind | null; // what a buried body leaves: CORPSE_DROP by default, null nothing
   botCorpseSeconds?: number; // how long a dead bot lies before its seat is dropped
 }
@@ -229,7 +230,7 @@ export class Room {
     this.structures = opts.structures ?? new Structures(STRUCTURES); // its own: doors swing per room
     this.garage = new Garage(this.structures);
     this.rng = createRng(opts.seed ?? (Math.random() * 2 ** 32) >>> 0);
-    this.cubes = createCubes(CUBE_IDS, this.rng);
+    this.cubes = createCubes(opts.cubes ?? CUBE_IDS, this.rng);
     this.pickups = createPickups(opts.pickupAreas ?? PICKUP_AREAS, this.rng);
     this.corpseDrop = opts.corpseDrop === undefined ? CORPSE_DROP : opts.corpseDrop;
     this.botCorpseTicks = (opts.botCorpseSeconds ?? BOT_CORPSE_SECONDS) * TICK_RATE;
