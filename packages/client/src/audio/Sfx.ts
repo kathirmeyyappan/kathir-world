@@ -1037,7 +1037,7 @@ let auditionedMusic: { streams: Streams; timer: number } | null = null; // the p
 let auditionCtx: AudioContext | null = null;
 
 // A sound or a piece of music by itself, where there's no game to play it in (the home screen, the
-// guide): fetched as it's played, at its own volume (music as loud as a building's theme) and, for a sound, at `rate` (speed and pitch
+// guide): fetched as it's played, at its own volume (music as loud as its recording) and, for a sound, at `rate` (speed and pitch
 // together, as `play` takes it), in place of the last one played this way (null only stops that
 // one), at its channel's level. It starts on a person's own click, which is what lets a page make sound.
 // iOS otherwise files a page's sound with alerts, silenced by the ring switch; the game's sound is
@@ -1063,7 +1063,7 @@ export function audition(id: SoundId | MusicId | null, rate = 1): void {
     const out = new GainNode(auditionCtx, { gain: gainOf(levels.music) });
     out.connect(auditionCtx.destination);
     const streams = new Streams(auditionCtx, out);
-    const how = { plays: THEME.plays, fade: THEME.fade };
+    const how = { fade: THEME.fade };
     const wanted: Wanted = { key: 'audition', id, at: null, elapsed: 0, how, share: 1 };
     streams.set([wanted]);
     auditionedMusic = { streams, timer: window.setInterval(() => streams.set([wanted]), 100) };

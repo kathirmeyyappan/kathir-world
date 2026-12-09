@@ -29,9 +29,10 @@ function loadCuts(): Promise<Record<MusicId, Cut>> {
 }
 
 // How a piece plays where it's used: at `plays` dB up close (sound-levels.py's measure, so every
-// piece used alike is as loud), falling off from where it's placed, and its swell and fade.
+// piece used alike is as loud) or, without it, as loud as its recording, falling off from where it's
+// placed, and its swell and fade.
 export interface Playing {
-  plays: number;
+  plays?: number;
   heard?: Falloff; // how it falls off from where it's placed; none: flat
   swell?: number; // seconds it rises from silence over as it starts; none: full from its first note
   fade: number; // seconds it takes to go out
@@ -213,7 +214,7 @@ export class Streams {
     // Its first segment, from where it's got to by the time that's decoded.
     const asked = ctx.currentTime;
     const first = locate(cut, w.elapsed);
-    const volume = 10 ** ((w.how.plays - cut.loudness) / 20);
+    const volume = w.how.plays === undefined ? 1 : 10 ** ((w.how.plays - cut.loudness) / 20);
     void this.decode(w.id, first.n).then((buffer) => {
       stream.decoding = false;
       if (!buffer || stream.gone) return;
