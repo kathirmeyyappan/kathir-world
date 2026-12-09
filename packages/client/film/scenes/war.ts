@@ -678,7 +678,7 @@ export default async function war(take: Take): Promise<void> {
     await take.open();
   }
 
-  // From above, the two sides closing on each other across the main disc and meeting: each kart
+  // From above, the two sides closing on each other across the main disc until they meet: each kart
   // steering for the nearest of them on foot, who stand and shoot at it once it's close.
   if (filming('above')) {
     const runners: Actor[] = [];
@@ -694,11 +694,15 @@ export default async function war(take: Take): Promise<void> {
       await driver.board();
       drivers.push(driver);
     }
-    const above = (t: number) => ({
-      from: { x: -4 + t * 3, y: 22 - t * 2.5, z: -14 + t * 3 },
-      at: { x: 20, y: 0, z: -2 + t * 1.5 },
-      fov: 48,
-    });
+    // Down from high over the disc onto where they meet, cut as the karts plough in.
+    const above = (t: number) => {
+      const k = glide(t / 1.9);
+      return {
+        from: mix({ x: -4, y: 22, z: -14 }, { x: 5, y: 6.5, z: -15 }, k),
+        at: mix({ x: 20, y: 0, z: -2 }, { x: 16, y: 0.8, z: -6 }, k),
+        fov: 48 - 14 * k,
+      };
+    };
     const clash = async (t: number) => {
       const karts = (await Promise.all(drivers.map((d) => d.kart()))).filter((k) => k !== null);
       const them = await Promise.all(runners.map(seen));
@@ -741,7 +745,7 @@ export default async function war(take: Take): Promise<void> {
       await clash(t);
       await take.step(1000 / 30);
     }
-    await roll('above', 3.6, async (t) => {
+    await roll('above', 1.9, async (t) => {
       await clash(t);
       await take.camera(above(t));
     });
