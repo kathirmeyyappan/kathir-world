@@ -247,10 +247,12 @@ export default async function sahurSpree(take: Take): Promise<void> {
   });
   await take.scope(false);
 
-  // In among them with the flamethrower; whoever's caught runs round in tight little circles.
+  // In among them with the flamethrower, seen from behind him; whoever's caught runs round in tight
+  // little circles.
   await tung.say('/flamethrower');
   const lit = new Map<Actor, number>();
-  const wide = smooth(take, 0.12);
+  const behind = smooth(take, 0.25);
+  const base = yawTo(feet(await tung.where()), CROWD);
   await take.roll('flame', 7, async (t) => {
     const me = await tung.where();
     const people = await Promise.all(crowd.map(async (c) => [c, await c.where()] as const));
@@ -262,21 +264,24 @@ export default async function sahurSpree(take: Take): Promise<void> {
       const spin = crowd.indexOf(person) % 2 ? 1 : -1;
       await person.hold({ yaw: p.yaw + spin * 0.26, pitch: 0, my: 1, mx: 0, actions: ['run'] });
     }
-    const living = people.filter(([person, p]) => !p.dead && !lit.has(person)).map(([, p]) => p);
-    const burning = people.filter(([, p]) => !p.dead).map(([, p]) => p);
-    const pick = (living.length ? living : burning).sort(
-      (a, b) => flat(feet(me), feet(a)) - flat(feet(me), feet(b)),
-    )[0];
-    const target = pick ? lift(feet(pick), 0.9) : lift(CROWD, 1);
-    const close = pick && flat(feet(me), feet(pick)) < 9;
-    const among = flat(feet(me), CROWD) < 5;
-    await tung.hold({ ...aim(me, target), my: among ? 0.3 : 1, mx: 0, actions: close ? ['run', 'shoot'] : ['run'] });
-    // Over his shoulder on the way in, then out wide round the crowd as it goes up.
-    if (flat(feet(me), CROWD) > 11) await wide(over(me, target, 50));
-    else {
-      const yaw = APPROACH + Math.PI * 0.55 + (t - 3) * 0.12;
-      await wide({ from: lift(ahead(CROWD, yaw, 11), 3.2), at: lift(mix(CROWD, feet(me), 0.3), 0.8), fov: 52 });
-    }
+    // He walks steadily into the middle of them, sweeping the flame slowly from side to side.
+    const here = feet(me);
+    const into = flat(here, CROWD);
+    const sweep = base + 0.5 * Math.sin(t * 1.5);
+    const walking = into > 1.5 ? 1 : 0;
+    await tung.hold({
+      yaw: sweep,
+      pitch: 0.12,
+      my: walking * Math.cos(base - sweep),
+      mx: walking * Math.sin(base - sweep),
+      actions: into < 13 ? ['shoot'] : ['run'],
+    });
+    // From behind him, steady along the way he's going, the flame out ahead.
+    const eye = eyeOf(me);
+    await behind(
+      { from: lift(ahead(eye, base, -3.6, 0.8), 0.45), at: lift(ahead(eye, base, 9), -1.1), fov: 56 },
+      t === 0,
+    );
   });
 
   take.edit('sahur-spree', {
