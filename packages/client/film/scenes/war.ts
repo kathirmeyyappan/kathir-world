@@ -71,6 +71,9 @@ const mix = (a: Vec3, b: Vec3, k: number) => ({
   z: a.z + (b.z - a.z) * k,
 });
 const feet = (p: PlayerState) => ({ x: p.pos.x, y: p.pos.y - EYE_HEIGHT, z: p.pos.z });
+// Metres across the floor between a kart and someone.
+const far = (kart: { pos: Vec3 } | undefined, p: PlayerState) =>
+  kart ? Math.hypot(kart.pos.x - p.pos.x, kart.pos.z - p.pos.z) : Infinity;
 
 interface Frame {
   from: Vec3;
@@ -675,13 +678,16 @@ export default async function war(take: Take): Promise<void> {
     await take.open();
   }
 
-  // From above, the two sides closing on each other across the main disc.
+  // From above, the two sides closing on each other across the main disc and meeting: each kart
+  // steering for the nearest of them on foot, who stand and shoot at it once it's close.
   if (filming('above')) {
     const runners: Actor[] = [];
     const drivers: Actor[] = [];
     for (let k = 0; k < 15; k++) {
       const look = k < 6 ? MARIOS[k] : yoshi(k - 6);
       runners.push(await cast(take, look, on(10 + (k % 5) * 3.5, -30 - Math.floor(k / 5) * 3.5 + (k % 2), 0, 10), 0));
+      await runners[k].say('/gun');
+      await runners[k].hearts(3);
     }
     for (let k = 0; k < 9; k++) {
       const driver = await cast(take, BIKINI[k], on(8 + k * 2.6, 32 + (k % 2) * 4, 0, 10), Math.PI);
@@ -693,12 +699,52 @@ export default async function war(take: Take): Promise<void> {
       at: { x: 20, y: 0, z: -2 + t * 1.5 },
       fov: 48,
     });
+    const clash = async (t: number) => {
+      const karts = (await Promise.all(drivers.map((d) => d.kart()))).filter((k) => k !== null);
+      const them = await Promise.all(runners.map(seen));
+      const claimed = new Set<PlayerState>();
+      for (const d of drivers) {
+        const kart = karts.find((c) => c.driver === d.id);
+        const free = them.filter((p) => !p.dead && !claimed.has(p));
+        const prey = free.sort((p, q) => far(kart, p) - far(kart, q))[0];
+        claimed.add(prey);
+        if (!kart || !prey) continue;
+        const turn = Math.atan2(
+          Math.sin(yawTo(kart.pos, prey.pos) - kart.yaw),
+          Math.cos(yawTo(kart.pos, prey.pos) - kart.yaw),
+        );
+        await d.hold({ my: 1, mx: Math.max(-1, Math.min(1, turn * 3)) });
+      }
+      for (const [k, r] of runners.entries()) {
+        const me = them[k];
+        if (me.dead) continue;
+        const kart = [...karts].sort((c, e) => far(c, me) - far(e, me))[0];
+        if (!kart || far(kart, me) > 14) {
+          await r.hold({ my: 1, yaw: 0, actions: ['run'] });
+          continue;
+        }
+        const wide = ahead(lift(kart.pos, 0.8), 0, Math.sin(t * 5 + k) * 0.8);
+        await r.hold({ ...aim(me, wide), my: 0, actions: [] });
+        const [way, reach] = [yawTo(me.pos, kart.pos), far(kart, me)];
+        const blocked = them.some((p) => {
+          if (p === me || p.dead) return false;
+          const [dx, dz] = [p.pos.x - me.pos.x, p.pos.z - me.pos.z];
+          const along = dx * Math.sin(way) + dz * Math.cos(way);
+          return along > 0 && along < reach && Math.abs(dx * Math.cos(way) - dz * Math.sin(way)) < 1.5;
+        });
+        if (!blocked && beat(t, 0.4, k * 0.13)) await r.tap({ actions: ['shoot'] });
+      }
+    };
     await take.camera(above(0));
     await take.settle();
-    for (const r of runners) await r.hold({ my: 1, yaw: 0, actions: ['run'] });
-    for (const d of drivers) await d.hold({ my: 1 });
-    await take.wait(0.8);
-    await roll('above', 3, async (t) => take.camera(above(t)));
+    for (let t = -0.8; t < 0; t += 1 / 30) {
+      await clash(t);
+      await take.step(1000 / 30);
+    }
+    await roll('above', 3.6, async (t) => {
+      await clash(t);
+      await take.camera(above(t));
+    });
     chatter();
     await take.open();
   }
@@ -965,14 +1011,23 @@ export default async function war(take: Take): Promise<void> {
     const up = (t: number) => ({
       from,
       at: mix(ground, face, ease(t / 0.9)),
-      fov: t < 1.6 ? 34 - ease((t - 0.3) / 1.3) * 29 : 5 - (t - 1.6) * 0.65,
+      fov: t < 1.6 ? 34 - ease((t - 0.3) / 1.3) * 29 : 5 - (t - 1.6) * 0.32,
     });
     await take.camera(up(0));
     await take.settle();
-    await roll('sahur', 4.4, async (t) => {
+    // In on him over his song until he shoots down the lens, and black.
+    await roll('sahur', 9.4, async (t) => {
       await take.camera(up(t));
-      if (Math.round(t * 30) === 0) cue('sahur-enter.mp3', 0.4, 0.45);
+      const frame = Math.round(t * 30);
+      if (frame === 0) cue('sahur-enter.mp3', 0.4, 0.45);
+      if (frame === 225) await sahur.hold({ actions: ['scope'], ...aim(await sahur.where(), from) });
+      if (frame === 270) {
+        await sahur.tap({ actions: ['shoot'] });
+        cue('sniper.mp3', 9, 0.6);
+      }
+      if (frame === 272) await take.black(true);
     });
+    await take.black(false);
     await take.open();
   }
 
