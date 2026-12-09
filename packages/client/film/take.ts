@@ -115,6 +115,11 @@ export class Take {
     await this.page.evaluate((camera) => window.__film!.camera(camera), camera);
   }
 
+  // Draws a sniper's scope over the view, or takes it away.
+  async scope(on: boolean): Promise<void> {
+    await this.page.evaluate((on) => document.body.toggleAttribute('data-scoped', on), on);
+  }
+
   // Runs the world on `seconds`, a frame drawn every STEP.
   async wait(seconds: number): Promise<void> {
     for (let ms = seconds * 1000; ms > 0; ms -= STEP) await this.step(Math.min(STEP, ms));
