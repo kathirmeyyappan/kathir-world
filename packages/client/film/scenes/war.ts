@@ -588,14 +588,16 @@ export default async function war(take: Take): Promise<void> {
         await cast(
           take,
           look,
-          k < 6 ? at(KEEP, 23 + (k % 2), MARIO_SQUAD[k][2] * 1.4) : at(KEEP, 20 - (k % 2) * 1.5, -11 + (k - 6) * 2.75),
+          k < 6
+            ? at(KEEP, 23 + (k % 2) + (k < 4 ? 4 : 0), MARIO_SQUAD[k][2] * 1.4)
+            : at(KEEP, 20 - (k % 2) * 1.5, -11 + (k - 6) * 2.75),
           KEEP.out,
         ),
       );
     const middle = follower(crew);
     const lead = (t: number, m: Vec3) => {
-      const from = ahead(m, KEEP.out, 14 - t * 1.5, 3);
-      return { from: on(from.x, from.z, 1.1, 10), at: lift(on(m.x, m.z, 0, 10), 1.3), fov: 46 };
+      const from = ahead(m, KEEP.out, 17 - t * 1.5, 2);
+      return { from: on(from.x, from.z, 1.3, 10), at: lift(on(m.x, m.z, 0, 10), 1.9), fov: 52 };
     };
     await take.camera(lead(0, await middle()));
     await take.settle();
@@ -605,8 +607,13 @@ export default async function war(take: Take): Promise<void> {
         const go = t > (k % 5) * 0.06;
         await actor.hold({ my: go ? 1 : 0, yaw: KEEP.out + Math.sin(k) * 0.05, actions: go ? ['run'] : [] });
       }
-      if (frame === 16) await crew[0].jump(); // Mario's long jump
-      if (frame >= 10 && frame < 70) await crew[1].jump(); // Luigi's triple
+      // Mario, Luigi, Wario and Waluigi each a triple jump, one after another, walking (a jump at a
+      // run is a long jump) a step ahead of the rest to keep up.
+      for (const [k, from] of [2, 8, 14, 20].entries())
+        if (frame >= from && frame < from + 75) {
+          await crew[k].hold({ my: 1, yaw: KEEP.out + Math.sin(k) * 0.05, actions: [] });
+          await crew[k].jump();
+        }
       if (frame === 22) await crew[5].jump(); // Daisy's long jump
       if (frame === 26) await crew[4].jump(); // Peach, floating down
       if (frame > 26) await crew[4].hold({ actions: ['run', 'float'] });
