@@ -3,14 +3,23 @@
 // face to face among the dead, until Tung Tung Tung Sahur snipes them both from Tung Tung Tower.
 // Every shot is staged afresh and the camera never stands still; the music and the game's sounds
 // are mixed over the cut. `SHOTS=a,b npm run film -- war` films only those, uncut.
-import { EYE_HEIGHT, PINEAPPLE_PLACEMENT, eyeOf, type AvatarId, type PlayerState, type Vec3 } from '@world/shared';
+import {
+  EYE_HEIGHT,
+  PINEAPPLE_PLACEMENT,
+  SCOPED_SIGHT,
+  SIGHT,
+  eyeOf,
+  type AvatarId,
+  type PlayerState,
+  type Vec3,
+} from '@world/shared';
 import { Actor, ahead, on, yawTo, type Cue, type Music, type Take } from '../take';
 
 const YOSHIS = ['green', 'red', 'blue', 'light-blue', 'yellow', 'pink', 'black', 'white', 'orange'];
 const MARIOS = ['mario', 'luigi', 'wario', 'waluigi', 'peach', 'daisy'];
 const BIKINI = ['spongebob', 'patrick', 'krabs', 'squidward', 'sandy', 'puff', 'larry', 'plankton', 'gary'];
 const ORDER = [
-  'keep', 'waluigi', 'keep-track', 'keep-wide', 'living', 'house', 'house-track', 'charge', 'karts', 'above',
+  'keep', 'waluigi', 'keep-track', 'keep-wide', 'living', 'squad', 'charge', 'karts', 'above',
   'rush', 'puff', 'flame', 'pound', 'krabs', 'standoff', 'snipe', 'sahur',
 ]; // prettier-ignore
 // Each side armed in front of its stronghold: metres out from it, across, and what it holds.
@@ -21,7 +30,7 @@ const MARIO_SQUAD: [string, number, number, string][] = [
 const BIKINI_SQUAD: [string, number, number, string][] = [
   ['spongebob', 27, -0.9, 'gun'], ['patrick', 27, 0.9, 'gun'], ['krabs', 25.5, -3.3, 'gun'],
   ['squidward', 25.5, 3.3, 'ice-blower'], ['sandy', 24, -5.6, 'gun'], ['puff', 24, 5.6, 'gun'],
-  ['larry', 23, -8, 'gun'], ['plankton', 28.8, -0.2, 'gun'], ['gary', 28.8, 1.6, 'gun'],
+  ['larry', 23, -8, 'gun'], ['gary', 28.8, 1.6, 'gun'],
 ]; // prettier-ignore
 const yoshi = (k: number) => (k === 0 ? 'yoshi' : `${YOSHIS[k]}-yoshi`);
 const SHOTS = process.env.SHOTS?.split(',');
@@ -37,8 +46,11 @@ const site = (x: number, z: number): Site => ({ x, z, out: Math.atan2(-x, -z) })
 const KEEP = site(34.2, -94); // Building 4
 const HOUSE = site(PINEAPPLE_PLACEMENT.x, PINEAPPLE_PLACEMENT.z);
 const TOWER = { x: 112, z: 0 };
-const LIVING = { x: 42.28, y: 3, z: 105.93 }; // the living room's middle, on the house's floor
-const TV = (9 * Math.PI) / 180; // the way from it to the TV
+// A spot on the house's ground floor, in its frame (metres, the front door toward +z).
+const room = (lx: number, lz: number, up = 0) => {
+  const { x, y, z, yaw } = PINEAPPLE_PLACEMENT;
+  return { x: x + lx * Math.cos(yaw) + lz * Math.sin(yaw), y: y + up, z: z - lx * Math.sin(yaw) + lz * Math.cos(yaw) };
+};
 
 // The floor `out` metres from a site toward the middle and `side` to the right that way, `up` over it.
 const at = (s: Site, out: number, side = 0, up = 0) => {
@@ -437,67 +449,106 @@ export default async function war(take: Take): Promise<void> {
     };
     await take.camera(track(0));
     await take.settle();
-    await roll('keep-track', 3, async (t) => take.camera(track(t)));
-    // From Mario's face back out to all of them and the keep.
-    const wide = move(
+    // Each calls out as the camera comes to them, over one another.
+    const calls: [string, number][] = [
+      ['daisy-enter', 0.1], ['yoshi-enter', 0.4], ['wario-enter', 0.65], ['luigi-enter', 1.05], ['mario-enter', 1.4],
+      ['peach-enter', 2.2],
+    ]; // prettier-ignore
+    await roll('keep-track', 3, async (t) => {
+      if (t === 0) for (const [line, at] of calls) cue(`${line}.mp3`, at, 0.2);
+      await take.camera(track(t));
+    });
+    // From Mario's face back out to all of them and the keep, then round to the pineapple far off.
+    const out = move(
       { from: lift(at(KEEP, 33.4, 0.5), 1.75), at: lift(at(KEEP, 31, 0.9), 1.6), fov: 40 },
-      { from: lift(at(KEEP, 55, -7), 7), at: lift(at(KEEP, 20, 0), 5), fov: 46 },
-      2.8,
+      { from: lift(at(KEEP, 58, -8), 8), at: lift(at(KEEP, 20, 0), 5), fov: 46 },
+      3.6,
     );
+    const house = { x: HOUSE.x, y: 12, z: HOUSE.z };
+    const wide = (t: number) => {
+      const { from, at: look, fov } = out(t);
+      const [keep, pineapple] = [yawTo(from, look), yawTo(from, house)];
+      const k = ease((t - 1.4) / 2.2);
+      const yaw = keep + Math.atan2(Math.sin(pineapple - keep), Math.cos(pineapple - keep)) * k;
+      const far = (a: Vec3) => Math.hypot(a.x - from.x, a.z - from.z);
+      const spot = ahead(from, yaw, far(look) + (far(house) - far(look)) * k);
+      const sight = SIGHT + (SCOPED_SIGHT - SIGHT) * k;
+      return { from, at: { ...spot, y: look.y + (house.y - look.y) * k }, fov: fov - 8 * k, sight };
+    };
     await take.camera(wide(0));
     await take.settle();
-    await roll('keep-wide', 2.8, async (t) => take.camera(wide(t)));
+    await roll('keep-wide', 3.6, async (t) => take.camera(wide(t)));
     await clear(take, crew);
   }
 
-  // SpongeBob, Patrick, Gary and Plankton in the living room.
+  // SpongeBob and Patrick walk out of the kitchen and through the living room for the front door.
   if (filming('living')) {
+    // Through the kitchen's doorway, up the room round its furniture and into the vestibule (the house's frame).
+    const way = [
+      room(-0.25, -1.2), room(-0.25, 1.4), room(0.2, 3.5), room(0.9, 5.6), room(0.9, 8), room(0.2, 10), room(0, 12),
+      room(0, 14),
+    ]; // prettier-ignore
+    const toward = PINEAPPLE_PLACEMENT.yaw;
     const crew = [
-      await armed(take, 'spongebob', ahead(LIVING, TV, 1.6, -0.6), TV + Math.PI + 0.2, 'gun'),
-      await armed(take, 'patrick', ahead(LIVING, TV, 1.6, 0.8), TV + Math.PI - 0.3, 'gun'),
-      await armed(take, 'plankton', ahead(LIVING, TV, 0.8, -0.3), TV + Math.PI + 0.5, 'gun'),
-      await cast(take, 'gary', ahead(LIVING, TV, 0.7, 0.6), TV + Math.PI - 0.6),
+      await armed(take, 'spongebob', room(-0.25, -2.6), toward, 'gun'),
+      await armed(take, 'patrick', room(0.6, -4.6), toward, 'gun'),
     ];
-    const push = move(
-      { from: lift(ahead(LIVING, TV, -1.4, -0.9), 1.7), at: lift(ahead(LIVING, TV, 1.3, -0.2), 0.9), fov: 58 },
-      { from: lift(ahead(LIVING, TV, -1.3, -0.2), 1.4), at: lift(ahead(LIVING, TV, 1.3, 0.2), 0.9), fov: 56 },
-      3,
-    );
-    await take.camera(push(0));
+    const next = crew.map(() => 0);
+    const pace = [0.3, 0.3]; // a slow walk
+    const run = async (k: number) => {
+      const me = feet(await crew[k].where());
+      while (next[k] < way.length - 1 && Math.hypot(way[next[k]].x - me.x, way[next[k]].z - me.z) < 1) next[k]++;
+      await crew[k].hold({ yaw: yawTo(me, way[next[k]]), pitch: 0.05, my: pace[k], mx: 0 });
+    };
+    const pair = follower(crew);
+    // From by the front door, the kitchen's doorway down the room, turning with them as they come.
+    const meet = async (t: number) => {
+      const k = glide(t / 4.4);
+      const from = mix(room(-1.8, 9.2, 1.5), room(-1.6, 10.6, 1.6), k);
+      return { from, at: lift(await pair(), 1.1), fov: 62 };
+    };
+    await take.camera(await meet(0));
     await take.settle();
-    await roll('living', 3, async (t) => {
-      if (t === 0) cue('spongebob-enter.mp3', 0.4, 0.35);
-      await take.camera(push(t));
+    await roll('living', 4.4, async (t) => {
+      if (t === 0) cue('spongebob-enter.mp3', 0.6, 0.4);
+      for (const k of crew.keys()) await run(k);
+      await take.camera(await meet(t));
     });
     await clear(take, crew);
   }
 
-  // Bikini Bottom armed in front of the pineapple.
-  if (filming('house', 'house-track')) {
+  // Bikini Bottom armed in front of the pineapple, the camera along them and onto Plankton in his kart.
+  if (filming('squad')) {
     const crew: Actor[] = [];
     for (const [k, [look, out, side, item]] of BIKINI_SQUAD.entries())
       crew.push(await armed(take, look, at(HOUSE, out, side), HOUSE.out + Math.sin(k * 2.3) * 0.2, item));
-    // Down the pineapple to them.
-    const crane = move(
-      { from: lift(at(HOUSE, 44, -16), 22), at: lift(at(HOUSE, 2, 0), 12), fov: 46 },
-      { from: lift(at(HOUSE, 39, -5), 2.2), at: lift(at(HOUSE, 24, 0), 2.6), fov: 46 },
-      3,
-    );
-    await take.camera(crane(0));
-    await take.settle();
-    await roll('house', 3, async (t) => take.camera(crane(t)));
-    // Low along their front, the small ones nearest.
-    const track = (t: number) => {
-      const side = 7.5 - glide(t / 2.8) * 13.5;
-      return { from: lift(at(HOUSE, 32, side), 1), at: lift(at(HOUSE, 26, side - 1.8), 1.3), fov: 40 };
+    const plankton = await cast(take, 'plankton', at(HOUSE, 29, -0.3), HOUSE.out);
+    await plankton.board();
+    await plankton.hold({ yaw: HOUSE.out + Math.PI, pitch: -0.1 });
+    const kart = (await plankton.kart())!;
+    // He stands on his steering wheel, up over the seat and a little ahead of it.
+    const wheel = lift(ahead(kart.pos, HOUSE.out, 0.35), 1.05);
+    const dune = at(HOUSE, 30, 0).y;
+    const pan = (t: number) => {
+      const k = glide(t / 4);
+      const side = 8 - 8.5 * Math.min(1, k * 1.4);
+      const level = (p: Vec3, up: number) => ({ ...p, y: dune + up }); // over the sand, not each stone in it
+      const along = { from: level(at(HOUSE, 33, side), 1.3), at: level(at(HOUSE, 26, side - 1.5), 1.4), fov: 42 };
+      const close = { from: lift(ahead(kart.pos, HOUSE.out, 2.6, 0.4), 1.45), at: lift(wheel, 0.02), fov: 14 };
+      const c = ease((t - 1.6) / 2.2);
+      return {
+        from: mix(along.from, close.from, c),
+        at: mix(along.at, close.at, c),
+        fov: along.fov + (close.fov - along.fov) * c,
+      };
     };
-    await take.camera(track(0));
+    await take.camera(pan(0));
     await take.settle();
-    await roll('house-track', 2.8, async (t) => {
-      if (t === 0) cue('plankton-enter.mp3', 0.2, 0.4);
-      await take.camera(track(t));
+    await roll('squad', 5, async (t) => {
+      if (t === 0) cue('plankton-enter.mp3', 3.3, 0.45);
+      await take.camera(pan(t));
     });
-    await clear(take, crew);
+    await clear(take, crew, [plankton]);
   }
 
   // The charge: the Mushroom Kingdom pours out of the keep at a run, the camera backing away ahead.

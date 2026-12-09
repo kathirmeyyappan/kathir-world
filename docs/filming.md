@@ -55,8 +55,9 @@ table behind them, and Mr. Krabs talking with SpongeBob in the corner.
   `crouch`, `shoot`), `say` (a chat line, or a command: `/flamethrower`, `/kart`), `where`.
 - **Camera.** `{ from, at }` (each a spot or `{ actor, up }`, an actor's eyes) or
   `{ follow, back, up, right, at }` (behind an actor as it faces), each with `fov` in degrees
-  (the game's own is about 65; 35 to 45 is a portrait lens, 50 to 60 a wide one). `null` hands it
-  back to the player.
+  (the game's own is about 65; 35 to 45 is a portrait lens, 50 to 60 a wide one) and `sight`, the
+  metres it sees as far as the eye sees `SIGHT` (as far as a scope, `SCOPED_SIGHT`, for a landmark
+  across the world). `null` hands it back to the player.
 - **Time.** `take.wait(seconds)` runs the world on. Settling runs it on too, a second or more, so
   to catch motion (a stride, a jump) `take.settle()` first, set it going, `wait` to the moment and
   `shoot(name, { now: true })`. Standing bodies idle, and one breath in four a head glances

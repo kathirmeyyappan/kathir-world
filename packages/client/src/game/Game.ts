@@ -1478,7 +1478,7 @@ export class Game {
     const atEyes = this.view.atEyes && !shot;
     const centre = shot ? this.camera.position : eye;
 
-    this.environment.setVisibility(this.scoped ? SCOPED_FOG_SCALE : 1);
+    this.environment.setVisibility(shot ? (SIGHT / shot.sight) ** 2 : this.scoped ? SCOPED_FOG_SCALE : 1);
     this.environment.update(dt, centre);
     this.frost.update(dt, this.camera.position);
     this.interiors.update(this.camera, this.scoped ? this.scopeCone() : null);
