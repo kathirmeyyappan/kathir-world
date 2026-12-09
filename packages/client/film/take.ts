@@ -45,6 +45,8 @@ export interface Cue {
   file: string;
   at: number;
   volume?: number;
+  until?: number; // seconds into the cut it has faded out by, over its last `fade` (half a second)
+  fade?: number;
 }
 
 export interface Edit {

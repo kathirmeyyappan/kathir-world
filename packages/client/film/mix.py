@@ -203,7 +203,12 @@ def main() -> None:
         lay(mix, pcm, at, 10 ** ((m.get("level", MUSIC_LEVEL) - loud) / 20))
 
     for c in edit.get("cues", []):
-        lay(mix, decode(SOUNDS / c["file"]), c["at"], c.get("volume", 0.3))
+        pcm = decode(SOUNDS / c["file"])
+        if "until" in c:
+            pcm = pcm[: int((c["until"] - c["at"]) * RATE)].copy()
+            fade = min(int(c.get("fade", 0.5) * RATE), len(pcm))
+            pcm[len(pcm) - fade :] *= np.linspace(1, 0, fade, dtype=np.float32)[:, None]
+        lay(mix, pcm, c["at"], c.get("volume", 0.3))
 
     mix = mix[: int(length * RATE)]
     mix = np.tanh(mix / (float(np.abs(mix).max()) or 1))  # under full scale, levelled to LOUDNESS as it's encoded

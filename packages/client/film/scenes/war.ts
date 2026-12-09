@@ -368,13 +368,15 @@ export default async function war(take: Take): Promise<void> {
   // whatever order stages best (a kart can't be dropped once the room has its fill of them) and cut
   // in ORDER.
   const seconds: Record<string, number> = {};
-  const said: (Cue & { roll: string })[] = [];
+  const said: (Cue & { roll: string; till?: [string, number] })[] = [];
   let rolling = '';
   const roll = async (name: string, length: number, frame: (t: number) => Promise<void>) => {
     [rolling, seconds[name]] = [name, length];
     if (filming(name)) await take.roll(name, length, frame);
   };
-  const cue = (file: string, at: number, volume: number) => said.push({ roll: rolling, file, at, volume });
+  // `till`: the roll and the seconds into it the sound has faded out by.
+  const cue = (file: string, at: number, volume: number, till?: [string, number], fade?: number) =>
+    said.push({ roll: rolling, file, at, volume, till, fade });
   // Voices from the fighting all round, under the shot's own: one every half second or so from
   // `looks`, between `from` and `until` seconds into the roll just taken.
   let voice = 5;
@@ -988,7 +990,7 @@ export default async function war(take: Take): Promise<void> {
       if (Math.round(t * 30) === 38) {
         await sahur.hold(aim(me, lift(feet(await spongebob.where()), 1.2)));
         await sahur.tap({ actions: ['shoot'] });
-        cue('spongebob-death.mp3', 1.4, 0.32);
+        cue('spongebob-death.mp3', 1.4, 0.32, ['sahur', 0.4], 2);
       }
     });
     await take.scope(false);
@@ -1050,6 +1052,10 @@ export default async function war(take: Take): Promise<void> {
       level: -17,
     },
   ];
-  const cues = said.map(({ roll, ...c }) => ({ ...c, at: start[roll] + c.at }));
+  const cues = said.map(({ roll, till, ...c }) => ({
+    ...c,
+    at: start[roll] + c.at,
+    until: till && start[till[0]] + till[1],
+  }));
   take.edit('war', { clips: ORDER.map((roll) => ({ roll })), music, cues, near: 2.5 });
 }
