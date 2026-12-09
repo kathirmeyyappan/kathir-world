@@ -93,9 +93,9 @@ declare function clearInterval(handle: unknown): void;
 
 const SPAWN_WALL_MARGIN = 3;
 const SPAWN_MARGIN = 1; // metres a spawn keeps inside its area: more than a body's radius
-// How long a dead bot lies where it fell before its seat is dropped: a bot is never brought back.
-// A person is, when the room's game says (modes/rules.ts `Dying`).
-const BOT_CORPSE_TICKS = 5 * TICK_RATE;
+// How long a dead bot lies where it fell before its seat is dropped, unless the room says: a bot is
+// never brought back. A person is, when the room's game says (modes/rules.ts `Dying`).
+const BOT_CORPSE_SECONDS = 5;
 const OUT_OF_BOUNDS_STEPS = Math.round(OUT_OF_BOUNDS_SECONDS * TICK_RATE);
 const SPAWN_CUBE_MARGIN = 4;
 const POUND_HEIGHT = 1; // metres over or under where a ground pound lands that its reach goes: a jump clears it
@@ -148,6 +148,7 @@ export interface RoomOptions {
   spawnBot?: BotSpawner; // absent: bots can't be called from this room
   pickupAreas?: PickupArea[]; // where pickups float; the world's own (content/pickups.ts) by default
   corpseDrop?: PickupKind | null; // what a buried body leaves: CORPSE_DROP by default, null nothing
+  botCorpseSeconds?: number; // how long a dead bot lies before its seat is dropped
 }
 
 export class Room {
@@ -161,6 +162,7 @@ export class Room {
   private readonly cubes: CubeState[];
   private readonly pickups: PickupField;
   private readonly corpseDrop: PickupKind | null;
+  private readonly botCorpseTicks: number;
   private readonly rng: Rng;
   // Never seeded, so every room's music is dealt afresh, and the catalogue moves nothing in the world
   private readonly musicRng = createRng((Math.random() * 2 ** 32) >>> 0);
@@ -230,6 +232,7 @@ export class Room {
     this.cubes = createCubes(CUBE_IDS, this.rng);
     this.pickups = createPickups(opts.pickupAreas ?? PICKUP_AREAS, this.rng);
     this.corpseDrop = opts.corpseDrop === undefined ? CORPSE_DROP : opts.corpseDrop;
+    this.botCorpseTicks = (opts.botCorpseSeconds ?? BOT_CORPSE_SECONDS) * TICK_RATE;
     this.onEmpty = opts.onEmpty;
     this.onEnd = opts.onEnd;
     this.log = opts.log ?? (() => {});
@@ -802,7 +805,7 @@ export class Room {
       const me = seat.state;
       const lain = seat.diedTick === null ? 0 : this.tick - seat.diedTick;
       const revived = this.revives(seat);
-      if (!revived && lain >= BOT_CORPSE_TICKS) {
+      if (!revived && lain >= this.botCorpseTicks) {
         this.leave(id);
         seat.link.close?.('dead');
         continue;
