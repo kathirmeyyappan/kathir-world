@@ -21,6 +21,7 @@ import {
   bodyOf,
   createKart,
   impactDamage,
+  kerbOf,
   noseOf,
   ride,
   seat,
@@ -51,7 +52,8 @@ export interface KartBlow {
 }
 
 const DROP_AHEAD = 7; // metres in front of whoever asks for one that a kart drops
-const DROP_HEIGHT = 2; // metres over their feet it drops from: landing under what wears it (LANDING)
+const DROP_HEIGHT = 2; // metres over the ground it drops from: landing under what wears it (LANDING)
+const DROP_STEP = 0.25; // metres between looks at the ground on the way out to where a kart drops
 const KARTS_PER_PLAYER = 2; // a room's karts at most, for each player in it
 const IDLE_SECONDS = 120; // an empty kart is taken away after this long
 const STRUCK_SECONDS = 0.5; // a kart hurts the same player again no sooner than this
@@ -110,9 +112,10 @@ export class Garage {
     this.keeps.clear();
   }
 
-  // Drops a kart in front of `p`, nose their way, built to seat them: DROP_AHEAD out, or short of a
-  // wall in the way down to right over them, from DROP_HEIGHT over their feet or as high as the
-  // ceiling lets it. Or says why not: with KARTS_PER_PLAYER for each of the room's `players` already.
+  // Drops a kart in front of `p`, nose their way, built to seat them: DROP_AHEAD out along the
+  // ground as the kart would roll it, or short of a wall in the way down to right over them, from
+  // DROP_HEIGHT over the ground there or as high as the ceiling lets it. Or says why not: with
+  // KARTS_PER_PLAYER for each of the room's `players` already.
   drop(p: PlayerState, kart: KartId, players: number): Kart | string {
     if (this.karts.size >= KARTS_PER_PLAYER * players)
       return `there are ${KARTS_PER_PLAYER} karts for every player: blow one up first`;
@@ -120,12 +123,21 @@ export class Garage {
     const { length, height } = bodyOf(made);
     const f = noseOf(p.yaw);
     const feet = p.pos.y - EYE_HEIGHT;
-    const chest = { x: p.pos.x, y: feet + 1, z: p.pos.z };
-    const clear = this.structures.raycast(chest, { x: f.x, y: 0, z: f.z }, DROP_AHEAD + length);
-    const ahead = Math.max(0, Math.min(DROP_AHEAD, clear - length / 2 - 0.3));
-    const x = p.pos.x + f.x * ahead;
-    const z = p.pos.z + f.z * ahead;
-    const y = Math.max(feet, Math.min(feet + DROP_HEIGHT, this.structures.ceilingAt(x, z, feet + 0.1) - height - 0.1));
+    // The ground every DROP_STEP out, each within a kerb of the last, as far as the kart fits there.
+    const grounds = [this.structures.groundAt(p.pos.x, p.pos.z, feet + kerbOf(made))];
+    for (let i = 1; i * DROP_STEP <= DROP_AHEAD + length / 2 + 0.3; i++) {
+      const [x, z] = [p.pos.x + f.x * i * DROP_STEP, p.pos.z + f.z * i * DROP_STEP];
+      const y = this.structures.groundAt(x, z, grounds[i - 1] + kerbOf(made));
+      if (!this.structures.fits(x, z, y, height)) break;
+      grounds.push(y);
+    }
+    const wall = grounds.length * DROP_STEP;
+    const i = Math.max(0, Math.floor(Math.min(DROP_AHEAD, wall - length / 2 - 0.3) / DROP_STEP));
+    const x = p.pos.x + f.x * i * DROP_STEP;
+    const z = p.pos.z + f.z * i * DROP_STEP;
+    const ground = grounds[Math.min(i, grounds.length - 1)];
+    const ceiling = this.structures.ceilingAt(x, z, ground + 0.1);
+    const y = Math.max(ground, Math.min(ground + DROP_HEIGHT, ceiling - height - 0.1));
     return this.add(p, { ...made, pos: { x, y, z } }, { x: p.pos.x, y: feet, z: p.pos.z });
   }
 
