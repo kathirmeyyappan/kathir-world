@@ -88,11 +88,21 @@ export class Take {
   constructor(
     readonly page: Page,
     private readonly out: string,
+    private readonly url: string,
+    private readonly style: string,
   ) {
     page.on('request', (r) => this.fetching.add(r));
     const done = (r: Request) => this.fetching.delete(r);
     page.on('requestfinished', done);
     page.on('requestfailed', done);
+  }
+
+  // Opens the world in a room of its own with nobody in it. Again, it starts afresh, letting go of
+  // all the page has built, which a long film runs out of memory for.
+  async open(): Promise<void> {
+    await this.page.goto(this.url);
+    await this.page.addStyleTag({ content: this.style });
+    while (!(await this.page.evaluate(() => !!window.__film))) await this.step(1000 / 30);
   }
 
   // Seats an actor in `look`, its feet at `at`, facing `facing` (radians, or toward a spot).

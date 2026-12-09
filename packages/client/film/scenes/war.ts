@@ -121,11 +121,6 @@ async function armed(take: Take, look: string, spot: Vec3, yaw: number, item: st
   return actor;
 }
 
-async function clear(take: Take, ...crews: Actor[][]): Promise<void> {
-  for (const actor of crews.flat()) await actor.leave();
-  await take.wait(0.2);
-}
-
 // The middle of a crowd, eased toward where it is each frame so a camera following it glides.
 function follower(crowd: Actor[] | (() => Promise<Vec3[]>)) {
   let middle: Vec3 | null = null;
@@ -347,13 +342,11 @@ async function warm(take: Take, fights: Fight[], seconds = 0.8): Promise<void> {
   }
 }
 const fought = (fights: Fight[], t: number) => Promise.all(fights.map((f) => f.step(0.8 + t)));
-const fighters = (fights: Fight[]) => fights.flatMap((f) => f.actors);
 
 // Bodies dropped all at once from high round `middle`, between `from` and `to` metres out and
 // between yaws `a` and `b`, each a few metres higher than the last, so they die landing over a
 // couple of seconds and lie there.
 async function fallen(take: Take, middle: Vec3, looks: string[], [a, b]: number[], rings: number[]) {
-  const dead: Actor[] = [];
   for (const [k, look] of looks.entries()) {
     const spot = ahead(middle, a + ((k * 7) % looks.length) * ((b - a) / looks.length), rings[k % rings.length]);
     const [avatar, color] = lookOf(look);
@@ -363,11 +356,8 @@ async function fallen(take: Take, middle: Vec3, looks: string[], [a, b]: number[
       placement,
       k * 1.7,
     ] as const);
-    const body = new Actor(take, id);
-    await body.hearts(0.5);
-    dead.push(body);
+    await new Actor(take, id).hearts(0.5);
   }
-  return dead;
 }
 
 export default async function war(take: Take): Promise<void> {
@@ -441,7 +431,7 @@ export default async function war(take: Take): Promise<void> {
       }
     });
     chatter();
-    await clear(take, [krabs], victims, fighters(back));
+    await take.open();
   }
 
   // The Mushroom Kingdom armed in front of Building 4's keep, the Yoshis behind.
@@ -510,7 +500,7 @@ export default async function war(take: Take): Promise<void> {
     await take.camera(wide(0));
     await take.settle();
     await roll('keep-wide', 3.6, async (t) => take.camera(wide(t)));
-    await clear(take, crew);
+    await take.open();
   }
 
   // SpongeBob and Patrick walk out of the kitchen and through the living room for the front door.
@@ -546,7 +536,7 @@ export default async function war(take: Take): Promise<void> {
       for (const k of crew.keys()) await run(k);
       await take.camera(await meet(t));
     });
-    await clear(take, crew);
+    await take.open();
   }
 
   // Bikini Bottom armed in front of the pineapple, the camera along them and onto Plankton in his kart.
@@ -581,7 +571,7 @@ export default async function war(take: Take): Promise<void> {
       await take.camera(pan(t));
     });
     chatter(BIKINI, 0, 3);
-    await clear(take, crew, [plankton]);
+    await take.open();
   }
 
   // The charge: the Mushroom Kingdom pours out of the keep at a run, the camera backing away ahead.
@@ -618,7 +608,7 @@ export default async function war(take: Take): Promise<void> {
       await take.camera(lead(t, await middle()));
     });
     chatter();
-    await clear(take, crew);
+    await take.open();
   }
 
   // Luigi sprints through the thick of it, firing ahead, the camera running beside him.
@@ -652,7 +642,7 @@ export default async function war(take: Take): Promise<void> {
       await take.camera(beside(await track()));
     });
     chatter();
-    await clear(take, [luigi], fighters(back));
+    await take.open();
   }
 
   // Bikini Bottom takes to its karts, the camera running alongside.
@@ -682,7 +672,7 @@ export default async function war(take: Take): Promise<void> {
     }
     await roll('karts', 2.6, async (t) => take.camera(beside(t, await pack())));
     chatter(BIKINI);
-    await clear(take, crew);
+    await take.open();
   }
 
   // From above, the two sides closing on each other across the main disc.
@@ -710,7 +700,7 @@ export default async function war(take: Take): Promise<void> {
     await take.wait(0.8);
     await roll('above', 3, async (t) => take.camera(above(t)));
     chatter();
-    await clear(take, runners, drivers);
+    await take.open();
   }
 
   // Mrs. Puff, alone in a ring of Yoshis, spins round with a gun and shoots every one of them, the
@@ -745,7 +735,7 @@ export default async function war(take: Take): Promise<void> {
       else await puff.hold({ yaw: yawTo(middle, wheel(t).from), pitch: -0.2 });
     });
     chatter();
-    await clear(take, [puff], ring, fighters(back));
+    await take.open();
   }
 
   // Mario turns a flamethrower on Squidward, the camera swinging out from behind him.
@@ -786,7 +776,7 @@ export default async function war(take: Take): Promise<void> {
       if (!target.dead) await squidward.hold({ my: -0.4 });
     });
     chatter();
-    await clear(take, [mario, squidward], fighters(back));
+    await take.open();
   }
 
   // Sandy and Waluigi on jetpacks high over the fighting, circling and firing, the camera wheeling
@@ -817,7 +807,7 @@ export default async function war(take: Take): Promise<void> {
       if (Math.round(t * 30) === 54) await waluigi.hearts(2);
     });
     chatter();
-    await clear(take, duelled.actors, fighters(back));
+    await take.open();
   }
 
   // Wario ground-pounds Patrick and Plankton, the camera low and sliding in.
@@ -860,7 +850,7 @@ export default async function war(take: Take): Promise<void> {
       if (frame === 26) for (const v of victims) await v.hearts(1);
     });
     chatter();
-    await clear(take, [wario], victims, fighters(back));
+    await take.open();
   }
 
   // Mario and SpongeBob, the last two standing among the dead, guns drawn on each other: seen from
@@ -882,7 +872,7 @@ export default async function war(take: Take): Promise<void> {
       'red-yoshi', 'patrick', 'luigi', 'squidward', 'blue-yoshi', 'sandy', 'peach', 'krabs', 'wario', 'puff',
       'yellow-yoshi', 'larry', 'daisy', 'pink-yoshi', 'waluigi', 'black-yoshi',
     ]; // prettier-ignore
-    const bodies = await fallen(take, middle, dead, [0, 2 * Math.PI], [11, 14.5, 18]);
+    await fallen(take, middle, dead, [0, 2 * Math.PI], [11, 14.5, 18]);
     await take.wait(0.2);
     const [m, s] = [await mario.where(), await spongebob.where()];
     await mario.hold(aim(m, lift(feet(s), 1)));
@@ -983,7 +973,7 @@ export default async function war(take: Take): Promise<void> {
       await take.camera(up(t));
       if (Math.round(t * 30) === 0) cue('sahur-enter.mp3', 0.4, 0.45);
     });
-    await clear(take, [sahur], bodies);
+    await take.open();
   }
 
   if (SHOTS) return;
