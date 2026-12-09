@@ -167,49 +167,45 @@ export default async function sahurSpree(take: Take): Promise<void> {
     await run({ from, at, fov: 50 }, t === 0);
   });
 
-  // The getaway: a long drift round toward the crowd, held to a blue spark, let go into the boost.
-  // The camera rides low beside his tires through the drift and falls in behind for the boost.
-  const ride = smooth(take, 0.45);
-  let drift: number | null = null;
-  let boosted: number | null = null;
-  let braking = false;
-  await take.roll('getaway', 5.6, async (t) => {
-    const k = (await tung.kart())!;
-    const err = turn(yawTo(k.pos, CROWD) - k.yaw);
-    if (drift === null && t > 0.5) drift = t;
-    const drifting = drift !== null && boosted === null && !(k.drift && k.drift.t > 1.15) && t - drift < 2.6;
-    if (boosted === null && drift !== null && !drifting) {
-      boosted = t;
-      console.log(`let go at ${t.toFixed(2)}s, ${k.drift?.t.toFixed(2)}s of drift`);
-    }
-    if (k.turbo && t - (boosted ?? t) < 0.1) console.log(`boost: ${k.turbo.spark}`);
-    if (flat(k.pos, CROWD) < 31) braking = true;
-    if (braking) await tung.hold({ my: -1, mx: 0, actions: [] });
-    else if (drifting) await tung.hold({ my: 1, mx: clamp(err * 2.5 + 0.4), actions: ['drift'] });
-    else await tung.hold({ my: 1, mx: clamp(err * 3), actions: [] });
-    const into = boosted === null ? 0 : ease((t - boosted) / 0.6);
-    const from = ahead(k.pos, k.yaw, -2.6 - 3.4 * into, -3.2 + 2.2 * into);
-    const at = ahead(k.pos, k.yaw, 2 + 5 * into);
-    await ride({ from: lift(from, 0.7 + 1 * into), at: lift(at, 0.5), fov: 50 + 10 * into }, t === 0);
-  });
-
-  // He gets out and turns to them; the camera comes round over his shoulder.
+  // The getaway: a long drift round toward the crowd, held to a blue spark, let go into the boost,
+  // and out with E mid-charge, the kart rolling on at them as he turns and scopes in. The camera
+  // rides low beside his tires through the drift, falls in behind for the boost and comes round
+  // over his shoulder as he hops out.
   const over = (me: PlayerState, target: Vec3, fov = 44) => {
     const eye = eyeOf(me);
     const yaw = yawTo(eye, target);
     return { from: lift(ahead(eye, yaw, -3.2, 2.2), 0.3), at: lift(ahead(eye, yaw, 12, 0.7), -0.8), fov };
   };
-  const shoulder = smooth(take, 0.2);
   const marks = await Promise.all(sentries.map((s) => s.where()));
-  await take.roll('out', 2.3, async (t) => {
+  const between = mix(feet(marks[0]), feet(marks[1]), 0.5);
+  const ride = smooth(take, 0.45);
+  const shoulder = smooth(take, 0.2);
+  let drift: number | null = null;
+  let boosted: number | null = null;
+  let left: number | null = null;
+  await take.roll('getaway', 4.6, async (t) => {
     const me = await tung.where();
-    if (me.riding && t > 0.8) await tung.tap({ actions: ['exit'] });
-    else if (me.riding) await tung.hold({ my: -1, mx: 0, actions: [] });
-    else await tung.hold({ ...aim(me, head(marks[0])), my: 0, mx: 0, actions: t > 1.9 ? ['scope'] : [] });
-    if (me.riding) {
-      const k = (await tung.kart())!;
-      await shoulder({ from: lift(ahead(k.pos, k.yaw, -6, -1), 1.7), at: lift(ahead(k.pos, k.yaw, 6), 0.6), fov: 52 });
-    } else await shoulder(over(me, mix(feet(marks[0]), feet(marks[1]), 0.5)));
+    if (left !== null) {
+      await tung.hold({ ...aim(me, head(marks[0])), my: 0, mx: 0, actions: t > left + 0.8 ? ['scope'] : [] });
+      return shoulder(over(me, between));
+    }
+    const k = (await tung.kart())!;
+    const err = turn(yawTo(k.pos, CROWD) - k.yaw);
+    if (drift === null && t > 0.5) drift = t;
+    const drifting = drift !== null && boosted === null && !(k.drift && k.drift.t > 1.15) && t - drift < 2.6;
+    if (boosted === null && drift !== null && !drifting) boosted = t;
+    if (boosted !== null && (t > boosted + 1.4 || flat(k.pos, CROWD) < 40)) {
+      await tung.hold({ my: 0, mx: 0, actions: [] });
+      await tung.tap({ actions: ['exit'] });
+      left = t;
+    } else if (drifting) await tung.hold({ my: 1, mx: clamp(err * 2.5 + 0.4), actions: ['drift'] });
+    else await tung.hold({ my: 1, mx: clamp(err * 3), actions: [] });
+    const into = boosted === null ? 0 : ease((t - boosted) / 0.6);
+    const from = ahead(k.pos, k.yaw, -2.6 - 3.4 * into, -3.2 + 2.2 * into);
+    const at = ahead(k.pos, k.yaw, 2 + 5 * into);
+    const chase = { from: lift(from, 0.7 + 1 * into), at: lift(at, 0.5), fov: 50 + 10 * into };
+    await ride(chase, t === 0);
+    await shoulder(chase, true);
   });
 
   // Down the scope at each sentry in turn: a breath of sway, the shot kicking the scope up and
@@ -253,12 +249,9 @@ export default async function sahurSpree(take: Take): Promise<void> {
 
   // In among them with the flamethrower; whoever's caught runs round in tight little circles.
   await tung.say('/flamethrower');
-  const parked = (await tung.kart())!;
-  const round = ahead(parked.pos, parked.yaw, 1, 2.8);
-  let rounded = false;
   const lit = new Map<Actor, number>();
   const wide = smooth(take, 0.12);
-  await take.roll('flame', 6, async (t) => {
+  await take.roll('flame', 7, async (t) => {
     const me = await tung.where();
     const people = await Promise.all(crowd.map(async (c) => [c, await c.where()] as const));
     for (const [person, p] of people) {
@@ -275,11 +268,9 @@ export default async function sahurSpree(take: Take): Promise<void> {
       (a, b) => flat(feet(me), feet(a)) - flat(feet(me), feet(b)),
     )[0];
     const target = pick ? lift(feet(pick), 0.9) : lift(CROWD, 1);
-    if (flat(feet(me), round) < 1.2) rounded = true;
     const close = pick && flat(feet(me), feet(pick)) < 9;
     const among = flat(feet(me), CROWD) < 5;
-    const way = rounded ? aim(me, target) : { yaw: yawTo(feet(me), round), pitch: aim(me, target).pitch };
-    await tung.hold({ ...way, my: among ? 0.3 : 1, mx: 0, actions: close ? ['run', 'shoot'] : ['run'] });
+    await tung.hold({ ...aim(me, target), my: among ? 0.3 : 1, mx: 0, actions: close ? ['run', 'shoot'] : ['run'] });
     // Over his shoulder on the way in, then out wide round the crowd as it goes up.
     if (flat(feet(me), CROWD) > 11) await wide(over(me, target, 50));
     else {
@@ -289,6 +280,10 @@ export default async function sahurSpree(take: Take): Promise<void> {
   });
 
   take.edit('sahur-spree', {
-    clips: ['drive', 'steal', 'getaway', 'out', 'scope', 'flame'].map((roll) => ({ roll, quiet: true })),
+    clips: ['drive', 'steal', 'getaway', 'scope', 'flame'].map((roll) => ({
+      roll,
+      to: roll === 'getaway' ? (left ?? 4.6) + 1.3 : undefined,
+      quiet: true,
+    })),
   });
 }
