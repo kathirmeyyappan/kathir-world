@@ -74,7 +74,8 @@ table behind them, and Mr. Krabs talking with SpongeBob in the corner.
   camera between two frames), and joins the frames into `<name>.mp4` with ffmpeg at 30 fps. Film
   it at 1x (`--size 1920x1080 --scale 1`); `race-clip` is one. What the room said happened
   meanwhile (shots, hits, kills, a pound, a spray starting and stopping, a corpse's poof, each with
-  where its players were and where the camera stood) goes in `<name>.json`.
+  where its players were and where the camera stood) goes in `<name>.json`. `take.scope(true)` draws a sniper's
+  scope over the view until `take.scope(false)`, for a shot down one.
 - **Edits, with sound.** `take.edit(name, { clips, music, cues })` cuts rolls together into
   `<name>.mp4` (`film/mix.py`, numpy and ffmpeg) and mixes its sound: each clip's game sounds where
   they happened, as loud as the game plays them from the camera (`near` brings them closer), the
