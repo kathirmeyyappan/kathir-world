@@ -18,9 +18,11 @@ const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..', '..', '..');
 const PORT = 5197;
 
-// Nothing over the world: the game's HUD and cards, the home screen, the start press.
+// Nothing over the world: the game's HUD and cards, the home screen, the start press; but a
+// sniper's scope while the script looks down one (`Take.scope`).
 const BARE = `
   body > *:not(#app), #app > *:not(#renderCanvas) { display: none !important; }
+  body[data-scoped] #app > #scope { display: block !important; }
 `;
 
 function vite(): Promise<ChildProcess> {
