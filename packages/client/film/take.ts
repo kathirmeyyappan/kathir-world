@@ -25,6 +25,7 @@ export interface Clip {
   from?: number;
   to?: number;
   quiet?: boolean; // its game's sounds left out
+  kill?: number; // how loud a killer's line is in it, a share of full volume before distance (0.2 by default)
 }
 
 // A piece of music (a row of src/audio/cuts.json) played into the cut at `at` seconds, from `from`
