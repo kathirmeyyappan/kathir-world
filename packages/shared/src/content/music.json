@@ -143,5 +143,10 @@
     "title": "Special Fire Force Company 8",
     "from": "Fire Force",
     "fit": ["shootout"]
+  },
+  "gas-gas-gas": {
+    "title": "Gas Gas Gas",
+    "from": "Initial D",
+    "fit": ["racing"]
   }
 }
