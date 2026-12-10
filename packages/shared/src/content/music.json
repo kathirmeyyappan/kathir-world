@@ -181,5 +181,10 @@
     "title": "New Donk City",
     "from": "Super Mario Odyssey",
     "fit": ["lobby"]
+  },
+  "coconut-mall": {
+    "title": "Coconut Mall",
+    "from": "Mario Kart Wii",
+    "fit": ["racing"]
   }
 }
