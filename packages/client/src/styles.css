@@ -757,7 +757,7 @@ body {
 }
 #loading .tip .text {
   display: block;
-  animation: tip 4s linear infinite;
+  animation: tip 6s linear infinite;
 }
 #loading .tip .command {
   color: var(--accent);
