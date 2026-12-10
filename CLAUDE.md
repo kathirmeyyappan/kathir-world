@@ -2069,10 +2069,10 @@ the height under the pointer. Any map shows it by handing `MapCanvas.draw` or `d
 picture; the menu's map does too. Its photos are in `public/assets/guide/places/`, taken in the game offline, each with a `-thumb` for its gallery. The Gallery tab is the game as it's
 played, three photos to a row (`GALLERY` in `guide/content.ts`, `public/assets/guide/gallery/`, filmed
 with `npm run film` (see Filming) and halved to its 1x pixels, 1600 × 900 with a 480 × 270 `-thumb`), and the README's Photo Gallery
-shows the same files: a new one goes in both. A video in it is cut by `scripts/gallery.py clip`,
-which writes its still, thumb and the README's `-play` thumb beside it, and is kept off git on the
-repo's `gallery` release (`npm run gallery:upload`, from a zip a cloud session hands over), which
-`npm run dev` and the deploy pull into the folder, so the README links to it where Pages serves it.
+shows the same files, linked where Pages serves them: a new one goes in both. A video in it is cut
+by `scripts/gallery.py clip`, which writes its still, thumb and the README's `-play` thumb beside it.
+The folder is kept off git on the repo's `gallery` release (`npm run gallery:upload`, from a zip a
+cloud session hands over), which `npm run dev` and the deploy pull into it.
 
 A diagram in the guide (each bot's page has one but the dumb bot's, `guide/botDiagrams.ts`, keyed
 by `BotId` so a new bot doesn't build until it has one or a null) shows what something does, seen from above, and is built from the

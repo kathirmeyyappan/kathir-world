@@ -1,20 +1,20 @@
-"""The guide's gallery videos: cut from a film, and kept on the repo's `gallery` release rather than in
-git, since every version of a file committed is in every clone for good.
+"""The guide's gallery: its photos and videos, cut from films, and kept on the repo's `gallery`
+release rather than in git, since every version of a file committed is in every clone for good.
 
     python packages/client/scripts/gallery.py clip <id> <film.mp4> --still S [--from S --to S]
-    python packages/client/scripts/gallery.py upload [videos.zip]   (npm run gallery:upload [-- videos.zip])
+    python packages/client/scripts/gallery.py upload [gallery.zip]   (npm run gallery:upload [-- gallery.zip])
     python packages/client/scripts/gallery.py pull
 
-`clip` writes into the gallery folder the video (<id>.mp4, 1600 x 900, kept out of git) and its three
-stills, which are committed: <id>.jpg, the frame at `--still` seconds that the lightbox opens on;
-<id>-thumb.jpg, the gallery's; and <id>-play.jpg, the thumb with the gallery's play button on it,
-which the README shows. The id then goes in GALLERY (guide/content.ts) with `video: true`, and in
-the README, its link the video where Pages serves it.
+`clip` writes a video into the gallery folder (<id>.mp4, 1600 x 900) with its three stills: <id>.jpg,
+the frame at `--still` seconds that the lightbox opens on; <id>-thumb.jpg, the gallery's; and
+<id>-play.jpg, the thumb with the gallery's play button on it, which the README shows. A photo is
+<id>.jpg at 1600 x 900 and its 480 x 270 <id>-thumb.jpg. The id then goes in GALLERY
+(guide/content.ts), with `video: true` for a video, and in the README, linked where Pages serves it.
 
-`upload` puts every video here that the release doesn't have, or has another size of, on it, making
-it if it isn't there (gh, logged in with push access), unpacking a zip of videos into the folder
-first if it's given one (what a cloud session hands over), and `pull` fetches whatever of the release isn't here yet or differs: `npm run dev` runs it
-first, and the deploy before it builds the site Pages serves.
+`upload` puts every file in the folder that the release doesn't have, or has another size of, on it,
+making it if it isn't there (gh, logged in with push access), unpacking a zip into the folder first
+if it's given one (what a cloud session hands over), and `pull` fetches whatever of the release
+isn't here yet or differs: `npm run dev` runs it first, and the deploy before it builds the site.
 """
 
 import argparse
@@ -33,6 +33,7 @@ GALLERY = Path(__file__).resolve().parent.parent / "public/assets/guide/gallery"
 SIZE = (1600, 900)
 THUMB = (480, 270)
 CRF = 26
+KINDS = {".jpg", ".mp4"}
 BUTTON = 88  # px across the play button on a thumb, its border BORDER and its arrow on a 9-cell grid
 BORDER = 6
 ARROW = [1, 2, 3, 4, 5, 4, 3, 2, 1]  # cells lit in each row, from the third column
@@ -43,6 +44,7 @@ def clip(args: argparse.Namespace) -> None:
 
     span = (["-ss", str(args.start)] if args.start else []) + (["-to", str(args.end)] if args.end else [])
     scale = f"scale={SIZE[0]}:{SIZE[1]}:flags=lanczos"
+    GALLERY.mkdir(parents=True, exist_ok=True)
     out = GALLERY / f"{args.id}.mp4"
     subprocess.run(
         ["ffmpeg", "-v", "error", "-y", *span, "-i", args.source, "-vf", scale]
@@ -76,10 +78,10 @@ def clip(args: argparse.Namespace) -> None:
 
 def upload(args: argparse.Namespace) -> None:
     if args.zip:
-        with zipfile.ZipFile(args.zip) as videos:
-            videos.extractall(GALLERY)
+        with zipfile.ZipFile(args.zip) as files:
+            files.extractall(GALLERY)
     if subprocess.run(["gh", "release", "view", RELEASE, "-R", REPO], capture_output=True, check=False).returncode != 0:
-        notes = "The guide's gallery videos (packages/client/scripts/gallery.py)."
+        notes = "The guide's gallery (packages/client/scripts/gallery.py)."
         subprocess.run(
             ["gh", "release", "create", RELEASE, "-R", REPO, "--title", "Gallery", "--notes", notes], check=True
         )
@@ -87,9 +89,9 @@ def upload(args: argparse.Namespace) -> None:
         ["gh", "release", "view", RELEASE, "-R", REPO, "--json", "assets"], capture_output=True, text=True, check=True
     )
     there = {a["name"]: a["size"] for a in json.loads(listed.stdout)["assets"]}
-    files = [p for p in sorted(GALLERY.glob("*.mp4")) if there.get(p.name) != p.stat().st_size]
+    files = [p for p in sorted(GALLERY.iterdir()) if p.suffix in KINDS and there.get(p.name) != p.stat().st_size]
     if not files:
-        print("gallery: the release has every video here")
+        print("gallery: the release has every file here")
         return
     subprocess.run(["gh", "release", "upload", RELEASE, "-R", REPO, "--clobber", *map(str, files)], check=True)
     print(f"gallery: uploaded {', '.join(p.name for p in files)}")
@@ -100,6 +102,7 @@ def pull(_: argparse.Namespace) -> None:
     if token := os.environ.get("GITHUB_TOKEN"):
         headers["Authorization"] = f"Bearer {token}"
     url = f"https://api.github.com/repos/{REPO}/releases/tags/{RELEASE}"
+    GALLERY.mkdir(parents=True, exist_ok=True)
     try:
         with urllib.request.urlopen(urllib.request.Request(url, headers=headers)) as response:
             assets = json.load(response)["assets"]
@@ -110,7 +113,7 @@ def pull(_: argparse.Namespace) -> None:
             urllib.request.urlretrieve(asset["browser_download_url"], path)
             print(f"gallery: fetched {asset['name']}")
     except OSError as error:
-        print(f"gallery: couldn't fetch the videos ({error}); the gallery runs without them", file=sys.stderr)
+        print(f"gallery: couldn't fetch the gallery ({error}); the guide runs without it", file=sys.stderr)
         if os.environ.get("CI"):
             raise
 
@@ -126,7 +129,7 @@ def main() -> None:
     c.add_argument("--to", dest="end", type=float, help="seconds into the source the clip ends")
     c.set_defaults(run=clip)
     u = sub.add_parser("upload")
-    u.add_argument("zip", nargs="?", help="a zip of videos to unpack into the gallery folder first")
+    u.add_argument("zip", nargs="?", help="a zip of gallery files to unpack into the gallery folder first")
     u.set_defaults(run=upload)
     sub.add_parser("pull").set_defaults(run=pull)
     args = parser.parse_args()

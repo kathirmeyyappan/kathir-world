@@ -195,10 +195,10 @@ export const RESUME_CUBE: Entry = plain(
 export interface Photo {
   file: string;
   caption: string;
-  video?: boolean; // a clip, `<file>.mp4` (scripts/gallery.py, kept off git), with its `.jpg` the still it opens on
+  video?: boolean; // a clip, `<file>.mp4` (scripts/gallery.py), with its `.jpg` the still it opens on
 }
 
-// The gallery tab's photos (public/assets/guide/gallery/), which the README shows too.
+// The gallery tab's photos (public/assets/guide/gallery/, on the `gallery` release), which the README shows too.
 export const GALLERY: Photo[] = [
   { file: 'sky-bridge-mario', caption: 'Mario and Luigi’s duel on the sky bridge' },
   { file: 'race-oncoming', caption: 'The pack coming down the straight' },
