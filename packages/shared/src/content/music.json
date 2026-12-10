@@ -186,5 +186,10 @@
     "title": "Coconut Mall",
     "from": "Mario Kart Wii",
     "fit": ["racing"]
+  },
+  "rosalina-in-the-observatory": {
+    "title": "Rosalina in the Observatory",
+    "from": "Mario Kart World",
+    "fit": ["lobby"]
   }
 }
