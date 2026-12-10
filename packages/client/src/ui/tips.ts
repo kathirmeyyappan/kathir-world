@@ -1,0 +1,28 @@
+// Shown on the loading screen, one at a time, a commands' words in the accent colour.
+export const TIPS: readonly string[] = [
+  'create your own room for gamemodes other than freeplay such as racing and shootout',
+  'become a dragon using the /light-dragon command',
+  'use the /kart command to spawn a custom vehicle in front of you',
+  'you can use shortcuts for commands, e.g. /s instead of /sniper',
+];
+
+// The tip's CSS animation runs one cycle per tip and restarts whenever the screen is shown again.
+export function showTips(line: HTMLElement): void {
+  let at = Math.floor(Math.random() * TIPS.length);
+  const write = () => {
+    line.replaceChildren(
+      ...TIPS[at].split(/(\/[\w-]+)/).map((part) => {
+        if (!part.startsWith('/')) return part;
+        const command = document.createElement('span');
+        command.className = 'command';
+        command.textContent = part;
+        return command;
+      }),
+    );
+  };
+  write();
+  line.addEventListener('animationiteration', () => {
+    at = (at + 1) % TIPS.length;
+    write();
+  });
+}

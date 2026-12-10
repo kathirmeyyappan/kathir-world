@@ -4,6 +4,7 @@ import type { Game } from './game/Game';
 import { LocalConnection } from './net/Connection';
 import { leaveRoom } from './net/lobby';
 import { reloadOnStaleChunks } from './staleBuild';
+import { showTips } from './ui/tips';
 
 declare global {
   interface Window {
@@ -14,6 +15,7 @@ declare global {
 }
 
 async function main(): Promise<void> {
+  showTips(document.querySelector('#loading .tip .text')!);
   const stopReloading = reloadOnStaleChunks();
   // The game (Babylon and all) is most of the download, so it comes in its own chunk, fetched while
   // the home screen or a join is under way.

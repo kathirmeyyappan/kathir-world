@@ -730,6 +730,43 @@ body {
   border-radius: 50%;
   animation: spin 1s linear infinite;
 }
+#loading .tip {
+  position: absolute;
+  bottom: 12vh;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(560px, 88vw);
+  text-align: center;
+  font: 20px var(--mono);
+  line-height: 1.3;
+  color: rgba(255, 255, 255, 0.75);
+}
+#loading .tip .label {
+  display: block;
+  margin-bottom: 8px;
+  font: 8px var(--pixel);
+  letter-spacing: 2px;
+  color: rgba(255, 255, 255, 0.4);
+}
+#loading .tip .text {
+  display: block;
+  animation: tip 4s linear infinite;
+}
+#loading .tip .command {
+  color: var(--accent);
+}
+@keyframes tip {
+  0% {
+    opacity: 0;
+  }
+  8%,
+  92% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
 @keyframes spin {
   to {
     transform: rotate(360deg);
