@@ -16,6 +16,7 @@ export const TIPS: readonly string[] = [
   "the {random} option for music in special game modes isn't truly random — it's a curated subset that I've decided goes well with that mode",
   "you can click on the {horn} in the bedroom in {spongebob's house} to hear the classic alarm sound from the show",
   '{headshots} on all projectile weapons deal 2.5x damage',
+  'the {ice-blower} also leaves ice over all surfaces that its cone touches, lowering their traction',
 ];
 
 // The tip's CSS animation runs one cycle per tip and restarts whenever the screen is shown again.
