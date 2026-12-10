@@ -7,6 +7,7 @@ export const TIPS: readonly string[] = [
   'commands can be invoked via the commands menu and by user chat',
   'fighter bots in shootout mode are programmed to try to run you over in a vehicle if possible',
   'beware: if a room master leaves the room, the room will end for everyone',
+  'navigate to menu > settings in-game to change your FPS, render fidelity, and more',
 ];
 
 // The tip's CSS animation runs one cycle per tip and restarts whenever the screen is shown again.
