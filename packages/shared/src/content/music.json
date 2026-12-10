@@ -176,5 +176,10 @@
     "title": "Steam Gardens",
     "from": "Super Mario Odyssey",
     "fit": ["lobby", "shootout"]
+  },
+  "new-donk-city": {
+    "title": "New Donk City",
+    "from": "Super Mario Odyssey",
+    "fit": ["lobby"]
   }
 }
