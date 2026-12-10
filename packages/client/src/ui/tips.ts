@@ -20,9 +20,16 @@ export function showTips(line: HTMLElement): void {
       }),
     );
   };
-  write();
-  line.addEventListener('animationiteration', () => {
+  const next = () => {
     at = (at + 1) % TIPS.length;
     write();
+  };
+  write();
+  line.addEventListener('animationiteration', next);
+  line.parentElement!.addEventListener('click', () => {
+    next();
+    line.style.animation = 'none';
+    void line.offsetWidth;
+    line.style.animation = '';
   });
 }
