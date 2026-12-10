@@ -5,6 +5,7 @@ export const TIPS: readonly string[] = [
   'use the /kart command to spawn a custom vehicle in front of you',
   'you can use shortcuts for commands, e.g. /s instead of /sniper',
   'commands can be invoked via the commands menu and by user chat',
+  'fighter bots in shootout mode are programmed to try to run you over in a vehicle if possible',
 ];
 
 // The tip's CSS animation runs one cycle per tip and restarts whenever the screen is shown again.
