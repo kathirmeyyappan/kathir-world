@@ -155,5 +155,17 @@
     "from": "Sparks of Tomorrow",
     "by": "Ginger Root",
     "fit": ["shootout", "racing"]
+  },
+  "veil": {
+    "title": "veil",
+    "from": "Fire Force",
+    "by": "Keina Suda",
+    "fit": []
+  },
+  "stone-world": {
+    "title": "STONE WORLD",
+    "from": "Dr. Stone",
+    "by": "OKAMOTO'S",
+    "fit": ["shootout"]
   }
 }
