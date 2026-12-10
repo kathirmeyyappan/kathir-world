@@ -147,11 +147,13 @@
   "gas-gas-gas": {
     "title": "Gas Gas Gas",
     "from": "Initial D",
+    "by": "Manuel",
     "fit": ["racing"]
   },
   "soarin": {
     "title": "Soarin'",
     "from": "Sparks of Tomorrow",
+    "by": "Ginger Root",
     "fit": ["shootout", "racing"]
   }
 }

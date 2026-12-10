@@ -1,6 +1,6 @@
 // What every mode's settings have for its music: a game's soundtrack, or a room's theme where the
 // mode has none (the shared package's modes/soundtracks.ts).
-import { MUSIC, MUSIC_IDS, type GameModeId, type ThemeControl } from '@world/shared';
+import { creditLine, MUSIC, MUSIC_IDS, type GameModeId, type ThemeControl } from '@world/shared';
 import type { Choice } from '../app/Picker';
 import type { Button, Row } from '../ui/menu/rows';
 import { BACK, NEXT, NOTES, PAUSE, PLAY } from '../ui/pixelIcons';
@@ -16,7 +16,11 @@ export const MODE_MUSIC: Record<GameModeId, { plays: number; random: string } | 
   shootout: { plays: -42.6, random: 'Random' },
 };
 
-export const TRACKS: Choice[] = MUSIC_IDS.map((id) => ({ value: id, label: MUSIC[id].title, note: MUSIC[id].from }));
+export const TRACKS: Choice[] = MUSIC_IDS.map((id) => ({
+  value: id,
+  label: MUSIC[id].title,
+  note: creditLine(MUSIC[id]),
+}));
 const NONE: Choice = { value: 'none', label: 'None', note: '' };
 const SHUFFLE: Choice = { value: 'shuffle', label: 'Recommended lobby shuffle', note: '' };
 

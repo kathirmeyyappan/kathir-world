@@ -1,6 +1,6 @@
 // The music playing (game/Conductor.ts), credited beside a spinning disc: in the menu's head, and on
 // a mouse device under the corner's buttons.
-import type { Credit } from '@world/shared';
+import { creditLine, type Credit } from '@world/shared';
 
 const DISC = `<svg class="disc" viewBox="0 0 16 16" aria-hidden="true">
 <circle cx="8" cy="8" r="7.5" fill="#c9d1dc"/>
@@ -37,7 +37,7 @@ export class NowPlaying {
     if (!credit) return;
     this.line.replaceChildren(
       Object.assign(document.createElement('b'), { textContent: credit.title }),
-      ` from ${credit.from}`,
+      ` ${creditLine(credit)}`,
     );
     this.fit();
   }

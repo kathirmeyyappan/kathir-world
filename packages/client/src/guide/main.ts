@@ -38,6 +38,7 @@ import {
   type KartId,
   type Region,
   GAME_MODES,
+  creditLine,
   MUSIC,
   MUSIC_IDS,
 } from '@world/shared';
@@ -815,11 +816,10 @@ function musicPanel(): HTMLElement {
   const card = el('section', 'card wide');
   const list = el('div', 'music');
   for (const id of MUSIC_IDS) {
-    const { title, from } = MUSIC[id];
-    const play = el('button', '', `▶ ${title}`);
+    const play = el('button', '', `▶ ${MUSIC[id].title}`);
     play.addEventListener('click', () => audition(id));
     const row = el('div');
-    row.append(play, el('span', 'shortcuts', from));
+    row.append(play, el('span', 'shortcuts', creditLine(MUSIC[id])));
     list.append(row);
   }
   card.append(el('h2', '', 'Music'), el('p', 'summary', MUSIC_TEXT), list);

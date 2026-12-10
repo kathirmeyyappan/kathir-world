@@ -9,14 +9,16 @@ export type MusicId = keyof typeof catalogue;
 // Where a piece is dealt to: a game's lobby, or a game in a mode.
 export type Stage = 'lobby' | GameModeId;
 
-export interface Credit {
-  title: string;
-  from: string; // what it's from, as its credit reads: "**title** from …"
+// What it's from (a game, a show) and who it's by (a singer or a band, for a song that isn't a score),
+// either or both
+export type Credit = { title: string } & ({ from: string; by?: string } | { from?: string; by: string });
+
+// As its credit reads after its title: "from …, by …"
+export function creditLine({ from, by }: Credit): string {
+  return [from && `from ${from}`, by && `by ${by}`].filter(Boolean).join(', ');
 }
 
-export interface MusicSpec extends Credit {
-  fit: readonly Stage[];
-}
+export type MusicSpec = Credit & { fit: readonly Stage[] };
 
 export const MUSIC: Record<MusicId, MusicSpec> = catalogue as Record<MusicId, MusicSpec>;
 // By title, as every list of them shows them
