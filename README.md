@@ -7,18 +7,31 @@ Visit [world.kathirm.com](https://world.kathirm.com) to give it a shot. And read
 ## Photo Gallery
 
 <p>
-  <a href="packages/client/public/assets/guide/gallery/sky-bridge-mario.jpg"><img src="packages/client/public/assets/guide/gallery/sky-bridge-mario-thumb.jpg" width="32%" alt="Mario and Luigi's duel on the sky bridge" /></a>
-  <a href="packages/client/public/assets/guide/gallery/race-oncoming.jpg"><img src="packages/client/public/assets/guide/gallery/race-oncoming-thumb.jpg" width="32%" alt="The pack coming down the straight" /></a>
-  <a href="packages/client/public/assets/guide/gallery/living-room-wario.jpg"><img src="packages/client/public/assets/guide/gallery/living-room-wario-thumb.jpg" width="32%" alt="Wario in SpongeBob's living room" /></a>
+  <a href="https://world.kathirm.com/assets/guide/gallery/sky-bridge-mario.jpg"><img src="https://world.kathirm.com/assets/guide/gallery/sky-bridge-mario-thumb.jpg" width="32%" alt="Mario and Luigi's duel on the sky bridge" /></a>
+  <a href="https://world.kathirm.com/assets/guide/gallery/race-oncoming.jpg"><img src="https://world.kathirm.com/assets/guide/gallery/race-oncoming-thumb.jpg" width="32%" alt="The pack coming down the straight" /></a>
+  <a href="https://world.kathirm.com/assets/guide/gallery/living-room-wario.jpg"><img src="https://world.kathirm.com/assets/guide/gallery/living-room-wario-thumb.jpg" width="32%" alt="Wario in SpongeBob's living room" /></a>
 </p>
 
 <p>
-  <a href="packages/client/public/assets/guide/gallery/race-clip.mp4"><img src="packages/client/public/assets/guide/gallery/race-clip-play.jpg" width="32%" alt="The whole cast racing into the chicanes (video)" /></a>
-  <a href="packages/client/public/assets/guide/gallery/krusty-krab-order.jpg"><img src="packages/client/public/assets/guide/gallery/krusty-krab-order-thumb.jpg" width="32%" alt="Lunch rush at the Krusty Krab" /></a>
-  <a href="packages/client/public/assets/guide/gallery/sky-bridge-side.jpg"><img src="packages/client/public/assets/guide/gallery/sky-bridge-side-thumb.jpg" width="32%" alt="Fire meets ice over the sky bridge" /></a>
+  <a href="https://world.kathirm.com/assets/guide/gallery/race-clip.mp4"><img src="https://world.kathirm.com/assets/guide/gallery/race-clip-play.jpg" width="32%" alt="The whole cast racing into the chicanes (video)" /></a>
+  <a href="https://world.kathirm.com/assets/guide/gallery/krusty-krab-order.jpg"><img src="https://world.kathirm.com/assets/guide/gallery/krusty-krab-order-thumb.jpg" width="32%" alt="Lunch rush at the Krusty Krab" /></a>
+  <a href="https://world.kathirm.com/assets/guide/gallery/sky-bridge-side.jpg"><img src="https://world.kathirm.com/assets/guide/gallery/sky-bridge-side-thumb.jpg" width="32%" alt="Fire meets ice over the sky bridge" /></a>
 </p>
 
 <p>
-  <a href="packages/client/public/assets/guide/gallery/sky-bridge-luigi.jpg"><img src="packages/client/public/assets/guide/gallery/sky-bridge-luigi-thumb.jpg" width="32%" alt="Luigi's side of the duel" /></a>
-  <a href="packages/client/public/assets/guide/gallery/race-above.jpg"><img src="packages/client/public/assets/guide/gallery/race-above-thumb.jpg" width="32%" alt="The pack from above" /></a>
+  <a href="https://world.kathirm.com/assets/guide/gallery/sky-bridge-luigi.jpg"><img src="https://world.kathirm.com/assets/guide/gallery/sky-bridge-luigi-thumb.jpg" width="32%" alt="Luigi's side of the duel" /></a>
+  <a href="https://world.kathirm.com/assets/guide/gallery/race-above.jpg"><img src="https://world.kathirm.com/assets/guide/gallery/race-above-thumb.jpg" width="32%" alt="The pack from above" /></a>
+  <a href="https://world.kathirm.com/assets/guide/gallery/sahur-spree.mp4"><img src="https://world.kathirm.com/assets/guide/gallery/sahur-spree-play.jpg" width="32%" alt="Tung Tung Tung Sahur's spree (video)" /></a>
+</p>
+
+<p>
+  <a href="https://world.kathirm.com/assets/guide/gallery/war-mario-crew.mp4"><img src="https://world.kathirm.com/assets/guide/gallery/war-mario-crew-play.jpg" width="32%" alt="War: the Mario crew gathers at the tower (video)" /></a>
+  <a href="https://world.kathirm.com/assets/guide/gallery/war-spongebob-crew.mp4"><img src="https://world.kathirm.com/assets/guide/gallery/war-spongebob-crew-play.jpg" width="32%" alt="War: SpongeBob's crew gathers at the pineapple (video)" /></a>
+  <a href="https://world.kathirm.com/assets/guide/gallery/war-charge.mp4"><img src="https://world.kathirm.com/assets/guide/gallery/war-charge-play.jpg" width="32%" alt="War: the charge (video)" /></a>
+</p>
+
+<p>
+  <a href="https://world.kathirm.com/assets/guide/gallery/war-puff-flame.mp4"><img src="https://world.kathirm.com/assets/guide/gallery/war-puff-flame-play.jpg" width="32%" alt="War: Mrs. Puff, and Mario's flamethrower (video)" /></a>
+  <a href="https://world.kathirm.com/assets/guide/gallery/war-jets-pound.mp4"><img src="https://world.kathirm.com/assets/guide/gallery/war-jets-pound-play.jpg" width="32%" alt="War: a jetpack duel and Wario's ground pound (video)" /></a>
+  <a href="https://world.kathirm.com/assets/guide/gallery/war-end.mp4"><img src="https://world.kathirm.com/assets/guide/gallery/war-end-play.jpg" width="32%" alt="War: the standoff and Tung's shot (video)" /></a>
 </p>

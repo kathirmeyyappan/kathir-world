@@ -195,10 +195,10 @@ export const RESUME_CUBE: Entry = plain(
 export interface Photo {
   file: string;
   caption: string;
-  video?: boolean; // a clip, `<file>.mp4`, with its `.jpg` the still it opens on
+  video?: boolean; // a clip, `<file>.mp4` (scripts/gallery.py), with its `.jpg` the still it opens on
 }
 
-// The gallery tab's photos (public/assets/guide/gallery/), which the README shows too.
+// The gallery tab's photos (public/assets/guide/gallery/, on the `gallery` release), which the README shows too.
 export const GALLERY: Photo[] = [
   { file: 'sky-bridge-mario', caption: 'Mario and Luigi’s duel on the sky bridge' },
   { file: 'race-oncoming', caption: 'The pack coming down the straight' },
@@ -208,6 +208,13 @@ export const GALLERY: Photo[] = [
   { file: 'sky-bridge-side', caption: 'Fire meets ice over the sky bridge' },
   { file: 'sky-bridge-luigi', caption: 'Luigi’s side of the duel' },
   { file: 'race-above', caption: 'The pack from above' },
+  { file: 'sahur-spree', caption: 'Tung Tung Tung Sahur’s spree', video: true },
+  { file: 'war-mario-crew', caption: 'War: the Mario crew gathers at the tower', video: true },
+  { file: 'war-spongebob-crew', caption: 'War: SpongeBob’s crew gathers at the pineapple', video: true },
+  { file: 'war-charge', caption: 'War: the charge', video: true },
+  { file: 'war-puff-flame', caption: 'War: Mrs. Puff, and Mario’s flamethrower', video: true },
+  { file: 'war-jets-pound', caption: 'War: a jetpack duel and Wario’s ground pound', video: true },
+  { file: 'war-end', caption: 'War: the standoff and Tung’s shot', video: true },
 ];
 
 export interface Place extends Entry {
