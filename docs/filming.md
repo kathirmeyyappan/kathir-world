@@ -21,7 +21,9 @@ headless Chromium. Four things make every frame as good as the game can draw it:
 - **A stopped clock** (`film/clock.ts`). Time stands still between the script's steps: each step
   runs every timer due in it (the Room's ticks among them) and draws one frame, so the world runs
   exactly the time the script says however slowly the machine draws.
-- **Nothing floating about** (`?film`: the room has no pickups), so no heart strays into a shot.
+- **Nothing floating about** (`?film`: the room has no pickups and no cubes), so nothing strays into
+  a shot, and **the dead lie** until the script takes them away (`Actor.leave`, which draws the poof
+  and leaves the body's heart, as in the game), so no body goes in the middle of a shot unasked.
 - **Settling before each shot** (`Take.shoot`). The world runs on until the loader has built and
   fetched everything round the camera, nothing is being fetched, and it has stood so for a while,
   so no shot has a part missing.
@@ -39,7 +41,6 @@ A scene's default export is played on a `Take` (`film/take.ts`):
 `film/scenes/krusty-krab.ts` is one to start from: Patrick ordering from Squidward under the menu, two at a
 table behind them, and Mr. Krabs talking with SpongeBob in the corner.
 
-
 - **Places.** World metres, yaw 0 facing +z. Place things in a landmark's own frame from its
   constants in `@world/shared` (`KRUSTY_KRAB_PLACEMENT`, `PINEAPPLE_PLACEMENT`, the profiles'
   boxes for where its tables and counters are), never coordinates read off a screenshot.
@@ -54,8 +55,9 @@ table behind them, and Mr. Krabs talking with SpongeBob in the corner.
   `crouch`, `shoot`), `say` (a chat line, or a command: `/flamethrower`, `/kart`), `where`.
 - **Camera.** `{ from, at }` (each a spot or `{ actor, up }`, an actor's eyes) or
   `{ follow, back, up, right, at }` (behind an actor as it faces), each with `fov` in degrees
-  (the game's own is about 65; 35 to 45 is a portrait lens, 50 to 60 a wide one). `null` hands it
-  back to the player.
+  (the game's own is about 65; 35 to 45 is a portrait lens, 50 to 60 a wide one) and `sight`, the
+  metres it sees as far as the eye sees `SIGHT` (as far as a scope, `SCOPED_SIGHT`, for a landmark
+  across the world). `null` hands it back to the player.
 - **Time.** `take.wait(seconds)` runs the world on. Settling runs it on too, a second or more, so
   to catch motion (a stride, a jump) `take.settle()` first, set it going, `wait` to the moment and
   `shoot(name, { now: true })`. Standing bodies idle, and one breath in four a head glances
@@ -66,6 +68,21 @@ table behind them, and Mr. Krabs talking with SpongeBob in the corner.
   held so nothing moves between them, and lays them round a cylinder (`film/panorama.py`, numpy
   and Pillow): `shots × apart` degrees across, 200 by default. The camera knows exactly where each
   frame looks, so nothing is matched and no seam shows.
+- **Video.** `take.roll(name, seconds, frame)` steps the world a frame at a time, calling `frame`
+  with the seconds in before each (to drive the actors and move the camera, so a cut is a change of
+  camera between two frames), and joins the frames into `<name>.mp4` with ffmpeg at 30 fps. Film
+  it at 1x (`--size 1920x1080 --scale 1`); `race-clip` is one. What the room said happened
+  meanwhile (shots, hits, kills, a pound, a spray starting and stopping, a corpse's poof, each with
+  where its players were and where the camera stood) goes in `<name>.json`. `take.scope(true)` draws a sniper's
+  scope over the view until `take.scope(false)`, for a shot down one, and `take.black(true)` cuts
+  to black.
+- **Edits, with sound.** `take.edit(name, { clips, music, cues })` cuts rolls together into
+  `<name>.mp4` (`film/mix.py`, numpy and ffmpeg) and mixes its sound: each clip's game sounds where
+  they happened, as loud as the game plays them from the camera (`near` brings them closer), the
+  music from its cut's segments (`public/music`, fetched from the lobby where they're missing),
+  each piece placed and faded at seconds into the cut, and any other sound file laid over as a
+  cue. Set an actor's hearts first (`actor.hearts(n)`) so a kill lands when the shot wants it.
+  `war` is one: every shot staged afresh, the actors let go between them.
 
 ## Filming as an agent
 
@@ -90,8 +107,7 @@ few.
 
 ## What it can't do yet
 
-- **Video.** Every frame is already drawn on the script's clock, so a video is a shot each step and
-  ffmpeg to join them; not built yet.
-- **Sound.** None is recorded.
+- **Sound of what isn't sent.** Footsteps, jumps and a kart's engine are the client's own and
+  aren't in a roll's events; lay them as cues.
 - **Online.** Only offline: the stopped clock has to hold the Room too.
 - **Thinking actors.** Actors are puppets; the Modal bots don't play in films.

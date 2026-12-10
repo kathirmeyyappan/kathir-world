@@ -195,15 +195,18 @@ export const RESUME_CUBE: Entry = plain(
 export interface Photo {
   file: string;
   caption: string;
+  video?: boolean; // a clip, `<file>.mp4`, with its `.jpg` the still it opens on
 }
 
 // The gallery tab's photos (public/assets/guide/gallery/), which the README shows too.
 export const GALLERY: Photo[] = [
   { file: 'sky-bridge-mario', caption: 'Mario and Luigi’s duel on the sky bridge' },
-  { file: 'sky-bridge-luigi', caption: 'Luigi’s side of the duel' },
-  { file: 'sky-bridge-side', caption: 'Fire meets ice over the sky bridge' },
   { file: 'race-oncoming', caption: 'The pack coming down the straight' },
-  { file: 'race-chase', caption: 'The leaders onto the boost pad' },
+  { file: 'living-room-wario', caption: 'Wario in SpongeBob’s living room' },
+  { file: 'race-clip', caption: 'The whole cast racing into the chicanes', video: true },
+  { file: 'krusty-krab-order', caption: 'Lunch rush at the Krusty Krab' },
+  { file: 'sky-bridge-side', caption: 'Fire meets ice over the sky bridge' },
+  { file: 'sky-bridge-luigi', caption: 'Luigi’s side of the duel' },
   { file: 'race-above', caption: 'The pack from above' },
 ];
 

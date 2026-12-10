@@ -70,6 +70,7 @@ import {
   stepPickups,
   takePickups,
   type PickupArea,
+  type PickupKind,
   type PickupField,
 } from './sim/pickups';
 import { becomeAvatar, createPlayer, stepPlayer } from './sim/player';
@@ -92,9 +93,9 @@ declare function clearInterval(handle: unknown): void;
 
 const SPAWN_WALL_MARGIN = 3;
 const SPAWN_MARGIN = 1; // metres a spawn keeps inside its area: more than a body's radius
-// How long a dead bot lies where it fell before its seat is dropped: a bot is never brought back.
-// A person is, when the room's game says (modes/rules.ts `Dying`).
-const BOT_CORPSE_TICKS = 5 * TICK_RATE;
+// How long a dead bot lies where it fell before its seat is dropped, unless the room says: a bot is
+// never brought back. A person is, when the room's game says (modes/rules.ts `Dying`).
+const BOT_CORPSE_SECONDS = 5;
 const OUT_OF_BOUNDS_STEPS = Math.round(OUT_OF_BOUNDS_SECONDS * TICK_RATE);
 const SPAWN_CUBE_MARGIN = 4;
 const POUND_HEIGHT = 1; // metres over or under where a ground pound lands that its reach goes: a jump clears it
@@ -146,6 +147,9 @@ export interface RoomOptions {
   log?: (msg: string) => void;
   spawnBot?: BotSpawner; // absent: bots can't be called from this room
   pickupAreas?: PickupArea[]; // where pickups float; the world's own (content/pickups.ts) by default
+  cubes?: string[]; // the résumé cubes that wander the room: all of them (content/cubes.ts) by default
+  corpseDrop?: PickupKind | null; // what a buried body leaves: CORPSE_DROP by default, null nothing
+  botCorpseSeconds?: number; // how long a dead bot lies before its seat is dropped
 }
 
 export class Room {
@@ -158,6 +162,8 @@ export class Room {
   private readonly history = new PositionHistory(); // where everyone was, for lag compensation
   private readonly cubes: CubeState[];
   private readonly pickups: PickupField;
+  private readonly corpseDrop: PickupKind | null;
+  private readonly botCorpseTicks: number;
   private readonly rng: Rng;
   // Never seeded, so every room's music is dealt afresh, and the catalogue moves nothing in the world
   private readonly musicRng = createRng((Math.random() * 2 ** 32) >>> 0);
@@ -224,8 +230,10 @@ export class Room {
     this.structures = opts.structures ?? new Structures(STRUCTURES); // its own: doors swing per room
     this.garage = new Garage(this.structures);
     this.rng = createRng(opts.seed ?? (Math.random() * 2 ** 32) >>> 0);
-    this.cubes = createCubes(CUBE_IDS, this.rng);
+    this.cubes = createCubes(opts.cubes ?? CUBE_IDS, this.rng);
     this.pickups = createPickups(opts.pickupAreas ?? PICKUP_AREAS, this.rng);
+    this.corpseDrop = opts.corpseDrop === undefined ? CORPSE_DROP : opts.corpseDrop;
+    this.botCorpseTicks = (opts.botCorpseSeconds ?? BOT_CORPSE_SECONDS) * TICK_RATE;
     this.onEmpty = opts.onEmpty;
     this.onEnd = opts.onEnd;
     this.log = opts.log ?? (() => {});
@@ -394,12 +402,13 @@ export class Room {
     if (this.ended === null && this.humanCount === 0) this.onEmpty?.(); // bots alone don't keep a room open
   }
 
-  // A dead body goes, which every client sees as a poof, and leaves CORPSE_DROP on whatever it was
-  // lying on (a long body, at points along it), each theirs to look at.
+  // A dead body goes, which every client sees as a poof, and leaves the room's corpse drop on
+  // whatever it was lying on (a long body, at points along it), each theirs to look at.
   private buryBody(body: PlayerState): void {
+    if (!this.corpseDrop) return;
     const from = { avatar: body.avatar, color: body.color };
     for (const at of classOf(body.avatar).lies(body, this.structures))
-      dropPickup(this.pickups, CORPSE_DROP, at, this.rng, from);
+      dropPickup(this.pickups, this.corpseDrop, at, this.rng, from);
   }
 
   // Karts are held to the track in play, where the room's game has one: the garage is handed it as
@@ -797,7 +806,7 @@ export class Room {
       const me = seat.state;
       const lain = seat.diedTick === null ? 0 : this.tick - seat.diedTick;
       const revived = this.revives(seat);
-      if (!revived && lain >= BOT_CORPSE_TICKS) {
+      if (!revived && lain >= this.botCorpseTicks) {
         this.leave(id);
         seat.link.close?.('dead');
         continue;

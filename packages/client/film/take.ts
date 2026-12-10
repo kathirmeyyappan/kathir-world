@@ -2,7 +2,7 @@
 // with its actors and its camera (src/film/Director.ts), and a camera shutter that waits for the
 // world round the camera to be there whole.
 import { execFileSync } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Page, Request } from 'playwright';
@@ -17,7 +17,46 @@ import {
   type PlayerState,
   type Vec3,
 } from '@world/shared';
-import type { Camera, Director, Keys, Tap } from '../src/film/Director';
+import type { Camera, Director, Heard, Keys, Tap } from '../src/film/Director';
+
+// A stretch of a roll (`<roll>.mp4` in the scene's folder), from `from` to `to` seconds into it.
+export interface Clip {
+  roll: string;
+  from?: number;
+  to?: number;
+  quiet?: boolean; // its game's sounds left out
+  kill?: number; // how loud a killer's line is in it, a share of full volume before distance (0.2 by default)
+}
+
+// A piece of music (a row of src/audio/cuts.json) played into the cut at `at` seconds, from `from`
+// seconds into it, until `until` (the cut's end unless given), in over `swell` and out over `fade`,
+// `level` dB as heard.
+export interface Music {
+  music: string;
+  at: number;
+  from?: number;
+  until?: number;
+  swell?: number;
+  fade?: number;
+  level?: number;
+}
+
+// A sound (a file in public/assets/sounds) at `at` seconds into the cut, `volume` loud.
+export interface Cue {
+  file: string;
+  at: number;
+  volume?: number;
+  until?: number; // seconds into the cut it has faded out by, over its last `fade` (half a second)
+  fade?: number;
+}
+
+export interface Edit {
+  out: string;
+  clips: Clip[];
+  music?: Music[];
+  cues?: Cue[];
+  near?: number; // how much nearer than they are the game's sounds are heard: a film's are close
+}
 
 declare global {
   interface Window {
@@ -52,11 +91,21 @@ export class Take {
   constructor(
     readonly page: Page,
     private readonly out: string,
+    private readonly url: string,
+    private readonly style: string,
   ) {
     page.on('request', (r) => this.fetching.add(r));
     const done = (r: Request) => this.fetching.delete(r);
     page.on('requestfinished', done);
     page.on('requestfailed', done);
+  }
+
+  // Opens the world in a room of its own with nobody in it. Again, it starts afresh, letting go of
+  // all the page has built, which a long film runs out of memory for.
+  async open(): Promise<void> {
+    await this.page.goto(this.url);
+    await this.page.addStyleTag({ content: this.style });
+    while (!(await this.page.evaluate(() => !!window.__film))) await this.step(1000 / 30);
   }
 
   // Seats an actor in `look`, its feet at `at`, facing `facing` (radians, or toward a spot).
@@ -77,6 +126,16 @@ export class Take {
 
   async camera(camera: Camera | null): Promise<void> {
     await this.page.evaluate((camera) => window.__film!.camera(camera), camera);
+  }
+
+  // Draws a sniper's scope over the view, or takes it away.
+  async scope(on: boolean): Promise<void> {
+    await this.page.evaluate((on) => document.body.toggleAttribute('data-scoped', on), on);
+  }
+
+  // Cuts the view to black, or back.
+  async black(on: boolean): Promise<void> {
+    await this.page.evaluate((on) => document.body.toggleAttribute('data-black', on), on);
   }
 
   // Runs the world on `seconds`, a frame drawn every STEP.
@@ -126,6 +185,48 @@ export class Take {
     execFileSync('python3', [script, path, String(camera.fov), String(apart), ...frames], { stdio: 'inherit' });
     console.log(`shot ${path}`);
     return path;
+  }
+
+  // A video, written to `<name>.mp4`: `seconds` of the world, a frame every STEP, with `frame`
+  // called before each (given the seconds in) to move the actors and the camera. What was heard
+  // meanwhile goes in `<name>.json`, each at its seconds in, for the edit's sound.
+  async roll(name: string, seconds: number, frame: (t: number) => Promise<void>): Promise<string> {
+    const dir = join(this.out, `${name}-frames`);
+    mkdirSync(dir, { recursive: true });
+    const start = await this.heard();
+    for (let i = 0; i < Math.round((seconds * 1000) / STEP); i++) {
+      await frame((i * STEP) / 1000);
+      await this.step(STEP);
+      writeFileSync(join(dir, `${String(i).padStart(5, '0')}.png`), await this.page.screenshot());
+    }
+    const path = join(this.out, `${name}.mp4`);
+    const input = ['-framerate', String(1000 / STEP), '-i', join(dir, '%05d.png')];
+    const output = ['-c:v', 'libx264', '-preset', 'slow', '-crf', '16', '-pix_fmt', 'yuv420p', path];
+    execFileSync('ffmpeg', ['-y', '-loglevel', 'error', ...input, ...output], { stdio: 'inherit' });
+    rmSync(dir, { recursive: true });
+    const heard = (await this.heard(start.at)).events.filter((h) => h.at <= seconds);
+    writeFileSync(join(this.out, `${name}.json`), JSON.stringify(heard));
+    console.log(`rolled ${path}`);
+    return path;
+  }
+
+  // The rolls cut together, written to `<name>.mp4`: each clip's stretch of its roll in turn, with
+  // its game's sounds, the music and any other sounds over them, all at seconds into the cut
+  // (film/mix.py).
+  edit(name: string, cut: Omit<Edit, 'out' | 'clips'> & { clips: Clip[] }): string {
+    const path = join(this.out, `${name}.mp4`);
+    const clips = cut.clips.map((c) => ({ ...c, roll: join(this.out, c.roll) }));
+    const edit = join(this.out, `${name}.edit.json`);
+    writeFileSync(edit, JSON.stringify({ ...cut, clips, out: path }, null, 1));
+    execFileSync('python3', [join(dirname(fileURLToPath(import.meta.url)), 'mix.py'), edit], { stdio: 'inherit' });
+    console.log(`cut ${path}`);
+    return path;
+  }
+
+  // Everything heard since last asked, its seconds after `since` (ms on the page's clock).
+  private async heard(since = 0): Promise<{ at: number; events: Heard[] }> {
+    const [at, heard] = await this.page.evaluate(() => [performance.now(), window.__film!.events()] as const);
+    return { at, events: heard.map((h) => ({ ...h, at: (h.at - since) / 1000 })) };
   }
 
   async step(ms: number): Promise<void> {
@@ -226,6 +327,16 @@ export class Actor {
   // The kart it drives, or else the empty one nearest it.
   async kart(): Promise<Kart | null> {
     return this.film.evaluate((id) => window.__film!.kart(id), this.id);
+  }
+
+  // Leaves the room, a corpse going in a poof.
+  async leave(): Promise<void> {
+    await this.film.evaluate((id) => window.__film!.dismiss(id), this.id);
+  }
+
+  // Sets its hearts, so the next hit kills it or doesn't.
+  async hearts(hearts: number): Promise<void> {
+    await this.film.evaluate(([id, hearts]) => window.__film!.hearts(id, hearts), [this.id, hearts] as const);
   }
 
   async where(): Promise<PlayerState> {

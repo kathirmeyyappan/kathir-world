@@ -519,6 +519,7 @@ type Album = 'places' | 'gallery' | 'modes';
 class Lightbox {
   private readonly el = el('div', 'lightbox hidden');
   private readonly img = el('img');
+  private readonly video = el('video');
   private readonly caption = el('p', 'caption');
   private album: Album = 'places';
   private photos: Photo[] = [];
@@ -532,8 +533,9 @@ class Lightbox {
     prev.addEventListener('click', () => this.step(-1));
     next.addEventListener('click', () => this.step(1));
     this.el.addEventListener('click', (e) => e.target === this.el && this.close());
+    Object.assign(this.video, { controls: true, loop: true, muted: true, playsInline: true });
     const frame = el('figure');
-    frame.append(this.img, this.caption);
+    frame.append(this.img, this.video, this.caption);
     this.el.append(frame, prev, next, close);
     document.body.append(this.el);
     window.addEventListener('keydown', (e) => {
@@ -559,14 +561,26 @@ class Lightbox {
 
   private show(): void {
     const photo = this.photos[this.at];
-    this.img.src = `${PHOTOS}/${this.album}/${photo.file}.jpg`;
-    this.img.alt = photo.caption;
+    const file = `${PHOTOS}/${this.album}/${photo.file}`;
+    this.img.classList.toggle('hidden', !!photo.video);
+    this.video.classList.toggle('hidden', !photo.video);
+    if (photo.video) {
+      this.video.poster = `${file}.jpg`;
+      this.video.src = `${file}.mp4`;
+      void this.video.play().catch(() => {});
+    } else {
+      this.video.removeAttribute('src');
+      this.video.load();
+      this.img.src = `${file}.jpg`;
+      this.img.alt = photo.caption;
+    }
     this.caption.textContent = `${photo.caption} (${this.at + 1} of ${this.photos.length})`;
     this.el.classList.toggle('single', this.photos.length < 2);
   }
 
   private close(): void {
     this.el.classList.add('hidden');
+    this.video.pause();
   }
 }
 
@@ -579,6 +593,7 @@ function gallery(album: Album, photos: Photo[], lightbox: Lightbox): HTMLElement
     img.alt = photo.caption;
     img.loading = 'lazy';
     b.title = photo.caption;
+    b.classList.toggle('video', !!photo.video);
     b.append(img);
     b.addEventListener('click', () => lightbox.open(album, photos, i));
     row.append(b);

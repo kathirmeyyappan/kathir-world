@@ -415,12 +415,6 @@ export class Game {
     this.viewmodel = new Viewmodel(this.engine, this.camera);
     this.pickups = new Pickups(this.engine);
 
-    CUBES.forEach((content) => {
-      const cube = new CubeMesh(this.engine, content);
-      this.cubes.set(content.id, cube);
-      this.cubeByMesh.set(cube.mesh.name, cube);
-    });
-
     this.startGate = new StartGate(canvas);
     nameControls(document);
     this.input = new InputManager(canvas);
@@ -1478,7 +1472,7 @@ export class Game {
     const atEyes = this.view.atEyes && !shot;
     const centre = shot ? this.camera.position : eye;
 
-    this.environment.setVisibility(this.scoped ? SCOPED_FOG_SCALE : 1);
+    this.environment.setVisibility(shot ? (SIGHT / shot.sight) ** 2 : this.scoped ? SCOPED_FOG_SCALE : 1);
     this.environment.update(dt, centre);
     this.frost.update(dt, this.camera.position);
     this.interiors.update(this.camera, this.scoped ? this.scopeCone() : null);
@@ -1758,11 +1752,23 @@ export class Game {
       sampled.players.filter((rp) => rp.dead),
     );
     for (const cs of sampled.cubes) {
-      const cube = this.cubes.get(cs.id);
+      const cube = this.cubeFor(cs.id);
       if (!cube) continue;
       cube.setReaders(readers.get(cs.id) ?? 0);
       cube.update(cs);
     }
+  }
+
+  // The mesh of a cube the room has, made the first time it's sent.
+  private cubeFor(id: string): CubeMesh | null {
+    const made = this.cubes.get(id);
+    if (made) return made;
+    const content = CUBES.find((c) => c.id === id);
+    if (!content) return null;
+    const cube = new CubeMesh(this.engine, content);
+    this.cubes.set(id, cube);
+    this.cubeByMesh.set(cube.mesh.name, cube);
+    return cube;
   }
 
   // What's heard of kart `k` this frame: its loops, flat for the one the player drives (keyed apart,
