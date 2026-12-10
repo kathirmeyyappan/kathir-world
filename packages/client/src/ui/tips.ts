@@ -4,6 +4,7 @@ export const TIPS: readonly string[] = [
   'become a dragon using the /light-dragon command',
   'use the /kart command to spawn a custom vehicle in front of you',
   'you can use shortcuts for commands, e.g. /s instead of /sniper',
+  'commands can be invoked via the commands menu and by user chat',
 ];
 
 // The tip's CSS animation runs one cycle per tip and restarts whenever the screen is shown again.
