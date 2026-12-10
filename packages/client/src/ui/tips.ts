@@ -17,6 +17,7 @@ export const TIPS: readonly string[] = [
   "you can click on the {horn} in the bedroom in {spongebob's house} to hear the classic alarm sound from the show",
   '{headshots} on all projectile weapons deal 2.5x damage',
   'the {ice-blower} also leaves ice over all surfaces that its cone touches, lowering their traction',
+  'ice can be melted by all forms of flame in the game ({flamethrower}, {light-dragon} breath, etc.)',
 ];
 
 // The tip's CSS animation runs one cycle per tip and restarts whenever the screen is shown again.
