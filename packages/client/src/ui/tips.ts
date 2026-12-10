@@ -13,6 +13,7 @@ export const TIPS: readonly string[] = [
   'all of the {yoshi} skins have {flutter jump} and {eating} abilities',
   '{peach} and {daisy} can {hover} if you hold the jump button',
   'some {mario} characters can {ground pound}, {crouch}, {long jump}, and {backflip} via the special commands',
+  "the {random} option for music in special game modes isn't truly random — it's a curated subset that I've decided goes well with that mode",
 ];
 
 // The tip's CSS animation runs one cycle per tip and restarts whenever the screen is shown again.
