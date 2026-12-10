@@ -8,4 +8,5 @@ __pycache__/
 .venv/
 *.egg-info/
 packages/client/public/music/
+packages/client/public/assets/guide/gallery/*.mp4
 packages/client/film/out/

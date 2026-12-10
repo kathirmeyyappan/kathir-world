@@ -91,6 +91,12 @@ jobs:
       - name: Format, lint, typecheck and test
         run: npm run lint && npm run typecheck && npm test
 
+      - name: Gallery videos
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: python3 packages/client/scripts/gallery.py pull
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
       - name: Build
         run: npm run build
         env:
