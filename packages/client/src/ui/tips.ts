@@ -15,6 +15,7 @@ export const TIPS: readonly string[] = [
   'some {mario} characters can {ground pound}, {crouch}, {long jump}, and {backflip} via the special commands',
   "the {random} option for music in special game modes isn't truly random — it's a curated subset that I've decided goes well with that mode",
   "you can click on the {horn} in the bedroom in {spongebob's house} to hear the classic alarm sound from the show",
+  '{headshots} on all projectile weapons deal 2.5x damage',
 ];
 
 // The tip's CSS animation runs one cycle per tip and restarts whenever the screen is shown again.
