@@ -171,5 +171,10 @@
     "title": "Beginning",
     "from": "Dr. Stone",
     "fit": ["shootout"]
+  },
+  "steam-gardens": {
+    "title": "Steam Gardens",
+    "from": "Super Mario Odyssey",
+    "fit": ["lobby", "shootout"]
   }
 }
