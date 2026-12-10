@@ -148,5 +148,10 @@
     "title": "Gas Gas Gas",
     "from": "Initial D",
     "fit": ["racing"]
+  },
+  "soarin": {
+    "title": "Soarin'",
+    "from": "Sparks of Tomorrow",
+    "fit": ["shootout", "racing"]
   }
 }
