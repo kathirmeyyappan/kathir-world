@@ -11,6 +11,7 @@ export const TIPS: readonly string[] = [
   'navigate to {menu > settings} in-game to change your FPS, render fidelity, and more',
   'you can choose the music track you want to listen to in {menu > settings > stereo}',
   'all of the /yoshi skins have {flutter jump} and {eating} abilities',
+  '/peach and /daisy can {hover} if you hold the jump button',
 ];
 
 // The tip's CSS animation runs one cycle per tip and restarts whenever the screen is shown again.
