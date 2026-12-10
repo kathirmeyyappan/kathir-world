@@ -759,8 +759,9 @@ body {
   display: block;
   animation: tip 6s linear infinite;
 }
-#loading .tip .command {
+#loading .tip .term {
   color: var(--accent);
+  white-space: nowrap;
 }
 @keyframes tip {
   0% {

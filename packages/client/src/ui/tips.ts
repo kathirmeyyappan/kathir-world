@@ -1,13 +1,15 @@
-// Shown on the loading screen, one at a time, a commands' words in the accent colour.
+// Shown on the loading screen, one at a time. Commands and {braced} game terms are drawn in the
+// accent colour.
 export const TIPS: readonly string[] = [
-  'create your own room for gamemodes other than freeplay such as racing and shootout',
+  'create your own room for gamemodes other than {freeplay} such as {racing} and {shootout}',
   'become a dragon using the /light-dragon command',
   'use the /kart command to spawn a custom vehicle in front of you',
   'you can use shortcuts for commands, e.g. /s instead of /sniper',
-  'commands can be invoked via the commands menu and by user chat',
-  'fighter bots in shootout mode are programmed to try to run you over in a vehicle if possible',
-  'beware: if a room master leaves the room, the room will end for everyone',
-  'navigate to menu > settings in-game to change your FPS, render fidelity, and more',
+  'commands can be invoked via the {commands menu} and by user {chat}',
+  'fighter bots in {shootout} mode are programmed to try to run you over in a vehicle if possible',
+  'beware: if a {room master} leaves the room, the room will end for everyone',
+  'navigate to {menu > settings} in-game to change your FPS, render fidelity, and more',
+  'you can choose the music track you want to listen to in {menu > settings > stereo}',
 ];
 
 // The tip's CSS animation runs one cycle per tip and restarts whenever the screen is shown again.
@@ -15,12 +17,13 @@ export function showTips(line: HTMLElement): void {
   let at = Math.floor(Math.random() * TIPS.length);
   const write = () => {
     line.replaceChildren(
-      ...TIPS[at].split(/(\/[\w-]+)/).map((part) => {
-        if (!part.startsWith('/')) return part;
-        const command = document.createElement('span');
-        command.className = 'command';
-        command.textContent = part;
-        return command;
+      ...TIPS[at].split(/(\/[\w-]+|\{[^}]+\})/).map((part) => {
+        const term = part.startsWith('/') ? part : part.startsWith('{') ? part.slice(1, -1) : null;
+        if (term === null) return part;
+        const span = document.createElement('span');
+        span.className = 'term';
+        span.textContent = term;
+        return span;
       }),
     );
   };
