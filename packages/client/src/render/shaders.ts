@@ -100,15 +100,20 @@ struct Surface {
 // `<name>Reading()` that blended from the four texels round the pixel, the levels told apart texel
 // by texel, which a filtered read of the picture couldn't do. A reading is how far from the road's
 // middle the pixel is (its edge at ${TRACK_HALF.toFixed(1)}), and with `dashes`, the picture of where its dashes fall, that
-// turn's cosine and sine. Most of the floor is nowhere near a road, and there one texel is read
-// and no more.
+// turn's cosine and sine and how far to the right of the middle. Most of the floor is nowhere near
+// a road, and there one texel is read and no more; and the dashes' picture is read only where
+// something is drawn from it.
 const NOWHERE = 25.5; // a reading on no road: the furthest a texel holds
 // A reading from which the pixel is on no road whatever the texels round it say: a reading changes
 // no faster than the ground does, and the four are within a texel and a half of each other.
 const CLEAR = TRACK_HALF + 1.5 * Math.SQRT2 * CELL;
+const MIDDLE = 5; // metres from a road's middle its dashes' picture says how far across it is
+const SIDE_LINE = 0.3; // metres across the line along a road's side
+const UNLINED = 'vec3(0.0, 0.0, 12.7)'; // no dash, and as far right as the picture holds
 function maskReading(name: string, dashes: boolean): string {
-  const type = dashes ? 'vec4' : 'float';
-  const clear = (reading: string) => (dashes ? `vec4(${reading}, 0.0, 0.0, 12.7)` : reading);
+  const corners = [0, 1, 2, 3];
+  const blend = (at: (corner: number) => string) =>
+    `mix(mix(${at(0)}, ${at(1)}, f.x), mix(${at(2)}, ${at(3)}, f.x), f.y)`;
   return `
 uniform sampler2D ${name}Mask;
 ${dashes ? `uniform sampler2D ${name}Dashes;` : ''}
@@ -125,30 +130,39 @@ vec2 ${name}Near(vec2 uv) {
 
 ${
   dashes
-    ? `// A level's line at a texel: its dash's turn, and metres to the right of the middle.
-vec3 line(vec2 uv, float level) {
-  vec3 l = texture2D(${name}Dashes, vec2(uv.x, (uv.y + level) / 2.0)).rgb * 255.0 - 128.0;
+    ? `// The line at a texel, on the level its reading is of: its dash's turn, and metres to the right
+// of the middle.
+vec3 ${name}Line(vec2 uv, vec2 near) {
+  if (near.x > ${CLEAR.toFixed(2)}) return ${UNLINED};
+  vec3 l = texture2D(${name}Dashes, vec2(uv.x, (uv.y + near.y) / 2.0)).rgb * 255.0 - 128.0;
   return vec3(l.xy / 127.0, l.z * ${EDGE_STEP.toFixed(2)});
 }
 `
     : ''
 }
-${type} ${name}At(vec2 texel) {
-  vec2 uv = (texel + 0.5) / ${name}Size;
-  vec2 near = ${name}Near(uv);
-  return ${dashes ? `near.x > ${CLEAR.toFixed(2)} ? ${clear('near.x')} : vec4(near.x, line(uv, near.y))` : 'near.x'};
-}
-
-${type} ${name}Reading() {
+${dashes ? 'vec4' : 'float'} ${name}Reading() {
   vec2 t = (vWorld.xz - ${name}Corner) / ${CELL.toFixed(1)} - 0.5;
   float nearest = ${name}Near((floor(t + 0.5) + 0.5) / ${name}Size).x;
-  if (nearest > ${CLEAR.toFixed(2)}) return ${clear('nearest')};
+  if (nearest > ${CLEAR.toFixed(2)}) return ${dashes ? `vec4(nearest, ${UNLINED})` : 'nearest'};
   vec2 i = floor(t);
   vec2 f = t - i;
-  return mix(
-    mix(${name}At(i), ${name}At(i + vec2(1.0, 0.0)), f.x),
-    mix(${name}At(i + vec2(0.0, 1.0)), ${name}At(i + vec2(1.0, 1.0)), f.x),
-    f.y);
+${corners
+  .map(
+    (k) => `  vec2 uv${k} = (i + vec2(${k % 2}.5, ${k >> 1}.5)) / ${name}Size;
+  vec2 near${k} = ${name}Near(uv${k});`,
+  )
+  .join('\n')}
+  float reading = ${blend((k) => `near${k}.x`)};
+${
+  dashes
+    ? `  // Between a road's middle and the line along its side, and off it, nothing is drawn from the line.
+  float soft = 2.0 * fwidth(reading);
+  bool lined = reading < ${MIDDLE.toFixed(1)} + soft
+    || (reading > ${(TRACK_HALF - SIDE_LINE).toFixed(1)} - soft && reading < ${TRACK_HALF.toFixed(1)} + soft);
+  if (!lined) return vec4(reading, ${UNLINED});
+  return vec4(reading, ${blend((k) => `${name}Line(uv${k}, near${k})`)});`
+    : '  return reading;'
+}
 }
 `;
 }
@@ -325,14 +339,14 @@ void main() {
     vec4 road = roadReading();
     // A road over open floor is a shoulder wider than its line; a risen one is lined at its rim.
     float soft = fwidth(road.x);
-    float line = smoothstep(${(TRACK_HALF - 0.3).toFixed(1)} - soft, ${(TRACK_HALF - 0.3).toFixed(1)} + soft, road.x)
+    float line = smoothstep(${(TRACK_HALF - SIDE_LINE).toFixed(1)} - soft, ${(TRACK_HALF - SIDE_LINE).toFixed(1)} + soft, road.x)
       * (1.0 - smoothstep(${TRACK_HALF.toFixed(1)} - soft, ${TRACK_HALF.toFixed(1)} + soft, road.x));
     s.part = top || road.x < ${(TRACK_HALF + 0.4).toFixed(1)} ? ${PART.road}.0 : ${PART.grounds}.0;
     // A road's lines stop where its middle has none: on the places roads meet.
     float turn = length(road.yz);
     s.edge = top ? lit : line * smoothstep(0.3, 0.8, turn);
     // Sides that cross with the reading still high are two roads' texels, not one's middle.
-    s.across = road.x < 5.0 ? abs(road.w) : road.x;
+    s.across = road.x < ${MIDDLE.toFixed(1)} ? abs(road.w) : road.x;
     s.dash = step(0.5, turn) * step(${Math.cos(Math.PI * DASHES.share).toFixed(3)} * turn, road.y);
   } else {
     s.part = risen ? ${PART.wall}.0 : kerbTop || rim > 0.5 ? ${PART.kerb}.0 : ${PART.face}.0;
