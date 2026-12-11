@@ -2,7 +2,9 @@
 // line down the middle, dry scrub and stones on the ground past the edge, and under a pale blue sky.
 import type { Day } from './days';
 
-const glsl = (rgb: readonly [number, number, number]): string => `vec3(${rgb.map((v) => v.toFixed(3)).join(', ')})`;
+type Rgb = readonly [number, number, number];
+const glsl = (rgb: Rgb): string => `vec3(${rgb.map((v) => v.toFixed(3)).join(', ')})`;
+const css = (rgb: Rgb, alpha = 1): string => `rgba(${rgb.map((v) => Math.round(v * 255)).join(', ')}, ${alpha})`;
 
 // Its ground's colours, a few to each surface, as a pixel texture's are.
 const C = {
@@ -165,4 +167,15 @@ export const GRASSLAND: Day = {
     cloudShade: [0.42, 0.3, 0.46],
   },
   ground: GROUND,
+  map: {
+    outside: css(C.strawDark),
+    floor: css(C.grass),
+    road: css(C.asphalt),
+    grid: null,
+    edge: css(C.kerb),
+    deck: css(C.asphaltLight),
+    climb: css(C.line, 0.85),
+    dull: css(C.dryDark, 0.72),
+    lit: css(C.line, 0.2),
+  },
 };

@@ -13,6 +13,7 @@ import { rememberLook, rememberName } from '../../net/lobby';
 import { railScroll } from '../scrollRail';
 import { CLOSE, pixelSvg } from '../pixelIcons';
 import { gearIcon } from './gearIcon';
+import { RoomClock } from '../RoomClock';
 import { NowPlaying } from '../NowPlaying';
 import { Preview } from './Preview';
 import { draw, type Drawn, type Section, type Tab } from './rows';
@@ -31,6 +32,7 @@ export class Menu {
   private readonly panes: HTMLElement[] = []; // each panel beside its scroll rail
   private readonly sections: { spec: Section; el: HTMLElement }[] = []; // the ones that come and go
   private readonly preview: Preview;
+  private readonly clock = new RoomClock();
   private readonly playing = new NowPlaying();
   private readonly me: Me = {
     name: '',
@@ -137,6 +139,7 @@ export class Menu {
   // Every row brought up to date, and every section and tab that comes and goes: a tab that's gone
   // while it was the one shown gives way to the first.
   private refresh(): void {
+    this.clock.set(this.hooks.time());
     this.playing.set(this.hooks.conductor.playing);
     for (const d of this.drawn) d.refresh?.();
     for (const { spec, el } of this.sections) el.hidden = !there(spec);
@@ -163,7 +166,12 @@ export class Menu {
     const close = Object.assign(document.createElement('button'), { className: 'close', title: 'close' });
     close.append(pixelSvg(CLOSE, 'close-icon'));
     close.addEventListener('click', () => this.hide(true));
-    head.append(Object.assign(document.createElement('h1'), { textContent: 'MENU' }), this.playing.el, close);
+    head.append(
+      Object.assign(document.createElement('h1'), { textContent: 'MENU' }),
+      this.clock.el,
+      this.playing.el,
+      close,
+    );
 
     const nav = document.createElement('nav');
     nav.dataset.padStart = '';

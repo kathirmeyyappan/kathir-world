@@ -1,6 +1,7 @@
 // A map of the world drawn onto a canvas: every map there is draws through this, the HUD's minimap
 // (Minimap.ts), the menu's (menu/Map.ts) and the guide's, so they all show the one world, the
-// outline (WORLD_GROUND) and the landmarks (content/landmarks.ts) as shared has them. Three views:
+// outline (WORLD_GROUND) and the landmarks (content/landmarks.ts) as shared has them, in the colours
+// of the scenery it's asked for (a MapLook, render/scenery/days.ts). Three views:
 // CLOSE and WIDE keep you centred and turn so you always face up, CLOSE round you and WIDE further
 // out; WORLD shows the whole outline north-up.
 // Everything is drawn each frame as shapes in world metres through the view's transform, at the
@@ -13,6 +14,7 @@
 // canvas can be any size and change it; each draw fits the view to the size it has.
 import {
   EYE_HEIGHT,
+  ROADS,
   ROAD_WIDTH,
   spotAt,
   type Track,
@@ -26,12 +28,14 @@ import {
   type PineappleMark,
   type Bounds,
   type RoadMark,
+  type SceneryKind,
   type Slope,
   type Span,
   type Sweep,
   type WorldPart,
 } from '@world/shared';
 import { BOOST_RAINBOW } from '../render/BoostPads';
+import { mapLook, type MapLook } from '../render/scenery/days';
 import type { Sighted } from './sight';
 import type { Elevation } from './Elevation';
 
@@ -42,6 +46,7 @@ export interface MinimapFrame {
   // The track in play (the shared package's `Rules.track`): all else is dulled, its finish line is
   // marked, and everyone on the map is marked as boldly as you. Null: none.
   track: Track | null;
+  scenery: SceneryKind; // what it's drawn as
 }
 
 export type MinimapView = 'close' | 'wide' | 'world';
@@ -66,14 +71,8 @@ const WORLD_MARGIN = 8; // metres round the outline in the world view
 const HEIGHTS_BUDGET = 8; // milliseconds a draw spends working out the heights, until they're all in
 const GRID_SPACING = 10;
 const EDGE = 2.2; // CSS pixels of outline outside the world's edge
-const ACCENT = '127, 209, 174'; // the UI's mint
-const FLOOR = `rgba(${ACCENT}, 0.11)`;
-const GRID = `rgba(${ACCENT}, 0.27)`;
-const OUTLINE = `rgba(${ACCENT}, 0.9)`;
 const LANDMARK = 'rgba(150, 150, 158, 0.78)';
 const RING = 'rgb(70, 70, 78)'; // a landmark's inner circles
-const CLIMB = `rgba(${ACCENT}, 0.85)`; // the arrowheads up a road's slope
-const DECK = 'rgb(46, 84, 72)'; // a deck's top, lighter than the floor it crosses over
 // A slope's arrowheads: CSS pixels from one to the next at the least (and metres, zoomed in), and
 // how much of the road's width each spans.
 const CLIMB_SPACING = { px: 7, m: 5 };
@@ -92,9 +91,8 @@ const PLINTH = 'rgb(104, 78, 54)';
 const ARCH = 'rgb(150, 114, 78)';
 const ROOF = 'rgb(84, 62, 44)';
 const SEAM = 'rgba(36, 24, 14, 0.9)';
-// A track in play: what's laid over everything off its floor, and what that floor is lit with.
-const DULL = 'rgba(9, 11, 16, 0.74)';
-const LIT = { colour: `rgb(${ACCENT})`, alpha: 0.3 };
+// Every road's own floor: what a look that paints its roads paints.
+const ROAD_PARTS = new Set<WorldPart>(ROADS.flatMap((road) => road.floor));
 // A track's finish line: metres along the road it's drawn, and CSS pixels at the least.
 const FINISH = { m: 3, px: 2.5 };
 const OTHERS = 0.6; // other people's arrows, as a fraction of yours
@@ -118,6 +116,7 @@ export class MapCanvas {
   // Offscreen layers, each masked to its shapes before it's laid under what's drawn.
   private readonly gridLayer = layer();
   private readonly floorLayer = layer();
+  private readonly roadLayer = layer();
   private readonly landmarkLayer = layer();
   private readonly woodLayer = layer();
   private readonly houseLayer = layer();
@@ -140,8 +139,9 @@ export class MapCanvas {
     if (!this.width) return;
     const { x, y, z } = frame.me;
     const t = this.transform(frame.me, view, framing);
-    this.drawGround(t, y - EYE_HEIGHT > HIGH_UP ? [...LANDMARKS, ...HIGH_LANDMARKS] : LANDMARKS, heights);
-    if (frame.track) this.drawTrack(t, frame.track);
+    const look = mapLook(frame.scenery);
+    this.drawGround(t, y - EYE_HEIGHT > HIGH_UP ? [...LANDMARKS, ...HIGH_LANDMARKS] : LANDMARKS, heights, look);
+    if (frame.track) this.drawTrack(t, frame.track, look);
 
     const ctx = this.ctx;
     ctx.setTransform(RES, 0, 0, RES, 0, 0); // markers in CSS pixels
@@ -161,16 +161,17 @@ export class MapCanvas {
 
   // The whole world, north up, with no one on it: its floor and landmarks as from the ground, or
   // with `heights` its floor under how high everything on it stands.
-  drawWorld(framing: Framing = STILL, heights: Elevation | null = null): void {
+  drawWorld(scenery: SceneryKind, framing: Framing = STILL, heights: Elevation | null = null): void {
     this.fit();
     if (!this.width) return;
-    this.drawGround(this.transform({ x: 0, y: 0, z: 0, yaw: 0 }, 'world', framing), LANDMARKS, heights);
+    const t = this.transform({ x: 0, y: 0, z: 0, yaw: 0 }, 'world', framing);
+    this.drawGround(t, LANDMARKS, heights, mapLook(scenery));
   }
 
   // The floor through `t` with `landmarks` on it, or with `heights` laid over it in their place:
   // their picture, a little more of it worked out each time it's drawn until it's all there.
-  private drawGround(t: Transform, landmarks: Landmark[], heights: Elevation | null): void {
-    this.drawFloor(t, heights ? [] : landmarks);
+  private drawGround(t: Transform, landmarks: Landmark[], heights: Elevation | null, look: MapLook): void {
+    this.drawFloor(t, heights ? [] : landmarks, look);
     if (!heights) return;
     heights.advance(HEIGHTS_BUDGET);
     const ctx = this.ctx;
@@ -182,7 +183,7 @@ export class MapCanvas {
 
   // A track in play over what's drawn: everything off it dulled, the track itself lit, and its
   // finish line across it.
-  private drawTrack(t: Transform, track: Track): void {
+  private drawTrack(t: Transform, track: Track, look: MapLook): void {
     const [W, H] = [this.width * RES, this.height * RES];
     const { end } = track.route;
     // The floor it has in play, solid on the layer in `colour`, `over` what's there: its road, and
@@ -206,15 +207,17 @@ export class MapCanvas {
     // Everything dulled but that floor, then the floor lit, each laid on whole so the road and the
     // disc don't double up where they meet.
     layer.clearRect(0, 0, W, H);
-    layer.fillStyle = DULL;
+    layer.fillStyle = look.dull;
     layer.fillRect(0, 0, W, H);
     floor('#000', 'destination-out');
     ctx.drawImage(layer.canvas, 0, 0);
     layer.clearRect(0, 0, W, H);
-    floor(LIT.colour, 'source-over');
-    ctx.globalAlpha = LIT.alpha;
+    floor('#000', 'source-over');
+    layer.globalCompositeOperation = 'source-in';
+    layer.fillStyle = look.lit;
+    layer.fillRect(0, 0, W, H);
+    layer.globalCompositeOperation = 'source-over';
     ctx.drawImage(layer.canvas, 0, 0);
-    ctx.globalAlpha = 1;
     this.toWorld(ctx, t);
     // The line: white across the road, dashed black over it, so it reads as checkered at any size.
     const s = spotAt(track, track.finish);
@@ -275,6 +278,7 @@ export class MapCanvas {
       this.canvas,
       this.gridLayer.canvas,
       this.floorLayer.canvas,
+      this.roadLayer.canvas,
       this.landmarkLayer.canvas,
       this.woodLayer.canvas,
       this.houseLayer.canvas,
@@ -310,14 +314,16 @@ export class MapCanvas {
     return t;
   }
 
-  // The floor, its grid, `landmarks` and the world's edge, as shapes in world metres through `t`,
-  // each only where it's on the canvas, so a frame costs what's in view however big the world is.
+  // The floor as `look` has it (its roads and its grid, where it has them), `landmarks` and the
+  // world's edge, as shapes in world metres through `t`, each only where it's on the canvas, so a
+  // frame costs what's in view however big the world is.
   // The edge is every part's outline with everything inside the world rubbed out again, leaving the
   // outside half of the line round the whole; the rest goes under it, top first, each on a layer
   // masked to its shapes so overlapping parts don't double up.
-  private drawFloor(t: Transform, all: Landmark[]): void {
+  private drawFloor(t: Transform, all: Landmark[], look: MapLook): void {
     const view = this.view(t);
-    const parts = WORLD_GROUND.partsIn(view).map((part) => this.parts.get(part)!);
+    const inView = WORLD_GROUND.partsIn(view);
+    const parts = inView.map((part) => this.parts.get(part)!);
     const landmarks = all.filter((l) => overlaps(landmarkBox(l), view));
     const W = this.width * RES;
     const H = this.height * RES;
@@ -344,7 +350,7 @@ export class MapCanvas {
 
     const ctx = this.ctx;
     place(ctx);
-    ctx.strokeStyle = OUTLINE;
+    ctx.strokeStyle = look.edge;
     ctx.lineWidth = px(2 * EDGE);
     // Every part's outline in one stroke, so where two run together the line is no heavier.
     const outlines = new Path2D();
@@ -374,7 +380,7 @@ export class MapCanvas {
     ctx.lineJoin = 'miter';
     for (const l of landmarks) {
       if (l.kind === 'slope') {
-        ctx.strokeStyle = CLIMB;
+        ctx.strokeStyle = look.climb;
         ctx.lineWidth = px(1.2);
         ctx.stroke(climbPath(l, Math.max(CLIMB_SPACING.m, px(CLIMB_SPACING.px))));
       } else if (l.kind === 'pad') {
@@ -383,8 +389,8 @@ export class MapCanvas {
         ctx.fillStyle = rainbow;
         ctx.fill(stripPath(l));
       } else if (l.kind === 'span' || l.kind === 'sweep') {
-        ctx.fillStyle = DECK;
-        ctx.strokeStyle = OUTLINE;
+        ctx.fillStyle = look.deck;
+        ctx.strokeStyle = look.edge;
         ctx.lineWidth = px(EDGE);
         ctx.fill(l.kind === 'span' ? stripPath(l) : partPath({ ...l, kind: 'bend' }));
         ctx.stroke(l.kind === 'span' ? deckPath(l) : sweepPath(l));
@@ -419,35 +425,53 @@ export class MapCanvas {
     }
 
     place(this.floorLayer);
-    cover(this.floorLayer, parts); // the world's floor, as a mask for the grid first
-    const grid = this.gridLayer;
-    place(grid);
-    const b = {
-      minX: Math.max(this.bounds.minX, view.minX),
-      maxX: Math.min(this.bounds.maxX, view.maxX),
-      minZ: Math.max(this.bounds.minZ, view.minZ),
-      maxZ: Math.min(this.bounds.maxZ, view.maxZ),
-    };
-    grid.beginPath();
-    for (let x = Math.ceil(b.minX / GRID_SPACING) * GRID_SPACING; x <= b.maxX; x += GRID_SPACING) {
-      grid.moveTo(x, b.minZ);
-      grid.lineTo(x, b.maxZ);
+    cover(this.floorLayer, parts);
+    const under = [this.houseLayer, this.landmarkLayer, this.woodLayer];
+    if (look.grid) {
+      const grid = this.gridLayer;
+      place(grid);
+      const b = {
+        minX: Math.max(this.bounds.minX, view.minX),
+        maxX: Math.min(this.bounds.maxX, view.maxX),
+        minZ: Math.max(this.bounds.minZ, view.minZ),
+        maxZ: Math.min(this.bounds.maxZ, view.maxZ),
+      };
+      grid.beginPath();
+      for (let x = Math.ceil(b.minX / GRID_SPACING) * GRID_SPACING; x <= b.maxX; x += GRID_SPACING) {
+        grid.moveTo(x, b.minZ);
+        grid.lineTo(x, b.maxZ);
+      }
+      for (let z = Math.ceil(b.minZ / GRID_SPACING) * GRID_SPACING; z <= b.maxZ; z += GRID_SPACING) {
+        grid.moveTo(b.minX, z);
+        grid.lineTo(b.maxX, z);
+      }
+      grid.strokeStyle = look.grid;
+      grid.lineWidth = px(1);
+      grid.stroke();
+      // Only on the floor.
+      grid.setTransform(1, 0, 0, 1, 0, 0);
+      grid.globalCompositeOperation = 'destination-in';
+      grid.drawImage(this.floorLayer.canvas, 0, 0);
+      under.push(grid);
     }
-    for (let z = Math.ceil(b.minZ / GRID_SPACING) * GRID_SPACING; z <= b.maxZ; z += GRID_SPACING) {
-      grid.moveTo(b.minX, z);
-      grid.lineTo(b.maxX, z);
+    if (look.road) {
+      place(this.roadLayer);
+      cover(
+        this.roadLayer,
+        inView.filter((part) => ROAD_PARTS.has(part)).map((part) => this.parts.get(part)!),
+      );
+      tint(this.roadLayer, look.road);
+      under.push(this.roadLayer);
     }
-    grid.strokeStyle = GRID;
-    grid.lineWidth = px(1);
-    grid.stroke();
-    grid.setTransform(1, 0, 0, 1, 0, 0);
-    grid.globalCompositeOperation = 'destination-in';
-    grid.drawImage(this.floorLayer.canvas, 0, 0);
-    tint(this.floorLayer, FLOOR);
+    tint(this.floorLayer, look.floor);
+    under.push(this.floorLayer);
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    for (const l of [this.houseLayer, this.landmarkLayer, this.woodLayer, grid, this.floorLayer])
-      if (l !== this.houseLayer || housed) ctx.drawImage(l.canvas, 0, 0);
+    for (const l of under) if (l !== this.houseLayer || housed) ctx.drawImage(l.canvas, 0, 0);
+    if (look.outside) {
+      ctx.fillStyle = look.outside;
+      ctx.fillRect(0, 0, W, H);
+    }
     ctx.globalCompositeOperation = 'source-over';
   }
 

@@ -27,6 +27,7 @@ import {
   START_SECONDS,
   HOURS,
   daylightAt,
+  hourAt,
   MOVE_SPEED,
   PICKUP_AREAS,
   RENAME_SECONDS,
@@ -333,8 +334,13 @@ test("a room has a master: whoever made it, told to everyone, whose leaving ends
   assert.equal(told(f).scenery.time, 'night', 'in the scenery it was made in');
 });
 
-test("a room's clock: night, the light coming up through dawn, the sun over through the day, and down again", () => {
-  const at = (seconds: number) => daylightAt({ day: 'grassland', time: { from: 30 } }, 30 + seconds * TICK_RATE);
+test("a room's clock: night from 7pm, the light coming up through dawn, the sun over through the day, and down again", () => {
+  const clock = { day: 'grassland', time: { from: 30 } } as const;
+  const at = (seconds: number) => daylightAt(clock, 30 + seconds * TICK_RATE);
+  assert.deepEqual(
+    [0, HOURS.night, HOURS.night + HOURS.dawn].map((seconds) => hourAt(clock, 30 + seconds * TICK_RATE)),
+    [19, 5, 7],
+  );
   const turn = HOURS.night + HOURS.dawn + HOURS.day + HOURS.dusk;
   assert.deepEqual(at(HOURS.night - 1), { light: 0, sun: 0 });
   assert.equal(at(HOURS.night + HOURS.dawn / 2).light, 0.5);

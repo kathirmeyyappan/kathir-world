@@ -8,8 +8,13 @@ import { TICK_RATE } from '../sim/constants';
 export const DAY_IDS = ['grassland'] as const;
 export type DayId = (typeof DAY_IDS)[number];
 
-// The clock's hours in the order it turns through them, each with its seconds.
-export const HOURS = { night: 270, dawn: 30, day: 270, dusk: 30 } as const;
+// The clock's day is 24 hours, a turn of ten minutes, and night begins it at seven in the evening.
+const HOUR = 25; // seconds
+const NIGHTFALL = 19;
+
+// The clock's hours in the order it turns through them, each with its seconds: night to 5am, dawn
+// to 7am, day to 5pm and dusk to 7pm.
+export const HOURS = { night: 10 * HOUR, dawn: 2 * HOUR, day: 10 * HOUR, dusk: 2 * HOUR } as const;
 const CYCLE = HOURS.night + HOURS.dawn + HOURS.day + HOURS.dusk;
 const LIT = HOURS.dawn + HOURS.day + HOURS.dusk; // seconds the sun is up
 
@@ -21,7 +26,11 @@ export interface Scenery {
   time: Time;
 }
 
-export const SCENERY_PICKS = ['dynamic', 'night', ...DAY_IDS] as const;
+// What the world is seen as at a moment: night, or a kind of day.
+export const SCENERY_KINDS = ['night', ...DAY_IDS] as const;
+export type SceneryKind = (typeof SCENERY_KINDS)[number];
+
+export const SCENERY_PICKS = ['dynamic', ...SCENERY_KINDS] as const;
 export type SceneryPick = (typeof SCENERY_PICKS)[number];
 
 // A room's scenery as everyone in it is told: what it's set to, and what that has come to.
@@ -62,10 +71,23 @@ const NOON: Daylight = { light: 1, sun: 0.5 };
 export function daylightAt({ time }: Scenery, tick: number): Daylight {
   if (time === 'night') return NIGHT;
   if (time === 'day') return NOON;
-  const up = (((tick - time.from) / TICK_RATE) % CYCLE) - HOURS.night; // seconds since sunrise
+  const up = turned(time.from, tick) - HOURS.night; // seconds since sunrise
   if (up < 0) return NIGHT;
   const light = Math.min(1, up / HOURS.dawn, (LIT - up) / HOURS.dusk);
   return { light, sun: up / LIT };
+}
+
+// The hour on the clock, from 0, midnight, up to 24: midnight where it's held at night, and noon
+// at day.
+export function hourAt({ time }: Scenery, tick: number): number {
+  if (time === 'night') return 0;
+  if (time === 'day') return 12;
+  return (NIGHTFALL + turned(time.from, tick) / HOUR) % 24;
+}
+
+// Seconds into its turn a clock begun at tick `from` is.
+function turned(from: number, tick: number): number {
+  return ((tick - from) / TICK_RATE) % CYCLE;
 }
 
 // The time on a clock that is `seconds` into its turn at `tick`, night's first second being 0:

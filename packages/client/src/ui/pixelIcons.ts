@@ -46,8 +46,11 @@ export const CROWN = ['........', '#..##..#', '#..##..#', '##.##.##', '########'
 // 8x8 ghost: a dome with two eyes over a scalloped hem.
 export const GHOST = ['..####..', '.######.', '########', '#.##.###', '#.##.###', '########', '########', '#.##.##.'];
 
-// 8x8 two beamed quavers.
+// 8x8 sun with its rays, and a crescent moon.
 export const SUN = ['...##...', '.#....#.', '..####..', '#.####.#', '#.####.#', '..####..', '.#....#.', '...##...'];
+export const MOON = ['...###..', '..###...', '.###....', '.###....', '.###....', '.####..#', '..######', '...####.'];
+
+// 8x8 two beamed quavers.
 export const NOTES = ['..######', '..######', '..#....#', '..#....#', '..#....#', '###..###', '###..###', '.#....#.'];
 
 // 8x8 music controls: back, pause, play and next.

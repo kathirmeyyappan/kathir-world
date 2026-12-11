@@ -971,18 +971,24 @@ staircases. List a landmark's there when it's worth navigating by.
 What the world is drawn in is its scenery, two things apart: the time of day, and by day the kind
 of day it is. Night is the world's own look, the dark with the neon grid and kerbs, and every kind
 of day (`DAY_IDS`, the shared package's `modes/scenery.ts`; grassland is the one there is, desert
-and snow to come) is the same world painted as a place, its grid and lit kerbs coming up as the
-light goes, as streetlights do. Scenery is colour alone: nothing in the sim reads it, no distance
+and snow to come) is the same world painted as a place. One gives way to the other in a moment
+halfway through dusk and dawn, never one over the other: as the light goes the day's ground dims
+with the sky, then goes dark, and only then do the grid and the lit kerbs come on (`dark` and
+`lamps` in the ground's shader, a few seconds between them of the fifty a dusk takes), the sky
+carrying on slowly either side. Scenery is colour alone: nothing in the sim reads it, no distance
 changes with it (the fog is as thick by day), and a rule that should one day differ by day (ice on
 a snowy road) is a rule of the sim's that says so, never read off what's drawn.
 
 **What a room is in** is its game's to say, as its music is (`GameState.scenery`, a
 `RoomScenery`): the `pick` its master set (`SCENERY_PICKS`: `dynamic`, `night` or a day by name)
 and what that was dealt as, a `day` and a `time`, which is held at `night` or `day` (noon) or is a
-clock (`{ from }`, the tick its night began). The clock turns once in ten minutes (`HOURS`: 4.5
-min of night, 30 s of dawn, 4.5 min of day, 30 s of dusk), and `daylightAt(scenery, tick)` is the
-one reading of it, for the Room, the client and anything to come: `light` from 0 at night to 1 by
-day, and `sun`, how far through its time up the sun is. `clockAt(seconds, tick)` is the clock that
+clock (`{ from }`, the tick its night began). The clock's day is 24 hours, a turn of ten minutes,
+25 s to the hour (`HOURS`: night from 7pm to 5am, dawn to 7am, day to 5pm, dusk to 7pm), and
+`daylightAt(scenery, tick)` is the one reading of its light, for the Room, the client and anything
+to come: `light` from 0 at night to 1 by day, and `sun`, how far through its time up the sun is;
+`hourAt(scenery, tick)` is the hour on it, midnight where it's held at night and noon at day,
+which the client shows to the quarter hour beside a sun or a moon (`ui/RoomClock.ts`: in the
+menu's head, and on a mouse device in the corner over the music playing). `clockAt(seconds, tick)` is the clock that
 reads that many seconds into its turn now, which is how a time is set. `dealScenery` deals a
 pick: `dynamic` a kind of day and a moment of the clock at random (the Room's `stagingRandom`,
 never the seeded dice), anything else itself, held. It's dealt as the room is made, as its master
@@ -1013,11 +1019,22 @@ line along the side) and asks the day's own function for its colour (`<id>Ground
 GLSL in the day's file, `scenery/grassland.ts`). Where the roads are comes from a picture of
 every road from above (`roadsMask`, `render/RoadMasks.ts`, made once as the world is: a texel to
 4 m, a deck and the road under it apart, with a second picture of where along each middle a dash
-falls and which side of it a texel is; 40 ms and 0.9 MB), as a track's does. A day's ground is
+falls and which side of it a texel is; 45 ms and 0.9 MB), as a track's does. The roads' readings
+are smoothed as the picture is made (each with the eight round it at its height), so the point of
+floor between two roads that part, finer than a texel, is rounded off rather than read as specks,
+and a road's side lines stop on the places roads meet, where its middle has no line. A day's ground is
 painted in 0.2 m texels from hashes of where it is (`hash21`, `vnoise`, `fbm`), so it's the same
-for everyone, every visit, with nothing fetched. A new kind of day is its id in `DAY_IDS`, its
-name in `SCENERIES`, its file (two palettes and its ground) and its row in `DAYS`; nothing else
-knows the kinds apart.
+for everyone, every visit, with nothing fetched.
+
+Every map is drawn in a scenery's colours too (a `MapLook`, `days.ts`: night's is the mint grid,
+and a day's, in its file, its floor, its roads, the ground past the edge, its kerb and decks,
+with no grid), asked for by kind (`SceneryKind`, night or a day; `mapLook`): the HUD's minimap
+and a track's preview as the world is drawn (`Lighting.kind`, the day once its ground shows), the
+menu's the same until a button in its bottom left corner picks another, which holds until the
+world next turns, and the guide's night until its own buttons pick a day.
+
+A new kind of day is its id in `DAY_IDS`, its name in `SCENERIES`, its file (two palettes, its
+ground and its map's colours) and its row in `DAYS`; nothing else knows the kinds apart.
 
 The sky's objects (`render/SkyObject.ts`, `content/sky.ts`) are pictures set in the dome,
 small (6.5° across), spread round the sky from the room's name, there at night and gone by day
@@ -2033,7 +2050,8 @@ HUD's `Minimap` is a panel round one, and keeps the view and the latest frame fo
 with the same toggle (P too), a wheel or a pinch to zoom it and a drag to slide it; on touch,
 where the HUD has no minimap, it's the only map. Its ELEVATION button, apart from the views, lays
 the world's heights over the floor in whichever view is up (`ui/Elevation.ts`, as the guide's map
-does), in the landmarks' place, with the scale they're coloured by. A texture a renderer draws once and shares (the
+does), in the landmarks' place, with the scale they're coloured by, and the buttons in its bottom
+left corner draw it as night or a day (see Scenery). A texture a renderer draws once and shares (the
 shadow, a storm's fog) is made per scene (`render/perScene.ts`), since a second
 scene can't use the first's.
 
@@ -2159,7 +2177,7 @@ footsteps (`GAITS`) and a dragon's roars, rise and theme, leaving out what every
 `audio/voices.ts` (`twirlOf`, `swingOf`, `shimmerOf`) that the game plays and the guide lists, never
 a literal where it's played, so a look can't make a sound the guide doesn't show: a new look's or
 move's sound goes through one of those, or a new one, and into `linesOf`. The World tab opens on the world's map (`MapCanvas`, to drag about and zoom, `ui/mapControls.ts` as
-the menu's map is), with a MAP and ELEVATION toggle: elevation is the floor under how high everything
+the menu's map is), drawn as night or as a day by the buttons in its bottom left corner (see Scenery), with a MAP and ELEVATION toggle: elevation is the floor under how high everything
 on it stands (`ui/Elevation.ts`, a picture a pixel a metre of `Structures.groundAt`, worked out a few
 rows each time `MapCanvas` draws it until it's all there, coloured by the root of the height so a
 road's bank reads beside the tower), with its scale (`Elevation.legend`, which each page styles) and

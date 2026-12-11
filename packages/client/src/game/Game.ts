@@ -79,6 +79,7 @@ import {
   walkSpeedOf,
   SCOPED_SIGHT,
   SIGHT,
+  hourAt,
 } from '@world/shared';
 import { Footsteps } from '../audio/Footsteps';
 import { Conductor } from './Conductor';
@@ -142,6 +143,7 @@ import { CommandsMenu } from '../ui/CommandsMenu';
 import { refusedBy, type Row as CommandRow } from '../ui/commands';
 import { Alert } from '../ui/Alert';
 import { Iris } from '../ui/Iris';
+import { RoomClock, type ClockTime } from '../ui/RoomClock';
 import { NowPlaying } from '../ui/NowPlaying';
 import { Condition } from '../ui/Condition';
 import { KartGauge } from '../ui/KartGauge';
@@ -350,6 +352,8 @@ export class Game {
   private readonly areaTitle = new AreaTitle();
   private readonly commandsMenu = new CommandsMenu();
   private readonly nowPlaying = new NowPlaying();
+  private readonly clock = new RoomClock();
+  private time: ClockTime = { hour: 0, day: false }; // the room's, as the world is drawn
   private readonly menu: Menu;
   private readonly damageFlash = new EdgeFlash(document.getElementById('damage-flash')!, 160);
   private readonly healFlash = new EdgeFlash(document.getElementById('heal-flash')!, 900);
@@ -495,8 +499,9 @@ export class Game {
       useCommand: (row) => this.useCommand(row, (back) => this.menu.hide(back)),
       pointCommand: (row) => this.wantCommand(row.tap, false),
       conductor: this.conductor,
+      time: () => this.time,
     });
-    if (!IS_TOUCH) document.getElementById('room-panel')!.before(this.nowPlaying.el);
+    if (!IS_TOUCH) document.getElementById('room-panel')!.before(this.clock.el, this.nowPlaying.el);
     // Closing it back into the world is a click or a key press, which lets us take the mouse too.
     this.menu.onOpenChange = (open, back) => {
       if (open) this.commandHint.retire();
@@ -1496,8 +1501,11 @@ export class Game {
 
     this.environment.setVisibility(shot ? (SIGHT / shot.sight) ** 2 : this.scoped ? SCOPED_FOG_SCALE : 1);
     if (this.daytime) {
-      this.daytime.follow(this.staged ?? this.game.scenery, this.tick, dt);
+      const scenery = this.staged ?? this.game.scenery;
+      this.daytime.follow(scenery, this.tick, dt);
       this.environment.light(this.lighting.set(this.daytime.day, this.daytime.light, this.daytime.sun));
+      this.time = { hour: hourAt(scenery, this.tick), day: this.lighting.kind !== 'night' };
+      this.clock.set(this.time);
     }
     for (const object of this.sky) object.update(this.camera.position, this.lighting.stars);
     this.environment.update(dt, centre);
@@ -1602,7 +1610,13 @@ export class Game {
     this.scores.set(showing.scores);
     // Everyone else the player is shown, as the game has it: a mode can hide some from others.
     const shown = shownTo(this.game, self, sampled.players);
-    const map = { me: { x: p.x, y: p.y, z: p.z, yaw: this.input.yaw }, players: shown, cubes: sampled.cubes, track };
+    const map = {
+      me: { x: p.x, y: p.y, z: p.z, yaw: this.input.yaw },
+      players: shown,
+      cubes: sampled.cubes,
+      track,
+      scenery: this.lighting.kind,
+    };
     this.minimap.update(map);
     this.trackPreview.set(showing.preview === null || this.startGate.up ? null : map, showing.preview ?? '');
     this.menu.sync({

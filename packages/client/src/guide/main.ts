@@ -41,6 +41,9 @@ import {
   creditLine,
   MUSIC,
   MUSIC_IDS,
+  SCENERIES,
+  SCENERY_KINDS,
+  type SceneryKind,
 } from '@world/shared';
 import { BodyView, type Shown, type Thing } from '../render/BodyView';
 import { emblemBadge, named } from '../ui/emblem';
@@ -634,14 +637,17 @@ const CLICK_SLOP = 5; // CSS pixels a press may move and still be a click rather
 // with no one on it), to drag about and zoom, as the game's map shows it or as its heights: the MAP
 // and ELEVATION toggle, elevation being the floor under how high everything on it stands (Elevation:
 // the buildings, the terrace and its walkways, the roads' banks), with the scale it's coloured by
-// in the corner. A place under the pointer is named beside it, with how high the spot is while
-// heights show, and a click on one picks it.
+// in the corner, and in the corner under it the sceneries it can be drawn as, night to start with.
+// A place under the pointer is named beside it, with how high the spot is while heights show, and
+// a click on one picks it.
 class WorldMap {
   readonly el = el('section', 'card wide world-map');
   private readonly canvas = el('canvas');
   private readonly map = new MapCanvas(this.canvas);
   private readonly controls = new MapControls(this.canvas, () => this.map.baseScale('world'));
   private readonly toggle = el('div', 'toggle');
+  private readonly sceneries = el('div', 'toggle sceneries');
+  private scenery: SceneryKind = 'night';
   private readonly box = el('div', 'view');
   private heights: Elevation | null = null; // made, with its scale, the first time heights are shown
   private showsHeights = false;
@@ -657,6 +663,12 @@ class WorldMap {
       this.toggle.append(button);
     }
     this.show(false);
+    for (const kind of SCENERY_KINDS) {
+      const button = el('button', '', SCENERIES[kind].name);
+      button.addEventListener('click', () => this.paint(kind));
+      this.sceneries.append(button);
+    }
+    this.paint(this.scenery);
     this.canvas.addEventListener('pointerdown', (e) => (this.pressed = { x: e.clientX, y: e.clientY }));
     this.canvas.addEventListener('pointermove', (e) => this.hover(e));
     this.canvas.addEventListener('pointerleave', () => this.name(null, 0));
@@ -666,12 +678,23 @@ class WorldMap {
       const spot = this.spotAt(e);
       if (spot) onPick(spot.id);
     });
-    this.box.append(this.canvas, this.label, this.toggle, el('span', 'hint', `drag to slide · ${zoom} to zoom`));
+    this.box.append(
+      this.canvas,
+      this.label,
+      this.toggle,
+      this.sceneries,
+      el('span', 'hint', `drag to slide · ${zoom} to zoom`),
+    );
     this.el.append(el('h2', '', 'Map'), this.box);
   }
 
   draw(): void {
-    this.map.drawWorld(this.controls.framing, this.showsHeights ? this.heights : null);
+    this.map.drawWorld(this.scenery, this.controls.framing, this.showsHeights ? this.heights : null);
+  }
+
+  private paint(scenery: SceneryKind): void {
+    this.scenery = scenery;
+    [...this.sceneries.children].forEach((b, i) => b.classList.toggle('on', SCENERY_KINDS[i] === scenery));
   }
 
   private show(heights: boolean): void {

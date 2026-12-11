@@ -4,7 +4,7 @@
 // world's own look. Everything else that's drawn knows nothing of this: whatever fades into
 // the distance reads the scene's own fog colour, and what's lit is lit by the scene's lights.
 import { Color3, Vector3 } from '@babylonjs/core';
-import type { DayId } from '@world/shared';
+import type { DayId, SceneryKind } from '@world/shared';
 import { GRASSLAND } from './grassland';
 
 type Rgb = readonly [r: number, g: number, b: number];
@@ -24,10 +24,24 @@ export interface Palette {
   cloudShade: Rgb; // and its underside
 }
 
+// The colours a map of the world is drawn in (ui/MapCanvas.ts), as CSS colours.
+export interface MapLook {
+  outside: string | null; // the ground past the world's edge, where the map draws it
+  floor: string;
+  road: string | null; // a road's own floor, where it isn't the floor's colour
+  grid: string | null; // the floor's grid, where it has one
+  edge: string; // the world's edge, and a deck's sides
+  deck: string; // a deck's top, apart from the floor it crosses over
+  climb: string; // the arrowheads up a road's slope
+  dull: string; // with a track in play, what's laid over everything off it
+  lit: string; // and what the track's own floor is lit with
+}
+
 export interface Day {
   noon: Palette;
   twilight: Palette; // as the sun rises and sets, halfway between night and noon
   ground: string; // GLSL: `vec3 <id>Ground(Surface s)`, the colour of its ground (shaders.ts)
+  map: MapLook;
 }
 
 export const NIGHT: Palette = {
@@ -44,9 +58,26 @@ export const NIGHT: Palette = {
   cloudShade: [0.05, 0.05, 0.07],
 };
 
+const MINT = '127, 209, 174'; // the UI's accent
+const NIGHT_MAP: MapLook = {
+  outside: null,
+  floor: `rgba(${MINT}, 0.11)`,
+  road: null,
+  grid: `rgba(${MINT}, 0.27)`,
+  edge: `rgba(${MINT}, 0.9)`,
+  deck: 'rgb(46, 84, 72)',
+  climb: `rgba(${MINT}, 0.85)`,
+  dull: 'rgba(9, 11, 16, 0.74)',
+  lit: `rgba(${MINT}, 0.3)`,
+};
+
 export const DAYS: Record<DayId, Day> = {
   grassland: GRASSLAND,
 };
+
+export function mapLook(kind: SceneryKind): MapLook {
+  return kind === 'night' ? NIGHT_MAP : DAYS[kind].map;
+}
 
 // Where the sun stands `sun` of the way through its time up (0 rising, 1 setting): up out of the
 // east, over toward the south, and down in the west, a unit vector toward it.
@@ -92,6 +123,11 @@ export class Lighting {
       this[name].set(from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t, from[2] + (to[2] - from[2]) * t);
     }
     return this;
+  }
+
+  // What the world reads as: its day once the day's ground shows (shaders.ts), and night until then.
+  get kind(): SceneryKind {
+    return this.light > 0.5 ? this.day : 'night';
   }
 
   // How bright the stars are, and how much of the clouds is there.

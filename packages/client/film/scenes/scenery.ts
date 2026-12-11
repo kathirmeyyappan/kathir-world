@@ -10,13 +10,13 @@ const DAY: DayId = 'grassland';
 // Seconds into the clock's turn.
 const HOUR: Record<string, 'night' | 'day' | number> = {
   night: 'night',
-  dusk: HOURS.night + HOURS.dawn * 0.25,
-  twilight: HOURS.night + HOURS.dawn * 0.5,
+  dusk: HOURS.night + HOURS.dawn * 0.3,
+  twilight: HOURS.night + HOURS.dawn * 0.65,
   morning: HOURS.night + HOURS.dawn * 0.8,
   day: 'day',
 };
 
-const VIEWS: Record<string, Camera> = {
+export const VIEWS: Record<string, Camera> = {
   // From the main disc toward Tung Tung Tower.
   home: { from: { x: -28, y: 2.2, z: -12 }, at: { x: 112, y: 22, z: 6 }, fov: 62 },
   // Down the Krusty Krab's road, a kart's height off it.

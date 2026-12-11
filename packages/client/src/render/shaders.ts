@@ -303,8 +303,9 @@ void main() {
   float pulse = 0.85 + 0.15 * sin(time * 1.5 - length(p) * 0.15);
   // Grey past the edge: the ground there and all of the kerb but its top, at the floor's edge.
   float outside = risen ? 1.0 - float(top) : side > 1.5 ? 1.0 - step(${(KERB_HEIGHT - 0.001).toFixed(3)}, vWorld.y) : side > 0.5 ? 1.0 : 0.0;
-  // By night the ground is dark and the grid is lit on it. By day it's painted as the day has it,
-  // and as the light goes the lines come on over it, before it's dark, as lamps do at dusk.
+  // By night the ground is dark and the grid is lit on it; by day it's painted as the day has it.
+  // One gives way to the other in a moment halfway through dusk: the day's ground goes dark, and
+  // only then do the lines come on.
   vec3 col = floorColor;
   float dark = 1.0;
   float lamps = 1.0;
@@ -327,16 +328,17 @@ void main() {
       float line = smoothstep(${(TRACK_HALF - 0.3).toFixed(1)} - soft, ${(TRACK_HALF - 0.3).toFixed(1)} + soft, road.x)
         * (1.0 - smoothstep(${TRACK_HALF.toFixed(1)} - soft, ${TRACK_HALF.toFixed(1)} + soft, road.x));
       s.part = top || road.x < ${(TRACK_HALF + 0.4).toFixed(1)} ? ${PART.road}.0 : ${PART.grounds}.0;
-      s.edge = top ? lit : line;
-      // Sides that cross with the reading still high are two roads' texels, not one's middle.
-      s.across = road.x < 3.0 ? abs(road.w) : road.x;
+      // A road's lines stop where its middle has none: on the places roads meet.
       float turn = length(road.yz);
+      s.edge = top ? lit : line * smoothstep(0.3, 0.8, turn);
+      // Sides that cross with the reading still high are two roads' texels, not one's middle.
+      s.across = road.x < 5.0 ? abs(road.w) : road.x;
       s.dash = step(0.5, turn) * step(${Math.cos(Math.PI * DASHES.share).toFixed(3)} * turn, road.y);
     } else {
       s.part = risen ? ${PART.wall}.0 : kerbTop || rim > 0.5 ? ${PART.kerb}.0 : ${PART.face}.0;
     }
-    dark = 1.0 - smoothstep(0.0, 0.5, daylight);
-    lamps = 1.0 - smoothstep(0.15, 0.6, daylight);
+    dark = 1.0 - smoothstep(0.48, 0.58, daylight);
+    lamps = 1.0 - smoothstep(0.42, 0.52, daylight);
     col = mix(dayGround(s) * dayLight, floorColor, dark);
   }
   col = mix(col, lineColor * pulse, minor * 0.55 * (0.4 + 0.6 * inside) * lamps);
