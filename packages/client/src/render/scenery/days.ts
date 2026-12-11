@@ -1,11 +1,12 @@
 // What the world is drawn in (the shared package's modes/scenery.ts): night, and each kind of day.
 // A day is a row in DAYS: the colours of its sky, its haze and its light at noon and at twilight,
-// and how its ground is painted (shaders.ts, a `<id>Ground` function of GLSL); night is NIGHT, the
-// world's own look. Everything else that's drawn knows nothing of this: whatever fades into
+// and how its ground is painted (shaders.ts, a `<id>Ground` function of GLSL); night is NIGHT
+// (night.ts), the world's own look. Everything else that's drawn knows nothing of this: whatever fades into
 // the distance reads the scene's own fog colour, and what's lit is lit by the scene's lights.
 import { Color3, Vector3 } from '@babylonjs/core';
 import type { DayId, SceneryKind } from '@world/shared';
 import { GRASSLAND } from './grassland';
+import { NIGHT, moonAt } from './night';
 
 type Rgb = readonly [r: number, g: number, b: number];
 
@@ -44,39 +45,12 @@ export interface Day {
   map: MapLook;
 }
 
-export const NIGHT: Palette = {
-  zenith: [0.01, 0.01, 0.04],
-  horizon: [0.12, 0.03, 0.14],
-  haze: [0.05, 0.05, 0.07],
-  fog: [0.02, 0.02, 0.05],
-  key: [0.8, 0.85, 1],
-  fill: [0.5, 0.6, 0.9],
-  bounce: [0.05, 0.2, 0.1],
-  ground: [0.1, 0.12, 0.2],
-  sun: [0, 0, 0],
-  cloud: [0.05, 0.05, 0.07],
-  cloudShade: [0.05, 0.05, 0.07],
-};
-
-const MINT = '127, 209, 174'; // the UI's accent
-const NIGHT_MAP: MapLook = {
-  outside: null,
-  floor: `rgba(${MINT}, 0.11)`,
-  road: null,
-  grid: `rgba(${MINT}, 0.27)`,
-  edge: `rgba(${MINT}, 0.9)`,
-  deck: 'rgb(46, 84, 72)',
-  climb: `rgba(${MINT}, 0.85)`,
-  dull: 'rgba(9, 11, 16, 0.74)',
-  lit: `rgba(${MINT}, 0.3)`,
-};
-
 export const DAYS: Record<DayId, Day> = {
   grassland: GRASSLAND,
 };
 
 export function mapLook(kind: SceneryKind): MapLook {
-  return kind === 'night' ? NIGHT_MAP : DAYS[kind].map;
+  return kind === 'night' ? NIGHT.map : DAYS[kind].map;
 }
 
 // Where the sun stands `sun` of the way through its time up (0 rising, 1 setting): up out of the
@@ -96,6 +70,7 @@ export class Lighting {
   day: DayId = 'grassland';
   light = 0; // 0 night to 1 full day
   readonly sunDir = new Vector3(1, 0, 0);
+  readonly moonDir = new Vector3(1, 0, 0);
   readonly zenith = new Color3();
   readonly horizon = new Color3();
   readonly haze = new Color3();
@@ -109,15 +84,17 @@ export class Lighting {
   readonly cloudShade = new Color3();
 
   constructor() {
-    this.set('grassland', 0, 0);
+    this.set('grassland', 0, 0, 0);
   }
 
-  set(day: DayId, light: number, sun: number): this {
+  set(day: DayId, light: number, sun: number, moon: number): this {
     this.day = day;
     this.light = light;
     sunAt(sun, this.sunDir);
+    moonAt(moon, this.moonDir);
     const { noon, twilight } = DAYS[day];
-    const [a, b, t] = light < 0.5 ? [NIGHT, twilight, smooth(light * 2)] : [twilight, noon, smooth(light * 2 - 1)];
+    const [a, b, t] =
+      light < 0.5 ? [NIGHT.palette, twilight, smooth(light * 2)] : [twilight, noon, smooth(light * 2 - 1)];
     for (const name of COLOURS) {
       const [from, to] = [a[name], b[name]];
       this[name].set(from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t, from[2] + (to[2] - from[2]) * t);

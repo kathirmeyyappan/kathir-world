@@ -58,23 +58,26 @@ export function isSceneryChange(v: unknown): v is SceneryChange {
   return typeof v === 'object' && v !== null && 'scenery' in v && isSceneryPick(v.scenery);
 }
 
-// How the world is lit at a moment: `light` from 0, night, to 1, full day, and `sun`, how far
-// through its time up the sun is, 0 as it rises to 1 as it sets (0 all night).
+// How the world is lit at a moment: `light` from 0, night, to 1, full day; `sun`, how far through
+// its time up the sun is, 0 as it rises to 1 as it sets (0 all night); and `moon`, the same of the
+// moon through the night (0 all day).
 export interface Daylight {
   light: number;
   sun: number;
+  moon: number;
 }
 
-const NIGHT: Daylight = { light: 0, sun: 0 };
-const NOON: Daylight = { light: 1, sun: 0.5 };
+const NIGHT: Daylight = { light: 0, sun: 0, moon: 0.3 };
+const NOON: Daylight = { light: 1, sun: 0.5, moon: 0 };
 
 export function daylightAt({ time }: Scenery, tick: number): Daylight {
   if (time === 'night') return NIGHT;
   if (time === 'day') return NOON;
-  const up = turned(time.from, tick) - HOURS.night; // seconds since sunrise
-  if (up < 0) return NIGHT;
+  const into = turned(time.from, tick);
+  const up = into - HOURS.night; // seconds since sunrise
+  if (up < 0) return { light: 0, sun: 0, moon: into / HOURS.night };
   const light = Math.min(1, up / HOURS.dawn, (LIT - up) / HOURS.dusk);
-  return { light, sun: up / LIT };
+  return { light, sun: up / LIT, moon: 0 };
 }
 
 // The hour on the clock, from 0, midnight, up to 24: midnight where it's held at night, and noon

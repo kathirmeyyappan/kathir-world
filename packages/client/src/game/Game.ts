@@ -1503,7 +1503,9 @@ export class Game {
     if (this.daytime) {
       const scenery = this.staged ?? this.game.scenery;
       this.daytime.follow(scenery, this.tick, dt);
-      this.environment.light(this.lighting.set(this.daytime.day, this.daytime.light, this.daytime.sun));
+      this.environment.light(
+        this.lighting.set(this.daytime.day, this.daytime.light, this.daytime.sun, this.daytime.moon),
+      );
       this.time = { hour: hourAt(scenery, this.tick), day: this.lighting.kind !== 'night' };
       this.clock.set(this.time);
     }

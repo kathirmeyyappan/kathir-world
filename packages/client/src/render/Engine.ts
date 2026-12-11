@@ -17,7 +17,7 @@ import {
 } from '@babylonjs/core';
 import { SIGHT } from '@world/shared';
 import { Picture } from './Picture';
-import { NIGHT } from './scenery/days';
+import { NIGHT } from './scenery/night';
 
 // A frame due this close to the display's next tick is drawn on it rather than the one after: the
 // loop runs a little after each tick, and a frame due a hair before the next would otherwise wait a
@@ -55,16 +55,20 @@ export class Engine {
     // Night's colours, which a scene with no world in it (a preview of a body) keeps; the world's
     // own are its lighting's from frame to frame (Environment.light). The fog's colour is the scene's
     // alone to say: whatever fades into the distance reads it there.
-    this.scene.clearColor = new Color4(...NIGHT.fog, 1);
+    this.scene.clearColor = new Color4(...NIGHT.palette.fog, 1);
     this.scene.fogMode = Scene.FOGMODE_EXP2;
     this.scene.fogDensity = BASE_FOG_DENSITY;
-    this.scene.fogColor = new Color3(...NIGHT.fog);
+    this.scene.fogColor = new Color3(...NIGHT.palette.fog);
 
     this.key = new DirectionalLight('key', new Vector3(-0.4, -1, 0.6), this.scene);
     this.key.intensity = 0.9;
     this.fill = new HemisphericLight('fill', new Vector3(0, 1, 0), this.scene);
     this.fill.intensity = 0.35;
-    this.light(new Color3(...NIGHT.key), new Color3(...NIGHT.fill), new Color3(...NIGHT.bounce));
+    this.light(
+      new Color3(...NIGHT.palette.key),
+      new Color3(...NIGHT.palette.fill),
+      new Color3(...NIGHT.palette.bounce),
+    );
 
     // The glow is a blurred picture of the scene drawn over it. Every opaque mesh is drawn into that
     // picture with depth, black unless it glows, so whatever stands in front of a glowing mesh covers

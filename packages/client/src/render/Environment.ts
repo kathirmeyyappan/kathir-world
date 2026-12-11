@@ -226,6 +226,7 @@ export class Environment {
     this.sky.setFloat('stars', look.stars);
     this.sky.setFloat('clouds', look.clouds);
     this.sky.setVector3('sunDir', look.sunDir);
+    this.sky.setVector3('moonDir', look.moonDir);
     this.sky.setColor3('sunColor', look.sun);
     this.sky.setColor3('cloudColor', look.cloud);
     this.sky.setColor3('cloudShade', look.cloudShade);
@@ -247,9 +248,6 @@ export class Environment {
         'worldViewProjection',
         'cameraPos',
         'sideOf',
-        'lineColor',
-        'majorColor',
-        'floorColor',
         'fogColor',
         'hazeColor',
         'fogScale',
@@ -274,9 +272,6 @@ export class Environment {
     });
     mat.setFloat('sideOf', side);
     mat.setFloat('relief', 0);
-    mat.setColor3('lineColor', new Color3(0.2, 0.9, 0.5));
-    mat.setColor3('majorColor', new Color3(0.45, 1.0, 0.7));
-    mat.setColor3('floorColor', new Color3(0.03, 0.06, 0.05));
     mat.setFloat('fogScale', 1);
     mat.setTexture('roadMask', this.roads.picture);
     mat.setTexture('roadDashes', this.roads.dashes);
@@ -343,6 +338,7 @@ export class Environment {
         'stars',
         'clouds',
         'sunDir',
+        'moonDir',
         'sunColor',
         'cloudColor',
         'cloudShade',

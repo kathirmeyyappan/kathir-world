@@ -12,6 +12,7 @@ export class Daytime {
   day: DayId;
   light: number;
   sun: number;
+  moon: number;
 
   // Begins as the room has it, with nothing to ease from.
   constructor(scenery: Scenery, tick: number) {
@@ -19,6 +20,7 @@ export class Daytime {
     this.day = scenery.day;
     this.light = now.light;
     this.sun = now.sun;
+    this.moon = now.moon;
   }
 
   follow(scenery: Scenery, tick: number, dt: number): void {
@@ -30,6 +32,7 @@ export class Daytime {
     // With no day to come, the sun goes down on whichever side it's nearer.
     const sun = light > 0 ? want.sun : Math.round(this.sun);
     this.sun = this.light === 0 ? want.sun : toward(this.sun, sun, SUN_PER_SECOND * dt);
+    this.moon = want.moon;
   }
 }
 
