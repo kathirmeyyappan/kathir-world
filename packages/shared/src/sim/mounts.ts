@@ -9,10 +9,11 @@ import { AVATARS, saddleOf, type Saddle } from './avatars';
 import { classOf } from './classes';
 import type { Structures } from './collision';
 import { EYE_HEIGHT } from './constants';
+import { stepInCrowd, type Bystander } from './crowd';
 import { captive } from './eating';
 import type { GearState } from './gear';
 import type { ItemState } from './items';
-import { stepPlayer, takeLook } from './player';
+import { takeLook } from './player';
 import type { InputFrame, PlayerState, Vec3 } from './types';
 import { placeWalker, throwWalker } from './walker';
 
@@ -54,14 +55,16 @@ export function saddleSeat(steed: PlayerState, saddle: Saddle): Vec3 {
 }
 
 // One step of a paired body by its own player's `frame`, or with none (theirs is late). A rider's
-// moves `steed`, the body they ride, by their look and keys, and sits them on it; a steed's own
-// (`steed` null) moves nothing. Returns how fast the steed landed, if it did, as stepPlayer does.
+// moves `steed`, the body they ride, by their look and keys, out of the `crowd` (sim/crowd.ts), and
+// sits them on it; a steed's own (`steed` null) moves nothing. Returns how fast the steed landed,
+// if it did, as stepPlayer does.
 export function stepPaired(
   p: PlayerState,
   steed: PlayerState | null,
   frame: InputFrame | null,
   dt: number,
   structures: Structures,
+  crowd: readonly Bystander[],
 ): number {
   if (!steed) {
     if (frame) {
@@ -75,7 +78,7 @@ export function stepPaired(
   p.chilled = Math.max(0, p.chilled - dt);
   // The frame is its rider's: which of its own player's it has taken, and what they read, stay.
   const { lastSeq, reading } = steed;
-  const landing = stepPlayer(steed, frame, dt, structures);
+  const landing = stepInCrowd(steed, frame, dt, structures, crowd);
   steed.lastSeq = lastSeq;
   steed.reading = reading;
   const saddle = saddleOf(steed.avatar);

@@ -31,7 +31,7 @@ import {
   STEP_DOWN,
   STEP_UP,
 } from './constants';
-import type { Structures } from './collision';
+import type { Body, Structures } from './collision';
 import { CAPSULE_TOP, MAX_HEARTS, dropSpeed } from './health';
 import { stepGear, thrust } from './gear';
 import { lookDirection } from './look';
@@ -303,8 +303,7 @@ export function stepWalker(p: PlayerState, input: InputFrame | null, dt: number,
   if (p.vx !== 0 || p.vz !== 0) {
     const fromX = p.pos.x;
     const fromZ = p.pos.z;
-    const body = { head: p.pos.y + CAPSULE_TOP, reach: feetNow + STEP_UP, radius: PLAYER_RADIUS };
-    structures.move(p.pos, p.vx * dt, p.vz * dt, body);
+    structures.move(p.pos, p.vx * dt, p.vz * dt, walkerBody(p));
     // Walking keeps a standing player on the ground: up a step or ramp, down a gentle drop.
     if (standing) {
       const ground = structures.groundAt(p.pos.x, p.pos.z, feetNow + STEP_UP);
@@ -320,6 +319,12 @@ export function stepWalker(p: PlayerState, input: InputFrame | null, dt: number,
   const pace = grip < Infinity ? Math.hypot(wantX, wantZ) : Math.hypot(p.vx, p.vz);
   p.walk = Math.round(pace * 10) / 10;
   return landing;
+}
+
+// What of a walker the structures stop as it moves across the floor.
+export function walkerBody(p: PlayerState): Body {
+  const feet = p.pos.y - EYE_HEIGHT;
+  return { head: p.pos.y + CAPSULE_TOP, reach: feet + STEP_UP, radius: PLAYER_RADIUS };
 }
 
 // One tick of a ground pound: hanging where it began while it turns over, then straight down from

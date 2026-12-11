@@ -17,3 +17,4 @@ date,type,content,prs,issues
 2026-12-06,bugfix,UI fixes,796,
 2026-12-11,tweak,added tips to loading screens,825,
 2026-12-11,tweak,added normal bot skin optionality for game rooms,826,
+2026-12-11,tweak,"added collision to players, vehicles, world objects, etc.",829 830,
