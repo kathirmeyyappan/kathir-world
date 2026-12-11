@@ -1500,8 +1500,9 @@ The helpers the model scripts share (reading a GLB, decimating, packing an atlas
 
 Music is apart from every other sound (`audio/music.ts`): every piece the game plays as music is
 a row in the shared package's catalogue (`content/music.json`, read as `MUSIC`: its `Credit`, its
-title and where it's from, and the stages it's `fit` for, see Game modes) and a row of how it's
-cut in the client's `audio/cuts.json`, and none of its recording is in the repo. Every piece is in
+title, what it's from and who it's by, either or both (`creditLine`), and the stages it's `fit`
+for, see Game modes) and a row of how it's cut in the client's `audio/cuts.json`, and none of its
+recording is in the repo. Every piece is in
 every music setting and the guide's Music tab. `scripts/music.py cut` makes a piece from any source
 ffmpeg reads (an MP3, an MP4), finding its loop itself (below), as segments of about 10 s, each
 checked to decode to its exact length, in a folder named for their content, and writes both its
@@ -1556,8 +1557,9 @@ branch) and gets back one command to run. The whole of it is yours:
    that session's container: cut them there.
 2. **Name** each: its id (kebab case, the piece's own name: `gusty-garden-galaxy`), its title as the
    source titles it, its `from` (the game or show in full: `The Legend of Zelda: Breath of the
-   Wild`), and its fit (Game modes: `lobby` for something bright or calm to wait to, a mode's own
-   for what suits its game, a race's driving, a shootout's a fight; none, only played when picked).
+   Wild`), its `by` for a song rather than a score (the singer or the band: `Manuel`), and its fit
+   (Game modes: `lobby` for something bright or calm to wait to, a mode's own for what suits its
+   game, a race's driving, a shootout's a fight; none, only played when picked).
    Look over every piece's fit while you're there, so a mode's Random deals a spread. Run all of it
    by Kathir in the chat and take his answer as given: a piece's credit and fit are his, as a
    changelog row is.

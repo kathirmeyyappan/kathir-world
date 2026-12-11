@@ -2,7 +2,7 @@
 the Modal Volume the game serves them from. CLAUDE.md's "Adding music" is the whole process.
 
     pip install -r packages/client/scripts/requirements.txt   (and ffmpeg on the path)
-    python packages/client/scripts/music.py cut <id> <source> --title T --from F [--fit lobby racing ...]
+    python packages/client/scripts/music.py cut <id> <source> --title T [--from F] [--by B] [--fit lobby racing ...]
         [--loop A B | --whole] [--start S]
     python packages/client/scripts/music.py upload [cuts.zip]   (npm run music:upload [-- cuts.zip])
     python packages/client/scripts/music.py pull
@@ -23,7 +23,7 @@ into what follows it, which the game crossfades the next one in over, since no M
 exactly on its samples; each is checked, and an overlap that LAME misses runs a few samples longer. Only a
 few segments are decoded at a time, so a long piece costs memory by the segment, not by its length.
 The segments go in `public/music/<id>-<hash>/` (kept out of git; Vite serves them in dev), named for
-their content so a browser keeps them for good. The piece's rows go in the catalogue: its credit and
+their content so a browser keeps them for good. The piece's rows go in the catalogue: its credit (what it's from, who it's by, or both) and
 what it's fit for in the shared package's content/music.json (`--fit` the stages a room leaving its
 music to chance deals it to: lobby, or a game mode; none, only picked by name), and its cut in the
 client's audio/cuts.json. A re-cut keeps the credit and fit already there unless given.
@@ -317,7 +317,7 @@ def cut(args: argparse.Namespace) -> None:
     loud = loudness(np.concatenate(looping), rate)
     kb = sum(p.stat().st_size for p in into.iterdir()) / 1000
     print(f"wrote {into.relative_to(CLIENT)}: {len(files)} segments, {kb:.0f} KB, file loudness {loud:.1f} dB")
-    credit = {"title": args.title, "from": args.source_from, "fit": args.fit}
+    credit = {"title": args.title, "from": args.source_from, "by": args.by, "fit": args.fit}
     write_row(CATALOGUE, args.id, {k: v for k, v in credit.items() if v is not None})
     cut_row = {
         "cut": name,
@@ -335,9 +335,10 @@ def cut(args: argparse.Namespace) -> None:
 def write_row(path: Path, id: str, row: dict[str, object]) -> None:
     rows = json.loads(path.read_text())
     merged = {**rows.get(id, {}), **row}
-    missing = {"title", "from", "fit"} - merged.keys() if path == CATALOGUE else set()
-    if missing:
-        sys.exit(f"{id} is new: give --{' --'.join(sorted(missing))}")
+    if path == CATALOGUE:
+        missing = {"title", "fit"} - merged.keys() | ({"from"} if not {"from", "by"} & merged.keys() else set())
+        if missing:
+            sys.exit(f"{id} is new: give --{' --'.join(sorted(missing))}" + (" (or --by)" if "from" in missing else ""))
     rows[id] = merged
     path.write_text(json.dumps(rows, indent=2, ensure_ascii=False) + "\n")
 
@@ -395,6 +396,7 @@ def main() -> None:
     c.add_argument("--rate", type=int)
     c.add_argument("--title")
     c.add_argument("--from", dest="source_from")
+    c.add_argument("--by")
     c.add_argument("--fit", nargs="*", choices=["lobby", "racing", "shootout"])
     c.set_defaults(run=cut)
     u = sub.add_parser("upload")

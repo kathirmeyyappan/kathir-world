@@ -67,7 +67,7 @@
   "hyrule-field": {
     "title": "Hyrule Field",
     "from": "The Legend of Zelda: Ocarina of Time (Nintendo Switch 2)",
-    "fit": ["lobby", "racing"]
+    "fit": ["racing"]
   },
   "vah-ruta-battle": {
     "title": "Vah Ruta Battle",
@@ -77,17 +77,17 @@
   "rito-village": {
     "title": "Rito Village",
     "from": "The Legend of Zelda: Breath of the Wild",
-    "fit": ["lobby"]
+    "fit": []
   },
   "kakariko-village": {
     "title": "Kakariko Village",
     "from": "The Legend of Zelda: Breath of the Wild",
-    "fit": ["lobby"]
+    "fit": []
   },
   "korok-forest": {
     "title": "Korok Forest",
     "from": "The Legend of Zelda: Breath of the Wild",
-    "fit": ["lobby"]
+    "fit": []
   },
   "totk-main-theme": {
     "title": "Main Theme",
@@ -97,7 +97,7 @@
   "gerudo-town": {
     "title": "Gerudo Town",
     "from": "The Legend of Zelda: Tears of the Kingdom",
-    "fit": ["lobby"]
+    "fit": []
   },
   "molduga-battle": {
     "title": "Molduga Battle",
@@ -133,5 +133,63 @@
     "title": "Overtaken",
     "from": "One Piece",
     "fit": ["shootout"]
+  },
+  "fire-force-main-theme": {
+    "title": "Main Theme",
+    "from": "Fire Force",
+    "fit": ["shootout"]
+  },
+  "special-fire-force-company-8": {
+    "title": "Special Fire Force Company 8",
+    "from": "Fire Force",
+    "fit": ["shootout"]
+  },
+  "gas-gas-gas": {
+    "title": "Gas Gas Gas",
+    "from": "Initial D",
+    "by": "Manuel",
+    "fit": ["racing"]
+  },
+  "soarin": {
+    "title": "Soarin'",
+    "from": "Sparks of Tomorrow",
+    "by": "Ginger Root",
+    "fit": ["shootout", "racing"]
+  },
+  "veil": {
+    "title": "veil",
+    "from": "Fire Force",
+    "by": "Keina Suda",
+    "fit": []
+  },
+  "stone-world": {
+    "title": "STONE WORLD",
+    "from": "Dr. Stone",
+    "fit": ["shootout"]
+  },
+  "beginning": {
+    "title": "Beginning",
+    "from": "Dr. Stone",
+    "fit": ["shootout"]
+  },
+  "steam-gardens": {
+    "title": "Steam Gardens",
+    "from": "Super Mario Odyssey",
+    "fit": ["lobby", "shootout"]
+  },
+  "new-donk-city": {
+    "title": "New Donk City",
+    "from": "Super Mario Odyssey",
+    "fit": ["lobby"]
+  },
+  "coconut-mall": {
+    "title": "Coconut Mall",
+    "from": "Mario Kart Wii",
+    "fit": ["racing"]
+  },
+  "rosalina-in-the-observatory": {
+    "title": "Rosalina in the Observatory",
+    "from": "Mario Kart World",
+    "fit": ["lobby"]
   }
 }
