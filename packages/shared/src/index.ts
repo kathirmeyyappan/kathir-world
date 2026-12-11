@@ -59,3 +59,4 @@ export * from './sim/vehicles/karts';
 export * from './sim/vehicles/kart';
 export * from './sim/vehicles/rescue';
 export * from './sim/vehicles/garage';
+export * from './sim/vehicles/bumps';

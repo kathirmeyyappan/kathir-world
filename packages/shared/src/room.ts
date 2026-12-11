@@ -589,11 +589,12 @@ export class Room {
     seat.lastShotTick = this.tick;
     if (shoot === 'tap') this.broadcast({ t: 'shot', id: me.id });
     if (me.ghost) return; // seen to fire, and nothing comes of it
-    // Judge the shot where the targets were on the shooter's screen (rewind.ts); the shooter
-    // fires from where they are now, which is what their own prediction showed them.
+    // Judge the shot where the targets were on the shooter's screen (rewind.ts), a driver where
+    // they are; the shooter fires from where they are now, which is what their own prediction
+    // showed them.
     const at = rewindTick(frame.view, this.tick);
     const targets = this.players.map((p) => {
-      const was = this.history.at(p.id, at);
+      const was = p.riding ? null : this.history.at(p.id, at);
       return {
         id: p.id,
         dead: p.dead,
