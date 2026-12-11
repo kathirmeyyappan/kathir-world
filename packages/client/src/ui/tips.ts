@@ -20,10 +20,15 @@ export const TIPS: readonly string[] = [
   'ice can be melted by all forms of flame in the game ({flamethrower}, {light-dragon} breath, etc.)',
 ];
 
-// The tip's CSS animation runs one cycle per tip and restarts whenever the screen is shown again.
+const TIP_MS = 6000;
+const SHIFT_KEY = 'world.tipShift';
+
+// Tips are timed by the clock, so the pages a join goes through (launcher, lobby, room host) carry on
+// one tip where the last left it. A click shifts the clock to the next tip's start, kept for the
+// tab's later pages on this origin.
 export function showTips(line: HTMLElement): void {
-  let at = Math.floor(Math.random() * TIPS.length);
-  const write = () => {
+  let shift = Number(sessionStorage.getItem(SHIFT_KEY)) || 0;
+  const write = (at: number) => {
     line.replaceChildren(
       ...TIPS[at].split(/(\/[\w-]+|\{[^}]+\})/).map((part) => {
         const term = part.startsWith('/') ? part : part.startsWith('{') ? part.slice(1, -1) : null;
@@ -35,16 +40,24 @@ export function showTips(line: HTMLElement): void {
       }),
     );
   };
-  const next = () => {
-    at = (at + 1) % TIPS.length;
-    write();
-  };
-  write();
-  line.addEventListener('animationiteration', next);
-  line.parentElement!.addEventListener('click', () => {
-    next();
+  const sync = () => {
+    const now = Date.now() + shift;
+    write(Math.floor(now / TIP_MS) % TIPS.length);
     line.style.animation = 'none';
     void line.offsetWidth;
     line.style.animation = '';
+    line.style.animationDuration = `${TIP_MS}ms`;
+    line.style.animationDelay = `${-(now % TIP_MS)}ms`;
+  };
+  sync();
+  line.addEventListener('animationiteration', sync);
+  line.parentElement!.addEventListener('click', () => {
+    shift += TIP_MS - ((Date.now() + shift) % TIP_MS);
+    sessionStorage.setItem(SHIFT_KEY, String(shift));
+    sync();
   });
+  const screen = line.closest('#loading')!;
+  new MutationObserver(() => {
+    if (!screen.classList.contains('hidden')) sync();
+  }).observe(screen, { attributes: true, attributeFilter: ['class'] });
 }
