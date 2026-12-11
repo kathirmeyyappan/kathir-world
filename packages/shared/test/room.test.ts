@@ -53,6 +53,7 @@ import {
   botRequest,
   BOT_LEVELS,
   BOT_LOOKS,
+  lookName,
   BOT_WAIT,
   defaultBotsFor,
   RACE,
@@ -290,6 +291,7 @@ test("a room has a master: whoever made it, told to everyone, whose leaving ends
       phase: null,
       until: null,
       bots: [],
+      standardBots: false,
       soundtrack: null,
       theme: { pick: 'shuffle', on: null, paused: false },
     },
@@ -728,11 +730,23 @@ test("a game's bots: each added at the last one's level in a look of its own and
     "each added at the last one's level",
   );
   set({ bots: 'fewer' });
-  const looks = game().bots.map((bot) => bot.avatar);
-  assert.ok(looks.every((look) => BOT_LOOKS.includes(look)) && looks[0] !== looks[1], 'no two alike');
+  const named = () => game().bots.map(({ look }) => lookName(look.avatar, look.colour));
+  const anyLooks = BOT_LOOKS.map(({ avatar, colour }) => lookName(avatar, colour));
+  assert.ok(named().every((look) => anyLooks.includes(look)) && named()[0] !== named()[1], 'no two alike');
+  set({ standard: true });
+  const standard = named();
+  assert.ok(
+    game().standardBots && standard.every((look) => /^[a-z]+-standard$/.test(look)) && standard[0] !== standard[1],
+    'standard skins alone, in a colour each',
+  );
+  set({ bot: 1, look: 'another' });
+  assert.ok(named()[1] !== standard[1] && named()[1] !== standard[0], 'drawn again, as none of them was');
+  set({ standard: false });
+  const looks = named();
+  assert.ok(looks.every((look) => anyLooks.includes(look)) && looks[0] !== looks[1], 'any skin again');
   set({ bot: 0, level: 5 });
   assert.deepEqual(
-    game().bots.map(({ level, avatar, id }) => [level, avatar, id]),
+    game().bots.map(({ level, look, id }) => [level, lookName(look.avatar, look.colour), id]),
     [
       [5, looks[0], null],
       [1, looks[1], null],
@@ -1675,6 +1689,13 @@ test('/yoshi-party calls five dumb bots, each its own colour of Yoshi, evenly ro
   const red = room.players.find((p) => p.id === id)!;
   assert.equal(red.avatar, 'yoshi');
   assert.equal(colourOf(red), 'red');
+  // And the standard body in one of the named colours, as a game's bots in standard skins come.
+  const blue = room.join('blue-standard', link(), {
+    bot: true,
+    ...placementFromQuery((k) => (k === 'avatar' ? 'blue-standard' : null)),
+  })!;
+  const plain = room.players.find((p) => p.id === blue)!;
+  assert.deepEqual([plain.avatar, plain.color], ['standard', NAMED_COLORS.blue]);
 
   spawned.length = 0;
   room.receive(ida, { t: 'chat', text: '/yoshi-party --count 9' });

@@ -189,9 +189,17 @@ export class Room {
       close: (reason) => this.end(reason),
       people: () => this.players.filter((p) => !p.bot),
       everyone: () => [...this.seats.values()].filter((s) => !s.state.dead || this.revives(s)).map((s) => s.state),
-      call: ({ bot, worker }, name, avatar) => {
+      call: ({ bot, worker }, name, { avatar, colour }) => {
         if (!this.spawnBot || !this.publicName) return false;
-        const call = { bot, room: this.publicName, seconds: BOT_MAX_SECONDS, caller: 'room', name, avatar };
+        const call = {
+          bot,
+          room: this.publicName,
+          seconds: BOT_MAX_SECONDS,
+          caller: 'room',
+          name,
+          avatar,
+          ...(colour && { color: colour }),
+        };
         this.spawnBot(workerRequest(call, worker)).catch((err: unknown) => {
           this.log(`the game's bot ${bot} for ${this.id}: ${err instanceof Error ? err.message : String(err)}`);
         });

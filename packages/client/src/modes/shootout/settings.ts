@@ -4,7 +4,7 @@ import { CLOCK, MIN_TEAMS, TEAMS, isShootout, type ShootoutState } from '@world/
 import { IS_TOUCH } from '../../input/touch';
 import { clockFace } from '../../ui/clock';
 import type { Entry, Row } from '../../ui/menu/rows';
-import { botEntry, botsRow, settable } from '../bots';
+import { botEntry, botsRows, restyling, settable } from '../bots';
 import type { ModeHooks } from '../index';
 
 const MOVING = IS_TOUCH
@@ -41,13 +41,13 @@ export function shootoutSettings(hooks: ModeHooks): Row[] {
       can: (by) =>
         mine() && game().seconds + by * CLOCK.step >= CLOCK.min && game().seconds + by * CLOCK.step <= CLOCK.max,
     },
-    botsRow(hooks),
+    ...botsRows(hooks),
     {
       kind: 'board',
       columns: () => game().teams.map((team, i) => ({ ...TEAMS[i], players: team.map(member) })),
       can: mine,
       move: (player, to) => hooks.set({ move: player, to }),
-      hint: () => (mine() ? MOVING : null),
+      hint: () => (mine() ? [MOVING, restyling(hooks)].filter(Boolean).join(' ') : null),
     },
   ];
 }

@@ -2,7 +2,7 @@
 // bots it brings and how good each is, and who's to race.
 import { RACES, isRacing, type RacingState } from '@world/shared';
 import type { Entry, Row } from '../../ui/menu/rows';
-import { botEntry, botsRow, settable } from '../bots';
+import { botEntry, botsRows, restyling, settable } from '../bots';
 import type { ModeHooks } from '../index';
 
 const RACERS_COLOUR = '#7dff9a'; // the racers' column: the green a track is followed by
@@ -28,7 +28,7 @@ export function racingSettings(hooks: ModeHooks): Row[] {
       step: (by) => hooks.set({ races: game().races + by }),
       can: (by) => settable(hooks) && game().races + by >= RACES.min && game().races + by <= RACES.max,
     },
-    botsRow(hooks),
+    ...botsRows(hooks),
     {
       kind: 'board',
       columns: () => [
@@ -45,6 +45,7 @@ export function racingSettings(hooks: ModeHooks): Row[] {
       ],
       can: () => false,
       move: () => {},
+      hint: () => restyling(hooks),
     },
   ];
 }

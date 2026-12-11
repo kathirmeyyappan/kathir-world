@@ -92,3 +92,8 @@ export const NAMED_COLORS: Readonly<Record<string, string>> = {
   black: '#424242',
   white: '#f5f5f5',
 };
+
+// The name of a color, if it's one of NAMED_COLORS.
+export function colorName(hex: string): string | null {
+  return Object.keys(NAMED_COLORS).find((name) => NAMED_COLORS[name] === hex) ?? null;
+}

@@ -103,6 +103,7 @@ export interface GameState {
   phase: Phase | null; // where the game is (game.ts); null in freeplay, which has no game to be anywhere in
   until: number | null; // the tick the phase's clock runs out at, where it has one: the start's countdown
   bots: GameBot[]; // the bots its game brings (bots.ts), as set: the first is bot 1. None in freeplay
+  standardBots: boolean; // whether they come in standard skins alone, the standard body in a named colour each
   soundtrack: Soundtrack | null; // the music its game is played to (soundtracks.ts); null in freeplay
   theme: Theme; // the room's theme (soundtracks.ts), heard among the world's others
 }

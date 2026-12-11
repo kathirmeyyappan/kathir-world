@@ -1,7 +1,7 @@
 // The looks a person can pick from a dropdown, on the home screen before joining and in the menu
 // while playing: each by the guide's name for it with its chat command beside it, a look that
 // comes in colours once in each, then the standard body in each named color.
-import { AVATARS, AVATAR_IDS, NAMED_COLORS, colourOf, isAvatarId, type Appearance, type AvatarId } from '@world/shared';
+import { AVATARS, AVATAR_IDS, NAMED_COLORS, isAvatarId, wornBy, type Appearance, type AvatarId } from '@world/shared';
 import { CHARACTERS } from '../guide/content';
 import type { Choice } from './Picker';
 
@@ -32,11 +32,6 @@ function titled(name: string): string {
   return name.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
-// The name of a color a player wears, if it's one of NAMED_COLORS.
-export function colorName(hex: string): string | null {
-  return Object.keys(NAMED_COLORS).find((name) => NAMED_COLORS[name] === hex) ?? null;
-}
-
 // The choice of a look (null for the standard body) in the colour called `color`: the look itself
 // where it comes in none called that but its own, or the standard body has no color of that name.
 export function choiceOf(avatar: AvatarId | null, color: string | null): string {
@@ -47,7 +42,8 @@ export function choiceOf(avatar: AvatarId | null, color: string | null): string 
 
 // The choice a body is.
 export function skinChoice(who: Appearance): string {
-  return choiceOf(who.avatar, who.avatar === 'standard' ? colorName(who.color) : colourOf(who));
+  const { avatar, colour } = wornBy(who);
+  return choiceOf(avatar, colour);
 }
 
 // What a choice is: its look (null for the standard body) and the name of the colour it's in (null

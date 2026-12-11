@@ -6,7 +6,7 @@
 // with these hitboxes).
 import type { LifeSpec } from './classes';
 import { say, type Control, type Device } from './controls';
-import { CLIMB_SHARE, EYE_HEIGHT, GRAVITY, JUMP_RISE, MOVE_SPEED } from './constants';
+import { CLIMB_SHARE, EYE_HEIGHT, GRAVITY, JUMP_RISE, MOVE_SPEED, NAMED_COLORS, colorName } from './constants';
 import type { DragonShape } from './dragon';
 import type { ItemId } from './items';
 import type { Vec3 } from './types';
@@ -770,9 +770,11 @@ export function lookCalled(word: string): Worn | null {
   return lookIn(word, avatarForCommand);
 }
 
-// A look by its id ("yoshi", "red-yoshi"), as a bot's join names it (`lookName`).
+// A look by its id ("yoshi", "red-yoshi"), as a bot's join names it (`lookName`); the standard body
+// by one of NAMED_COLORS ("red-standard"), as a game's bots come in it.
 export function lookNamed(word: string): Worn | null {
-  return lookIn(word, (w) => (isAvatarId(w) ? w : null));
+  const named = Object.keys(NAMED_COLORS).find((colour) => word === lookName('standard', colour));
+  return named ? { avatar: 'standard', colour: named } : lookIn(word, (w) => (isAvatarId(w) ? w : null));
 }
 
 // "red-yoshi": a look's id, with the colour it's worn in before it where one is asked for.
@@ -782,7 +784,7 @@ export function lookName(avatar: AvatarId, colour: string | null | undefined): s
 
 export interface Worn {
   avatar: AvatarId;
-  colour: string | null; // the name of one of the colours it comes in
+  colour: string | null; // the name of one of the colours it comes in; the standard body's, of one of NAMED_COLORS
 }
 
 // The look `base` names a word as, or as "<colour>-<word>" one of the colours it comes in.
@@ -794,6 +796,12 @@ function lookIn(word: string, base: (word: string) => AvatarId | null): Worn | n
       if (word.startsWith(`${colour}-`) && base(word.slice(colour.length + 1)) === id) return { avatar: id, colour };
   }
   return null;
+}
+
+// The look someone is in, and the colour it's in by name: the standard body's, where it's one of
+// NAMED_COLORS.
+export function wornBy(who: Appearance): Worn {
+  return { avatar: who.avatar, colour: who.avatar === 'standard' ? colorName(who.color) : colourOf(who) };
 }
 
 // The name of the colour someone's look is drawn in, where it's another of those the look comes in
