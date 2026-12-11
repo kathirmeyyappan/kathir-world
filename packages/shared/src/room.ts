@@ -74,7 +74,7 @@ import {
   type PickupKind,
   type PickupField,
 } from './sim/pickups';
-import { becomeAvatar, createPlayer } from './sim/player';
+import { becomeAvatar, createPlayer, meetsCubes } from './sim/player';
 import { placeWalker, throwWalker } from './sim/walker';
 import { createRng, type Rng } from './sim/rng';
 import type { CubeState, InputFrame, PlayerState, Vec3 } from './sim/types';
@@ -240,6 +240,7 @@ export class Room {
     this.garage = new Garage(this.structures);
     this.rng = createRng(opts.seed ?? (Math.random() * 2 ** 32) >>> 0);
     this.cubes = createCubes(opts.cubes ?? CUBE_IDS, this.rng);
+    this.structures.placeCubes(this.cubeSnapshot());
     this.pickups = createPickups(opts.pickupAreas ?? PICKUP_AREAS, this.rng);
     this.corpseDrop = opts.corpseDrop === undefined ? CORPSE_DROP : opts.corpseDrop;
     this.botCorpseTicks = (opts.botCorpseSeconds ?? BOT_CORPSE_SECONDS) * TICK_RATE;
@@ -853,7 +854,8 @@ export class Room {
         this.damage(victim, blow.hearts, by ? { shooter: by, headshot: false, move: blow.how } : null, 'crashed');
     }
     for (const at of booms) this.broadcast({ t: 'boom', at });
-    stepCubes(this.cubes, TICK_DT, this.rng);
+    stepCubes(this.cubes, TICK_DT, this.rng, this.bodies.filter(meetsCubes));
+    this.structures.placeCubes(this.cubeSnapshot());
     stepPickups(this.pickups, TICK_DT, this.rng);
     for (const p of this.bodies) takePickups(this.pickups, p, EYE_HEIGHT);
     this.tick++;
@@ -1211,7 +1213,7 @@ export class Room {
 
   // Where a walker's feet put down at `feet` come to rest (Structures.settle).
   private settle(feet: Vec3): Vec3 {
-    return this.structures.settle(feet, EYE_HEIGHT + CAPSULE_TOP, PLAYER_RADIUS);
+    return this.structures.as('walker', () => this.structures.settle(feet, EYE_HEIGHT + CAPSULE_TOP, PLAYER_RADIUS));
   }
 
   // A random point `from` to `to` metres from `near` across the floor and SPAWN_WALL_MARGIN inside

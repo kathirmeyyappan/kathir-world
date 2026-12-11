@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import {
   CHILL_SECONDS,
   CUBE_IDS,
+  CUBE_SIZE,
   EYE_HEIGHT,
   TELEPORT_USAGE,
   OUTSIDE_HEIGHT,
@@ -2149,6 +2150,32 @@ test('bodies on foot keep apart: walking into someone stops you touching them wi
   const head = { ...bob.pos };
   room.step();
   assert.deepEqual([bob.pos.x, bob.pos.z], [head.x, head.z], 'stood on her head, he is not pushed off it');
+});
+
+test('a cube is solid to a body on foot, and holds still while anyone touches it; a ghost falls through it', () => {
+  const room = new Room('cube', { seed: 1, structures: new Structures([]), cubes: ['a'] });
+  const inbox = link();
+  const id = room.join('alice', inbox)!;
+  const alice = room.players.find((p) => p.id === id)!;
+  const cube = () => {
+    const snap = [...inbox.inbox].reverse().find((m) => m.t === 'snap');
+    return snap?.t === 'snap' ? snap.cubes[0] : null;
+  };
+  room.step();
+  const at = cube()!;
+  const onTop = { x: at.x, y: at.y + CUBE_SIZE / 2 + EYE_HEIGHT, z: at.z };
+  alice.pos = { ...onTop };
+  for (let i = 0; i < TICK_RATE; i++) tick(room);
+  assert.ok(Math.abs(alice.pos.y - onTop.y) < 1e-6, `she stands on it: ${alice.pos.y} vs ${onTop.y}`);
+  assert.deepEqual(cube(), at, 'and it holds still under her');
+  alice.pos = { x: at.x + 10, y: EYE_HEIGHT, z: at.z };
+  for (let i = 0; i < TICK_RATE; i++) tick(room);
+  assert.notDeepEqual(cube(), at, 'left alone, it floats on');
+  const free = cube()!;
+  alice.ghost = true;
+  alice.pos = { x: free.x, y: free.y + CUBE_SIZE / 2 + EYE_HEIGHT, z: free.z };
+  for (let i = 0; i < TICK_RATE; i++) tick(room);
+  assert.ok(alice.pos.y < free.y, 'a ghost falls through it');
 });
 
 test('a saddle: a person coming down on its back rides it, their keys walking it at its ridden walk with both their hands empty, a fall hurting them both, until they get off or, the ride settled, are thrown off', () => {

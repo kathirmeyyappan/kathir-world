@@ -327,7 +327,7 @@ test('cubes spawn apart and wander the floor round the middle, all the way round
       assert.ok(Math.hypot(cubes[i].pos.x - cubes[j].pos.x, cubes[i].pos.z - cubes[j].pos.z) >= 11.9);
   const octants = new Set<number>();
   for (let t = 0; t < 30 * 60 * 10; t++) {
-    stepCubes(cubes, TICK_DT, rng);
+    stepCubes(cubes, TICK_DT, rng, []);
     for (const c of cubes) {
       assert.ok(Math.hypot(c.pos.x, c.pos.z) > 30, 'cube keeps out of the middle');
       assert.ok(HOME_GROUND.edge(c.pos.x, c.pos.z) < -7, 'cube stays over the floor');

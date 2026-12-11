@@ -110,7 +110,7 @@ export function part(p: PlayerState, other: PlayerState, structures: Structures)
     const { radius, top } = AVATARS[rider.avatar].hitbox;
     const end = AVATARS[steed.avatar].hitbox.radius + radius + 0.2;
     const at = { x: steed.pos.x, y: steed.pos.y - EYE_HEIGHT, z: steed.pos.z };
-    const feet = structures.stepOff(at, steed.facing, -end, end, top, radius);
+    const feet = structures.as('walker', () => structures.stepOff(at, steed.facing, -end, end, top, radius));
     if (feet) {
       rider.pos = { x: feet.x, y: feet.y + EYE_HEIGHT, z: feet.z };
       rider.vx = rider.vy = rider.vz = 0;

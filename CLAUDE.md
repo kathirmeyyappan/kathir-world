@@ -429,7 +429,12 @@ wire: server and client both build the world from that file.
   `RESPAWN_AREAS` (half the time the main disc, otherwise the ground floor inside a building), each
   area by its `weight`, standing on its floor (or anything within a step of it) with headroom, so a
   building's ground floor can be a spawn point and roofs, decks and wall tops never are. Info cubes wander a ring round the middle (34 to 70 m out) at about 3 m and
-  pass through structures, so tall pieces there will have cubes floating through them.
+  pass through structures, so tall pieces there will have cubes floating through them. To a body
+  on foot each is a solid box, stood on, bumped into and bonked on like any structure
+  (`Structures.placeCubes`, by the Room each tick and by the client from each snapshot; met only
+  in a walker's own step, `Structures.as`, so a ghost, a rider, a kart, a dragon and every ray
+  pass through it), and it holds still, bob, wander and turn, while anyone touches it
+  (`stepCubes`), so it never moves into a body: one bobbing down onto a head stops on it.
 - Seal what players walk on: a floor with gaps drops people through it, and a body stands wherever
   its middle is, so a hair's gap between two tops is a gap (overlap pieces that meet edge to edge,
   as the Krusty Krab's roof boards do). Give each floor a single
@@ -772,7 +777,7 @@ plays over `DOOR_SWING_SECONDS`). Bots' map walks as if every door stood open an
 door's slab; a bot's way keeps out of doorways unless it opens doors (the sniper), whose route
 stops at a shut one in its way, turns to it and sends the same `use`. A Room keeps its own `Structures` for this; the client's `WORLD_STRUCTURES` is its page's.
 A ghost (see Game modes) swings no door and walks through any, shut or open: its step is taken with
-no door's pieces standing (`Structures.throughDoors`, in `stepPlayer`).
+no door's pieces standing (`Structures.as`, in `stepPlayer`).
 
 ### Interiors
 

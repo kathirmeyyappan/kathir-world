@@ -3,9 +3,10 @@
 // prediction get identical answers. With no structures every query answers as the bare ground
 // does: the floor's height inside the outline and the ground's past it, no ceiling, nothing in the
 // way but the slab under the floor (ground.ts). A door's pieces (doors.ts) stand or not as the
-// door is swung, and frost (frost.ts) lies on faces or not as it's sprayed and melted: those two
-// are what changes after building, so a Room keeps its own.
-import { LADDER_GAP, LADDER_REACH, PLAYER_RADIUS, STEP_UP } from './constants';
+// door is swung, frost (frost.ts) lies on faces or not as it's sprayed and melted, and the cubes
+// (cubes.ts) are where they've wandered to: those are what changes after building, so a Room keeps
+// its own.
+import { CUBE_SIZE, LADDER_GAP, LADDER_REACH, PLAYER_RADIUS, STEP_UP } from './constants';
 
 // Metres between the spots `stepOff` tries.
 const STEP_OFF = 0.25;
@@ -64,6 +65,7 @@ interface Placed {
 
 // What a ray lands on: how far along it, the piece (its index in the list, or FLOOR for the ground's
 // slab), which of its faces (null from inside the piece, and the slab's but its top), and the spot.
+// No ray meets a cube.
 export interface Touch {
   t: number;
   piece: number;
@@ -72,7 +74,7 @@ export interface Touch {
 }
 
 // What's underfoot at a spot: the ground's height there, the piece it's the top of (null for the
-// floor), what it's like to walk on (frost counted), and the rise of its top per metre along x
+// floor or a cube), what it's like to walk on (frost counted), and the rise of its top per metre along x
 // and z (0 on the flat).
 export interface Footing {
   y: number;
@@ -80,6 +82,20 @@ export interface Footing {
   surface: SurfaceId;
   slope: { x: number; z: number };
 }
+
+// Where a cube is, and how it's turned about y.
+export interface CubePose {
+  id: string;
+  x: number;
+  y: number;
+  z: number;
+  ry: number;
+}
+
+// Who is stepped through these structures, where it meets other than everything else does (doors
+// as they stand, no cubes): a body on foot meets the cubes too, and a ghost (types.ts) no door and
+// no cube.
+export type Stepped = 'walker' | 'ghost';
 
 export class Structures {
   readonly top: number; // the highest point of any structure, 0 with none
@@ -89,7 +105,8 @@ export class Structures {
   private readonly placed: Placed[];
   private readonly grid = new Map<string, number[]>();
   private readonly doors = new Map<string, number[]>(); // each door's pieces
-  private doorsStand = true; // false while a body that no door stops is stepped (`throughDoors`)
+  private readonly cubes = new Map<string, Placed>();
+  private stepped: Stepped | null = null;
   private readonly lowBand: number; // the grid's lowest and highest height bands with anything in them
   private readonly highBand: number;
 
@@ -146,15 +163,18 @@ export class Structures {
     return (this.doors.get(id) ?? []).some((i) => this.placed[i].door!.open && this.placed[i].on);
   }
 
-  // Runs `step` with no door's pieces standing, shut or swung open: these structures as a body that
-  // no door stops meets them (a ghost's, types.ts). Everything else stands as it does.
-  throughDoors<T>(step: () => T): T {
-    const stood = this.doorsStand;
-    this.doorsStand = false;
+  placeCubes(cubes: readonly CubePose[]): void {
+    for (const c of cubes) this.cubes.set(c.id, cubePiece(c));
+  }
+
+  // Runs `step` with these structures as `who` meets them.
+  as<T>(who: Stepped, step: () => T): T {
+    const was = this.stepped;
+    this.stepped = who;
     try {
       return step();
     } finally {
-      this.doorsStand = stood;
+      this.stepped = was;
     }
   }
 
@@ -223,6 +243,13 @@ export class Structures {
         }
       }
       if (best.y >= b * CELL) break;
+    }
+    for (const p of this.cubesIn(x, z, x, z, -Infinity, reach)) {
+      const [lx, lz] = local(p, x, z);
+      const top = p.base + p.height;
+      if (Math.abs(lx) > p.hw || Math.abs(lz) > p.hd || top > reach || top <= best.y) continue;
+      best.y = top;
+      best.piece = null;
     }
     return best;
   }
@@ -541,10 +568,25 @@ export class Structures {
   }
 
   // Structures whose grid cells touch the box, standing (a door's piece only while the door is
-  // its way, and none of one through `throughDoors`). Anything wholly above or below the box's height is left out; a height past every
-  // band with anything in it (an infinite reach) looks no further than those.
+  // its way, and none of one to a ghost), and to a body on foot the cubes in its height bands.
+  // Anything wholly above or below the box's height is left out; a height past every band with
+  // anything in it (an infinite reach) looks no further than those.
   private near(minX: number, minZ: number, maxX: number, maxZ: number, minY: number, maxY: number): Placed[] {
-    return this.nearIndices(minX, minZ, maxX, maxZ, minY, maxY).map((i) => this.placed[i]);
+    const pieces = this.nearIndices(minX, minZ, maxX, maxZ, minY, maxY).map((i) => this.placed[i]);
+    return [...pieces, ...this.cubesIn(minX, minZ, maxX, maxZ, minY, maxY)];
+  }
+
+  private cubesIn(minX: number, minZ: number, maxX: number, maxZ: number, minY: number, maxY: number): Placed[] {
+    if (this.stepped !== 'walker') return [];
+    return [...this.cubes.values()].filter(
+      (p) =>
+        p.x + p.reach >= minX &&
+        p.x - p.reach <= maxX &&
+        p.z + p.reach >= minZ &&
+        p.z - p.reach <= maxZ &&
+        band(p.base + p.height) >= band(minY) &&
+        band(p.base) <= band(maxY),
+    );
   }
 
   private nearIndices(minX: number, minZ: number, maxX: number, maxZ: number, minY: number, maxY: number): number[] {
@@ -553,8 +595,27 @@ export class Structures {
     const low = Math.max(minY, this.lowBand * CELL);
     const high = Math.min(maxY, this.highBand * CELL);
     for (const key of cells(minX, minZ, maxX, maxZ, low, high)) for (const i of this.grid.get(key) ?? []) found.add(i);
-    return [...found].filter((i) => this.placed[i].on && (this.doorsStand || !this.placed[i].door));
+    return [...found].filter((i) => this.placed[i].on && (this.stepped !== 'ghost' || !this.placed[i].door));
   }
+}
+
+function cubePiece(c: CubePose): Placed {
+  const half = CUBE_SIZE / 2;
+  return {
+    x: c.x,
+    z: c.z,
+    cos: Math.cos(c.ry),
+    sin: Math.sin(c.ry),
+    hw: half,
+    hd: half,
+    base: c.y - half,
+    height: CUBE_SIZE,
+    top: () => CUBE_SIZE,
+    mid: c.y,
+    reach: Math.hypot(half, half, half),
+    on: true,
+    door: null,
+  };
 }
 
 function band(y: number): number {
