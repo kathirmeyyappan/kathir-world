@@ -1,12 +1,13 @@
-// Client-side prediction for the local player and every kart. Inputs are applied immediately with
-// the shared sim and kept until the server acknowledges them; on each snapshot we rewind to the
-// server's state and replay what it hasn't seen yet. A driver's frames drive their kart
-// (sim/vehicles/kart.ts `ride`), and a rider's the body they ride (sim/mounts.ts `stepPaired`),
-// predicted the same way, the body they move kept out of everyone else's (sim/crowd.ts), each run on
-// from where it was last sent as it was going. Every other kart is run on alongside on the keys it
-// last held, and the karts are bumped (sim/vehicles/bumps.ts) and worn as the Room bumps and wears
-// them, so every kart is where the Room will have it as the player's next frame meets it, and a bump
-// is seen where two karts meet on screen. The Room steps a frame a tick, so one it hasn't answered
+// Client-side prediction for the local player and the karts round them. Inputs are applied
+// immediately with the shared sim and kept until the server acknowledges them; on each snapshot we
+// rewind to the server's state and replay what it hasn't seen yet. A driver's frames drive their
+// kart (sim/vehicles/kart.ts `ride`), and a rider's the body they ride (sim/mounts.ts
+// `stepPaired`), predicted the same way, the body they move kept out of everyone else's within
+// AROUND (sim/crowd.ts), each run on from where it was last sent as it was going. Every other kart
+// within AROUND is run on alongside on the keys it last held, and those karts are bumped
+// (sim/vehicles/bumps.ts) and worn as the Room bumps and wears them, so each is where the Room will
+// have it as the player's next frame meets it, and a bump is seen where two karts meet on screen.
+// Karts further off only coast on as they were going, so how much there is far away costs nothing. The Room steps a frame a tick, so one it hasn't answered
 // yet is taken to be stepped as many ticks on from the last tick heard as there are frames ahead of
 // it: what a kart held by the room's game is let go by.
 import {
@@ -30,6 +31,10 @@ import {
   type Vec3,
 } from '@world/shared';
 
+// Metres round the player within which others are predicted with them: further than anything can
+// close on them over the frames a reconcile replays.
+const AROUND = 100;
+
 // How a kart is going: m/s along its nose, and the m/s² that's changing by.
 export interface KartPace {
   speed: number;
@@ -46,7 +51,7 @@ export class Prediction {
   state: PlayerState;
   karts: Kart[] = []; // every kart, as predicted
   steed: PlayerState | null = null; // the body they ride (sim/mounts.ts), as predicted
-  private sent: PlayerState[] = []; // everyone, as last sent
+  private sent: PlayerState[] = []; // everyone within AROUND, as last sent
   private pending: InputFrame[] = [];
   private seq = 0;
   private tick = 0; // the Room's tick as of the snapshot last reconciled with
@@ -81,15 +86,21 @@ export class Prediction {
     this.pending.push(frame);
   }
 
-  // Every kart `into` seconds into the tick to come, on the keys each last held and bumped: where
-  // they're drawn between one tick and the next, so they move and turn on every frame the screen
-  // draws rather than thirty times a second, and never into each other. Only where each is and how
-  // it's turned run on: what it's doing (a hop, a drift, a trick, a boost, its wrenches) changes on
-  // its tick.
+  // Every kart `into` seconds into the tick to come: where they're drawn between one tick and the
+  // next, so they move and turn on every frame the screen draws rather than thirty times a second.
+  // Those round the player run on on the keys each last held and bumped, so never into each other,
+  // and the rest coast. Only where each is and how it's turned run on: what it's doing (a hop, a
+  // drift, a trick, a boost, its wrenches) changes on its tick.
   kartsBetween(into: number): Kart[] {
-    const on = this.karts.map((k) => this.runOn(k, into));
+    const at = whereIs(this.state, this.karts);
+    const near = this.karts.filter((k) => within(k.pos, at));
+    const on = near.map((k) => this.runOn(k, into));
     bumpKarts(on);
-    return this.karts.map((k, i) => ({ ...k, pos: on[i].pos, yaw: on[i].yaw, wheel: on[i].wheel }));
+    const ran = new Map(near.map((k, i) => [k, on[i]]));
+    return this.karts.map((k) => {
+      const on = ran.get(k) ?? coast(cloneKart(k), into);
+      return { ...k, pos: on.pos, yaw: on.yaw, wheel: on.wheel };
+    });
   }
 
   // How the kart they drive is going: its speed as of its last tick, and how fast the keys of their
@@ -126,8 +137,10 @@ export class Prediction {
     const fleet = karts.map(cloneKart);
     const steed = server.mounted?.as === 'rider' ? players.find((p) => p.id === server.mounted?.with) : undefined;
     const ridden = steed ? clonePlayer(steed) : null;
-    this.sent = players;
+    const here = whereIs(server, fleet);
+    this.sent = players.filter((p) => within(p.pos, here));
     this.pending.forEach((f, i) => this.step(next, fleet, ridden, f, tick + i));
+    // Only a kart predicted before or now was moved by this: one far off both times was only sent on.
     const was = new Map(this.karts.map((k) => [k.id, k.pos]));
     const moved = new Map<string, Vec3>();
     for (const k of fleet) {
@@ -142,9 +155,12 @@ export class Prediction {
   }
 
   // One frame's step, taken as the Room will take it at `tick`: their own by the frame and kept out
-  // of the crowd, every other kart on its keys, and then the karts bumped, each worn by what it ran
-  // into.
-  private step(p: PlayerState, karts: Kart[], steed: PlayerState | null, frame: InputFrame, tick: number): void {
+  // of the crowd, every other kart round them on its keys, and then those karts bumped, each worn by
+  // what it ran into; the karts further off coast.
+  private step(p: PlayerState, fleet: Kart[], steed: PlayerState | null, frame: InputFrame, tick: number): void {
+    const at = whereIs(p, fleet);
+    const karts = fleet.filter((k) => within(k.pos, at));
+    for (const k of fleet) if (!karts.includes(k)) coast(k, TICK_DT);
     const driven = p.riding ? karts.find((k) => k.id === p.riding) : undefined;
     const crowd = crowdOf(this.sent, (tick - this.tick) * TICK_DT);
     if (driven) wear(driven, wearOf(ride(p, driven, frame, TICK_DT, this.structures, this.held(p.id, tick))));
@@ -158,6 +174,21 @@ export class Prediction {
       wear(b, worn);
     }
   }
+}
+
+// Kart `k` run straight on `seconds` as it was going.
+function coast(k: Kart, seconds: number): Kart {
+  k.pos = { x: k.pos.x + k.vel.x * seconds, y: k.pos.y + k.vel.y * seconds, z: k.pos.z + k.vel.z * seconds };
+  return k;
+}
+
+// Where `p` is: the kart they drive's spot, or their own.
+function whereIs(p: PlayerState, karts: Kart[]): Vec3 {
+  return (p.riding && karts.find((k) => k.id === p.riding)?.pos) || p.pos;
+}
+
+function within(a: Vec3, b: Vec3): boolean {
+  return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) < AROUND;
 }
 
 function minus(a: Vec3, b: Vec3): Vec3 {
