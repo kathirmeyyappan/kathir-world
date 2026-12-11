@@ -89,7 +89,7 @@ export function pickupThing(kind: PickupKind, from?: Appearance): Thing {
   const height = PICKUPS[kind].height;
   const livery = from && liveryOf(from);
   return {
-    key: `pickup-${kind}-${from?.avatar ?? ''}`,
+    key: `pickup-${kind}-${from ? `${from.avatar}-${from.color}` : ''}`,
     build(engine, parent) {
       const heart = buildHeart(engine, livery?.primary);
       heart.setEnabled(true); // the shape the world draws copies of, drawn itself here
