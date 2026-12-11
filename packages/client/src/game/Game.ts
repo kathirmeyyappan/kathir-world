@@ -11,7 +11,6 @@ import {
   INPUT_WAIT_TICKS,
   WALL_FRAMES,
   INTERIOR_BUILDINGS,
-  HOME_GROUND,
   stranded,
   atFullHealth,
   touchesPickup,
@@ -27,6 +26,7 @@ import {
   middleOf,
   ROAD_PADS,
   ROAD_RAISED,
+  ROADS,
   actionHelp,
   canPart,
   paired,
@@ -53,6 +53,7 @@ import {
   type Eaten,
   type FrostCell,
   type GameState,
+  type Scenery,
   type ItemAction,
   type ItemId,
   type ItemState,
@@ -117,6 +118,8 @@ import { wantKart } from '../render/vehicles/KartMesh';
 import { CubeMesh } from '../render/CubeMesh';
 import { Engine } from '../render/Engine';
 import { Environment } from '../render/Environment';
+import { Daytime } from '../render/scenery/Daytime';
+import { Lighting } from '../render/scenery/days';
 import { FinishLine } from '../render/FinishLine';
 import { Interiors } from '../render/Interiors';
 import { FrostLayer } from '../render/Frost';
@@ -195,7 +198,7 @@ const KART_SNAP_DISTANCE = 10;
 const PING_INTERVAL_MS = 2000;
 const START_INTRO_LATE_MS = 6000; // how long the intro of the look a player comes in as may take to arrive and still be said
 const JOIN_INTRO_MS = 1000; // how long after someone else joins they may first be drawn and still be heard saying their intro
-const HOVER_RANGE = 400; // sky objects can be read from anywhere
+const HOVER_RANGE = 400; // metres a look reaches for something to point at
 const EYE_EASE = 0.25; // seconds the camera takes to settle at a new avatar's eye height and view
 const CEILING_GAP = 0.15; // metres the camera keeps under a lintel or ceiling the body passes beneath
 // A smaller body sees wider and a bigger one narrower, by its stature to this power: Mike's view
@@ -297,7 +300,7 @@ export class Game {
   private readonly criedOut = new Map<string, number>(); // when each player may next cry out (performance.now)
   private readonly arriving = new Map<string, number>(); // players who joined and haven't been drawn yet: when (performance.now)
   private bobbing = 0; // share of the full head bob in play: eased up with the walk and down when it stops
-  private readonly skyByMesh = new Map<string, SkyObject>();
+  private sky: SkyObject[] = [];
   private readonly bubble = new Bubble();
   private readonly frameBubble = new Bubble('plain'); // a frame's line, over the frame
   private readonly wallFrames: WallFrames;
@@ -314,8 +317,15 @@ export class Game {
     standardBots: false,
     soundtrack: null,
     theme: { pick: 'shuffle', on: null, paused: false },
+    scenery: { pick: 'night', day: 'grassland', time: 'night' },
   };
   private tick = 0;
+  // The time of day the world is drawn at (render/scenery), following the room's scenery from its
+  // welcome on, and the lighting that comes to this frame; `staged` is a scenery held in the room's
+  // place, for a film or a check.
+  private daytime: Daytime | null = null;
+  private readonly lighting = new Lighting();
+  private staged: Scenery | null = null;
   private readonly banner = new GameBanner();
   private readonly results = new Results();
   private readonly scores = new Scores();
@@ -394,7 +404,7 @@ export class Game {
   ) {
     const canvas = canvasEl;
     this.engine = new Engine(canvas, true);
-    this.environment = new Environment(this.engine, WORLD_GROUND, this.loader, ROAD_RAISED);
+    this.environment = new Environment(this.engine, WORLD_GROUND, this.loader, ROADS);
     this.finishLine = new FinishLine(this.engine.scene);
     buildStructures(this.engine, WORLD_STRUCTURES.list, this.loader);
     buildBoostPads(this.engine, ROAD_PADS, this.loader);
@@ -761,10 +771,10 @@ export class Game {
         this.myId = m.id;
         this.tick = m.tick;
         this.setGame(m.game);
+        this.daytime = new Daytime(m.game.scenery, m.tick);
         // The sky is seeded by the room's key (the Modal session id), which welcome carries, so
         // everyone in a session shares one sky and a new session gets a new one.
-        const sky = placeSkyObjects(this.engine, SKY_OBJECTS, HOME_GROUND, WORLD_GROUND, createRng(hashSeed(m.room)));
-        for (const object of sky) this.skyByMesh.set(object.mesh.name, object);
+        this.sky = placeSkyObjects(this.engine, SKY_OBJECTS, createRng(hashSeed(m.room)));
         const me = m.players.find((p) => p.id === m.id)!;
         this.body = me.body;
         WORLD_STRUCTURES.placeCubes(m.cubes);
@@ -1485,6 +1495,11 @@ export class Game {
     const centre = shot ? this.camera.position : eye;
 
     this.environment.setVisibility(shot ? (SIGHT / shot.sight) ** 2 : this.scoped ? SCOPED_FOG_SCALE : 1);
+    if (this.daytime) {
+      this.daytime.follow(this.staged ?? this.game.scenery, this.tick, dt);
+      this.environment.light(this.lighting.set(this.daytime.day, this.daytime.light, this.daytime.sun));
+    }
+    for (const object of this.sky) object.update(this.camera.position, this.lighting.stars);
     this.environment.update(dt, centre);
     this.frost.update(dt, this.camera.position);
     this.interiors.update(this.camera, this.scoped ? this.scopeCone() : null);
@@ -1887,15 +1902,18 @@ export class Game {
       const ray = new Ray(this.camera.position, this.camera.getForwardRay().direction, HOVER_RANGE);
       // What a name says is there to point at, less what's drawn over it and not meant to be (an old
       // screen's pass over a frame, a frame's border): a predicate of its own skips the pickable check.
-      const hit = this.engine.scene.pickWithRay(ray, (mesh) => mesh.isPickable && /^(cube|sky|frame)-/.test(mesh.name));
+      const hit = this.engine.scene.pickWithRay(ray, (mesh) => mesh.isPickable && /^(cube|frame)-/.test(mesh.name));
       // Structures aren't pickable; anything behind one is hidden by it.
       const blocked =
         !!hit?.pickedMesh && WORLD_STRUCTURES.raycast(ray.origin, ray.direction, hit.distance) < hit.distance;
       if (hit?.pickedMesh && !blocked) {
         if (hit.distance <= CUBE_SELECT_RANGE) nextCube = this.cubeByMesh.get(hit.pickedMesh.name) ?? null;
-        nextSky = this.skyByMesh.get(hit.pickedMesh.name) ?? null;
         if (hit.distance <= FRAME_RANGE) nextFrame = this.wallFrames.at(hit.pickedMesh.name);
       }
+      // The sky is behind everything: one of its objects is pointed at with nothing in the look's way.
+      const open =
+        !hit?.pickedMesh && WORLD_STRUCTURES.raycast(ray.origin, ray.direction, SCOPED_SIGHT) >= SCOPED_SIGHT;
+      if (open) nextSky = this.sky.find((object) => object.under(ray.direction)) ?? null;
     }
     if (nextCube !== this.hovered) {
       this.hovered?.setHovered(false);
@@ -1917,6 +1935,11 @@ export class Game {
 
   // Hands the camera to a film (film/Director.ts), or back to the player with null. While it's
   // filmed, the player's own body and hands aren't drawn, and the world streams in round the camera.
+  // Holds the world in `scenery` whatever the room says, or with null gives it back to the room.
+  stage(scenery: Scenery | null): void {
+    this.staged = scenery;
+  }
+
   direct(direction: Direction | null): void {
     this.direction = direction;
   }
@@ -1954,7 +1977,7 @@ export class Game {
     id: string;
     pos: { x: number; y: number; z: number };
     remotes: { id: string; name: string; x: number; y: number; z: number }[];
-    sky: { id: string; x: number; z: number }[];
+    sky: string[]; // the sky objects' ids
     frost: number; // cells frosted over
     audio: { sounds: number; music: number }; // bytes of decoded audio held
   } {
@@ -1965,11 +1988,7 @@ export class Game {
       y: p.y,
       z: p.z,
     }));
-    const sky = [...this.skyByMesh.values()].map((s) => ({
-      id: s.content.id,
-      x: Math.round(s.mesh.position.x),
-      z: Math.round(s.mesh.position.z),
-    }));
+    const sky = this.sky.map((s) => s.content.id);
     return {
       id: this.myId,
       pos: { ...(this.prediction?.state.pos ?? { x: 0, y: 0, z: 0 }) },

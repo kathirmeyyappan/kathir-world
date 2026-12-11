@@ -4,7 +4,17 @@
 import { CUBE_IDS } from './content/cubes';
 import { CORPSE_DROP, PICKUP_AREAS } from './content/pickups';
 import { RESPAWN_AREAS, SPAWN_AREAS, type SpawnArea } from './content/regions';
-import { BOT_LEVELS, FREEPLAY, makeMode, refusal, rulesOf, type Dying, type GameMode, type GameModeId } from './modes';
+import {
+  BOT_LEVELS,
+  FREEPLAY,
+  makeMode,
+  refusal,
+  rulesOf,
+  type Dying,
+  type GameMode,
+  type GameModeId,
+  type SceneryPick,
+} from './modes';
 import {
   isClientMessage,
   type ClientMessage,
@@ -139,6 +149,7 @@ export type BotSpawner = (request: BotRequest) => Promise<void>;
 
 export interface RoomOptions {
   mode?: GameModeId; // the game it's created in (modes/); freeplay unless given
+  scenery?: SceneryPick; // what its scenery is set to as it's made (modes/scenery.ts); dynamic unless given
   seed?: number;
   structures?: Structures;
   onEmpty?: () => void;
@@ -166,8 +177,9 @@ export class Room {
   private readonly corpseDrop: PickupKind | null;
   private readonly botCorpseTicks: number;
   private readonly rng: Rng;
-  // Never seeded, so every room's music is dealt afresh, and the catalogue moves nothing in the world
-  private readonly musicRng = createRng((Math.random() * 2 ** 32) >>> 0);
+  // Never seeded, so every room's music and scenery are dealt afresh, and neither moves anything in
+  // the world
+  private readonly stagingRng = createRng((Math.random() * 2 ** 32) >>> 0);
   private readonly mode: GameMode; // its game (modes/)
   private ended: string | null = null; // why it ended itself, once it has
   private readonly onEmpty?: () => void;
@@ -182,10 +194,10 @@ export class Room {
 
   constructor(id: string, opts: RoomOptions = {}) {
     this.id = id;
-    this.mode = makeMode(opts.mode ?? FREEPLAY, {
+    this.mode = makeMode(opts.mode ?? FREEPLAY, opts.scenery ?? 'dynamic', {
       tick: () => this.tick,
       random: () => this.rng(),
-      musicRandom: () => this.musicRng(),
+      stagingRandom: () => this.stagingRng(),
       publish: () => this.broadcast({ t: 'game', game: this.mode.state }),
       close: (reason) => this.end(reason),
       people: () => this.players.filter((p) => !p.bot),

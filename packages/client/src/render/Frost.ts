@@ -7,7 +7,7 @@
 // scene's, since a shader material gets none.
 import { Effect, Mesh, ShaderMaterial, Vector3, VertexData } from '@babylonjs/core';
 import { FLOOR, FROST_CELL, frostQuad, type FrostCell, type Structure } from '@world/shared';
-import { FOG_COLOR, type Engine } from './Engine';
+import type { Engine } from './Engine';
 
 const REGION = 48; // metres: cells in the same REGION × REGION square share a mesh
 const TEXELS_PER_METRE = 16; // crystals are drawn this fine, as the sand's grains are
@@ -103,7 +103,6 @@ export class FrostLayer {
     // lift alone sinks into the floor in patches as the camera moves.
     this.material.zOffset = -2;
     this.material.zOffsetUnits = -2;
-    this.material.setColor3('fogColor', FOG_COLOR);
     this.material.setVector3('lightDir', LIGHT);
   }
 
@@ -122,6 +121,7 @@ export class FrostLayer {
     this.time += dt;
     this.material.setFloat('time', this.time);
     this.material.setVector3('cameraPos', cameraPos);
+    this.material.setColor3('fogColor', this.engine.scene.fogColor);
     this.material.setFloat('fogDensity', this.engine.scene.fogDensity);
     for (const [key, region] of this.regions) if (region.dirty) this.rebuild(key, region);
   }

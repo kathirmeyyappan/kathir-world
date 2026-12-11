@@ -130,11 +130,23 @@ The master's SOUNDTRACK, first in the settings, is `random` (its row's word in `
 racing game deals one for each race), `none` or any track: a random deal picks among the tracks
 that fit the mode, none of them among the latest half as many the room has dealt (`deal`, `Game.heard`,
 so a room goes through most of them before any comes back), as the game begins and, in a game
-of rounds, as each begins (`Game.deal`). A room's theme is the lobby shuffle (`GameMode.shuffle`:
+of rounds, as each begins (`Game.stage`). A room's theme is the lobby shuffle (`GameMode.shuffle`:
 the lobby's tracks in an order dealt at the room's first step, `SHUFFLE_SECONDS` each, moved on as
 each lobby begins), in a game's lobby and `global` always, and in freeplay until its master picks
 none or a track (MUSIC), under which they can pause it and, on the shuffle, skip back and on
 (`THEME_CONTROLS`). How loud a mode's soundtrack plays is `MODE_MUSIC` in the client.
+
+### Scenery
+
+A room is in a scenery (`GameState.scenery`, `modes/scenery.ts`; Scenery in CLAUDE.md is how it's
+drawn): night, or one of the kinds of day, by a clock that turns from one to the other or held at
+one. Its master's SCENERY, first in every mode's settings, is `dynamic` (a clock, on a kind of
+day dealt at random), `night` or a day by name, held; in a game it's set in the lobby, in freeplay
+whenever, and a freeplay room can be made in one (`GameModeSpec.setup`, the home screen's field).
+It's dealt where the soundtrack is (`Game.stage`): as a game begins, and in a game of rounds as
+each does, so under `dynamic` every game and every race starts at a time of day of its own, on a
+kind of day of its own, and the lobby after carries on with that clock. Scenery is seen and
+nothing else: no rule, bound or bot reads it, and a ghost sees what everyone does.
 
 ### Refused commands
 
@@ -396,16 +408,18 @@ the legend, no hint, no OUT on touch.
 packages/shared/src/modes/
   index.ts      the registry: each mode's id, name and line, what makes its game (makeMode) and its rules (rulesOf)
   rules.ts      Rules: what the Room and the client both ask of a game's state, with freeplay's answers
-  mode.ts       GameMode: what the Room tells a mode and asks it, with freeplay's answers; the master and the room's theme
+  mode.ts       GameMode: what the Room tells a mode and asks it, with freeplay's answers; the master, the room's theme and its scenery
   soundtracks.ts a game's soundtrack and a room's theme as set, and dealing one by what fits
-  game.ts       Game: what every mode with a game shares: settings, the soundtrack, the phases, start and end, its bots
+  scenery.ts    a room's scenery: its master's pick, the clock, and dealing a pick
+  game.ts       Game: what every mode with a game shares: settings, the soundtrack and scenery dealt, the phases, start and end, its bots
   bots.ts       a game's bots: their levels, looks and names, and the changes its master makes to them
   shootout/     its state (state.ts), rules (rules.ts) and referee (referee.ts): teams, spawn sites, points
   racing/       its state (state.ts), rules (rules.ts) and referee (referee.ts): the series, a race's clocks, places
 packages/client/src/modes/
   index.ts      what each mode adds to the client, by mode: its settings' rows, what its game has on the HUD
   bots.ts       the rows every game's settings have for its bots: how many, and one on a board with its level
-  music.ts      the row every mode's settings start with: a game's soundtrack, or a freeplay room's theme
+  scenery.ts    the row every mode's settings start with: the room's scenery
+  music.ts      the row each mode's own settings start with: a game's soundtrack, or a freeplay room's theme
   shootout/     its settings (settings.ts: the board of teams, the clock) and its HUD (hud.ts: points and clock)
   racing/       its settings (settings.ts: how many races, the racers) and its HUD (hud.ts: the grid's
                 count, a racer's place, the clock on the rest, the leaderboard)
@@ -487,7 +501,7 @@ and a driven kart's watch counts it stranded off the course as it does on the gr
 world's edge: two seconds on, Lakitu sets it down on the track's middle where it left, nose along
 it. The client asks the same of the kart it predicts, for the red box, and draws the track
 wherever the floor is drawn, whichever mode narrowed it: the ground's shader reads a picture of
-the track from above (`render/TrackMask.ts`, made as the track is set, `Environment.setTrack`: a
+the track from above (`render/RoadMasks.ts`, made as the track is set, `Environment.setTrack`: a
 texel to four metres saying how far across the track each spot is at the height it runs at, for
 both levels where a deck goes over a road) and draws what's off it grey, as the ground past the
 edge is, with a bold line of the grid along its sides, so it reads as the one way through where it

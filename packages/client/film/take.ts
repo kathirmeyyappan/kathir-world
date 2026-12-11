@@ -12,6 +12,7 @@ import {
   WORLD_STRUCTURES,
   walkSpeedOf,
   type AvatarId,
+  type DayId,
   type ItemAction,
   type Kart,
   type PlayerState,
@@ -126,6 +127,13 @@ export class Take {
 
   async camera(camera: Camera | null): Promise<void> {
     await this.page.evaluate((camera) => window.__film!.camera(camera), camera);
+  }
+
+  // Holds the world in a `day` at an hour (night, full day, or seconds into the clock's turn, night
+  // first: HOURS in the shared package), and waits for the light to come round to it.
+  async scenery(day: DayId, at: 'night' | 'day' | number): Promise<void> {
+    await this.page.evaluate(([day, at]) => window.__film!.scenery(day, at), [day, at] as const);
+    await this.wait(3);
   }
 
   // Draws a sniper's scope over the view, or takes it away.

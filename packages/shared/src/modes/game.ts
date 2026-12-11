@@ -21,6 +21,7 @@ import {
 import type { GameAction, GameState } from './index';
 import { GameMode, type Joiner, type Joining } from './mode';
 import { kindOf, type Allowed, type Dying, type Rules } from './rules';
+import { isSceneryChange } from './scenery';
 import { deal, isMusicChange, type Soundtrack } from './soundtracks';
 
 // Seconds from the master's START to the game, counted down for everyone.
@@ -144,11 +145,12 @@ export abstract class Game extends GameMode {
     else if (action === 'end' && this.phase !== 'lobby') this.toLobby();
   }
 
-  // Its settings are the master's to change, in the lobby: its soundtrack and its bots, as every
-  // game's are, and its mode's own.
+  // Its settings are the master's to change, in the lobby: its scenery, its soundtrack and its
+  // bots, as every game's are, and its mode's own.
   override changed(player: PlayerState, change: unknown): void {
     if (player.id !== this.master || this.phase !== 'lobby') return;
-    if (isMusicChange(change)) {
+    if (isSceneryChange(change)) this.scenery = this.staged(change.scenery);
+    else if (isMusicChange(change)) {
       if (!('soundtrack' in change)) return;
       this.soundtrack.pick = change.soundtrack;
     } else if (!(isBotsChange(change) ? this.setBots(change) : this.set(change))) return;
@@ -289,9 +291,11 @@ export abstract class Game extends GameMode {
     return null;
   }
 
-  // The soundtrack it's played to from here: as it begins, and in a game of rounds as each does.
-  protected deal(): void {
-    this.soundtrack.on = this.hear(deal(this.soundtrack.pick, this.id, this.heard, () => this.room.musicRandom()));
+  // What it's played in and to from here, as it begins and in a game of rounds as each does: its
+  // scenery dealt afresh (a `dynamic` one's day and time are each round's own) and its soundtrack.
+  protected stage(): void {
+    this.scenery = this.staged(this.scenery.pick);
+    this.soundtrack.on = this.hear(deal(this.soundtrack.pick, this.id, this.heard, () => this.room.stagingRandom()));
   }
 
   private hear(id: MusicId | null): MusicId | null {
@@ -309,7 +313,7 @@ export abstract class Game extends GameMode {
   // into it. A bot of its own still to come is taken in as it does.
   protected begin(): void {
     this.room.clear();
-    this.deal();
+    this.stage();
     for (const player of this.room.everyone()) this.enter(player);
     const seconds = this.runs();
     this.to('playing', seconds === null ? null : this.room.tick() + seconds * TICK_RATE);

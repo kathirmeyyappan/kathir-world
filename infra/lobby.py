@@ -36,14 +36,15 @@ if TYPE_CHECKING:
 
 # What the rooms Dict holds per room code: the live session's id, its proxy token, the game mode
 # the room was created in (empty for freeplay), "1" under `public` if it was created public (listed
-# by GET /rooms), and when the session was started (seconds since the epoch).
+# by GET /rooms), what its scenery was set to as it was created (empty for the room's own choice),
+# and when the session was started (seconds since the epoch).
 Session = dict[str, str]
 
 ROOM_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,23}$")
 # The fields of a login GET /logins filters by.
 LOGIN_FILTERS = ("name",)
-# A game mode's id as it's passed on. Which ones there are is the Room's to know (the shared
-# package's modes/), so only its shape is checked here.
+# A game mode's id as it's passed on, or what a room's scenery is set to. Which ones there are is
+# the Room's to know (the shared package's modes/), so only its shape is checked here.
 GAME_MODE = re.compile(r"^[a-z][a-z-]{0,23}$")
 # The room everyone shares: always there to join, never anyone's to create, and always freeplay.
 GLOBAL_ROOM = "global"
@@ -88,15 +89,16 @@ async def live_session(room_id: str, room_url: str) -> Session | None:
     return None
 
 
-async def start_session(room_id: str, game: str, public: str) -> Session:
-    """Start a fresh session for the room and cache it, with the game the room is in and whether
-    it's public."""
+async def start_session(room_id: str, game: str, public: str, scenery: str) -> Session:
+    """Start a fresh session for the room and cache it, with the game the room is in, whether
+    it's public and what its scenery is set to."""
     session = await room_server().sessions.start.aio(idle_timeout=SESSION_IDLE_TIMEOUT)
     entry_info: Session = {
         "session_id": session.session_id,
         "token": session.token,
         "game": game,
         "public": public,
+        "scenery": scenery,
         "started": str(time.time()),
     }
     await rooms.put.aio(room_id, entry_info)
@@ -193,13 +195,15 @@ def build_api(
         mode: str = "",
         game: str = "",
         public: str = "",
+        scenery: str = "",
     ) -> RedirectResponse:
         """Into a room as `mode` asks: `create` one no one is in, `join` one that's running, or
         with no mode (an older page) either. The global room is always there to join, started if
         it isn't running, and so never anyone's to create. A refused join is sent back to the page
         it came from with the reason as `?error=`. A room is in the game mode (`game`, freeplay
         when empty) of the join that starts it, kept with its session and handed to every join
-        from then on, whatever that join asks for, as is whether it's public (`public=1`: listed by /rooms); the
+        from then on, whatever that join asks for, as are whether it's public (`public=1`: listed by /rooms)
+        and what its scenery is set to (`scenery`); the
         global room is freeplay, and has its own way in. The join that
         starts a room's session is told it made the room (`made=1`), which the room server takes
         its word for. A bot (`bot=1`, what the bot framework sends) only joins a
@@ -212,6 +216,8 @@ def build_api(
             raise HTTPException(400, "invalid room id")
         if game and not GAME_MODE.match(game):
             raise HTTPException(400, "invalid game mode")
+        if scenery and not GAME_MODE.match(scenery):
+            raise HTTPException(400, "invalid scenery")
         always_open = room_id == GLOBAL_ROOM
         # get_url() is typed Optional; a deployed Server always has one. cast() is a no-op at runtime.
         room_url = cast(str, await room_server().get_url.aio()).rstrip("/")
@@ -223,6 +229,8 @@ def build_api(
                 back["game"] = game
             if public == "1":
                 back["public"] = "1"
+            if scenery:
+                back["scenery"] = scenery
             target = home_page(request.headers.get("referer", ""), room_url)
             return RedirectResponse(f"{target}/?{urlencode(back)}", status_code=302)
 
@@ -236,7 +244,9 @@ def build_api(
             if mode == "join" and not always_open:
                 return refuse(f"room {room_id} doesn't exist")
             public = "1" if public == "1" and not always_open else ""
-            entry_info = await start_session(room_id, "" if always_open else game, public)
+            entry_info = await start_session(
+                room_id, "" if always_open else game, public, "" if always_open else scenery
+            )
         lobby_url = (await lobby.get_web_url.aio() or "").rstrip("/")
         params = {
             "modal_session_token": entry_info["token"],
@@ -249,7 +259,7 @@ def build_api(
             params["avatar"] = avatar
         if color:
             params["color"] = color
-        for said in ("game", "public"):
+        for said in ("game", "public", "scenery"):
             if entry_info.get(said):
                 params[said] = entry_info[said]
         if made:

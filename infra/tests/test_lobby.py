@@ -61,9 +61,9 @@ def test_join_starts_a_room_only_when_asked(monkeypatch: pytest.MonkeyPatch, tmp
     async def live_session(room_id: str, room_url: str) -> dict[str, str] | None:
         return sessions.get(room_id)
 
-    async def start_session(room_id: str, game: str, public: str) -> dict[str, str]:
+    async def start_session(room_id: str, game: str, public: str, scenery: str) -> dict[str, str]:
         started.append(room_id)
-        sessions[room_id] = {"session_id": "sd-1", "token": "tok", "game": game, "public": public}
+        sessions[room_id] = {"session_id": "sd-1", "token": "tok", "game": game, "public": public, "scenery": scenery}
         return sessions[room_id]
 
     monkeypatch.setattr(lobby, "room_server", lambda: Server())
@@ -104,10 +104,12 @@ def test_join_starts_a_room_only_when_asked(monkeypatch: pytest.MonkeyPatch, tmp
                 assert parse_qs(urlparse(seated.headers["location"]).query)["game"] == ["racing"]
             # Only the join that started the room is told it made it.
             assert "made=1" in made.headers["location"] and "made" not in joined.headers["location"]
-            # A room is public if its creator said so, which every join is handed; global never is.
-            await client.get("/join/open", params={"mode": "create", "public": "1"})
+            # A room is public, and in a scenery, if its creator said so, which every join is handed;
+            # global never is.
+            await client.get("/join/open", params={"mode": "create", "public": "1", "scenery": "night"})
             joined = await client.get("/join/open", params={"mode": "join"})
-            assert parse_qs(urlparse(joined.headers["location"]).query)["public"] == ["1"]
+            said = parse_qs(urlparse(joined.headers["location"]).query)
+            assert said["public"] == ["1"] and said["scenery"] == ["night"]
             assert not sessions["derby"]["public"] and not sessions["global"]["public"]
 
             first = (await client.get("/logins", params={"limit": 4})).json()

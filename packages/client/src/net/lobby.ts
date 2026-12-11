@@ -11,10 +11,12 @@ import {
   FREEPLAY,
   isAvatarId,
   isGameModeId,
+  isSceneryPick,
   type Appearance,
   type AvatarId,
   type GameModeId,
   type RoomListing,
+  type SceneryPick,
 } from '@world/shared';
 import { skinChoice, skinOf } from '../app/skins';
 import { WsConnection, type Connection } from './Connection';
@@ -32,9 +34,9 @@ const home = startParams.get('home');
 if (home && home !== location.origin) sessionStorage.setItem('world.home', home);
 export const SERVED_BY_ROOM_HOST = sessionStorage.getItem('world.direct') === '1';
 // What the lobby says of the room it sent this page to, on the address it sent it to: the game
-// mode the room was created in, whether it's public, and whether this is the join that made it. The page hands each on
-// to the room server as it joins, as given.
-const LOBBY_SAYS = ['game', 'public', 'made'];
+// mode the room was created in, whether it's public, what its scenery was set to, and whether this
+// is the join that made it. The page hands each on to the room server as it joins, as given.
+const LOBBY_SAYS = ['game', 'public', 'scenery', 'made'];
 // Home when it's another page: on the room host, the launcher (or dev page) the lobby named, else the
 // launcher the room host puts in the page. Null on home itself.
 export const HOME = sessionStorage.getItem('world.home') || pageMeta('world-home');
@@ -121,22 +123,28 @@ export const GLOBAL_ROOM = 'global';
 // screen as its error.
 export type JoinMode = 'create' | 'join';
 
-// What a create makes: the room's game mode, and whether it's public, listed on the home screen
-// for anyone to join, or private, joined only by its code.
+// What a create makes: the room's game mode, whether it's public, listed on the home screen for
+// anyone to join, or private, joined only by its code, and what its scenery is set to.
 export interface Making {
   game: GameModeId;
   public: boolean;
+  scenery: SceneryPick;
 }
-const NOTHING_MADE: Making = { game: FREEPLAY, public: false };
+const NOTHING_MADE: Making = { game: FREEPLAY, public: false, scenery: 'dynamic' };
 
 export function madeQuery(query: URLSearchParams, making: Making): void {
   if (making.game !== FREEPLAY) query.set('game', making.game);
   if (making.public) query.set('public', '1');
+  if (making.scenery !== 'dynamic') query.set('scenery', making.scenery);
 }
 
 export function madeOf(query: URLSearchParams): Making {
-  const game = query.get('game');
-  return { game: isGameModeId(game) ? game : FREEPLAY, public: query.get('public') === '1' };
+  const [game, scenery] = [query.get('game'), query.get('scenery')];
+  return {
+    game: isGameModeId(game) ? game : FREEPLAY,
+    public: query.get('public') === '1',
+    scenery: isSceneryPick(scenery) ? scenery : 'dynamic',
+  };
 }
 
 // The link into a running room: a friend's invite, or with `you`, this player's own way to another

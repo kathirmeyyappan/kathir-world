@@ -5,11 +5,14 @@
 import {
   SIGHT,
   TICK_RATE,
+  clockAt,
   eyeOf,
+  type DayId,
   type InputFrame,
   type ItemAction,
   type Kart,
   type PlayerState,
+  type Scenery,
   type ServerMessage,
   type Vec3,
 } from '@world/shared';
@@ -72,6 +75,7 @@ interface Actor {
 // What the director needs of the game.
 export interface Stage {
   direct(direction: Direction | null): void;
+  stage(scenery: Scenery | null): void;
   redraw(): void;
   readonly loaded: boolean;
 }
@@ -164,6 +168,12 @@ export class Director {
   // Puts the camera, or with null hands it back to the player.
   camera(camera: Camera | null): void {
     this.stage.direct(camera && ((players) => (this.shot = shotOf(camera, players))));
+  }
+
+  // Holds the world in a `day` at an hour: night, full day, or `at` seconds into the clock's turn
+  // (the shared package's HOURS: night first), from where it runs on.
+  scenery(day: DayId, at: 'night' | 'day' | number): void {
+    this.stage.stage({ day, time: typeof at === 'number' ? clockAt(at, this.tick) : at });
   }
 
   redraw(): void {

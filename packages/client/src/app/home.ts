@@ -11,6 +11,7 @@ import {
   NAMED_COLORS,
   colourCalled,
   isAvatarId,
+  isSceneryPick,
   isValidRoomId,
   sanitizeName,
   type AvatarId,
@@ -44,6 +45,7 @@ import type { BodyView, Shown } from '../render/BodyView';
 import { nameColour } from '../render/liveries';
 import { BOOK, GITHUB, pixelSvg } from '../ui/pixelIcons';
 import { Choice } from './Choice';
+import { SCENERY_CHOICES } from '../modes/scenery';
 import { Picker } from './Picker';
 import { choiceOf, skinChoices, skinOf } from './skins';
 
@@ -86,34 +88,46 @@ export function showHome(): Promise<HomeResult> {
   document.getElementById('home-source')!.prepend(pixelSvg(GITHUB, 'home-icon'));
 
   const params = new URLSearchParams(location.search);
-  // The game mode a create makes its room in.
-  const createRows = root.querySelectorAll('.home-create');
+  // The game mode a create makes its room in, and under it what that mode's form asks (a field
+  // marked with a `data-setup` is there for the modes whose `setup` names it).
+  const createRows = root.querySelectorAll<HTMLElement>('.home-create');
   const gameBlurb = document.getElementById('home-game-blurb')!;
-  const describe = (id: GameModeId) => (gameBlurb.textContent = GAME_MODES[id].blurb);
+  let mode: JoinMode = 'join';
+  const asks = (id: GameModeId, row: HTMLElement) =>
+    !row.dataset.setup || GAME_MODES[id].setup.some((setup) => setup === row.dataset.setup);
+  const describe = (id: GameModeId) => {
+    gameBlurb.textContent = GAME_MODES[id].blurb;
+    for (const row of createRows) row.classList.toggle('hidden', mode !== 'create' || !asks(id, row));
+  };
   const game = new Choice(
     document.getElementById('home-game')!,
     GAME_MODE_IDS.map((id) => ({ value: id, label: GAME_MODES[id].name.toUpperCase() })),
     describe,
   );
-  describe(game.value);
+  const scenery = new Picker(document.getElementById('home-scenery')!, SCENERY_CHOICES);
   const open = new Choice(document.getElementById('home-open')!, [
     { value: 'public', label: 'PUBLIC' },
     { value: 'private', label: 'PRIVATE' },
   ]);
-  const making = (): Making => ({ game: game.value, public: open.value === 'public' });
+  const making = (): Making => ({
+    game: game.value,
+    public: open.value === 'public',
+    scenery:
+      GAME_MODES[game.value].setup.includes('scenery') && isSceneryPick(scenery.value) ? scenery.value : 'dynamic',
+  });
   // A create turned away comes back with what it would have made.
   if (params.get('tab') === 'create') {
     const made = madeOf(params);
     game.choose(made.game);
     open.choose(made.public ? 'public' : 'private');
+    scenery.choose(made.scenery);
   }
 
   const globalRow = document.getElementById('home-global-row')!;
-  let mode: JoinMode = 'join';
   const pick = (to: JoinMode) => {
     mode = to;
     globalRow.classList.toggle('hidden', to !== 'join');
-    for (const row of createRows) row.classList.toggle('hidden', to !== 'create');
+    describe(game.value);
     for (const tab of tabs) tab.setAttribute('aria-selected', String(tab.dataset.mode === to));
     joinBtn.textContent = TABS[to].action;
     modeHint.textContent = TABS[to].hint;
