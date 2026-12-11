@@ -1,5 +1,6 @@
-// Snapshot buffer for everything the server owns: remote players, cubes, pickups and karts. Renders a
-// few ticks behind the newest snapshot and lerps between the two that bracket that time.
+// Snapshot buffer for what the server owns and the client doesn't predict: remote players, cubes
+// and pickups (karts are predicted, net/Prediction.ts). Renders a few ticks behind the newest
+// snapshot and lerps between the two that bracket that time.
 import {
   INTERP_DELAY_TICKS,
   TICK_RATE,
@@ -11,7 +12,6 @@ import {
   type GearId,
   type AvatarId,
   type DragonState,
-  type Kart,
   type Eaten,
   type Mounted,
 } from '@world/shared';
@@ -21,17 +21,15 @@ interface Snapshot {
   players: Map<string, PlayerState>;
   cubes: Map<string, CubeSnapshot>;
   pickups: Map<string, PickupSnapshot>;
-  karts: Map<string, Kart>;
 }
 
-// What was sampled: everyone else, the cubes, the pickups and the karts, and the player's own body
+// What was sampled: everyone else, the cubes and the pickups, and the player's own body
 // as the Room has it, for one moved by someone else's keys (a ridden one's, sim/mounts.ts).
 export interface Sampled {
   players: RemotePlayer[];
   me: RemotePlayer | null;
   cubes: CubeSnapshot[];
   pickups: PickupSnapshot[];
-  karts: Kart[];
 }
 
 export interface RemotePlayer {
@@ -92,8 +90,7 @@ export class Interpolation {
       players,
       cubes,
       pickups,
-      karts,
-    }: { tick: number; players: PlayerState[]; cubes: CubeSnapshot[]; pickups: PickupSnapshot[]; karts: Kart[] },
+    }: { tick: number; players: PlayerState[]; cubes: CubeSnapshot[]; pickups: PickupSnapshot[] },
     now: number,
   ): void {
     if (this.buffer.length && tick <= this.buffer[this.buffer.length - 1].tick) return;
@@ -102,7 +99,6 @@ export class Interpolation {
       players: new Map(players.map((p) => [p.id, p])),
       cubes: new Map(cubes.map((c) => [c.id, c])),
       pickups: new Map(pickups.map((p) => [p.id, p])),
-      karts: new Map(karts.map((k) => [k.id, k])),
     });
     this.lastTick = tick;
     this.lastAt = now;
@@ -110,7 +106,7 @@ export class Interpolation {
   }
 
   sample(now: number, exclude: string): Sampled {
-    if (this.buffer.length === 0) return { players: [], me: null, cubes: [], pickups: [], karts: [] };
+    if (this.buffer.length === 0) return { players: [], me: null, cubes: [], pickups: [] };
     // Never behind the tick last drawn. Each snapshot resets the clock as it arrives, so a late one
     // sets it back from where it had run to; drawn, that steps every body back along its path, which
     // a walker reads as turning round, so it holds until the clock catches up. Held to the tick
@@ -166,22 +162,7 @@ export class Interpolation {
         ry: lerpAngle(a.ry, b.ry, t),
       });
     }
-    const karts: Kart[] = [];
-    for (const [id, b] of newer.karts) {
-      const a = older.karts.get(id) ?? b;
-      karts.push({
-        ...b,
-        pos: { x: lerp(a.pos.x, b.pos.x, t), y: lerp(a.pos.y, b.pos.y, t), z: lerp(a.pos.z, b.pos.z, t) },
-        yaw: lerpAngle(a.yaw, b.yaw, t),
-        wheel: lerp(a.wheel, b.wheel, t),
-      });
-    }
-    return { players, me, cubes, pickups, karts };
-  }
-
-  // The newest word on kart `id`, if there is one.
-  latestKart(id: string): Kart | undefined {
-    return this.buffer[this.buffer.length - 1]?.karts.get(id);
+    return { players, me, cubes, pickups };
   }
 }
 

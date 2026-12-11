@@ -48,9 +48,10 @@ export interface KartState {
   yaw: number; // the way its nose points: 0 along +z, turning right as it grows, as a look does
   vel: Vec3; // m/s
   wheel: number; // how far over the wheel is, -1 full left to 1 full right: it follows the keys
-  gas: number; // the pedal as its driver last held it: 1 the gas to -1 the brake, 0 let go
+  // The keys as its driver last held them: what a press of the drift key is told from, what its
+  // engine is heard by, and what it's taken to go on holding until it's told otherwise.
+  keys: KartControls;
   grounded: boolean;
-  held: boolean; // the drift key was down last tick, so a press is the tick it goes down
   // Seconds since the drift key went down, not counting those up a ramp, for as long as that
   // press can still be a trick (TRICK.early): none once it has been one, or is older.
   press: number | null;
@@ -190,9 +191,8 @@ export function createKart(kart: KartId, size: number, pos: Vec3, yaw: number): 
     yaw,
     vel: { x: 0, y: 0, z: 0 },
     wheel: 0,
-    gas: 0,
+    keys: IDLE,
     grounded: false,
-    held: false,
     press: null,
     down: null,
     hop: null,
@@ -265,9 +265,8 @@ export function stepKart(k: KartState, c: KartControls, dt: number, structures: 
   const spec = KARTS[k.kart];
   const steer = Math.max(-1, Math.min(1, c.steer));
   k.wheel += Math.max(-WHEEL_RATE * dt, Math.min(WHEEL_RATE * dt, steer - k.wheel));
-  k.gas = Math.max(-1, Math.min(1, c.gas));
-  const pressed = c.drift && !k.held;
-  k.held = c.drift;
+  const pressed = c.drift && !k.keys.drift;
+  k.keys = { gas: Math.max(-1, Math.min(1, c.gas)), steer, drift: c.drift };
   // A trick on the ground is a late one, begun last tick and boosted already.
   if (k.trick && k.grounded) k.trick = null;
   if (k.down !== null && (k.down += dt) > TRICK.late) k.down = null;

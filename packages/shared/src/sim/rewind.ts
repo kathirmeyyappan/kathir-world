@@ -4,6 +4,9 @@
 // frame says which tick the player was looking at (`view`), and the server judges the shot
 // against where the targets were at that tick instead of where they are now.
 //
+// Karts are the exception: every client predicts them to the tick its next frame meets the Room
+// (net/Prediction.ts in the client), so whoever drives one is judged where they are.
+//
 // PositionHistory is the server's short memory of where everyone was, one entry per snapshot: each
 // player's eye point and, for a dragon, its spine and whether it had risen (sim/dragon.ts).
 import { MAX_REWIND_TICKS } from './constants';

@@ -30,6 +30,7 @@ import {
   type KartState,
   type KartStep,
 } from './kart';
+import { bumpKarts } from './bumps';
 import { KARTS, sizeFor, type KartId } from './karts';
 import { watch, watchFrom, type Course, type Watch } from './rescue';
 
@@ -40,6 +41,11 @@ export interface Kart extends KartState {
   paint: Appearance;
   wrenches: number;
   driver: string | null;
+}
+
+// Wrenches off `k`, down to none.
+export function wear(k: Kart, wrenches: number): void {
+  k.wrenches = Math.max(0, k.wrenches - wrenches);
 }
 
 // Hearts a kart took off a player, who's credited with it (null for nobody), and how: run over or
@@ -71,7 +77,6 @@ const KNOCK = { least: 9, share: 0.6, lift: 5, grip: 6 };
 // and back off its tail: they face the way the kart did, so the blast is before their eyes, and
 // what the kart ran into beyond it.
 export const BLAST = { reach: 6, damage: 3, speed: 9, lift: 6, grip: 6, driver: { speed: 6, lift: 14 } };
-const BUMP = 0.3; // of the speed two karts closed at that they part at
 
 // What only the Room keeps of a kart: who's credited with what it does (its driver, else whoever
 // last drove or dropped it), the ticks it has stood empty, when it last hurt each player, what its
@@ -205,7 +210,7 @@ export class Garage {
     if (!k || !keep) return;
     k.driver = null;
     k.drift = k.trick = k.hop = null;
-    k.held = false;
+    k.keys = IDLE;
     k.press = k.down = null;
     p.item = keep.stowed.item;
     p.gear = keep.stowed.gear;
@@ -291,15 +296,19 @@ export class Garage {
 
   // The rest of a tick, once every driver's kart has been driven: the empty karts rolled, everyone on
   // foot pushed out of every kart and hurt by one that ran into them or came down on them, karts
-  // that bumped parted and worn by it, karts worn out blown up, and karts left empty long enough
-  // taken away. Hands back the hurts, and where karts blew up.
+  // that bumped (bumps.ts) each worn by it, credited to the other, karts worn out blown up, and
+  // karts left empty long enough taken away. Hands back the hurts, and where karts blew up.
   step(players: PlayerState[]): { blows: KartBlow[]; booms: Vec3[] } {
     this.tick++;
     const karts = this.list;
     for (const k of karts) if (k.driver === null) this.worn(k, stepKart(k, IDLE, 1 / TICK_RATE, this.structures));
     const blows: KartBlow[] = [];
     for (const k of karts) for (const p of players) this.runInto(k, p, blows);
-    for (let i = 0; i < karts.length; i++) for (let j = i + 1; j < karts.length; j++) this.bump(karts[i], karts[j]);
+    for (const { a, b, closing } of bumpKarts(karts)) {
+      const worn = wearOf({ impact: closing, landing: 0 });
+      this.wear(a, worn, this.credit(b));
+      this.wear(b, worn, this.credit(a));
+    }
     const booms = karts.filter((k) => k.wrenches <= 0).map((k) => this.explode(k, players, blows));
     for (const k of this.karts.values()) {
       const keep = this.keeps.get(k.id)!;
@@ -316,7 +325,7 @@ export class Garage {
 
   private wear(k: Kart, wrenches: number, by: string | null): void {
     if (wrenches <= 0) return;
-    k.wrenches = Math.max(0, k.wrenches - wrenches);
+    wear(k, wrenches);
     this.keeps.get(k.id)!.breaker = by;
   }
 
@@ -363,42 +372,6 @@ export class Garage {
     const away = Math.max(KNOCK.least, closing * KNOCK.share);
     throwWalker(p, { x: n.x * away, y: KNOCK.lift, z: n.z * away }, KNOCK.grip);
     blows.push({ victim: p.id, hearts, by: this.credit(k), how: 'kart' });
-  }
-
-  // Two karts, each two circles as they meet walls (kart.ts): parted where they overlap (the
-  // lighter the more), and where they were closing, sent apart by their weights and each worn by
-  // how fast, credited to the other's driver.
-  private bump(a: Kart, b: Kart): void {
-    const sa = KARTS[a.kart];
-    const sb = KARTS[b.kart];
-    if (Math.abs(a.pos.y - b.pos.y) > Math.max(bodyOf(a).height, bodyOf(b).height)) return;
-    let best: { n: { x: number; z: number }; overlap: number } | null = null;
-    for (const ca of circles(a))
-      for (const cb of circles(b)) {
-        const dx = cb.x - ca.x;
-        const dz = cb.z - ca.z;
-        const dist = Math.hypot(dx, dz);
-        const overlap = ca.r + cb.r - dist;
-        if (overlap > 0 && (!best || overlap > best.overlap))
-          best = { n: dist > 1e-6 ? { x: dx / dist, z: dz / dist } : { x: 1, z: 0 }, overlap };
-      }
-    if (!best) return;
-    const { n, overlap } = best;
-    const share = sb.weight / (sa.weight + sb.weight); // of the parting that's a's
-    a.pos.x -= n.x * overlap * share;
-    a.pos.z -= n.z * overlap * share;
-    b.pos.x += n.x * overlap * (1 - share);
-    b.pos.z += n.z * overlap * (1 - share);
-    const closing = (a.vel.x - b.vel.x) * n.x + (a.vel.z - b.vel.z) * n.z;
-    if (closing <= 0) return;
-    const j = ((1 + BUMP) * closing) / (1 / sa.weight + 1 / sb.weight);
-    a.vel.x -= (n.x * j) / sa.weight;
-    a.vel.z -= (n.z * j) / sa.weight;
-    b.vel.x += (n.x * j) / sb.weight;
-    b.vel.z += (n.z * j) / sb.weight;
-    const worn = wearOf({ impact: closing, landing: 0 });
-    this.wear(a, worn, this.credit(b));
-    this.wear(b, worn, this.credit(a));
   }
 
   // Kart `k` blown up: gone, its driver left where they sat, and everyone on foot within the
@@ -453,14 +426,6 @@ export function kartAt<K extends KartState>(
     if (t !== null) best = { kart, t };
   }
   return best;
-}
-
-// The circles a kart meets walls and other karts as: at its nose and its tail, each as wide as it.
-function circles(k: KartState): { x: number; z: number; r: number }[] {
-  const { width, length } = bodyOf(k);
-  const f = noseOf(k.yaw);
-  const half = (length - width) / 2;
-  return [1, -1].map((s) => ({ x: k.pos.x + f.x * half * s, z: k.pos.z + f.z * half * s, r: width / 2 }));
 }
 
 // Where `p` overlaps kart `k`'s box, or comes within `reach` of it, if they do: the way out of it

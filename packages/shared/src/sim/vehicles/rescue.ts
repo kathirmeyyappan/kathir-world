@@ -10,7 +10,7 @@ import { STEP_UP } from '../constants';
 import { onOutsideGround } from '../ground';
 import { ROAD_WIDTH } from '../outline';
 import type { Vec3 } from '../types';
-import type { KartState, KartStep } from './kart';
+import { IDLE, type KartState, type KartStep } from './kart';
 
 // A rescue's parts, in seconds: the driver stranded before he comes; then, one after the next, him
 // coming down over the kart, the kart hoisted `height` metres, the driver's view closing to a
@@ -111,7 +111,8 @@ export function watch(w: Watch, k: KartState, dt: number, structures: Structures
   }
   if ((w.stranded += dt) < RESCUE.wait) return;
   w.stranded = 0;
-  k.wheel = k.gas = k.reel = 0;
+  k.wheel = k.reel = 0;
+  k.keys = IDLE;
   k.grounded = k.pad = false;
   k.hop = k.drift = k.trick = k.turbo = k.press = k.down = null;
   k.rescue = { t: 0, from: { ...k.pos }, ...(course ? course.back(w.safe) : backOnTrack(w, structures)) };

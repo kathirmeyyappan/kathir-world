@@ -574,7 +574,7 @@ export interface KartLoop {
 
 // The loops a kart is making this frame: its engine by its revs, and its drift's skid on the ground.
 export function kartLoops(k: KartState): KartLoop[] {
-  const revs = Math.max(Math.abs(forwardSpeed(k)) / KARTS[k.kart].speed, ENGINE.pedal * Math.abs(k.gas));
+  const revs = Math.max(Math.abs(forwardSpeed(k)) / KARTS[k.kart].speed, ENGINE.pedal * Math.abs(k.keys.gas));
   const running = Math.min(1, revs / ENGINE.running);
   const loops: KartLoop[] = [
     { id: KART_SOUNDS.idle, level: 1 - running, rate: 1 },

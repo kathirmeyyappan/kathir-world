@@ -188,6 +188,10 @@ const STEP_EASE_HALF_LIFE = 0.05;
 const NEAR = 0.1;
 const NEAR_SHARE = 0.2;
 const SNAP_DISTANCE = 3;
+// Metres a reconcile can move someone else's kart and still be eased there: its driver's keys can
+// take it that far from where it was predicted in a round trip. Further, it was put somewhere (by
+// Lakitu), and is drawn there at once.
+const KART_SNAP_DISTANCE = 10;
 const PING_INTERVAL_MS = 2000;
 const START_INTRO_LATE_MS = 6000; // how long the intro of the look a player comes in as may take to arrive and still be said
 const JOIN_INTRO_MS = 1000; // how long after someone else joins they may first be drawn and still be heard saying their intro
@@ -377,6 +381,8 @@ export class Game {
   private myId = '';
   private accumulator = 0;
   private correction = new Vector3();
+  private readonly kartCorrections = new Map<string, Vector3>(); // each kart's but theirs, as `correction` is theirs
+  private shownKarts: Kart[] = []; // every kart as it was last drawn
   private hovered: CubeMesh | null = null;
   private pingTimer = 0;
 
@@ -761,12 +767,12 @@ export class Game {
         for (const object of sky) this.skyByMesh.set(object.mesh.name, object);
         const me = m.players.find((p) => p.id === m.id)!;
         this.body = me.body;
-        this.prediction = new Prediction(me, WORLD_STRUCTURES, (tick) =>
-          rulesOf(this.game).held(this.game, this.myId, tick),
+        this.prediction = new Prediction(me, WORLD_STRUCTURES, (driver, tick) =>
+          rulesOf(this.game).held(this.game, driver, tick),
         );
         this.prediction.reconcile(
           me,
-          m.karts.find((k) => k.id === me.riding),
+          m.karts,
           m.players.find((p) => p.id === me.mounted?.with),
           m.tick,
         );
@@ -816,15 +822,16 @@ export class Game {
         );
         this.hearShots(m.players);
         if (me && this.prediction) {
-          const d = this.prediction.reconcile(
+          const moved = this.prediction.reconcile(
             me,
-            m.karts.find((k) => k.id === me.riding),
+            m.karts,
             m.players.find((p) => p.id === me.mounted?.with),
             m.tick,
           );
-          const dist = Math.hypot(d.dx, d.dy, d.dz);
-          if (dist > SNAP_DISTANCE) this.correction.set(0, 0, 0);
-          else if (dist > 1e-4) this.correction.addInPlace(new Vector3(d.dx, d.dy, d.dz));
+          ease(this.correction, moved.me, SNAP_DISTANCE);
+          // The kart they drive is eased as they are, sat in it.
+          for (const [id, by] of moved.karts)
+            if (id !== me.riding) ease(this.kartCorrection(id), by, KART_SNAP_DISTANCE);
         }
         return;
       }
@@ -1344,7 +1351,7 @@ export class Game {
       this.input.yaw,
       this.input.pitch,
       this.myId,
-      targets(sampled.players.filter((rp) => rp.id !== ridden?.id)),
+      targets(seated(sampled.players, this.shownKarts).filter((rp) => rp.id !== ridden?.id)),
       WORLD_STRUCTURES,
     );
 
@@ -1370,10 +1377,22 @@ export class Game {
 
     const decay = Math.pow(0.5, dt / CORRECTION_HALF_LIFE);
     this.correction.scaleInPlace(decay);
+    for (const [id, c] of this.kartCorrections)
+      if (this.prediction.karts.some((k) => k.id === id)) c.scaleInPlace(decay);
+      else this.kartCorrections.delete(id);
     this.stepEase *= Math.pow(0.5, dt / STEP_EASE_HALF_LIFE);
     const self = this.prediction.state;
-    // A driver is where their kart is drawn, between its ticks, and their look turns with it.
-    const driven = self.riding ? this.prediction.kartBetween(this.accumulator) : null;
+    // Every kart is drawn where it's predicted, between its ticks, each eased from its last
+    // correction (the kart the player drives as they are), and whoever drives one sat in it. A
+    // driver is where their kart is drawn, and their look turns with it.
+    const between = this.prediction.kartsBetween(this.accumulator);
+    const driven = (self.riding && between.find((k) => k.id === self.riding)) || null;
+    const karts = between.map((k) => {
+      const c = k === driven ? this.correction : this.kartCorrections.get(k.id);
+      return c ? { ...k, pos: { x: k.pos.x + c.x, y: k.pos.y + c.y, z: k.pos.z + c.z } } : k;
+    });
+    this.shownKarts = karts;
+    seated(sampled.players, karts);
     this.driving.follow(this.input, driven, dt);
     // Ridden (sim/mounts.ts), their body is moved by its rider's keys, so it's where the Room has
     // it, as everyone else is; and the body a rider rides is where they predict it, eased as they are.
@@ -1546,7 +1565,7 @@ export class Game {
         ? MODE_HUD[this.game.mode](this.game, {
             me: this.myId,
             tick: this.prediction.nextTick,
-            karts: sampled.karts,
+            karts,
           })
         : NOTHING;
     if (showing.starter && !this.hearsStart) {
@@ -1648,14 +1667,7 @@ export class Game {
       this.eating(rp.id, rp.dead ? null : rp.eaten, at);
       this.mounting(rp, at);
     }
-    // The kart the player drives is drawn where they predict it, eased as they are. Karts are drawn
-    // before bodies, so a driver sits in their kart where it's drawn this frame.
-    const c = this.correction;
-    const karts = sampled.karts.map((k) =>
-      driven && k.id === self.riding
-        ? { ...k, ...driven, pos: { x: driven.pos.x + c.x, y: driven.pos.y + c.y, z: driven.pos.z + c.z } }
-        : k,
-    );
+    // Karts are drawn before bodies, so a driver sits in their kart where it's drawn this frame.
     this.driving.draw(karts, dt);
     this.rescuers.update(karts, this.camera.position, dt);
     // In Lakitu's hands the view closes to a circle on its driver's head and opens from it again.
@@ -1850,6 +1862,12 @@ export class Game {
 
   // What a body sits on, as it's drawn this frame: the seat of the kart it drives, or the saddle of
   // whoever it rides (sim/mounts.ts).
+  private kartCorrection(id: string): Vector3 {
+    let c = this.kartCorrections.get(id);
+    if (!c) this.kartCorrections.set(id, (c = new Vector3()));
+    return c;
+  }
+
   private seatOf(body: { riding: string | null; mounted: Mounted | null }): Seat | Saddle | null {
     if (body.riding) return this.driving.seatOf(body.riding);
     if (body.mounted?.as !== 'rider') return null;
@@ -1948,9 +1966,13 @@ export class Game {
     frost: number; // cells frosted over
     audio: { sounds: number; music: number }; // bytes of decoded audio held
   } {
-    const remotes = this.interp
-      .sample(performance.now(), this.myId)
-      .players.map((p) => ({ id: p.id, name: p.name, x: p.x, y: p.y, z: p.z }));
+    const remotes = seated(this.interp.sample(performance.now(), this.myId).players, this.shownKarts).map((p) => ({
+      id: p.id,
+      name: p.name,
+      x: p.x,
+      y: p.y,
+      z: p.z,
+    }));
     const sky = [...this.skyByMesh.values()].map((s) => ({
       id: s.content.id,
       x: Math.round(s.mesh.position.x),
@@ -1998,6 +2020,24 @@ const WRENCHES: LifeSpec = { hearts: KARTS.standard.wrenches, row: 5, sprite: 'w
 
 // How the death screen says a kill was done, where it isn't a shot.
 const KILLED_BY: Partial<Record<KillItem, string>> = { kart: 'run over', explosion: 'blown up' };
+
+// Takes up a reconcile's move of something drawn eased, `by`, into its correction `c`, which dies
+// away: a move further than `snap` is a jump, drawn at once.
+function ease(c: Vector3, by: Vec3, snap: number): void {
+  const dist = Math.hypot(by.x, by.y, by.z);
+  if (dist > snap) c.set(0, 0, 0);
+  else if (dist > 1e-4) c.addInPlace(new Vector3(by.x, by.y, by.z));
+}
+
+// `players` with whoever drives one of `karts` sat in it where it's drawn, not where the snapshot
+// had them: karts are predicted, everyone else drawn behind.
+function seated(players: RemotePlayer[], karts: Kart[]): RemotePlayer[] {
+  for (const rp of players) {
+    const k = rp.riding ? karts.find((kart) => kart.id === rp.riding) : undefined;
+    if (k) Object.assign(rp, seatedAt(k));
+  }
+  return players;
+}
 
 function targets(players: RemotePlayer[]) {
   return players.map((p) => ({
