@@ -293,16 +293,13 @@ export async function buildMovesMap(
       jumps[move] = known[move];
       continue;
     }
-    const shares = shared(
-      ground.spots,
-      (from, to): Share => ({
-        kind: 'jumps',
-        from,
-        to,
-        avatar,
-        walked: ground.edges.slice(from, to),
-      }),
-    );
+    const shares = shared(ground.spots, (from, to): Share => ({
+      kind: 'jumps',
+      from,
+      to,
+      avatar,
+      walked: ground.edges.slice(from, to),
+    }));
     const done = await hands(nodes, ground.spots, shares);
     // The open floor's nodes, after the spots, have no jumps.
     jumps[move] = [

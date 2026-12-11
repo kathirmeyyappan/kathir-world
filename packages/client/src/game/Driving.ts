@@ -1,5 +1,5 @@
-// Driving a kart, as the player sees it (sim/vehicles/): every kart drawn, the one they drive from
-// its prediction and the rest from the snapshots, with its seat for its driver's body to sit in,
+// Driving a kart, as the player sees it (sim/vehicles/): every kart drawn where the player's
+// prediction has it, with its seat for its driver's body to sit in,
 // and what each has begun said, for what's heard of it; the look carried round with the kart
 // they drive and, once the mouse has been let be a moment, settled back behind it; how far into a
 // boost that kart is, for the view it's seen through, with the streaks that fly past it; and the

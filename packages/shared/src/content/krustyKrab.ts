@@ -44,24 +44,20 @@ export const KRUSTY_KRAB_LEAVES: (DoorSpec & { part: string })[] = SHAPE.doors.m
 }));
 
 export const KRUSTY_KRAB: Structure[] = [
-  ...SHAPE.boxes.map(
-    ([x, z, y, w, d, h, yaw]): Structure => ({
-      kind: 'box',
-      ...placed(x, z),
-      y,
-      w,
-      d,
-      h,
-      yaw: YAW + yaw,
-      hidden: true,
-    }),
-  ),
-  ...SHAPE.ramps.map(
-    ([lowX, lowZ, highX, highZ, y, w, h]): Structure => ({
-      ...ramp(placed(lowX, lowZ), placed(highX, highZ), h, w, y),
-      hidden: true,
-    }),
-  ),
+  ...SHAPE.boxes.map(([x, z, y, w, d, h, yaw]): Structure => ({
+    kind: 'box',
+    ...placed(x, z),
+    y,
+    w,
+    d,
+    h,
+    yaw: YAW + yaw,
+    hidden: true,
+  })),
+  ...SHAPE.ramps.map(([lowX, lowZ, highX, highZ, y, w, h]): Structure => ({
+    ...ramp(placed(lowX, lowZ), placed(highX, highZ), h, w, y),
+    hidden: true,
+  })),
   ...KRUSTY_KRAB_LEAVES.flatMap(doorPieces),
 ];
 

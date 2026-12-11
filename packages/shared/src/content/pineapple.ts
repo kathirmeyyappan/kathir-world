@@ -443,18 +443,16 @@ const top: Structure[] = [
     material: 'brick',
   }),
   ...hatchCollar(),
-  ...[-1, 1].map(
-    (side): Box => ({
-      ...wall(
-        at(lobbyIn, hatchAngle + side * lobbySpan),
-        at(GALLERY_OUT + WALL, hatchAngle + side * lobbySpan),
-        topFloor - 2 * IN_SLAB - (lobbyFloor - FLOOR), // under the flights' top steps as well as the floor
-        WALL,
-        lobbyFloor - FLOOR,
-      ),
-      material: 'brick',
-    }),
-  ),
+  ...[-1, 1].map((side): Box => ({
+    ...wall(
+      at(lobbyIn, hatchAngle + side * lobbySpan),
+      at(GALLERY_OUT + WALL, hatchAngle + side * lobbySpan),
+      topFloor - 2 * IN_SLAB - (lobbyFloor - FLOOR), // under the flights' top steps as well as the floor
+      WALL,
+      lobbyFloor - FLOOR,
+    ),
+    material: 'brick',
+  })),
   ...[-1, 1].flatMap((side) =>
     spiralStairs({
       x: X,

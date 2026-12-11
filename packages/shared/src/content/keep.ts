@@ -187,20 +187,18 @@ export function keep({
   // Frames centre halfway up each storey, and a frame's angle 0 is the main door's bearing on every
   // floor; each floor has the flight that leaves it.
   const storey = (i: number) => `${name}:${i}`;
-  const rooms = floors.map(
-    (_, i): RoundRoom => ({
-      interior: storey(i),
-      x,
-      z,
-      floor: level(i),
-      ceiling: (i + 1) * STOREY - SLAB,
-      middle: i * STOREY + STOREY / 2,
-      wall: { r, thickness: WALL, segments: SEGMENTS },
-      entrance,
-      doors: doors(i),
-      stair: { from: stair + i * Math.PI, climb: STOREY / Math.PI },
-    }),
-  );
+  const rooms = floors.map((_, i): RoundRoom => ({
+    interior: storey(i),
+    x,
+    z,
+    floor: level(i),
+    ceiling: (i + 1) * STOREY - SLAB,
+    middle: i * STOREY + STOREY / 2,
+    wall: { r, thickness: WALL, segments: SEGMENTS },
+    entrance,
+    doors: doors(i),
+    stair: { from: stair + i * Math.PI, climb: STOREY / Math.PI },
+  }));
 
   const levels: Region[] = [
     ...rooms.map(({ floor }): Region => ({ kind: 'disc', x, z, r: STAIR_INNER, y: floor })),

@@ -148,8 +148,14 @@ function linkFor(ws: WebSocket): ClientLink {
   };
   const close = (reason: string) => ws.close(1000, reason);
   if (SIM_LATENCY_MS <= 0 && SIM_JITTER_MS <= 0) return { send: raw, close };
+  // Each message late by the latency and up to the jitter, but never before the one sent before
+  // it, as a WebSocket delivers them.
+  let due = 0;
   return {
-    send: (msg) => setTimeout(() => raw(msg), SIM_LATENCY_MS + Math.random() * SIM_JITTER_MS),
+    send: (msg) => {
+      due = Math.max(due, Date.now() + SIM_LATENCY_MS + Math.random() * SIM_JITTER_MS);
+      setTimeout(() => raw(msg), due - Date.now());
+    },
     close,
   };
 }

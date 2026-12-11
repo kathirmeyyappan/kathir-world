@@ -30,7 +30,10 @@ export function bumpKarts<K extends KartState>(karts: readonly K[]): Bump<K>[] {
 function bump(a: KartState, b: KartState): number {
   const sa = KARTS[a.kart];
   const sb = KARTS[b.kart];
-  if (Math.abs(a.pos.y - b.pos.y) > Math.max(bodyOf(a).height, bodyOf(b).height)) return 0;
+  const ba = bodyOf(a);
+  const bb = bodyOf(b);
+  if (Math.abs(a.pos.y - b.pos.y) > Math.max(ba.height, bb.height)) return 0;
+  if (Math.hypot(a.pos.x - b.pos.x, a.pos.z - b.pos.z) > (ba.length + bb.length) / 2) return 0;
   let best: { n: { x: number; z: number }; overlap: number } | null = null;
   for (const ca of circles(a))
     for (const cb of circles(b)) {

@@ -1731,11 +1731,19 @@ twirl and a trail of them left along its flight. A knock that costs it
 wrenches flashes it grey and is heard (`Driving.onKnock`), and one blowing up (`boom`) is a blast
 (`render/Blast.ts`: a flash, fire, smoke and bits) and its sound (what's heard of a kart is said
 further down). `game/Driving.ts` is
-the rest of driving on the client: every kart drawn, the driven one where its driver's prediction
-has it (`Prediction` rides it as the Room does, rewinding and replaying it with them), run on
-between its ticks by a part of a step on the keys of their last frame (`Prediction.kartBetween`),
-so it, its driver's eye and their look move on every frame drawn rather than thirty times a
-second; the look
+the rest of driving on the client: every kart drawn where the player's prediction has it, at the
+tick their next frame meets the Room (`Prediction` steps every kart as the Room does, rewinding and
+replaying them with their own frames: their own on their keys, anyone else's on the keys it last
+held, `KartState.keys`, and each pair that meets bumped and worn as the garage bumps them,
+`bumpKarts` in `bumps.ts`), so two karts meet on screen where and when they meet in the Room and
+not a round trip late; someone else's eased from where it was drawn to where each snapshot puts
+it, up to `KART_SNAP_DISTANCE` (`Game.ts`), and its driver sat in it there. Every kart is run on
+between its ticks by a part of a step on those keys (`Prediction.kartsBetween`), so it, its
+driver's eye and their look move on every frame drawn rather than thirty times a second. The
+Room judges a shot at a driver where they are, never rewound (`room.ts`, `rewind.ts`), since
+that's where everyone draws them. A remote kart's prediction is wrong by a tick or so of its run
+whenever its driver's frames come bunched, since the Room steps it once a frame; that's what the
+easing takes up. The look
 turned with the kart and settled back behind it once the mouse is let be; and the drift on Space
 and E to get out (`KART_ACTIONS`). A driver is watched as their kart is (`KART_VIEW`,
 `game/View.ts`: a boom from its seat at its size, low and far enough back that all of it shows,
@@ -1798,7 +1806,7 @@ way he came. Each lamp's lighting is a beep and the green a longer one, an octav
 
 What's heard of a kart is `KART_SOUNDS` (`audio/Sfx.ts`), every one `lazy` and sent for as the
 first kart is seen. Its engine is two loops crossed over by its revs (`kartLoops`: its speed's share
-of its top speed, and no less than a quarter of how far its pedal is down, `KartState.gas`, so the
+of its top speed, and no less than a quarter of how far its pedal is down, `KartState.keys`, so the
 gas is heard the moment it's pressed): the idle, all but unheard except from its seat, and the
 running loop, a steady stretch of an engine played faster and slower by the revs (`setLoops`'
 `rate`) and louder with them. A drift on the ground is its skid, an onset and then a loop, kept
