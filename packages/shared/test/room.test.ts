@@ -334,7 +334,7 @@ test("a room has a master: whoever made it, told to everyone, whose leaving ends
   assert.equal(told(f).scenery.time, 'night', 'in the scenery it was made in');
 });
 
-test("a room's clock: night from 7pm with the moon over through it, the light coming up through dawn, the sun over through the day, and down again", () => {
+test("a room's clock: night from 7pm, the light coming up through dawn and down through dusk, the sun and the moon half a turn apart and both up at twilight", () => {
   const clock = { day: 'grassland', time: { from: 30 } } as const;
   const at = (seconds: number) => daylightAt(clock, 30 + seconds * TICK_RATE);
   assert.deepEqual(
@@ -347,6 +347,8 @@ test("a room's clock: night from 7pm with the moon over through it, the light co
   const noon = at(HOURS.night + HOURS.dawn + HOURS.day / 2);
   assert.deepEqual(noon, { light: 1, sun: 0.5, moon: 0 });
   assert.equal(at(turn - HOURS.dusk / 4).light, 0.25);
+  const dusk = at(turn - HOURS.dusk / 2);
+  assert.ok(dusk.moon > 0 && Math.abs(dusk.moon - (1 - dusk.sun)) < 1e-9, 'the moon as far up as the sun is from down');
   assert.deepEqual(at(turn + HOURS.night / 2), { light: 0, sun: 0, moon: 0.5 }, 'and round again');
 });
 

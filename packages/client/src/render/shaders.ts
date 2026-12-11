@@ -9,6 +9,9 @@ import { NIGHT } from './scenery/night';
 // The floor's fog: 1 - exp(-d² × GROUND_FOG × fogScale) at d metres from the camera, the scene's
 // own EXP2 fog, so the floor under anything far off fades exactly as much as it does.
 export const GROUND_FOG = BASE_FOG_DENSITY ** 2;
+// How much of a pixel of the ground is fog before it's drawn as fog alone, its own colour not
+// worked out: a step of a shade at the most, about 195 m off, half again as far as SIGHT.
+const FOGGED = 0.996;
 
 // The sky's colour in a direction: at the horizon and under it the haze the ground past the edge
 // fades to (the sky's `fogColor`), so the two meet as one, the glow above that, and the dark
@@ -92,21 +95,33 @@ struct Surface {
 };
 `;
 
-// A road mask's reading at the pixel (RoadMasks.ts), as GLSL: `<name>At(texel)` one texel's, on
-// whichever of its two levels is at the pixel's own height, and `<name>Reading()` that blended from
-// the four texels round the pixel, the levels told apart texel by texel, which a filtered read of
-// the picture couldn't do. A reading is how far from the road's middle the pixel is (its edge at
-// ${TRACK_HALF.toFixed(1)}), and with `dashes`, the picture of where its dashes fall, that turn's cosine and sine.
+// A road mask's reading at the pixel (RoadMasks.ts), as GLSL: `<name>Near(uv)` one texel's, on
+// whichever of its two levels is at the pixel's own height, with which level that is, and
+// `<name>Reading()` that blended from the four texels round the pixel, the levels told apart texel
+// by texel, which a filtered read of the picture couldn't do. A reading is how far from the road's
+// middle the pixel is (its edge at ${TRACK_HALF.toFixed(1)}), and with `dashes`, the picture of where its dashes fall, that
+// turn's cosine and sine. Most of the floor is nowhere near a road, and there one texel is read
+// and no more.
+const NOWHERE = 25.5; // a reading on no road: the furthest a texel holds
+// A reading from which the pixel is on no road whatever the texels round it say: a reading changes
+// no faster than the ground does, and the four are within a texel and a half of each other.
+const CLEAR = TRACK_HALF + 1.5 * Math.SQRT2 * CELL;
 function maskReading(name: string, dashes: boolean): string {
   const type = dashes ? 'vec4' : 'float';
-  const far = dashes ? 'vec4(25.5, 0.0, 0.0, 12.7)' : '25.5';
-  const level = (reading: string, line: string) =>
-    dashes ? `vec4(${reading} * ${EDGE_STEP.toFixed(2)}, line(uv, ${line}))` : `${reading} * ${EDGE_STEP.toFixed(2)}`;
+  const clear = (reading: string) => (dashes ? `vec4(${reading}, 0.0, 0.0, 12.7)` : reading);
   return `
 uniform sampler2D ${name}Mask;
 ${dashes ? `uniform sampler2D ${name}Dashes;` : ''}
 uniform vec2 ${name}Corner; // the world's x and z at the picture's corner
 uniform vec2 ${name}Size; // its texels across and deep
+
+vec2 ${name}Near(vec2 uv) {
+  vec4 m = texture2D(${name}Mask, uv) * 255.0;
+  float lower = abs(vWorld.y - m.g * ${HEIGHT_STEP.toFixed(2)});
+  float upper = abs(vWorld.y - m.a * ${HEIGHT_STEP.toFixed(2)});
+  if (min(lower, upper) > ${LEVELS.toFixed(1)}) return vec2(${NOWHERE}, 0.0);
+  return lower <= upper ? vec2(m.r * ${EDGE_STEP.toFixed(2)}, 0.0) : vec2(m.b * ${EDGE_STEP.toFixed(2)}, 1.0);
+}
 
 ${
   dashes
@@ -120,15 +135,14 @@ vec3 line(vec2 uv, float level) {
 }
 ${type} ${name}At(vec2 texel) {
   vec2 uv = (texel + 0.5) / ${name}Size;
-  vec4 m = texture2D(${name}Mask, uv) * 255.0;
-  float lower = abs(vWorld.y - m.g * ${HEIGHT_STEP.toFixed(2)});
-  float upper = abs(vWorld.y - m.a * ${HEIGHT_STEP.toFixed(2)});
-  if (min(lower, upper) > ${LEVELS.toFixed(1)}) return ${far};
-  return lower <= upper ? ${level('m.r', '0.0')} : ${level('m.b', '1.0')};
+  vec2 near = ${name}Near(uv);
+  return ${dashes ? `near.x > ${CLEAR.toFixed(2)} ? ${clear('near.x')} : vec4(near.x, line(uv, near.y))` : 'near.x'};
 }
 
 ${type} ${name}Reading() {
   vec2 t = (vWorld.xz - ${name}Corner) / ${CELL.toFixed(1)} - 0.5;
+  float nearest = ${name}Near((floor(t + 0.5) + 0.5) / ${name}Size).x;
+  if (nearest > ${CLEAR.toFixed(2)}) return ${clear('nearest')};
   vec2 i = floor(t);
   vec2 f = t - i;
   return mix(
@@ -257,6 +271,13 @@ void main() {
   float side = sideOf < -0.5 ? floor(vSide + 0.5) : sideOf;
   vec2 p = vWorld.xz;
   float dist = length(p - cameraPos.xz);
+  bool past = side > 0.5 && side < 1.5;
+  // Where the fog is whole there's nothing of the ground to work out.
+  float fog = 1.0 - exp(-dist * dist * ${GROUND_FOG} * fogScale);
+  if (fog > ${FOGGED} && relief < 0.5) {
+    gl_FragColor = vec4(past ? hazeColor : fogColor, 1.0);
+    return;
+  }
   // On the kerb: lit along both rims of the drop, the top with the band of the face under it and
   // the toe with the band over it, so the border reads as bold seen from above or from the drop;
   // its inner face the grid's colour; and the drop between them gridded.
@@ -298,7 +319,6 @@ void main() {
   s.bold = lit;
   s.rim = rim;
   s.detail = 1.0 - smoothstep(0.6, 2.0, length(fwidth(vWorld)) / 0.2);
-  bool past = side > 0.5 && side < 1.5;
   if (past || offTrack > 0.5) {
     s.part = ${PART.wild}.0;
   } else if (side < 0.5 || top) {
@@ -331,7 +351,6 @@ void main() {
     float crest = clamp((vWorld.y - reliefBase) / reliefHeight, 0.0, 1.0);
     col += reliefGlow * reliefLight(out_, crest, reliefStrength);
   }
-  float fog = 1.0 - exp(-dist * dist * ${GROUND_FOG} * fogScale);
   col = mix(col, past ? hazeColor : fogColor, fog);
   gl_FragColor = vec4(col, 1.0);
 }

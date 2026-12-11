@@ -6,7 +6,7 @@
 import { daylightAt, type DayId, type Scenery } from '@world/shared';
 
 const LIGHT_PER_SECOND = 0.4; // the most the light changes
-const SUN_PER_SECOND = 0.25; // and the sun moves, of its whole way over
+const ACROSS_PER_SECOND = 0.25; // and the sun or the moon moves, of its whole way over
 
 export class Daytime {
   day: DayId;
@@ -29,11 +29,16 @@ export class Daytime {
     const light = other ? 0 : want.light;
     this.light = toward(this.light, light, LIGHT_PER_SECOND * dt);
     if (other && this.light === 0) this.day = scenery.day;
-    // With no day to come, the sun goes down on whichever side it's nearer.
-    const sun = light > 0 ? want.sun : Math.round(this.sun);
-    this.sun = this.light === 0 ? want.sun : toward(this.sun, sun, SUN_PER_SECOND * dt);
-    this.moon = want.moon;
+    this.sun = across(this.sun, other ? 0 : want.sun, dt);
+    this.moon = across(this.moon, want.moon, dt);
   }
+}
+
+// The sun or the moon a moment on, `now` through its time up and wanted at `want`: one that's down
+// is wherever it's wanted at once, and one that's to be down goes down on whichever side it's nearer.
+function across(now: number, want: number, dt: number): number {
+  if (now <= 0 || now >= 1) return want;
+  return toward(now, want > 0 ? want : Math.round(now), ACROSS_PER_SECOND * dt);
 }
 
 function toward(from: number, to: number, most: number): number {

@@ -16,7 +16,9 @@ const NIGHTFALL = 19;
 // to 7am, day to 5pm and dusk to 7pm.
 export const HOURS = { night: 10 * HOUR, dawn: 2 * HOUR, day: 10 * HOUR, dusk: 2 * HOUR } as const;
 const CYCLE = HOURS.night + HOURS.dawn + HOURS.day + HOURS.dusk;
-const LIT = HOURS.dawn + HOURS.day + HOURS.dusk; // seconds the sun is up
+// Seconds the sun is up, and the moon: its day or its night, and the twilight either side.
+const SUN_UP = HOURS.dawn + HOURS.day + HOURS.dusk;
+const MOON_UP = HOURS.dusk + HOURS.night + HOURS.dawn;
 
 // What time it is: on a clock whose turn began at tick `from`, or held at night or at full day.
 export type Time = { from: number } | 'night' | 'day';
@@ -59,25 +61,36 @@ export function isSceneryChange(v: unknown): v is SceneryChange {
 }
 
 // How the world is lit at a moment: `light` from 0, night, to 1, full day; `sun`, how far through
-// its time up the sun is, 0 as it rises to 1 as it sets (0 all night); and `moon`, the same of the
-// moon through the night (0 all day).
+// its time up the sun is, 0 as it rises to 1 as it sets; and `moon`, the same of the moon. Each is
+// 0 while it's down. The two are half a turn of the clock apart, and each is up through both
+// twilights: the sun from dawn's first second to dusk's last, the moon from dusk's first to dawn's
+// last, so as one goes down in the west the other is as far up in the east.
 export interface Daylight {
   light: number;
   sun: number;
   moon: number;
 }
 
-const NIGHT: Daylight = { light: 0, sun: 0, moon: 0.3 };
+const NIGHT: Daylight = { light: 0, sun: 0, moon: 0.5 };
 const NOON: Daylight = { light: 1, sun: 0.5, moon: 0 };
 
 export function daylightAt({ time }: Scenery, tick: number): Daylight {
   if (time === 'night') return NIGHT;
   if (time === 'day') return NOON;
   const into = turned(time.from, tick);
-  const up = into - HOURS.night; // seconds since sunrise
-  if (up < 0) return { light: 0, sun: 0, moon: into / HOURS.night };
-  const light = Math.min(1, up / HOURS.dawn, (LIT - up) / HOURS.dusk);
-  return { light, sun: up / LIT, moon: 0 };
+  const sun = risen(into - HOURS.night);
+  const light = sun < SUN_UP ? Math.min(1, sun / HOURS.dawn, (SUN_UP - sun) / HOURS.dusk) : 0;
+  return { light, sun: through(sun, SUN_UP), moon: through(risen(into + HOURS.dusk), MOON_UP) };
+}
+
+// Seconds since one of them last rose, `since` seconds after a rising of its own.
+function risen(since: number): number {
+  return ((since % CYCLE) + CYCLE) % CYCLE;
+}
+
+// How far through its `up` seconds in the sky it is, `risen` seconds after rising: 0 once it's down.
+function through(risen: number, up: number): number {
+  return risen < up ? risen / up : 0;
 }
 
 // The hour on the clock, from 0, midnight, up to 24: midnight where it's held at night, and noon

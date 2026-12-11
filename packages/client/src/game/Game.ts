@@ -6,6 +6,7 @@ import {
   GEAR,
   ITEMS,
   parseCommand,
+  MOON,
   SKY_OBJECTS,
   TICK_DT,
   INPUT_WAIT_TICKS,
@@ -120,7 +121,7 @@ import { CubeMesh } from '../render/CubeMesh';
 import { Engine } from '../render/Engine';
 import { Environment } from '../render/Environment';
 import { Daytime } from '../render/scenery/Daytime';
-import { Lighting } from '../render/scenery/days';
+import { Lighting, moonRoad } from '../render/scenery/days';
 import { FinishLine } from '../render/FinishLine';
 import { Interiors } from '../render/Interiors';
 import { FrostLayer } from '../render/Frost';
@@ -135,7 +136,7 @@ import { poof } from '../render/Poof';
 import { poundRing } from '../render/PoundRing';
 import { WallFrames, type HungFrame } from '../render/WallFrames';
 import { Viewmodel } from '../render/Weapons';
-import { placeSkyObjects, type SkyObject } from '../render/SkyObject';
+import { MOON_ACROSS, placeSkyObjects, SkyObject } from '../render/SkyObject';
 import { AreaTitle } from '../ui/AreaTitle';
 import { Bubble } from '../ui/Bubble';
 import { CommandHint } from '../ui/CommandHint';
@@ -779,7 +780,16 @@ export class Game {
         this.daytime = new Daytime(m.game.scenery, m.tick);
         // The sky is seeded by the room's key (the Modal session id), which welcome carries, so
         // everyone in a session shares one sky and a new session gets a new one.
-        this.sky = placeSkyObjects(this.engine, SKY_OBJECTS, createRng(hashSeed(m.room)));
+        this.sky = [
+          new SkyObject(this.engine, MOON, this.lighting.moonDir, MOON_ACROSS, () => this.lighting.moon),
+          ...placeSkyObjects(
+            this.engine,
+            SKY_OBJECTS,
+            createRng(hashSeed(m.room)),
+            moonRoad(),
+            () => this.lighting.stars,
+          ),
+        ];
         const me = m.players.find((p) => p.id === m.id)!;
         this.body = me.body;
         WORLD_STRUCTURES.placeCubes(m.cubes);
@@ -1509,7 +1519,7 @@ export class Game {
       this.time = { hour: hourAt(scenery, this.tick), day: this.lighting.kind !== 'night' };
       this.clock.set(this.time);
     }
-    for (const object of this.sky) object.update(this.camera.position, this.lighting.stars);
+    for (const object of this.sky) object.update(this.camera.position);
     this.environment.update(dt, centre);
     this.frost.update(dt, this.camera.position);
     this.interiors.update(this.camera, this.scoped ? this.scopeCone() : null);

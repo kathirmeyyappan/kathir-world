@@ -226,7 +226,6 @@ export class Environment {
     this.sky.setFloat('stars', look.stars);
     this.sky.setFloat('clouds', look.clouds);
     this.sky.setVector3('sunDir', look.sunDir);
-    this.sky.setVector3('moonDir', look.moonDir);
     this.sky.setColor3('sunColor', look.sun);
     this.sky.setColor3('cloudColor', look.cloud);
     this.sky.setColor3('cloudShade', look.cloudShade);
@@ -338,7 +337,6 @@ export class Environment {
         'stars',
         'clouds',
         'sunDir',
-        'moonDir',
         'sunColor',
         'cloudColor',
         'cloudShade',

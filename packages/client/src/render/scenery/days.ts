@@ -6,7 +6,7 @@
 import { Color3, Vector3 } from '@babylonjs/core';
 import type { DayId, SceneryKind } from '@world/shared';
 import { GRASSLAND } from './grassland';
-import { NIGHT, moonAt } from './night';
+import { NIGHT } from './night';
 
 type Rgb = readonly [r: number, g: number, b: number];
 
@@ -53,13 +53,19 @@ export function mapLook(kind: SceneryKind): MapLook {
   return kind === 'night' ? NIGHT.map : DAYS[kind].map;
 }
 
-// Where the sun stands `sun` of the way through its time up (0 rising, 1 setting): up out of the
-// east, over toward the south, and down in the west, a unit vector toward it.
-const SUN_HEIGHT = 0.95; // how high it climbs against how far it travels
-const SUN_SOUTH = 0.45;
-function sunAt(sun: number, into: Vector3): Vector3 {
-  const a = Math.PI * sun;
-  return into.set(Math.cos(a), Math.sin(a) * SUN_HEIGHT - 0.06, -SUN_SOUTH).normalize();
+// The way the sun and the moon each cross the sky, `through` its time up (0 rising, 1 setting): up
+// out of the east, over toward its own side, the sun's the south and the moon's the north, and
+// down in the west, each a few degrees over the horizon at the middle of twilight, when the other
+// is too. A unit vector toward it.
+const ARC = { height: 0.8, side: 0.6, sunk: 0.06 };
+function arcAt(through: number, north: 1 | -1, into: Vector3): Vector3 {
+  const a = Math.PI * through;
+  return into.set(Math.cos(a), Math.sin(a) * ARC.height - ARC.sunk, north * ARC.side).normalize();
+}
+
+// The moon's way across the sky, as directions along it: what else is set in the sky keeps off it.
+export function moonRoad(): Vector3[] {
+  return Array.from({ length: 25 }, (_, i) => arcAt(i / 24, 1, new Vector3()));
 }
 
 const smooth = (t: number): number => t * t * (3 - 2 * t);
@@ -90,8 +96,8 @@ export class Lighting {
   set(day: DayId, light: number, sun: number, moon: number): this {
     this.day = day;
     this.light = light;
-    sunAt(sun, this.sunDir);
-    moonAt(moon, this.moonDir);
+    arcAt(sun, -1, this.sunDir);
+    arcAt(moon, 1, this.moonDir);
     const { noon, twilight } = DAYS[day];
     const [a, b, t] =
       light < 0.5 ? [NIGHT.palette, twilight, smooth(light * 2)] : [twilight, noon, smooth(light * 2 - 1)];
@@ -107,7 +113,11 @@ export class Lighting {
     return this.light > 0.5 ? this.day : 'night';
   }
 
-  // How bright the stars are, and how much of the clouds is there.
+  // How much of the moon is there, of the stars and of the clouds: the moon from the middle of
+  // twilight, faint, to all of it by dark, and never in a day's sky.
+  get moon(): number {
+    return 1 - smooth(Math.max(0, Math.min(1, (this.light - 0.3) / 0.4)));
+  }
   get stars(): number {
     return 1 - smooth(Math.min(1, this.light / 0.45));
   }
