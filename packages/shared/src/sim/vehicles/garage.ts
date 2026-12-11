@@ -219,7 +219,7 @@ export class Garage {
     const { length, height } = bodyOf(k);
     const { radius, top } = AVATARS[p.avatar].hitbox;
     const end = length / 2 + radius + 0.2;
-    const feet = this.structures.stepOff(k.pos, k.yaw, -end, end, top, radius) ?? {
+    const feet = this.structures.as('walker', () => this.structures.stepOff(k.pos, k.yaw, -end, end, top, radius)) ?? {
       x: k.pos.x,
       y: k.pos.y + height,
       z: k.pos.z,

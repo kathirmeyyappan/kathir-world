@@ -126,12 +126,14 @@ export function stepEating(bodies: PlayerState[], structures: Structures): void 
 function lay(eater: PlayerState, victim: PlayerState, structures: Structures): void {
   const back = { x: -Math.sin(eater.facing), z: -Math.cos(eater.facing) };
   const feet = eater.pos.y - EYE_HEIGHT;
-  const fits = structures.fits(
-    eater.pos.x + back.x * LAID,
-    eater.pos.z + back.z * LAID,
-    feet,
-    AVATARS[victim.avatar].hitbox.top,
-    PLAYER_RADIUS,
+  const fits = structures.as('walker', () =>
+    structures.fits(
+      eater.pos.x + back.x * LAID,
+      eater.pos.z + back.z * LAID,
+      feet,
+      AVATARS[victim.avatar].hitbox.top,
+      PLAYER_RADIUS,
+    ),
   );
   const out = fits ? LAID : 0;
   placeWalker(victim, { x: eater.pos.x + back.x * out, y: eater.pos.y, z: eater.pos.z + back.z * out });

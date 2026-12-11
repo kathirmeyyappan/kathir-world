@@ -152,6 +152,14 @@ export function takeLook(p: PlayerState, input: InputFrame): void {
   p.reading = input.reading;
 }
 
+// Whether `p` is a body on foot that the cubes stop and that stops them (cubes.ts): stepped on its
+// own, and no ghost.
+export function meetsCubes(p: PlayerState): boolean {
+  return (
+    classOf(p.avatar).id === 'walker' && !p.ghost && !p.riding && p.mounted?.as !== 'rider' && p.eaten?.in !== 'mouth'
+  );
+}
+
 export function stepPlayer(
   p: PlayerState,
   input: InputFrame | null,
@@ -164,7 +172,7 @@ export function stepPlayer(
   p.walk = 0; // a class that walks sets it
   if (p.eaten?.in === 'mouth') return 0; // carried there by the Room (eating.ts)
   const step = () => classOf(p.avatar).step(p, keys, dt, structures);
-  const landing = p.ghost ? structures.throughDoors(step) : step();
+  const landing = p.ghost ? structures.as('ghost', step) : meetsCubes(p) ? structures.as('walker', step) : step();
   p.boost = Math.max(0, p.boost - dt);
   p.chilled = Math.max(0, p.chilled - dt);
   return landing;

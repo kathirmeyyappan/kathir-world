@@ -185,8 +185,8 @@ Room's `bodies`, everyone but the ghosts: pounds, storms, karts and pickups reac
 shots and strikes pass through a ghost (`combat.ts` `spared`, which the client's crosshair and aim
 ask the same). What a ghost does comes to nothing: its step lands on nothing and swings at nobody
 (`Room.advance`), its shot is seen and reaches no one, no kart and no frost (`applyActions`;
-`resolveFire` for the client's crosshair), it swings no door and sets off no toy (`use`), no door stops it
-(`Structures.throughDoors`, taken in `stepPlayer`, so prediction agrees) and no body (`solid`,
+`resolveFire` for the client's crosshair), it swings no door and sets off no toy (`use`), no door or cube stops it
+(`Structures.as`, taken in `stepPlayer`, so prediction agrees) and no body (`solid`,
 `sim/crowd.ts`), and `damage` turns it
 away whatever got that far, so nothing can kill one into a player's body. What it may ask for is a
 table of its own (`GHOST_ALLOWS`: no kart), in place of the game's, since it isn't playing

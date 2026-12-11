@@ -767,6 +767,7 @@ export class Game {
         for (const object of sky) this.skyByMesh.set(object.mesh.name, object);
         const me = m.players.find((p) => p.id === m.id)!;
         this.body = me.body;
+        WORLD_STRUCTURES.placeCubes(m.cubes);
         this.prediction = new Prediction(me, WORLD_STRUCTURES, (driver, tick) =>
           rulesOf(this.game).held(this.game, driver, tick),
         );
@@ -792,6 +793,7 @@ export class Game {
       case 'snap': {
         this.tick = m.tick;
         this.interp.push(m, now);
+        WORLD_STRUCTURES.placeCubes(m.cubes);
         const me = m.players.find((p) => p.id === this.myId);
         if (me) {
           this.hearts.show(!me.ghost); // a ghost has no life to lose
