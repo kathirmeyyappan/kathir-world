@@ -895,6 +895,23 @@
     margin-top: 6px;
     font-size: 14px;
   }
+  /* The window nearer square, and each of the map's buttons one a thumb finds. */
+  #menu .preview {
+    aspect-ratio: 5 / 4;
+  }
+  #menu .preview .view.small {
+    height: 28%;
+  }
+  #menu .preview .map .toggle button,
+  #menu .preview .map .sceneries button {
+    min-width: 84px;
+    padding: 8px 8px 7px;
+    color: #fff;
+    border-color: rgba(100, 181, 246, 0.6);
+  }
+  #menu .preview .map .coords {
+    bottom: 40px;
+  }
 }
 /* A phone on its side: a tab's three sections side by side, so the card fits without scrolling. In
    columns that narrow every toggle's button goes under its name, buttons stack, and the link and

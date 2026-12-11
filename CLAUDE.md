@@ -2051,7 +2051,9 @@ with the same toggle (P too), a wheel or a pinch to zoom it and a drag to slide 
 where the HUD has no minimap, it's the only map. Its ELEVATION button, apart from the views, lays
 the world's heights over the floor in whichever view is up (`ui/Elevation.ts`, as the guide's map
 does), in the landmarks' place, with the scale they're coloured by, and the buttons in its bottom
-left corner draw it as night or a day (see Scenery). A texture a renderer draws once and shares (the
+left corner draw it as night or a day (see Scenery). On touch, where the window is nearer
+square and the buttons are a thumb's, the views are one button and the sceneries another, each
+naming what's up and stepping to the next at a tap, and there's no ELEVATION. A texture a renderer draws once and shares (the
 shadow, a storm's fog) is made per scene (`render/perScene.ts`), since a second
 scene can't use the first's.
 
