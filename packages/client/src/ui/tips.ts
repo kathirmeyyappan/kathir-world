@@ -20,9 +20,12 @@ export const TIPS: readonly string[] = [
   'ice can be melted by all forms of flame in the game ({flamethrower}, {light-dragon} breath, etc.)',
 ];
 
-// The tip's CSS animation runs one cycle per tip and restarts whenever the screen is shown again.
+const TIP_MS = 6000;
+
+// Tips are timed by the clock, not the page, so the pages a join goes through (launcher, lobby, room
+// host) carry on one tip where the last left it. Each tip is one cycle of the line's CSS animation.
 export function showTips(line: HTMLElement): void {
-  let at = Math.floor(Math.random() * TIPS.length);
+  let at = 0;
   const write = () => {
     line.replaceChildren(
       ...TIPS[at].split(/(\/[\w-]+|\{[^}]+\})/).map((part) => {
@@ -35,16 +38,31 @@ export function showTips(line: HTMLElement): void {
       }),
     );
   };
+  const restart = (into: number) => {
+    line.style.animation = 'none';
+    void line.offsetWidth;
+    line.style.animation = '';
+    line.style.animationDuration = `${TIP_MS}ms`;
+    line.style.animationDelay = `${-into}ms`;
+  };
+  const sync = () => {
+    const now = Date.now();
+    at = Math.floor(now / TIP_MS) % TIPS.length;
+    write();
+    restart(now % TIP_MS);
+  };
   const next = () => {
     at = (at + 1) % TIPS.length;
     write();
   };
-  write();
+  sync();
   line.addEventListener('animationiteration', next);
   line.parentElement!.addEventListener('click', () => {
     next();
-    line.style.animation = 'none';
-    void line.offsetWidth;
-    line.style.animation = '';
+    restart(0);
   });
+  const screen = line.closest('#loading')!;
+  new MutationObserver(() => {
+    if (!screen.classList.contains('hidden')) sync();
+  }).observe(screen, { attributes: true, attributeFilter: ['class'] });
 }
