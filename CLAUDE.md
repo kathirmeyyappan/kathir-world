@@ -1406,6 +1406,25 @@ archives, a model's joints and an animation's keys): the game stands Mario on a 
 hips, which is the point the saddle is carried on (`SADDLE_ON`, `Yoshi.ts`), and each of the
 rider's frames is turned as that joint is on Yoshi's.
 
+## Bumping into people
+
+Bodies on foot keep out of one another sideways (`sim/crowd.ts`): every step a walker takes, the
+Room's and its player's prediction's alike, is `stepInCrowd` (a steed's in `stepPaired`), which
+puts it back out of anyone the step took it deeper into and eases it out at `EASE` of anyone it
+was already in (two set down on one spot, a rider got off on a steed). Who it's held to is the
+`crowd` (`crowdOf`): every body that's solid as it was when the tick began, where it'll be by the
+tick's end going as it was. That's what a client can tell of everyone from the last snapshot it
+heard, run on a tick for each frame ahead of it, so walking into someone stops you there on your
+screen and the Room's, and only what someone else's keys did since is ever corrected; and the
+Room steps a late player's bunched frames each against the same crowd, so a body is never stepped
+through another. Walking into someone stops you and doesn't move them, and off their middle slides
+you round them. Two meet only with each one's feet under the other's waist, so a body stood on a
+head or jumping over one isn't pushed. Solid is a walker alive, no ghost, not in a kart, a rider's
+seat, a mouth or an egg, nor climbing, pounding, long jumping or thrown: whatever moves a body its
+own way passes through people while it lasts and is eased out of them after. Nothing else knows
+of it: a kart, a shot, a tongue, a pound and a strike reach a body as they did, all further than
+two bodies keep apart.
+
 ## Player classes
 
 A class is what kind of body a player has (`packages/shared/src/sim/classes.ts`): every avatar names

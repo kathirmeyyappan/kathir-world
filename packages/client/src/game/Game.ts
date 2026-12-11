@@ -770,12 +770,7 @@ export class Game {
         this.prediction = new Prediction(me, WORLD_STRUCTURES, (driver, tick) =>
           rulesOf(this.game).held(this.game, driver, tick),
         );
-        this.prediction.reconcile(
-          me,
-          m.karts,
-          m.players.find((p) => p.id === me.mounted?.with),
-          m.tick,
-        );
+        this.prediction.reconcile(m.players, m.karts, m.tick);
         this.input.yaw = me.yaw;
         this.input.pitch = me.pitch;
         this.interp.push(m, now);
@@ -821,13 +816,8 @@ export class Game {
           })),
         );
         this.hearShots(m.players);
-        if (me && this.prediction) {
-          const moved = this.prediction.reconcile(
-            me,
-            m.karts,
-            m.players.find((p) => p.id === me.mounted?.with),
-            m.tick,
-          );
+        const moved = this.prediction?.reconcile(m.players, m.karts, m.tick);
+        if (me && moved) {
           ease(this.correction, moved.me, SNAP_DISTANCE);
           // The kart they drive is eased as they are, sat in it.
           for (const [id, by] of moved.karts)

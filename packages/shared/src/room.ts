@@ -33,6 +33,7 @@ import { TELEPORT_USAGE, YOSHI_PARTY_USAGE, parseCommand, type BotCallArgs, type
 import { AVATARS, colourCalled, colourOf, eyeOf, poundOf, poundPower, strikeOf, type AvatarId } from './sim/avatars';
 import { classOf, heartsOf } from './sim/classes';
 import { findStrikeHits, resolveFire, strikeCone } from './sim/combat';
+import { crowdOf, stepInCrowd, type Bystander } from './sim/crowd';
 import { captive, stepEating } from './sim/eating';
 import { paired, part, stepMounts, stepPaired } from './sim/mounts';
 import { frostDisc, sprayFrost } from './sim/frost';
@@ -73,7 +74,7 @@ import {
   type PickupKind,
   type PickupField,
 } from './sim/pickups';
-import { becomeAvatar, createPlayer, stepPlayer } from './sim/player';
+import { becomeAvatar, createPlayer } from './sim/player';
 import { placeWalker, throwWalker } from './sim/walker';
 import { createRng, type Rng } from './sim/rng';
 import type { CubeState, InputFrame, PlayerState, Vec3 } from './sim/types';
@@ -781,9 +782,9 @@ export class Room {
     for (const k of this.garage.within(o, dir, strike.reach, strike.arc)) this.garage.shoot(k.id, strike.damage, me.id);
   }
 
-  // One step of a seat's player, on `frame` or with none, and what comes of it: for a ghost,
-  // nothing, however it lands and whatever it swings.
-  private advance(seat: Seat, frame: InputFrame | null): void {
+  // One step of a seat's player, on `frame` or with none, kept out of the `crowd`, and what comes of
+  // it: for a ghost, nothing, however it lands and whatever it swings.
+  private advance(seat: Seat, frame: InputFrame | null, crowd: readonly Bystander[]): void {
     if (seat.state.riding) {
       const game = this.mode.state;
       const held = rulesOf(game).held(game, seat.state.id, this.tick);
@@ -794,14 +795,14 @@ export class Room {
     const mounted = seat.state.mounted;
     if (mounted && paired(seat.state)) {
       const steed = mounted.as === 'rider' ? this.seats.get(mounted.with) : undefined;
-      const landed = stepPaired(seat.state, steed?.state ?? null, frame, TICK_DT, this.structures);
+      const landed = stepPaired(seat.state, steed?.state ?? null, frame, TICK_DT, this.structures, crowd);
       if (!steed) return;
       this.land(steed, landed);
       this.fall(seat.state, landed);
       return;
     }
     const struck = seat.state.strike;
-    const landing = stepPlayer(seat.state, frame, TICK_DT, this.structures);
+    const landing = stepInCrowd(seat.state, frame, TICK_DT, this.structures, crowd);
     if (seat.state.ghost) return;
     this.land(seat, landing);
     this.strike(seat, struck);
@@ -811,6 +812,7 @@ export class Room {
     this.mode.step();
     this.holdToTrack();
     const lies = Math.round(this.dying.seconds * TICK_RATE); // ticks a dead person's body lies
+    const crowd = crowdOf(this.bodies, 0);
     for (const [id, seat] of this.seats) {
       const me = seat.state;
       const lain = seat.diedTick === null ? 0 : this.tick - seat.diedTick;
@@ -829,12 +831,12 @@ export class Room {
       const n = Math.min(seat.queue.length, MAX_INPUTS_PER_TICK);
       if (n === 0) {
         if (seat.owed < INPUT_WAIT_TICKS) seat.owed++;
-        else this.advance(seat, null);
+        else this.advance(seat, null, crowd);
         continue;
       }
       seat.owed = Math.max(0, seat.owed - (n - 1));
       for (let i = 0; i < n; i++) {
-        this.advance(seat, seat.queue[i]);
+        this.advance(seat, seat.queue[i], crowd);
         this.applyActions(seat, seat.queue[i]);
         const use = seat.queue[i].use;
         if (use) this.use(seat, use);

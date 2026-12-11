@@ -2127,6 +2127,30 @@ test('a tongue: the first body on foot its tip touches is carried into the mouth
   assert.equal(stage(), 'out', 'and not caught again yet');
 });
 
+test('bodies on foot keep apart: walking into someone stops you touching them without moving them, two set on one spot are eased apart, and nobody is pushed off a head', () => {
+  const room = new Room('crowd', { seed: 1, structures: new Structures([]) });
+  const ids = ['alice', 'bob'].map((name) => room.join(name, link())!);
+  const [alice, bob] = ids.map((id) => room.players.find((p) => p.id === id)!);
+  const touching = AVATARS[alice.avatar].hitbox.radius + AVATARS[bob.avatar].hitbox.radius;
+  const apart = () => Math.hypot(alice.pos.x - bob.pos.x, alice.pos.z - bob.pos.z);
+  alice.pos = { x: 0, y: EYE_HEIGHT, z: -5 };
+  bob.pos = { x: 0, y: EYE_HEIGHT, z: 0 };
+  for (let i = 0; i < 2 * TICK_RATE; i++) {
+    room.receive(ids[0], { t: 'input', f: { ...frame(0, []), my: 1 } });
+    room.receive(ids[1], { t: 'input', f: frame(0, []) });
+    room.step();
+  }
+  assert.ok(Math.abs(apart() - touching) < 0.01, `she stops touching him: ${apart()}`);
+  assert.deepEqual(bob.pos, { x: 0, y: EYE_HEIGHT, z: 0 }, 'and he is not moved');
+  alice.pos = { ...bob.pos };
+  for (let i = 0; i < TICK_RATE; i++) tick(room);
+  assert.ok(Math.abs(apart() - touching) < 0.01, `set on one spot, they part to touching: ${apart()}`);
+  bob.pos = { ...alice.pos, y: alice.pos.y + AVATARS[alice.avatar].hitbox.top };
+  const head = { ...bob.pos };
+  room.step();
+  assert.deepEqual([bob.pos.x, bob.pos.z], [head.x, head.z], 'stood on her head, he is not pushed off it');
+});
+
 test('a saddle: a person coming down on its back rides it, their keys walking it at its ridden walk with both their hands empty, a fall hurting them both, until they get off or, the ride settled, are thrown off', () => {
   const room = new Room('ride', { seed: 3, structures: new Structures([]) });
   const ids = ['alice', 'bob'].map((name) => room.join(name, link())!);

@@ -2,23 +2,25 @@
 // the shared sim and kept until the server acknowledges them; on each snapshot we rewind to the
 // server's state and replay what it hasn't seen yet. A driver's frames drive their kart
 // (sim/vehicles/kart.ts `ride`), and a rider's the body they ride (sim/mounts.ts `stepPaired`),
-// predicted the same way. Every other kart is run on alongside on the keys it last held, and the
-// karts are bumped (sim/vehicles/bumps.ts) and worn as the Room bumps and wears them, so every kart
-// is where the Room will have it as the player's next frame meets it, and a bump is seen where two
-// karts meet on screen. The Room steps a frame a tick, so one it hasn't answered yet is taken to be
-// stepped as many ticks on from the last tick heard as there are frames ahead of it: what a kart
-// held by the room's game is let go by.
+// predicted the same way, the body they move kept out of everyone else's (sim/crowd.ts), each run on
+// from where it was last sent as it was going. Every other kart is run on alongside on the keys it
+// last held, and the karts are bumped (sim/vehicles/bumps.ts) and worn as the Room bumps and wears
+// them, so every kart is where the Room will have it as the player's next frame meets it, and a bump
+// is seen where two karts meet on screen. The Room steps a frame a tick, so one it hasn't answered
+// yet is taken to be stepped as many ticks on from the last tick heard as there are frames ahead of
+// it: what a kart held by the room's game is let go by.
 import {
   IDLE,
   TICK_DT,
   bumpKarts,
   clonePlayer,
+  crowdOf,
   forwardSpeed,
   paired,
   ride,
   stepKart,
+  stepInCrowd,
   stepPaired,
-  stepPlayer,
   wear,
   wearOf,
   type InputFrame,
@@ -44,6 +46,7 @@ export class Prediction {
   state: PlayerState;
   karts: Kart[] = []; // every kart, as predicted
   steed: PlayerState | null = null; // the body they ride (sim/mounts.ts), as predicted
+  private sent: PlayerState[] = []; // everyone, as last sent
   private pending: InputFrame[] = [];
   private seq = 0;
   private tick = 0; // the Room's tick as of the snapshot last reconciled with
@@ -111,15 +114,19 @@ export class Prediction {
     return k.driver !== null && this.held(k.driver, tick) ? IDLE : k.keys;
   }
 
-  // Rewinds to the server's word, `server` on them, `karts` on every kart, `steed` on the body they
-  // ride, if they do, as of the Room's `tick`, and replays every frame it hasn't seen yet. Returns
-  // how far that moved them and each kart, so the caller can smooth the pop.
-  reconcile(server: PlayerState, karts: Kart[], steed: PlayerState | undefined, tick: number): Corrected {
+  // Rewinds to the server's word, `players` and `karts` as of the Room's `tick`, and replays every
+  // frame it hasn't seen yet. Returns how far that moved them and each kart, so the caller can
+  // smooth the pop, or null if they aren't among `players`.
+  reconcile(players: PlayerState[], karts: Kart[], tick: number): Corrected | null {
+    const server = players.find((p) => p.id === this.state.id);
+    if (!server) return null;
     this.pending = this.pending.filter((f) => f.seq > server.lastSeq);
     this.tick = tick;
     const next = clonePlayer(server);
     const fleet = karts.map(cloneKart);
-    const ridden = server.mounted?.as === 'rider' && steed ? clonePlayer(steed) : null;
+    const steed = server.mounted?.as === 'rider' ? players.find((p) => p.id === server.mounted?.with) : undefined;
+    const ridden = steed ? clonePlayer(steed) : null;
+    this.sent = players;
     this.pending.forEach((f, i) => this.step(next, fleet, ridden, f, tick + i));
     const was = new Map(this.karts.map((k) => [k.id, k.pos]));
     const moved = new Map<string, Vec3>();
@@ -134,13 +141,15 @@ export class Prediction {
     return { me, karts: moved };
   }
 
-  // One frame's step, taken as the Room will take it at `tick`: their own by the frame, every other
-  // kart on its keys, and then the karts bumped, each worn by what it ran into.
+  // One frame's step, taken as the Room will take it at `tick`: their own by the frame and kept out
+  // of the crowd, every other kart on its keys, and then the karts bumped, each worn by what it ran
+  // into.
   private step(p: PlayerState, karts: Kart[], steed: PlayerState | null, frame: InputFrame, tick: number): void {
     const driven = p.riding ? karts.find((k) => k.id === p.riding) : undefined;
+    const crowd = crowdOf(this.sent, (tick - this.tick) * TICK_DT);
     if (driven) wear(driven, wearOf(ride(p, driven, frame, TICK_DT, this.structures, this.held(p.id, tick))));
-    else if (paired(p)) stepPaired(p, steed, frame, TICK_DT, this.structures);
-    else stepPlayer(p, frame, TICK_DT, this.structures);
+    else if (paired(p)) stepPaired(p, steed, frame, TICK_DT, this.structures, crowd);
+    else stepInCrowd(p, frame, TICK_DT, this.structures, crowd);
     for (const k of karts)
       if (k !== driven) wear(k, wearOf(stepKart(k, this.keysOf(k, tick), TICK_DT, this.structures)));
     for (const { a, b, closing } of bumpKarts(karts)) {
