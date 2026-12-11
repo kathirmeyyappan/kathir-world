@@ -33,6 +33,7 @@ export interface Toggle {
   control?: Control; // its control in play, shown where this device has a key for it
   value: () => string;
   press: () => void;
+  can?: () => boolean; // whether it can be pressed now; always, unless said
 }
 
 // A volume: a speaker that mutes it and unmutes it, and a slider from 0 to 100.
@@ -120,6 +121,7 @@ export interface Column {
 // their own that's set (a bot's level), what it's on.
 export interface Entry extends Listed {
   set?: Setting;
+  restyle?: () => void; // where it's the player's to do, a press on their emblem gives them another look
 }
 
 // What something is set to, and where it's the player's to change, how: the - and + either side
@@ -234,6 +236,8 @@ function board(row: Board): Drawn {
           const player = element('div', p.id === picked ? 'player picked' : 'player');
           const who = element('span', 'who');
           who.append(...named(p.name, p.appearance));
+          const badge = who.querySelector('.emblem');
+          if (p.restyle && badge instanceof HTMLElement) restyles(badge, p.restyle);
           player.append(who);
           player.translate = false;
           if (p.set) {
@@ -281,7 +285,7 @@ function board(row: Board): Drawn {
     const can = row.can();
     if (!can || !cols.some((col) => col.players.some((p) => p.id === picked))) picked = null;
     // Which way each setting on it can be stepped is part of what it shows.
-    const ways = cols.map((col) => col.players.map((p) => [p.set?.can?.(-1), p.set?.can?.(1)]));
+    const ways = cols.map((col) => col.players.map((p) => [p.set?.can?.(-1), p.set?.can?.(1), !!p.restyle]));
     const now = JSON.stringify([cols, ways, can, picked]);
     if (now !== shown) {
       shown = now;
@@ -292,6 +296,18 @@ function board(row: Board): Drawn {
     hint.hidden = !text;
   };
   return { el, refresh };
+}
+
+// An emblem on a board made a button that gives its player another look: a press of its own, not
+// one on the player (which picks them up to move) or the column they're in.
+function restyles(badge: HTMLElement, restyle: () => void): void {
+  badge.classList.add('restyles');
+  badge.setAttribute('role', 'button');
+  badge.title = 'Another look';
+  badge.addEventListener('click', (press) => {
+    press.stopPropagation();
+    restyle();
+  });
 }
 
 function commands(row: Commands): Drawn {
@@ -342,6 +358,7 @@ function toggle(row: Toggle): Drawn {
     const value = row.value();
     if (button.textContent !== value) button.textContent = value;
     button.classList.toggle('off', value === 'OFF');
+    button.disabled = !(row.can?.() ?? true);
   };
   el.append(name, button);
   return { el, refresh };

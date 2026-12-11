@@ -652,6 +652,19 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* A bot's emblem, where it's the player's to press for another look: ringed as it's pointed at,
+   inside its edge, since the name's cell clips anything outside it. */
+#menu .board .player .emblem.restyles {
+  cursor: pointer;
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.35);
+  transition: transform 0.1s;
+}
+#menu .board .player .emblem.restyles:hover {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+#menu .board .player .emblem.restyles:active {
+  transform: scale(0.9);
+}
 #menu .board .player .reading {
   flex: none;
   display: flex;

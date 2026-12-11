@@ -4,14 +4,14 @@
 // again.
 import type { MusicId } from '../content/music';
 import { RESPAWN_AREAS, SPAWN_AREAS } from '../content/regions';
-import type { AvatarId } from '../sim/avatars';
+import { lookName, wornBy, type Worn } from '../sim/avatars';
 import { TICK_RATE } from '../sim/constants';
 import type { PlayerState } from '../sim/types';
 import {
   BOT_LEVELS,
-  BOT_LOOKS,
   BOT_WAIT,
   MOST_BOTS,
+  botLooks,
   botName,
   isBotsChange,
   type BotsChange,
@@ -70,6 +70,7 @@ export abstract class Game extends GameMode {
   // The bots it brings (bots.ts), as set: the first is bot 1. And of those its last start asked
   // for, the ones that aren't here, each by the name it's to come as: still to come, or gone since.
   protected bots: GameBot[] = [];
+  private standardBots = false; // whether its bots come in standard skins alone
   private readonly awaited = new Map<string, GameBot>();
   private givenUp = 0; // the tick from which the start no longer waits for them
   private keys = 0; // how many bots it has ever had, for the next one's key
@@ -84,7 +85,8 @@ export abstract class Game extends GameMode {
       ...super.state,
       phase: this.phase,
       until: this.until,
-      bots: this.bots.map((bot) => ({ ...bot })),
+      bots: this.bots.map((bot) => ({ ...bot, look: { ...bot.look } })),
+      standardBots: this.standardBots,
       soundtrack: { ...this.soundtrack },
       // Its lobby's theme is heard until the game is.
       theme: { ...this.theme, on: this.phase === 'lobby' || this.phase === 'starting' ? this.theme.on : null },
@@ -164,18 +166,24 @@ export abstract class Game extends GameMode {
   }
 
   // One of its bots is added, at the level of the last there is and in a look of its own, or
-  // taken away, or set to a level. False: nothing came of it.
+  // taken away, or set to a level or to another look; or every one of them is drawn another look
+  // as their looks are set to standard skins or to any. False: nothing came of it.
   private setBots(change: BotsChange): boolean {
-    if ('level' in change) {
+    if ('standard' in change) {
+      if (change.standard === this.standardBots) return false;
+      this.standardBots = change.standard;
+      for (const bot of this.bots) bot.look = this.look(bot);
+    } else if ('bot' in change) {
       const bot = this.bots.at(change.bot);
       if (!bot || change.bot < 0) return false;
-      bot.level = change.level;
+      if ('level' in change) bot.level = change.level;
+      else bot.look = this.look(bot);
     } else if (change.bots === 'more') {
       if (this.bots.length >= MOST_BOTS) return false;
       const bot = {
         key: `bot:${this.keys++}`,
         level: this.bots.at(-1)?.level ?? BOT_LEVELS.first,
-        avatar: this.look(),
+        look: this.look(),
         id: null,
       };
       this.bots.push(bot);
@@ -189,12 +197,15 @@ export abstract class Game extends GameMode {
     return true;
   }
 
-  // A look for a bot joining the others: one that none of them wears and nobody here does, while
-  // there's one, by the room's dice.
-  private look(): AvatarId {
-    const worn = new Set([...this.room.people(), ...this.bots].map((player) => player.avatar));
-    const free = BOT_LOOKS.filter((look) => !worn.has(look));
-    const from = free.length > 0 ? free : BOT_LOOKS;
+  // A look for a bot, by the room's dice, of those its bots come in: one that none of the others
+  // wears and nobody here does, while there's one, and for a bot drawn again never the one it has.
+  private look(again?: GameBot): Worn {
+    const name = ({ avatar, colour }: Worn) => lookName(avatar, colour);
+    const others = this.bots.filter((bot) => bot !== again).map((bot) => bot.look);
+    const worn = new Set([...this.room.people().map(wornBy), ...others].map(name));
+    const looks = botLooks(this.standardBots).filter((look) => !again || name(look) !== name(again.look));
+    const free = looks.filter((look) => !worn.has(name(look)));
+    const from = free.length > 0 ? free : looks;
     return from[Math.floor(this.room.random() * from.length)];
   }
 
@@ -219,7 +230,7 @@ export abstract class Game extends GameMode {
     this.awaited.clear();
     this.bots.forEach((bot, i) => {
       bot.id = null;
-      if (this.room.call(this.plays, botName(i), bot.avatar)) this.awaited.set(botName(i), bot);
+      if (this.room.call(this.plays, botName(i), bot.look)) this.awaited.set(botName(i), bot);
     });
     this.givenUp = this.room.tick() + (START_SECONDS + BOT_WAIT) * TICK_RATE;
   }

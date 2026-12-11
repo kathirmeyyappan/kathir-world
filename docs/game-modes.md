@@ -210,10 +210,15 @@ Every game brings bots of its own the one way (`Game`, with `modes/bots.ts`). It
 takes them away in its settings, up to sixteen (`MOST_BOTS`), and steps each one's level, 1 to 5
 (`BOT_LEVELS`; a new one is at the last one's). Each is a `GameBot` in the game's state
 (`GameState.bots`, the first of them bot 1): its `key`, which its mode lists it by among its
-players, its level, the look the room drew for it as it was added (`BOT_LOOKS`: one nobody there
-wears, while there's one), and once it has come the `id` of the player it is. The master's changes
-are `BotsChange`s, the same for every mode, so the rows for them are too (the client's
-`modes/bots.ts`: the BOTS stepper, and a bot as a board lists it, its level between a - and a +).
+players, its level, the `look` the room drew for it as it was added (one nobody there wears, while
+there's one: of `BOT_LOOKS`, every look on foot but the standard body, or with STANDARD SKIN BOTS
+ONLY on, `GameState.standardBots`, of `STANDARD_BOT_LOOKS`, the standard body in each named
+colour, which it's asked of the host in as `red-standard`), and once it has come the `id` of the
+player it is. The toggle, off in a new room, draws every bot a look again from the other set, and
+the master's press on a bot's emblem draws that one another, never the one it had. The master's
+changes are `BotsChange`s, the same for every mode, so the rows for them are too (the client's
+`modes/bots.ts`: the BOTS stepper with the toggle under it, and a bot as a board lists it, its
+level between a - and a + and its emblem to press for another look while it's still to come).
 
 A mode says only which of the bots app's bots plays its game (`Game.plays`: a racer, a fighter),
 and where it lists its players itself, what a bot added or taken away does to that list (`added`,
