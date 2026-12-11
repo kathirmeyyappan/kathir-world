@@ -21,23 +21,13 @@ export const TIPS: readonly string[] = [
 ];
 
 const TIP_MS = 6000;
-const TIP_KEY = 'world.tip';
+const SHIFT_KEY = 'world.tipShift';
 
-// Which tip shows is a function of the time, so the pages a join goes through (launcher, lobby, room
-// host) carry on one tip where the last left it: tip `first` from `from` (ms since the epoch), the
-// next every TIP_MS. A click starts the next tip now, kept for the tab's later pages on this origin.
-interface Schedule {
-  first: number;
-  from: number;
-}
-
+// Tips are timed by the clock, so the pages a join goes through (launcher, lobby, room host) carry on
+// one tip where the last left it. A click shifts the clock to the next tip's start, kept for the
+// tab's later pages on this origin.
 export function showTips(line: HTMLElement): void {
-  let schedule: Schedule = { first: 0, from: 0 };
-  try {
-    schedule = { ...schedule, ...(JSON.parse(sessionStorage.getItem(TIP_KEY) ?? '{}') as Partial<Schedule>) };
-  } catch {
-    // keep the clock's
-  }
+  let shift = Number(sessionStorage.getItem(SHIFT_KEY)) || 0;
   const write = (at: number) => {
     line.replaceChildren(
       ...TIPS[at].split(/(\/[\w-]+|\{[^}]+\})/).map((part) => {
@@ -51,20 +41,19 @@ export function showTips(line: HTMLElement): void {
     );
   };
   const sync = () => {
-    const since = Date.now() - schedule.from;
-    write((schedule.first + Math.floor(since / TIP_MS)) % TIPS.length);
+    const now = Date.now() + shift;
+    write(Math.floor(now / TIP_MS) % TIPS.length);
     line.style.animation = 'none';
     void line.offsetWidth;
     line.style.animation = '';
     line.style.animationDuration = `${TIP_MS}ms`;
-    line.style.animationDelay = `${-(since % TIP_MS)}ms`;
+    line.style.animationDelay = `${-(now % TIP_MS)}ms`;
   };
   sync();
   line.addEventListener('animationiteration', sync);
   line.parentElement!.addEventListener('click', () => {
-    const now = Date.now();
-    schedule = { first: schedule.first + Math.floor((now - schedule.from) / TIP_MS) + 1, from: now };
-    sessionStorage.setItem(TIP_KEY, JSON.stringify(schedule));
+    shift += TIP_MS - ((Date.now() + shift) % TIP_MS);
+    sessionStorage.setItem(SHIFT_KEY, String(shift));
     sync();
   });
   const screen = line.closest('#loading')!;
