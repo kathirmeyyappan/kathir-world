@@ -87,6 +87,7 @@ struct Surface {
   float across; // on a road: metres from its middle
   float dash; // on a road: 1 along a dash of the line down its middle
   float edge; // on a road: 1 on the line along its side
+  float road; // 1 on whatever of a road shows: its top, a risen road's sides and a deck's underside, and the kerb and the drop's face along a road's floor
   float border; // 1 on the line along the side of the track in play
   float up; // 1 on what's stood on at its own level: the floor, a road's top, the kerb's top
   float bold; // 1 on the lines the border is drawn in: the kerb's rims, a road's sides
@@ -326,6 +327,7 @@ void main() {
   s.across = 0.0;
   s.dash = 0.0;
   s.edge = 0.0;
+  s.road = 0.0;
   s.border = border;
   s.up = float(up);
   s.bold = lit;
@@ -337,6 +339,7 @@ void main() {
     // A patch of floor that ripples is drawn over the roads' paint, so is road where the picture has one.
     vec4 road = roadReading();
     s.part = top || road.x < ${TRACK_HALF.toFixed(1)} ? ${PART.road}.0 : ${PART.grounds}.0;
+    s.road = float(s.part > 0.5);
     s.edge = lit;
     // Sides that cross with the reading still high are two roads' texels, not one's middle.
     s.across = road.x < ${MIDDLE.toFixed(1)} ? abs(road.w) : road.x;
@@ -344,6 +347,9 @@ void main() {
     s.dash = step(0.5, turn) * step(${Math.cos(Math.PI * DASHES.share).toFixed(3)} * turn, road.y);
   } else {
     s.part = side < 0.5 ? ${PART.grounds}.0 : risen ? ${PART.wall}.0 : kerbTop || rim > 0.5 ? ${PART.kerb}.0 : ${PART.face}.0;
+    // The kerb and the drop along a road's floor are the road's, out to the kerb's toe.
+    if (risen) s.road = 1.0;
+    else if (side > 1.5) s.road = step(roadReading().x, ${(TRACK_HALF + 2 * KERB_WIDTH).toFixed(1)});
   }
   // The ground is night's or the day's, one giving way to the other in a moment halfway through
   // dusk: the day's ground goes dark, and only then do night's lights come on.
