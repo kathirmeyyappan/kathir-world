@@ -991,10 +991,13 @@ of day it is. Night is the world's own look and a scenery like any day, with a f
 colour travels out from the world's middle in bands (mint to azure and back, 400 m
 from one mint to the next and 50 s to travel that), a tile of the grid in a dozen glowing in one
 of those two, each swelling and dying on a beat of its own; a road is plain dark between lit
-side lines, gold dashes down its middle and only a ghost of the grid on it; and the sky is all
-but black over a dim violet horizon, quiet enough that what's set in it stands out: small tinted
-stars, a few of them bigger, a soft round glow that brightens and dims, one in six of those with
-a glint out to four sides, a drift of far-off dust and now and then a shooting star. Every kind
+side lines, gold dashes down its middle and only a ghost of the grid on it, all of it lit in
+lights of its own (pink to violet, the bands travelling in as the floor's travel out, so a road
+never matches the floor beside it), out to the kerb along a road's floor (`Surface.road`); and
+the sky is all but black over a dim violet horizon: stars in three sizes, each tinted and
+twinkling on a beat of its own (points a texel each, fewer a little bigger, and a few bright ones,
+a soft glow with a glint out to four sides that now and then flares, the glint reaching out
+further, and is still again), a drift of far-off dust and now and then a shooting star. Every kind
 of day (`DAY_IDS`, the shared package's `modes/scenery.ts`; grassland is the one there is, desert
 and snow to come) is the same world painted as a place. One gives way to the other in a moment
 halfway through dusk and dawn, never one over the other: as the light goes the day's ground dims
@@ -1073,7 +1076,8 @@ out only where it could show, and anything added to a ground or a sky says where
 - The ground past where the fog is whole (`FOGGED`: about 195 m off unscoped, half again as far
   as `SIGHT`, and as much further as a scope sees) is drawn as fog alone, by night and by day.
 - The roads' picture is read only on a road, never on the floor: five times, and the picture of
-  its dashes (four more) only near the road's middle, where something is drawn from it. The
+  its dashes (four more) only near the road's middle, where something is drawn from it; and on
+  the kerb and the drop's face, to tell one along a road's floor. The
   track in play's is read once where no track is near (`CLEAR`, most of the floor) and four times
   more on it and beside it.
 - At night nothing of a day's ground or sky is run, and by day nothing of night's: both only
@@ -1112,12 +1116,12 @@ ground and its map's colours) and its row in `DAYS`; nothing else knows the kind
 
 The sky's objects (`render/SkyObject.ts`, `content/sky.ts`) are pictures set in the dome, each a
 flat picture with a few lines of shader of its own; a click on one with nothing in the way opens
-its card. The moon (`MOON`) is one, the biggest thing in the sky (16° across, three times the
+its card. The moon (`MOON`) is one, the biggest thing in the sky (9.6° across, about twice the
 sun's disc), on `Lighting.moonDir`: it lights nothing and has no glow of its own, and the day's
 clouds pass in front of it, as they do any picture (its shader asks the sky's own `cloudOver`).
 Low in the sky a picture is lost in the horizon's haze pixel by pixel, so the moon comes up out
 of the haze and goes down into it, half risen at the middle of twilight and whole all through
-it, washed out only as day comes, so it's never in a day's sky (`Lighting.moon`). The rest (`SKY_OBJECTS`) are small (6.5° across), spread round
+it, washed out only as day comes, so it's never in a day's sky (`Lighting.moon`). The rest (`SKY_OBJECTS`) are a little smaller (9.1° across), spread round
 the sky from the room's name, clear of the moon's way over (`moonRoad`), there at night and gone
 by day with the stars (`Lighting.stars`).
 

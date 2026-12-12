@@ -8,8 +8,8 @@ import type { Engine } from './Engine';
 import { CLOUDS, NOISE } from './shaders';
 
 const RADIANS = Math.PI / 180;
-const ACROSS = 6.5 * RADIANS; // the angle the longer side of one among the stars takes up
-export const MOON_ACROSS = 16 * RADIANS; // and the moon's: the biggest thing in the sky
+const ACROSS = 9.1 * RADIANS; // the angle the longer side of one among the stars takes up
+export const MOON_ACROSS = 9.6 * RADIANS; // and the moon's: the biggest thing in the sky
 const FAR = 3000; // metres from the eye it's drawn at: past all that's kept of the world (Skyline.ts)
 const SPACING = 26 * RADIANS; // between any two, at the least
 const LOW = 14 * RADIANS; // how far over the horizon they're set: clear of its haze,
