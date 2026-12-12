@@ -449,7 +449,9 @@ wire: server and client both build the world from that file.
   `plaster`, `steel`; each is a painter in `packages/client/src/render/structureMaterials.ts`, and a
   new one is another painter there). `color` is a flat fallback. Structures are unlit and shaded by face direction, so
   they look the same inside and out; don't reach for lights. `hidden` pieces are collided with but
-  never drawn: the shape of something the client draws its own way.
+  never drawn: the shape of something the client draws its own way. A day cakes their open tops
+  (see Scenery, Caps), so a new look's material is made as the others are (`material`, which
+  marks it `capped`).
 - Coplanar faces: two faces that overlap in the same plane and point the same way z-fight, and the
   flicker shows wherever they paint different pixels. Structure textures are mapped from the world
   origin, so pieces of one look (with `worldTop` for their tops) paint identical pixels there, which
@@ -771,7 +773,7 @@ between them to drop through), and the door's two leaves. A model's parts list i
 needs of it, with its shell: a new model is a script, its files, and a row in `MODELS` there,
 whose `shell` is its outline in a few thousand triangles or fewer, built from what the content
 already has (the pineapple's profile turned on a lathe, the Krusty Krab's hidden boxes and
-wedges), in its own colours, in its vertices.
+wedges), in its own colours, in its vertices. Its `caps` are the parts open to the sky and the height a day cakes them from (see Scenery).
 
 Nothing is fetched at startup. `render/Loader.ts` streams the world in: anything heavy that stands
 somewhere (a region's structure meshes to build, a chunk of the ground's slab, a model part to
@@ -1134,6 +1136,34 @@ and accepted: a mound's top hides the lower third of Plankton from others (he's 
 no depth written a far slope can be drawn over a near crest, which at this height is under a
 pixel or two.
 
+**Caps.** A day can cake whatever is open to the sky (its `caps`, `days.ts`, a colour: tundra's
+snow), for as much of the day's ground as shows (`Lighting.shown`). It's paint, on the materials
+things already have (`scenery/Caps.ts`: a material that takes it is `capped`, a few lines the
+plugin adds to its shader, and `cake` says once a frame what's laid and how much), so a cap is
+no mesh, no texture and no draw. A structure's vertices carry how far below an open top each is
+(metres, in their colour's fourth number, `UNCAPPED` anywhere else; `render/Structures.ts`
+`openTop`: a box whose top is `ROOF`, 2.5 m, or more up with the sky clear over it, asked of the
+sim as its region is built), and the shader paints the top and a lip down the sides from it,
+hanging in 0.2 m columns of three depths, never more than two fifths of a thin piece's side
+(`lipOn`). A model's row says which of its parts are open to the sky and the height it's caked
+from (`MODELS`' `caps`), and those parts, with its shell, take whatever faces up past that
+height. A lit material's colour is taken as the eye sees it and the ground's own as light, so
+the cap's colour is handed over turned to match (`toGammaSpace`). Nothing inside a building is
+caked, nor the floor, a road or anything under 2.5 m.
+
+**Air.** A day can have something in its air (its `air`, `days.ts`: tundra's snow), each
+client's own, never kept, sent or the same on two screens, and nothing to the sim
+(`scenery/Air.ts`, an `AirField` made the first time its day's ground shows): flecks `falling`
+round the camera, one mesh whose vertex shader wraps them in a box 36 m across and 24 m high
+that goes where the camera does, each carried by the `wind` and never under a pixel; and
+`whisks`, a gust of flecks blown low across the ground now and then (every 6 to 14 s on
+tundra, a second or two long, within 22 m, one in four from upwind so it blows past), one
+particle system that's stopped between them. Both are lit as the ground is, and neither is
+drawn under a roof: the camera with anything within `SKY` (25 m) over it sees none, eased in
+and out, and a whisk starts only over ground with the sky clear over it. Known and accepted:
+from indoors none is seen falling outside, and from outside flecks show through a building
+the camera can see into.
+
 **What it costs.** Scenery is paint: each pixel of the ground and the sky is worked out from
 where it is and what time it is, in its own shader, so nothing of it is kept (no list of lit
 tiles, no stars), nothing is sent and the Room knows none of it, and nothing is fetched. Which
@@ -1159,6 +1189,12 @@ out only where it could show, and anything added to a ground or a sky says where
   shows. The floor under it is drawn too, so it's paid for as fill: of the frames below, a
   tundra day's mounds are about 2 ms from the main disc, 7 over an island, 12 straight down on
   one and 4 from the air (up to 29,400 triangles in 88 meshes, about 1 MB).
+- A day's caps are a branch on a uniform in each capped material while nothing is caked, and a
+  hash and a mix a pixel on what's within a lip of an open top while something is. What's open
+  is worked out as a region is built, five rays up a tall box (about 230 ms over the whole
+  world, across the loader's frames). Its air is 500 flecks, 1,000 triangles in one draw, each a
+  pixel or two, and a particle system of 200 at most. Of the frames below, neither is
+  measurable on a tundra day (within the 3 ms a frame's time varies by).
 - A tile's glow only on the grounds, and only where a tile is more than a pixel or so across, its
   colour only for the one in a dozen that's lit.
 - Night's sky only above the horizon: the dust's noise only inside its band, a star's colour,
@@ -1189,8 +1225,9 @@ menu's the same until a button in its bottom left corner picks another, which ho
 world next turns, and the guide's night until its own buttons pick a day.
 
 A new kind of day is its id in `DAY_IDS`, its name in `SCENERIES`, whether it's icy (`ICY`), its
-file (two palettes, its ground, its map's colours and, with something heaped on its grounds, its
-`cover`) and its row in `DAYS`; nothing else knows the kinds apart.
+file (two palettes, its ground, its map's colours and, where it has them, what's heaped on its
+grounds, its `cover`, what cakes its roofs, its `caps`, and what's in its air, its `air`) and its
+row in `DAYS`; nothing else knows the kinds apart.
 
 The sky's objects (`render/SkyObject.ts`, `content/sky.ts`) are pictures set in the dome, each a
 flat picture with a few lines of shader of its own; a click on one with nothing in the way opens

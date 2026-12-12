@@ -43,6 +43,8 @@ import { RISEN_SIDE, over, raisedGround } from './RaisedGround';
 import { Prints } from './Prints';
 import { nudge, roadPaint } from './RoadPaint';
 import { roadsMask, trackMask, type RoadMask } from './RoadMasks';
+import { AirField } from './scenery/Air';
+import { cake } from './scenery/Caps';
 import { CoverField } from './scenery/Cover';
 import { DAYS, Lighting, type Cover } from './scenery/days';
 
@@ -72,6 +74,8 @@ export class Environment {
   private lies: Shift | null = null; // where an icy day's ice may lie
   // What each day with a cover has heaped on the grounds round the player.
   private readonly covers = new Map<DayId, CoverField>();
+  private readonly airs = new Map<DayId, AirField>();
+  private readonly capsColour = new Color3();
   private prints: Prints | null = null; // what's been trodden in the cover, from the first footfall in one
   // The track in play as the ground's shader reads it (RoadMasks.ts), and where its corner is; with
   // no track, a picture of nowhere, for the shader to have one bound.
@@ -250,6 +254,17 @@ export class Environment {
     for (const [day, field] of this.covers) field.show(day === kind);
   }
 
+  // The air of the day drawn (scenery/Air.ts), made the first time its day's ground shows, as much
+  // of it as that ground shows; any other day's is put away.
+  private blow(dt: number): void {
+    const { day, shown, ground } = this.lighting;
+    const air = DAYS[day].air;
+    if (air && shown > 0 && !this.airs.has(day)) {
+      this.airs.set(day, new AirField(`air-${day}`, air, this.engine.scene, this.structures));
+    }
+    for (const [of, field] of this.airs) field.update(dt, of === day ? shown : 0, ground);
+  }
+
   // The cover of the day the world reads as, if it has one.
   private get cover(): Cover | undefined {
     return this.lighting.kind === 'night' ? undefined : DAYS[this.lighting.kind].cover;
@@ -310,6 +325,11 @@ export class Environment {
     this.engine.light(look.key, look.fill, look.bounce);
     for (const mat of this.grounds) this.paint(mat);
     this.showCover();
+    const caps = DAYS[look.day].caps;
+    // A lit material's colour is taken as the eye sees it, the ground's own as light.
+    if (caps)
+      this.capsColour.set(caps[0], caps[1], caps[2]).multiplyInPlace(look.ground).toGammaSpaceToRef(this.capsColour);
+    cake(scene, caps ? this.capsColour : null, look.shown);
     this.sky.setColor3('fogColor', look.haze);
     this.sky.setColor3('zenithColor', look.zenith);
     this.sky.setColor3('horizonColor', look.horizon);
@@ -474,6 +494,7 @@ export class Environment {
     this.outside.position.x = cameraPos.x;
     this.outside.position.z = cameraPos.z;
     this.prints?.update(dt, this.cover !== undefined, this.lighting.ground);
+    this.blow(dt);
     if (this.fogScale !== this.fogTarget) {
       const k = 1 - Math.pow(0.5, dt / FOG_HALF_LIFE);
       this.fogScale += (this.fogTarget - this.fogScale) * k;

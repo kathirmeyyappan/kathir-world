@@ -50,11 +50,26 @@ export interface Cover {
   footfall: Footfall; // what a step in it sounds like
 }
 
+// What a day's air carries (Air.ts: tundra's snow), which is only drawn, each client's own: flecks
+// of it falling all round, and whisks of it blown along the ground now and then.
+export interface Air {
+  colour: Rgb; // a fleck's, lit as the ground is
+  wind: readonly [x: number, z: number]; // m/s it's carried across the world
+  falling?: { flecks: number; speed: number; size: number }; // how many round the camera, m/s down, metres across
+  whisks: {
+    every: readonly [least: number, most: number]; // seconds from one to the next
+    seconds: readonly [least: number, most: number]; // that one blows
+    speed: number; // m/s along the ground
+  };
+}
+
 export interface Day {
   noon: Palette;
   twilight: Palette; // as the sun rises and sets, halfway between night and noon
   ground: string; // GLSL: `vec3 <id>Ground(Surface s)`, the colour of its ground (shaders.ts)
   cover?: Cover; // which its ground paints the slopes of
+  caps?: Rgb; // what lies on the tops of whatever is built, open to the sky (Caps.ts)
+  air?: Air;
   map: MapLook;
 }
 
@@ -125,6 +140,12 @@ export class Lighting {
   // What the world reads as: its day once the day's ground shows (shaders.ts), and night until then.
   get kind(): SceneryKind {
     return this.light > 0.5 ? this.day : 'night';
+  }
+
+  // How much of the day's ground shows, as the ground's shader has it (`dark`, shaders.ts): what
+  // lies on a day's world comes and goes with it.
+  get shown(): number {
+    return smooth(Math.max(0, Math.min(1, (this.light - 0.48) / 0.1)));
   }
 
   // How much of the moon is there, of the stars and of the clouds: the moon whole through

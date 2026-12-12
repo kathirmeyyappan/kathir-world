@@ -421,7 +421,7 @@ export class Game {
     this.engine = new Engine(canvas, true);
     this.environment = new Environment(this.engine, WORLD_GROUND, WORLD_STRUCTURES, this.loader, ROADS);
     this.finishLine = new FinishLine(this.engine.scene);
-    buildStructures(this.engine, WORLD_STRUCTURES.list, this.loader);
+    buildStructures(this.engine, WORLD_STRUCTURES, this.loader);
     buildBoostPads(this.engine, ROAD_PADS, this.loader);
     buildSkyline(this.engine, WORLD_OUTLINE, ROAD_RAISED.flat(), WORLD_STRUCTURES.list, this.loader);
     this.frost = new FrostLayer(this.engine, WORLD_STRUCTURES.list);

@@ -206,6 +206,13 @@ export const TUNDRA: Day = {
   },
   ground: GROUND,
   cover: { height: MOUNDS.height, lies: heaped, covers: snowy, footfall: 'snow' },
+  caps: C.snowLight,
+  air: {
+    colour: [0.72, 0.8, 0.93],
+    wind: [1.1, -0.5],
+    falling: { flecks: 500, speed: 1.3, size: 0.045 },
+    whisks: { every: [6, 14], seconds: [1.2, 2.2], speed: 7 },
+  },
   map: {
     outside: css(C.driftDark),
     floor: css(C.snow),

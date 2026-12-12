@@ -28,6 +28,7 @@ import type { Interiors } from '../Interiors';
 import { wait, type Loader } from '../Loader';
 import { placed } from '../Structures';
 import { KRUSTY_KRAB_PARTS } from './krustyKrabParts';
+import { capped } from '../scenery/Caps';
 import { fetchMesh, meshData } from './meshFile';
 import { PINEAPPLE_PARTS } from './pineappleParts';
 
@@ -66,6 +67,9 @@ interface Model {
   parts: readonly Part[];
   hinges: { name: string; door: string; at: readonly [number, number]; y: number; swing: number }[];
   shell: { r: number; data: () => VertexData };
+  // What of it a day cakes (scenery/Caps.ts): the parts open to the sky, and the height in the
+  // world they're caked from, on whatever of them faces up.
+  caps: { parts: readonly string[]; above: number };
 }
 
 const MODELS: Model[] = [
@@ -80,6 +84,7 @@ const MODELS: Model[] = [
       r: PINEAPPLE_FOOTPRINT.r,
       data: () => lathe(PINEAPPLE_PROFILE.rings, PINEAPPLE_PLACEMENT, PINEAPPLE_SKIN),
     },
+    caps: { parts: ['skin', 'trim'], above: 30 },
   },
   {
     name: 'krusty-krab',
@@ -96,12 +101,13 @@ const MODELS: Model[] = [
     shell: {
       r: Math.hypot(KRUSTY_KRAB_FOOTPRINT.w, KRUSTY_KRAB_FOOTPRINT.d) / 2,
       data: () => {
-        const [first, ...rest] = KRUSTY_KRAB.filter((s) => !s.door).map(placed);
+        const [first, ...rest] = KRUSTY_KRAB.filter((s) => !s.door).map((s) => placed(s));
         const data = first.merge(rest, true);
         data.colors = Float32Array.from(data.colors!, (c, i) => (i % 4 === 3 ? c : c * TIMBER[i % 4]));
         return data;
       },
     },
+    caps: { parts: ['roof', 'frame', 'trim'], above: 11 },
   },
 ];
 
@@ -150,7 +156,7 @@ export class Models {
             z,
             r: model.shell.r,
             load: function* () {
-              outside[k] = yield* fetchPart(scene, model.name, part, parent);
+              outside[k] = yield* fetchPart(scene, model, part, parent);
               whole();
             },
             // Its material and texture with it; the texture's image stays in the browser's cache.
@@ -172,7 +178,7 @@ export class Models {
                 z,
                 load: function* () {
                   try {
-                    mesh = yield* fetchPart(scene, model.name, part, parent);
+                    mesh = yield* fetchPart(scene, model, part, parent);
                     done();
                   } catch (e: unknown) {
                     fail(e);
@@ -232,6 +238,7 @@ function shellMesh(scene: Scene, model: Model): Mesh {
   const material = new StandardMaterial(`model-${model.name}-shell`, scene);
   material.emissiveColor = new Color3(SHELL_GLOW, SHELL_GLOW, SHELL_GLOW);
   material.specularColor = Color3.Black();
+  capped(material, model.caps.above);
   mesh.material = material;
   mesh.isPickable = false;
   mesh.freezeWorldMatrix();
@@ -273,7 +280,7 @@ function lathe(
 // are single sheets) unless the part says nothing looks at its inside.
 function* fetchPart(
   scene: Scene,
-  model: string,
+  { name: model, caps }: Model,
   part: Part,
   parent: TransformNode,
 ): Generator<Promise<unknown> | void, Mesh, unknown> {
@@ -310,6 +317,7 @@ function* fetchPart(
     material.alpha = part.opacity;
     material.transparencyMode = StandardMaterial.MATERIAL_ALPHABLEND;
   }
+  if (caps.parts.includes(part.name)) capped(material, caps.above);
   mesh.material = material;
   mesh.parent = parent;
   mesh.isPickable = false;
