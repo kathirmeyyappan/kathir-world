@@ -201,7 +201,8 @@ const MINT = '127, 209, 174'; // the UI's accent
 const MAP: MapLook = {
   outside: null,
   floor: `rgba(${MINT}, 0.11)`,
-  road: null,
+  road: 'rgb(8, 10, 17)', // plain dark, as a road is at night
+  roadSide: `rgba(${MINT}, 0.75)`,
   grid: `rgba(${MINT}, 0.27)`,
   edge: `rgba(${MINT}, 0.9)`,
   deck: 'rgb(46, 84, 72)',
