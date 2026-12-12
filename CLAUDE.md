@@ -2248,7 +2248,10 @@ on it stands (`ui/Elevation.ts`, a picture a pixel a metre of `Structures.ground
 rows each time `MapCanvas` draws it until it's all there, coloured by the root of the height so a
 road's bank reads beside the tower), with its scale (`Elevation.legend`, which each page styles) and
 the height under the pointer. Any map shows it by handing `MapCanvas.draw` or `drawWorld` the
-picture; the menu's map does too. Its photos are in `public/assets/guide/places/`, taken in the game offline, each with a `-thumb` for its gallery. The Gallery tab is the game as it's
+picture; the menu's map does too. Its photos are in `public/assets/guide/places/`, filmed with `npm run film -- places`
+(`film/scenes/places.ts`, a shot to each file by name; the rooms and floor plans of SpongeBob's house
+are from before it) and halved to 1600 × 900, each with a 480 × 270 `-thumb` for its gallery: a
+place's first is shown big on its card, and the world's own (`WORLD_PHOTOS`) stand under the map. The Gallery tab is the game as it's
 played, three photos to a row (`GALLERY` in `guide/content.ts`, `public/assets/guide/gallery/`, filmed
 with `npm run film` (see Filming) and halved to its 1x pixels, 1600 × 900 with a 480 × 270 `-thumb`), and the README's Photo Gallery
 shows the same files, linked where Pages serves them: a new one goes in both. A video in it is cut
