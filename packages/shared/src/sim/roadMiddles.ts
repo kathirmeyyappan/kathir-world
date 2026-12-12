@@ -14,13 +14,13 @@ export interface Stretch {
   along: [number, number];
 }
 
-// A road's middle in stretches, with none where it's a gap, each strand of a split measured from
-// the fork.
-export function stretchesOf(road: Road): Stretch[] {
-  const stretches: Stretch[] = [];
+// A road's middle in stretches, with none where it's a gap: run by run and, in each, strand by
+// strand, each strand of a split measured from the fork.
+export function strandsOf(road: Road): Stretch[][][] {
   let from = 0;
-  for (const run of runsOf(road.middle)) {
-    for (const strand of run.strands) {
+  return runsOf(road.middle).map((run) => {
+    const strands = run.strands.map((strand) => {
+      const stretches: Stretch[] = [];
       let at = from;
       for (const trace of strand) {
         const length = lengthOf(trace);
@@ -33,10 +33,11 @@ export function stretchesOf(road: Road): Stretch[] {
           });
         at += length;
       }
-    }
+      return stretches;
+    });
     from += run.length;
-  }
-  return stretches;
+    return strands;
+  });
 }
 
 const HALF = ROAD_WIDTH / 2;
@@ -50,7 +51,7 @@ let index: Map<number, Stretch[]> | null = null;
 function squares(): Map<number, Stretch[]> {
   if (index) return index;
   index = new Map();
-  for (const stretch of ROADS.flatMap(stretchesOf)) {
+  for (const stretch of ROADS.flatMap((road) => strandsOf(road).flat(2))) {
     const { a, b } = stretch;
     const [i0, i1] = [Math.min(a.x, b.x) - HALF, Math.max(a.x, b.x) + HALF].map((v) => Math.floor(v / CELL));
     const [j0, j1] = [Math.min(a.z, b.z) - HALF, Math.max(a.z, b.z) + HALF].map((v) => Math.floor(v / CELL));

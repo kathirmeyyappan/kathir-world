@@ -13,7 +13,7 @@ import {
   follows,
   hubOf,
   shareNearest,
-  stretchesOf,
+  strandsOf,
   type Disc,
   type Road,
   type Track,
@@ -66,13 +66,28 @@ export function trackMask(track: Track): RoadMask {
 }
 
 // Every road's middle in short straight stretches, with no road where it's a gap, and a line down
-// it wherever the road is on floor of its own: off the hubs of the `places` roads meet on.
+// it wherever the road is on floor of its own: off the hubs of the `places` roads meet on, and off
+// the stretch out of a split's fork and into its meeting where its two strands are one surface, so
+// the road's line stops where it forks and each strand's starts as they part.
 export function roadsMask(roads: readonly Road[], places: readonly Disc[]): LinedMask {
   const stretches: Stretch[] = [];
-  const lined = (a: Vec3, b: Vec3) =>
-    !places.some((disc) => Math.hypot((a.x + b.x) / 2 - disc.x, (a.z + b.z) / 2 - disc.z) < hubOf(disc));
+  const offHubs = (p: Vec3) => !places.some((disc) => Math.hypot(p.x - disc.x, p.z - disc.z) < hubOf(disc));
+  // Clear of the other strand: further from its middle than a road is wide.
+  const apart = (p: Vec3, other: readonly Stretch[]) =>
+    other.every(({ a, b }) => {
+      const k = shareNearest(a, b, p.x, p.z);
+      return Math.hypot(p.x - (a.x + (b.x - a.x) * k), p.z - (a.z + (b.z - a.z) * k)) >= ROAD_WIDTH;
+    });
   for (const road of roads)
-    for (const { a, b, along } of stretchesOf(road)) stretches.push({ a, b, along: lined(a, b) ? along : undefined });
+    for (const strands of strandsOf(road))
+      strands.forEach((strand, i) => {
+        const others = strands.filter((_, j) => j !== i);
+        for (const { a, b, along } of strand) {
+          const middle = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: (a.z + b.z) / 2 };
+          const lined = offHubs(middle) && others.every((other) => apart(middle, other));
+          stretches.push({ a, b, along: lined ? along : undefined });
+        }
+      });
   return mask(stretches, null, true);
 }
 
