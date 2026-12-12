@@ -1785,6 +1785,9 @@ body {
   color: #fff;
   text-shadow: 3px 3px 0 #000;
 }
+#scores .clock[hidden] {
+  display: none;
+}
 /* Its last seconds. */
 #scores .clock.urgent {
   color: #ff5a4e;
