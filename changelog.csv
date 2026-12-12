@@ -16,7 +16,7 @@ date,type,content,prs,issues
 2026-12-06,feature,soundtracks and audio streaming for all game modes,789 791 793 805 814,
 2026-12-06,bugfix,UI fixes,796,
 2026-12-11,tweak,added tips to loading screens,825,
-2026-12-11,tweak,added normal bot skin optionality for game rooms,826,790
-2026-12-11,tweak,"added collision to players, vehicles, world objects, etc.",829 830,
-2026-12-11,feature,added scenery + time of day features and overhauled world skin,837 838 844,
-2026-12-12,tweak,game UI tweaks,845 849,
+2026-12-11,tweak,normal bot skin optionality for game rooms,826,790
+2026-12-11,tweak,"player collision and crowding, vehicle prediction, and object collision",829 830,
+2026-12-11,feature,grassland scenery + time of day features,837 838 844,
+2026-12-12,tweak,UI tweaks,845 849,
