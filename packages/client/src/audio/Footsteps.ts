@@ -6,7 +6,7 @@
 // grounded, frame to frame, so it's the same for everyone. Each avatar's gait
 // (render/avatars/gaits.ts) sets its stride, what its steps are and how heavy it sounds, and paces
 // its limbs too (phase); a gait of thuds takes them from whatever is underfoot (sim/surfaces.ts),
-// or from what the day has laid over it (a day's cover: snow crunches).
+// or from what the day has laid over it (a day's cover: snow has recordings of its own).
 import {
   chainOf,
   EYE_HEIGHT,
@@ -26,6 +26,7 @@ import { shimmerOf, take, VOICES } from './voices';
 const FOOTFALLS: Record<Footfall, SoundId[]> = {
   thud: ['step-1', 'step-2', 'step-3', 'step-4'],
   crunch: ['crunch-1', 'crunch-2', 'crunch-3', 'crunch-4'],
+  snow: ['snow-1', 'snow-2', 'snow-3', 'snow-4'],
 };
 // A hand coming down at a crawl: a scuff, quieter and lower than a step.
 const SHUFFLES: SoundId[] = ['crunch-1', 'crunch-2', 'crunch-3', 'crunch-4'];
@@ -86,6 +87,11 @@ export class Footsteps {
     private readonly structures: Structures,
     private readonly lying: (feet: Vec3) => Footfall | null = () => null,
   ) {}
+
+  // Sends for `footfall`'s recordings, ahead of the first step that sounds as it.
+  expect(footfall: Footfall): void {
+    for (const id of FOOTFALLS[footfall]) this.sfx.want(id);
+  }
 
   // Where a player is in their stride: 0 at a footfall of one foot, 1 at the other's, and back to
   // 0 at the first's again, so it runs 0 to 2 over a full swing of the legs.

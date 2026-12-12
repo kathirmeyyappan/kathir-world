@@ -205,7 +205,7 @@ export const TUNDRA: Day = {
     cloudShade: [0.36, 0.36, 0.52],
   },
   ground: GROUND,
-  cover: { height: MOUNDS.height, lies: heaped, covers: snowy, footfall: 'crunch' },
+  cover: { height: MOUNDS.height, lies: heaped, covers: snowy, footfall: 'snow' },
   map: {
     outside: css(C.driftDark),
     floor: css(C.snow),

@@ -230,7 +230,8 @@ anything that can wait off the path everyone pays:
   Every look's voice is lazy: an intro is fetched as it's said within earshot, and a look's jumps,
   long jumps, hurts and kills (with its death for its own player) as it's first seen worn, and its theme
   (see Music) as its player takes it or, where everyone hears it, as it's first seen worn
-  (`Game.wantVoice`); a jump not here yet is the swoosh.
+  (`Game.wantVoice`); a jump not here yet is the swoosh. A step in a day's cover is lazy too
+  (snow's four, 19 KB), sent for as the room's day is one with a cover, a night ahead on a clock.
 
 Fetch on demand whatever only some players will see or hear, so long as it can arrive a moment
 late, and say what stands in until it arrives and if it never does (a `lazy` sound late is left
@@ -685,7 +686,8 @@ A structure's `material` is its look; its `surface` (`sim/surfaces.ts`) is what 
 (`MATERIAL_SURFACES`: sand is sand, everything else hard; the bare floor is hard). A
 `SurfaceSpec` is its `grip` (m/s², how fast the feet can change the walk's velocity; `Infinity` is a
 sure footing, where the walk goes exactly where the keys send it, as every surface did before), its
-`footfall` (what a step on it sounds like: `thud` or `crunch`) and whether it `boosts` a kart on it
+`footfall` (what a step on it sounds like: `thud` or `crunch`; `snow` is a day's cover's, see
+Scenery) and whether it `boosts` a kart on it
 (a boost pad, hard to a walker; frosted over it's ice like any top, and boosts nothing). On a footing with finite grip the walker keeps its momentum
 (`PlayerState.vx`, `vz`): the feet push toward the keys at the grip, never past the walk's speed,
 slow it at that rate with none held, and gravity pulls it down any slope harder than they can hold
@@ -1110,7 +1112,9 @@ kept or sent, and whoever stands on a mound stands in it, their feet sunk. A cov
 `height`, `lies(x, z)` (how much of that at a spot, in lattice noise, which the day's ground
 paints its slopes from in GLSL, so the shading is on a real slope) and `covers(x, z)` (whether it
 lies there at all, heaped or flat) and its `footfall`, what a step in it sounds like in the
-place of the floor's own (snow crunches, `Footsteps`' `lying`). `scenery/Cover.ts` draws it (`CoverField`, made the first
+place of the floor's own (`Footsteps`' `lying`; snow's is `snow`, four steps cut from a recording
+of a walk through deep snow, each as long as a step on the floor and level with them, `lazy` and
+sent for as the room's day is one with a cover, `Footsteps.expect`). `scenery/Cover.ts` draws it (`CoverField`, made the first
 time its day is drawn and shown only while `Lighting.kind` is that day): the floor bulged, a mesh
 to each `CHUNK` with a vertex every 2 m, positions alone, through the loader within `COVER_REACH`
 (220 m), in the ground's own shader as the floor (a vertex shader of its own, `worldCover`),

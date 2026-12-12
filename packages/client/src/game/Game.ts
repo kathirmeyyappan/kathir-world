@@ -126,7 +126,7 @@ import { CubeMesh } from '../render/CubeMesh';
 import { Engine } from '../render/Engine';
 import { Environment } from '../render/Environment';
 import { Daytime } from '../render/scenery/Daytime';
-import { Lighting, moonRoad } from '../render/scenery/days';
+import { DAYS, Lighting, moonRoad } from '../render/scenery/days';
 import { FinishLine } from '../render/FinishLine';
 import { Interiors } from '../render/Interiors';
 import { FrostLayer } from '../render/Frost';
@@ -1528,7 +1528,10 @@ export class Game {
       );
       // Ice is underfoot as the room has it, and drawn once the ground is the day it lies on.
       WORLD_STRUCTURES.ice = iceAt(this.game.scenery, this.tick);
-      const drawn = this.daytime.day === dayAt(scenery, this.tick);
+      const day = dayAt(scenery, this.tick);
+      const drawn = this.daytime.day === day;
+      const cover = DAYS[day].cover;
+      if (cover) this.footsteps.expect(cover.footfall);
       this.environment.ice(drawn ? iceAt(scenery, this.tick) : null, drawn ? iceShift(scenery, this.tick) : null);
       this.time = { hour: hourAt(scenery, this.tick), day: this.lighting.kind !== 'night' };
       this.clock.set(this.time);
