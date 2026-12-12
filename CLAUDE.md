@@ -1004,7 +1004,7 @@ menu's head, and on a mouse device in the corner over the music playing). `clock
 reads that many seconds into its turn now, which is how a time is set. `dealScenery` deals a
 pick: `dynamic` a kind of day and a moment of the clock at random (the Room's `stagingRandom`,
 never the seeded dice), anything else itself, held. It's dealt as the room is made, as its master
-picks another (the ROOM tab's SCENERY, first of every mode's settings, `modes/scenery.ts` in the
+picks another (the ROOM tab's SCENERY, under every mode's own settings, `modes/scenery.ts` in the
 client; in a game only in its lobby), and as a game begins and each of its rounds does
 (`Game.stage`, with the soundtrack), so every game and every race of a series has a time of its
 own, the lobby after it carrying on with that clock, and a room fixed to one scenery stays in it.
@@ -2093,7 +2093,7 @@ pressed as the card's are, `Game.useCommand`), SETTINGS and, in a room with a ro
 (`Tab.first`): the ROOM tab is there in a room with a room master, and their menu opens on it in
 a room with a game (see Game modes). A section can come and go too (`Section.shown`): each mode's
 settings are a section of the ROOM tab (`modes/index.ts` `MODE_SETTINGS`, the mode's own rows,
-first among them its music, `modes/music.ts`), there in a room of that mode, under the room's scenery, which every mode's settings begin with (`modes/scenery.ts`, see Scenery). What a mode's game has on the HUD while it's played is its to say the same way
+there in a room of that mode, with the room's scenery and then its music under them, which every mode's settings end with (`modes/scenery.ts`, see Scenery; `modes/music.ts`). What a mode's game has on the HUD while it's played is its to say the same way
 (`MODE_HUD`: the line over the view, the top right, a leaderboard, the track's map before a race),
 drawn by the shared `ui/GameBanner.ts`, `ui/Scores.ts`, `ui/Results.ts` and `ui/TrackPreview.ts`. A
 new setting is a row in `tabs.ts`, and a new kind of row a type and a case in `rows.ts`. The PLAY
