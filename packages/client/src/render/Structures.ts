@@ -40,7 +40,7 @@ import {
 import type { Engine } from './Engine';
 import type { Loader } from './Loader';
 import { perScene } from './perScene';
-import { UNCAPPED, capped, lipOn } from './scenery/Caps';
+import { DRIFT, UNCAPPED, capped, underCap } from './scenery/Caps';
 import { MATERIALS, TEXELS, paintMaterial } from './structureMaterials';
 
 const DEFAULT_COLORS: Record<StructureKind, string> = {
@@ -60,6 +60,21 @@ const SHADE = { top: 1, bottom: 0.5, sideX: 0.82, sideZ: 0.68 };
 const ROOF = 2.5;
 const SKY = 80;
 const OPEN = 3; // of the five spots tried on it
+// A side a day's caps cling down: one of a piece this tall or more, under a top with any sky over
+// it, with the sky clear beside it all the way down the drift.
+const WALL = 2;
+const BESIDE = 0.3; // metres off the side the sky is looked for
+// What of a piece the sky is open over: its top, and each of its sides (SIDES).
+interface Sky {
+  top: boolean;
+  sides: readonly boolean[];
+}
+const SIDES = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+] as const;
 
 export type Look = StructureMaterial | string; // a material, or a flat colour
 
@@ -102,7 +117,7 @@ export function buildStructures(engine: Engine, world: Structures, loader: Loade
       load: function* () {
         const placedPieces: VertexData[] = [];
         for (const { s } of pieces) {
-          placedPieces.push(placed(s, openTop(world, s)));
+          placedPieces.push(placed(s, skyOver(world, s)));
           yield;
         }
         const [first, ...rest] = placedPieces;
@@ -121,26 +136,31 @@ export function buildStructures(engine: Engine, world: Structures, loader: Loade
   }
 }
 
-// Whether `s` has a top open to the sky: the middle of it and a spot toward each corner are tried.
-function openTop(world: Structures, s: Structure): boolean {
-  if (s.kind !== 'box') return false;
-  const top = (s.y ?? 0) + s.h;
-  if (top < ROOF) return false;
+// What of `s` the sky is open over, or null where none of it is: over its top, the middle of it and
+// a spot toward each corner are tried.
+function skyOver(world: Structures, s: Structure): Sky | null {
+  if (s.kind !== 'box') return null;
+  const base = s.y ?? 0;
+  const top = base + s.h;
+  if (top < ROOF) return null;
   const yaw = s.yaw ?? 0;
   const [cos, sin] = [Math.cos(yaw), Math.sin(yaw)];
-  let clear = 0;
-  for (const [u, v] of [
+  const open = (lx: number, lz: number, from: number) => {
+    const [x, z] = [s.x + lx * cos + lz * sin, s.z - lx * sin + lz * cos];
+    return world.clear({ x, y: from, z }, { x, y: top + SKY, z });
+  };
+  const spots = [
     [0, 0],
     [0.3, 0.3],
     [-0.3, 0.3],
     [0.3, -0.3],
     [-0.3, -0.3],
-  ]) {
-    const [lx, lz] = [u * s.w, v * s.d];
-    const [x, z] = [s.x + lx * cos + lz * sin, s.z - lx * sin + lz * cos];
-    if (world.clear({ x, y: top + 0.05, z }, { x, y: top + SKY, z })) clear++;
-  }
-  return clear >= OPEN;
+  ];
+  const clear = spots.filter(([u, v]) => open(u * s.w, v * s.d, top + 0.05)).length;
+  if (clear === 0) return null;
+  const foot = Math.max(base, top - DRIFT) + 0.1;
+  const sides = SIDES.map(([u, v]) => s.h >= WALL && open(u * (s.w / 2 + BESIDE), v * (s.d / 2 + BESIDE), foot));
+  return { top: clear >= OPEN, sides };
 }
 
 function material(scene: Scene, look: Look): StandardMaterial {
@@ -188,10 +208,10 @@ export function topUv(s: Structure, wx: number, wz: number, { tile, worldTop } =
 // A piece's vertices where it stands in the world: built in its own frame, its underside at local
 // 0 (`lift` is how far its frame's middle stands over that), then turned by its yaw (Babylon's
 // turn about y is the sim's yaw) and moved to its spot.
-// A piece as it stands in the world, painted and shaded as the world's merged meshes are, its top
-// `open` to the sky or not.
-export function placed(s: Structure, open = false): VertexData {
-  const { data, lift } = build(s, mappingOf(s), open);
+// A piece as it stands in the world, painted and shaded as the world's merged meshes are, what of
+// it the `sky` is open over caked by a day.
+export function placed(s: Structure, sky: Sky | null = null): VertexData {
+  const { data, lift } = build(s, mappingOf(s), sky);
   const turn = Matrix.RotationY(s.yaw ?? 0);
   return data.transform(turn.multiply(Matrix.Translation(s.x, lift + (s.y ?? 0), s.z)));
 }
@@ -201,11 +221,11 @@ interface Built {
   lift: number;
 }
 
-function build(s: Structure, mapping: Mapping, open: boolean): Built {
+function build(s: Structure, mapping: Mapping, sky: Sky | null): Built {
   switch (s.kind) {
     case 'box':
     case 'ramp':
-      return prism(s, mapping, open);
+      return prism(s, mapping, sky);
     case 'terrain':
       return { data: heightfield(s, mapping), lift: 0 };
     case 'ladder':
@@ -239,7 +259,7 @@ function frame(s: Ladder, mapping: Mapping): VertexData {
 
 // A box over the footprint with each top corner dropped to the kind's surface height there:
 // exact for any top that's flat or planar (boxes, ramps).
-function prism(s: Box | Ramp, mapping: Mapping, open: boolean): Built {
+function prism(s: Box | Ramp, mapping: Mapping, sky: Sky | null): Built {
   const { top, height } = surfaceOf(s);
   const data = CreateBoxVertexData({ width: s.w, height, depth: s.d });
   const positions = data.positions!;
@@ -249,7 +269,7 @@ function prism(s: Box | Ramp, mapping: Mapping, open: boolean): Built {
   const normals: number[] = [];
   VertexData.ComputeNormals(positions, data.indices, normals);
   data.normals = normals;
-  paintFaces(data, s, positions, normals, height / 2, mapping, open ? height : null);
+  paintFaces(data, s, positions, normals, height / 2, mapping, sky && { ...sky, height });
   return { data, lift: height / 2 }; // the box is centred; its underside is at local 0 once lifted
 }
 
@@ -286,8 +306,9 @@ function heightfield(s: Terrain, mapping: Mapping): VertexData {
 }
 
 // Texture coordinates in metres (one `tile` per repeat) and a vertex colour per face direction,
-// whose fourth number is how many metres the vertex is below the piece's top where that's open to
-// the sky (`crown`, the top's height over the piece's underside), and UNCAPPED anywhere else.
+// whose fourth number says what a day's caps make of the vertex (Caps.ts `underCap`: how far it is
+// below the piece's top, `height` over its underside, where the `sky` is open over the top or the
+// side it's on), UNCAPPED anywhere else.
 // Every coordinate is measured from the world origin, never from the piece, so two pieces of one
 // look whose faces overlap in the same plane paint the same texel there and can't flicker: sides
 // run along the face (the same way for every face pointing that way) and up world height, and tops
@@ -300,7 +321,7 @@ function paintFaces(
   normals: ArrayLike<number>,
   lift: number,
   { tile, worldTop }: Mapping,
-  crown: number | null = null,
+  sky: (Sky & { height: number }) | null = null,
 ): void {
   const yaw = s.yaw ?? 0;
   const cos = Math.cos(yaw);
@@ -315,13 +336,18 @@ function paintFaces(
     const wy = ly + lift + base;
     const wz = s.z - lx * sin + lz * cos;
     let shade: number;
-    let under = crown === null ? UNCAPPED : Math.max(0, crown - (ly + lift)) / lipOn(crown);
+    let under = UNCAPPED;
     if (Math.abs(ny) >= Math.abs(nx) && Math.abs(ny) >= Math.abs(nz)) {
       shade = ny > 0 ? SHADE.top : SHADE.bottom;
-      if (ny < 0) under = UNCAPPED;
+      if (ny > 0 && sky?.top) under = 0;
       uvs.push(...topUv(s, wx, wz, { tile, worldTop }));
     } else {
-      shade = Math.abs(nx) >= Math.abs(nz) ? SHADE.sideX : SHADE.sideZ;
+      const sideX = Math.abs(nx) >= Math.abs(nz);
+      shade = sideX ? SHADE.sideX : SHADE.sideZ;
+      if (sky) {
+        const drifts = sky.sides[SIDES.findIndex(([u, v]) => (sideX ? u === Math.sign(nx) : v === Math.sign(nz)))];
+        if (drifts || sky.top) under = underCap(Math.max(0, sky.height - (ly + lift)), sky.height, drifts);
+      }
       // The face's normal in the world, turned a quarter about the vertical: along the face.
       const ax = -nx * sin + nz * cos;
       const az = -(nx * cos + nz * sin);

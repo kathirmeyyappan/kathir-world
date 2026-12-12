@@ -28,7 +28,7 @@ import type { Interiors } from '../Interiors';
 import { wait, type Loader } from '../Loader';
 import { placed } from '../Structures';
 import { KRUSTY_KRAB_PARTS } from './krustyKrabParts';
-import { capped } from '../scenery/Caps';
+import { capped, type Span } from '../scenery/Caps';
 import { fetchMesh, meshData } from './meshFile';
 import { PINEAPPLE_PARTS } from './pineappleParts';
 
@@ -67,9 +67,9 @@ interface Model {
   parts: readonly Part[];
   hinges: { name: string; door: string; at: readonly [number, number]; y: number; swing: number }[];
   shell: { r: number; data: () => VertexData };
-  // What of it a day cakes (scenery/Caps.ts): the parts open to the sky, and the height in the
-  // world they're caked from, on whatever of them faces up.
-  caps: { parts: readonly string[]; above: number };
+  // What of it a day cakes (scenery/Caps.ts): the parts open to the sky, and the heights in the
+  // world they're caked over.
+  caps: { parts: readonly string[]; over: Span };
 }
 
 const MODELS: Model[] = [
@@ -84,7 +84,7 @@ const MODELS: Model[] = [
       r: PINEAPPLE_FOOTPRINT.r,
       data: () => lathe(PINEAPPLE_PROFILE.rings, PINEAPPLE_PLACEMENT, PINEAPPLE_SKIN),
     },
-    caps: { parts: ['skin', 'trim'], above: 30 },
+    caps: { parts: ['skin', 'trim'], over: { from: 27, sheer: 54 } },
   },
   {
     name: 'krusty-krab',
@@ -107,7 +107,7 @@ const MODELS: Model[] = [
         return data;
       },
     },
-    caps: { parts: ['roof', 'frame', 'trim'], above: 11 },
+    caps: { parts: ['roof', 'frame', 'trim'], over: { from: 9, sheer: 36 } },
   },
 ];
 
@@ -238,7 +238,7 @@ function shellMesh(scene: Scene, model: Model): Mesh {
   const material = new StandardMaterial(`model-${model.name}-shell`, scene);
   material.emissiveColor = new Color3(SHELL_GLOW, SHELL_GLOW, SHELL_GLOW);
   material.specularColor = Color3.Black();
-  capped(material, model.caps.above);
+  capped(material, model.caps.over);
   mesh.material = material;
   mesh.isPickable = false;
   mesh.freezeWorldMatrix();
@@ -317,7 +317,7 @@ function* fetchPart(
     material.alpha = part.opacity;
     material.transparencyMode = StandardMaterial.MATERIAL_ALPHABLEND;
   }
-  if (caps.parts.includes(part.name)) capped(material, caps.above);
+  if (caps.parts.includes(part.name)) capped(material, caps.over);
   mesh.material = material;
   mesh.parent = parent;
   mesh.isPickable = false;

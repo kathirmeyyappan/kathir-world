@@ -773,7 +773,7 @@ between them to drop through), and the door's two leaves. A model's parts list i
 needs of it, with its shell: a new model is a script, its files, and a row in `MODELS` there,
 whose `shell` is its outline in a few thousand triangles or fewer, built from what the content
 already has (the pineapple's profile turned on a lathe, the Krusty Krab's hidden boxes and
-wedges), in its own colours, in its vertices. Its `caps` are the parts open to the sky and the height a day cakes them from (see Scenery).
+wedges), in its own colours, in its vertices. Its `caps` are the parts open to the sky and the heights a day cakes them over (see Scenery).
 
 Nothing is fetched at startup. `render/Loader.ts` streams the world in: anything heavy that stands
 somewhere (a region's structure meshes to build, a chunk of the ground's slab, a model part to
@@ -1140,16 +1140,24 @@ pixel or two.
 snow), for as much of the day's ground as shows (`Lighting.shown`). It's paint, on the materials
 things already have (`scenery/Caps.ts`: a material that takes it is `capped`, a few lines the
 plugin adds to its shader, and `cake` says once a frame what's laid and how much), so a cap is
-no mesh, no texture and no draw. A structure's vertices carry how far below an open top each is
-(metres, in their colour's fourth number, `UNCAPPED` anywhere else; `render/Structures.ts`
-`openTop`: a box whose top is `ROOF`, 2.5 m, or more up with the sky clear over it, asked of the
-sim as its region is built), and the shader paints the top and a lip down the sides from it,
-hanging in 0.2 m columns of three depths, never more than two fifths of a thin piece's side
-(`lipOn`). A model's row says which of its parts are open to the sky and the height it's caked
-from (`MODELS`' `caps`), and those parts, with its shell, take whatever faces up past that
-height. A lit material's colour is taken as the eye sees it and the ground's own as light, so
-the cap's colour is handed over turned to match (`toGammaSpace`). Nothing inside a building is
-caked, nor the floor, a road or anything under 2.5 m.
+no mesh, no texture and no draw. A structure's vertices carry where each is under a cap (in their
+colour's fourth number, `underCap`, `UNCAPPED` anywhere else), from what of the piece the sky is
+open over (`render/Structures.ts` `skyOver`, asked of the sim as its region is built): its top,
+for a box whose top is `ROOF`, 2.5 m, or more up with the sky clear over it, and each side of one
+`WALL`, 2 m, or taller with the sky clear beside it all the way down the drift. The shader
+paints the top, a lip down the sides from it, hanging in 0.2 m columns of three depths, never
+more than two fifths of a thin piece's side (`lipOn`), and down an open side dashes of it that
+thin out over `DRIFT` (5 m), as snow clings to a wall under its top: a keep's wall under its
+battlements has it, and the tower's lower storeys, each under a balcony, don't. A model's row
+says which of its parts are open to the sky and the `Span` of heights it's caked over (`MODELS`'
+`caps`): those parts, with its shell, take what faces up from the span's `from`, and more and
+more of what leans as they climb to its `sheer`, where an upright face is caked too, so the
+pineapple is caked over its shoulders with a ragged fringe, and the Krusty Krab, whose `sheer`
+is well over its roof, on what faces up alone (an upright face inside it would be caked as one
+outside is). Which way a face points is read off the side of it that's seen, since a model's
+normals may point in. A lit material's colour is taken as the eye sees it and the ground's own
+as light, so the cap's colour is handed over turned to match (`toGammaSpace`). Nothing inside a
+building is caked, nor the floor, a road or the top of anything under 2.5 m.
 
 **Air.** A day can have something in its air (its `air`, `days.ts`: tundra's snow), each
 client's own, never kept, sent or the same on two screens, and nothing to the sim
@@ -1190,9 +1198,10 @@ out only where it could show, and anything added to a ground or a sky says where
   tundra day's mounds are about 2 ms from the main disc, 7 over an island, 12 straight down on
   one and 4 from the air (up to 29,400 triangles in 88 meshes, about 1 MB).
 - A day's caps are a branch on a uniform in each capped material while nothing is caked, and a
-  hash and a mix a pixel on what's within a lip of an open top while something is. What's open
-  is worked out as a region is built, five rays up a tall box (about 230 ms over the whole
-  world, across the loader's frames). Its air is 500 flecks, 1,000 triangles in one draw, each a
+  hash and a mix a pixel on what's within a lip of an open top while something is, with two
+  readings of noise more on a side it drifts down. What's open is worked out as a region is
+  built, five rays up a tall box and one up beside each side of a wall (about 220 ms over the
+  whole world, across the loader's frames). Its air is 500 flecks, 1,000 triangles in one draw, each a
   pixel or two, and a particle system of 200 at most. Of the frames below, neither is
   measurable on a tundra day (within the 3 ms a frame's time varies by).
 - A tile's glow only on the grounds, and only where a tile is more than a pixel or so across, its
