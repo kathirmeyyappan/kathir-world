@@ -12,11 +12,14 @@ type Rgb = readonly [number, number, number];
 const glsl = (rgb: Rgb): string => `vec3(${rgb.map((v) => v.toFixed(3)).join(', ')})`;
 
 const C = {
-  // The party's lights: the grid's two, and the sky's.
+  // The party's lights: the floor's green through mint to azure, the roads' orange through pink to
+  // violet, and the sky's.
+  green: [0.3, 1, 0.3],
   mint: [0.2, 1, 0.65],
   azure: [0.15, 0.55, 1],
   violet: [0.62, 0.3, 1],
   pink: [1, 0.22, 0.68],
+  orange: [1, 0.55, 0.15],
   floor: [0.02, 0.025, 0.055],
   road: [0.012, 0.012, 0.028],
   gold: [1, 0.86, 0.45],
@@ -28,24 +31,30 @@ const c = Object.fromEntries(Object.entries(C).map(([name, rgb]) => [name, glsl(
   string
 >;
 
-const WAVE = 400; // metres from one band of mint to the next, azure between (and on a road, pink and violet)
+const WAVE = 400; // metres from one band of green to the next, azure between (and on a road, orange and violet)
 const TURN = 50; // seconds a band takes to travel that far
 const TILE = 2; // metres across a tile, the grid's own
 const DUST_TEXELS = 110; // the dust's texels to a radian, about
 
 // Needs `time`, the noise and the grid's lines (shaders.ts).
 const GROUND = `
-// The lights' colour \`out_\` metres from the world's middle.
-vec3 nightNeon(float out_) {
-  float t = abs(fract(out_ / ${WAVE.toFixed(1)} - time / ${TURN.toFixed(1)}) * 2.0 - 1.0);
-  return mix(${c.mint}, ${c.azure}, smoothstep(0.1, 0.9, t));
+// Three colours in turn at \`t\` from 0 to 1, each end held a little before the next comes in.
+vec3 nightBands(float t, vec3 a, vec3 b, vec3 c) {
+  float u = smoothstep(0.1, 0.9, t) * 2.0;
+  return u < 1.0 ? mix(a, b, u) : mix(b, c, u - 1.0);
 }
 
-// A road's lights \`out_\` metres from the world's middle: pink and violet, their bands travelling in
-// as the floor's travel out, so a road and the floor beside it are never one colour.
+// The lights' colour \`out_\` metres from the world's middle: green, mint and azure.
+vec3 nightNeon(float out_) {
+  float t = abs(fract(out_ / ${WAVE.toFixed(1)} - time / ${TURN.toFixed(1)}) * 2.0 - 1.0);
+  return nightBands(t, ${c.green}, ${c.mint}, ${c.azure});
+}
+
+// A road's lights \`out_\` metres from the world's middle: orange, pink and violet, their bands
+// travelling in as the floor's travel out, so a road and the floor beside it are never one colour.
 vec3 nightRoadNeon(float out_) {
   float t = abs(fract(out_ / ${WAVE.toFixed(1)} + time / ${TURN.toFixed(1)}) * 2.0 - 1.0);
-  return mix(${c.pink}, ${c.violet}, smoothstep(0.1, 0.9, t));
+  return nightBands(t, ${c.orange}, ${c.pink}, ${c.violet});
 }
 
 // A tile's glow: one in a dozen lit at a time, each in one of the grid's colours, swelling and
