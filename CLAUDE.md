@@ -1179,6 +1179,34 @@ and out, and a whisk starts only over ground with the sky clear over it. Known a
 from indoors none is seen falling outside, and from outside flecks show through a building
 the camera can see into.
 
+**Props.** A day can stand things of its own in the world with a place and a hitbox (its
+props, `sim/props.ts`: tundra's icicles, the first), which are never structures: nothing stands
+on one, no ray stops at one and no map lists one. Where each is, is worked out, by the Room and
+by every client alike, from the scenery and the world: `growthAt(scenery, tick)` is what stands
+at a tick (`Growth`: its `seed`, the scenery's and which turn of its clock it is, so every day's
+stand somewhere else, and how far `grown`, with the day's ice, none by night or on another day),
+and `Props` (the Room's, `room.props`, and the client's `Game.props`) lays them from it
+(`follow`), so nothing of where they are is kept or sent. Icicles hang from the world's eaves
+(`sim/eaves.ts`, `findEaves`: each edge of a box's underside 4 m or more up with 2.5 m of air
+under it and the sky clear beside it, found piece by piece, 2 ms a call, about 290 ms over the
+world, 3,250 of them, 6 km; a `hidden` piece only where the content says its shape is what's
+drawn, `EAVED.shaped` in `content/eaves.ts`: the roads' banks and decks and the Krusty Krab, and
+an eave only a model has listed there, `EAVED.more`: the pineapple's pipe): a fifth of the eaves
+bare, the rest hung every 0.3 to 1.3 m with one 0.6 to 2.4 m long (`ICICLE`), about 5,400 a
+day. What's kept is which are broken and since when: the Room's one call a tick (`touchProps`,
+on its `bodies`, so never a ghost) breaks every one a living body's hit shape touches
+(`Props.touch`, a body in a mouth or an egg aside), tells the room (`broke`, and
+`welcome.broken` to whoever joins) and takes the kind's `hurts` (`PROPS`, a heart) off a walker
+through the Room's `damage`, once a tick however many they touch, a death by it a `spiked`; a kart's driver and a dragon break them
+unhurt. One broken is gone `ICICLE.gone` (45 s) and grows back over `regrows` (20 s); a new day
+or a game's new scenery lays them afresh, whole. The client draws them (`render/Props.ts`): one
+spike of 5 triangles, a thin instance to each, lit and fogged as anything is, each eased to the
+length the sim has it at, with splinters (`Poof.ts` `splinters`) and its sound (`PROP_SOUNDS`,
+`lazy`, sent for as an icy day's props stand) where one breaks. A new kind is a name in
+`PropKind`, its row in `PROPS`, how it's laid in `Props.lay`, and its shape, sound and words on
+the client, which the compiler asks for. Bots know nothing of props (see Keeping the bots up
+with the game): the lowest eaves are 4 m up, so only the longest come down to a head, and most are met in a jump or a flight.
+
 **What it costs.** Scenery is paint: each pixel of the ground and the sky is worked out from
 where it is and what time it is, in its own shader, so nothing of it is kept (no list of lit
 tiles, no stars), nothing is sent and the Room knows none of it, and nothing is fetched. Which
@@ -1211,6 +1239,9 @@ out only where it could show, and anything added to a ground or a sky says where
   whole world, across the loader's frames). Its air is 500 flecks, 1,000 triangles in one draw, each a
   pixel or two, and a particle system of 200 at most. Of the frames below, neither is
   measurable on a tundra day (within the 3 ms a frame's time varies by).
+- A day's props are one draw of thin instances (tundra's icicles: about 5,400, 5 triangles
+  each), shown only while any stands; the Room's touch is a few bodies against the props in
+  their 4 m cell, a few µs a tick.
 - A tile's glow only on the grounds, and only where a tile is more than a pixel or so across, its
   colour only for the one in a dozen that's lit.
 - Night's sky only above the horizon: the dust's noise only inside its band, a star's colour,
@@ -1242,7 +1273,7 @@ world next turns, and the guide's night until its own buttons pick a day.
 
 A new kind of day is its id in `DAY_IDS`, its name in `SCENERIES`, whether it's icy (`ICY`), its
 file (two palettes, its ground, its map's colours and, where it has them, what's heaped on its
-grounds, its `cover`, what cakes its roofs, its `caps`, and what's in its air, its `air`) and its
+grounds, its `cover`, what cakes its roofs, its `caps`, and what's in its air, its `air`; what stands in it with a hitbox is a prop, laid from `growthAt`) and its
 row in `DAYS`; nothing else knows the kinds apart.
 
 The sky's objects (`render/SkyObject.ts`, `content/sky.ts`) are pictures set in the dome, each a
@@ -2740,7 +2771,7 @@ protocol.
   event rather than `kill`. Stood on the ground past the world's edge a heart goes every half second
   (a `hit` with `shooter: None`) and death there is an `out`: a bot that walks off the floor has
   no way back up but a jetpack, so keep routes on the map. A death by one's own
-  kart is a `crashed` event.
+  kart is a `crashed` event, and by a day's prop (an icicle touched) a `spiked`.
 - Snapshots reveal players globally, and shots pass through cubes; only structures block them. Perfect aim
   can therefore be much stronger than a human player. Fairness constraints such as field of view,
   reaction delay, aim error, and respawn delay belong in bot policy, not in connection code.

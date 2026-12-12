@@ -84,11 +84,13 @@ import {
   type PickupKind,
   type PickupField,
 } from './sim/pickups';
+import { PROPS, Props, type PropKind } from './sim/props';
 import { becomeAvatar, createPlayer, meetsCubes } from './sim/player';
 import { placeWalker, throwWalker } from './sim/walker';
 import { createRng, type Rng } from './sim/rng';
 import type { CubeState, InputFrame, PlayerState, Vec3 } from './sim/types';
 import { Structures } from './sim/collision';
+import { EAVED } from './content/eaves';
 import { STRUCTURES } from './content/structures';
 import { DOOR_DEBOUNCE_SECONDS, DOOR_REACH, lookVector } from './sim/doors';
 import type { Toy, ToyId } from './sim/toys';
@@ -119,6 +121,9 @@ export interface ClientLink {
   send(msg: ServerMessage): void;
   close?(reason: string): void; // the room is done with this client; the reason reaches it as the close reason
 }
+
+// How someone died with nobody to thank for it: what's announced of it.
+type Death = { t: 'fell' | 'out' | 'crashed' } | { t: 'spiked'; on: PropKind };
 
 interface Seat {
   lastShotTick: number;
@@ -169,6 +174,7 @@ export class Room {
   readonly id: string;
   readonly structures: Structures;
   readonly garage: Garage; // its karts
+  readonly props: Props; // what its day has standing
   tick = 0;
 
   private readonly seats = new Map<string, Seat>();
@@ -250,6 +256,7 @@ export class Room {
     });
     this.structures = opts.structures ?? new Structures(STRUCTURES); // its own: doors swing per room
     this.garage = new Garage(this.structures);
+    this.props = new Props(this.structures, EAVED);
     this.rng = createRng(opts.seed ?? (Math.random() * 2 ** 32) >>> 0);
     this.cubes = createCubes(opts.cubes ?? CUBE_IDS, this.rng);
     this.structures.placeCubes(this.cubeSnapshot());
@@ -385,6 +392,7 @@ export class Room {
       pickups: this.pickupSnapshot(),
       doors: this.structures.doorIds.map((door) => ({ id: door, open: this.structures.isOpen(door) })),
       frost: this.structures.frost.list(),
+      broken: this.props.broken,
       karts: this.garage.list,
     });
     this.broadcast({ t: 'join', p: state }, id);
@@ -686,13 +694,13 @@ export class Room {
 
   // Takes hearts off `victim`, for a shot by `by.shooter` (or their `move`: a ground pound, a
   // strike, a kart run into them, a kart blown up beside them) or, with no `by` or by their own
-  // doing, a fall or the crash `death` says, and kills them at zero, out of any kart they drive. A
-  // death is one structured message; clients word the announcement.
+  // doing, a fall or whatever else `death` says, and kills them at zero, out of any kart they
+  // drive. A death is one structured message; clients word the announcement.
   private damage(
     victim: PlayerState,
     damage: number,
     by: { shooter: Seat; headshot: boolean; move?: 'pound' | 'strike' | 'kart' | 'explosion' } | null,
-    death: 'fell' | 'out' | 'crashed' = 'fell',
+    death: Death = { t: 'fell' },
   ): void {
     if (victim.ghost) return; // nothing hurts a ghost, whatever reached this far
     const killed = applyDamage(victim, damage);
@@ -712,7 +720,7 @@ export class Room {
     const seat = this.seats.get(victim.id);
     if (seat) seat.diedTick = this.tick;
     this.mode.died(victim, shooter === victim ? null : shooter);
-    if (!shooter || shooter === victim) return this.broadcast({ t: death, victim: victim.id });
+    if (!shooter || shooter === victim) return this.broadcast({ ...death, victim: victim.id });
     shooter.kills++;
     const item = by?.move ?? shooter.item!.id;
     this.broadcast({ t: 'kill', shooter: shooter.id, victim: victim.id, item, headshot });
@@ -732,11 +740,26 @@ export class Room {
     if (damage > 0 && !me.dead) this.damage(me, damage, null);
   }
 
+  // Whoever touches one of the day's props (sim/props.ts) breaks it off, and a body on foot is
+  // hurt by it, once a tick however many it touches.
+  private touchProps(): void {
+    const touched = this.props.touch(this.bodies, this.tick);
+    if (touched.length === 0) return;
+    this.broadcast({ t: 'broke', tick: this.tick, props: touched.map(({ prop }) => prop) });
+    const hurt = new Set<PlayerState>();
+    for (const { body, prop } of touched) {
+      if (hurt.has(body) || body.dead || classOf(body.avatar).id !== 'walker') continue;
+      hurt.add(body);
+      const { kind } = this.props.list[prop];
+      this.damage(body, PROPS[kind].hurts, null, { t: 'spiked', on: kind });
+    }
+  }
+
   // A body on foot stood on the ground past the edge (ground.ts) bleeds hearts there.
   private outOfBounds(seat: Seat): void {
     const me = seat.state;
     if (me.dead || classOf(me.avatar).id !== 'walker' || !onOutsideGround(me.pos.y - EYE_HEIGHT)) return;
-    if (++seat.outSteps % OUT_OF_BOUNDS_STEPS === 0) this.damage(me, OUT_OF_BOUNDS_DAMAGE, null, 'out');
+    if (++seat.outSteps % OUT_OF_BOUNDS_STEPS === 0) this.damage(me, OUT_OF_BOUNDS_DAMAGE, null, { t: 'out' });
   }
 
   // A ground pound landing this tick (avatars.ts `Pound`) hurts everyone else on foot within its
@@ -824,6 +847,7 @@ export class Room {
   step(): void {
     this.mode.step();
     this.structures.ice = this.mode.ice(this.tick);
+    this.props.follow(this.mode.growth(this.tick), this.tick);
     this.holdToTrack();
     const lies = Math.round(this.dying.seconds * TICK_RATE); // ticks a dead person's body lies
     const crowd = crowdOf(this.bodies, 0);
@@ -864,9 +888,12 @@ export class Room {
       const victim = this.seats.get(blow.victim)?.state;
       const by = blow.by === null ? undefined : this.seats.get(blow.by);
       if (victim && !victim.dead)
-        this.damage(victim, blow.hearts, by ? { shooter: by, headshot: false, move: blow.how } : null, 'crashed');
+        this.damage(victim, blow.hearts, by ? { shooter: by, headshot: false, move: blow.how } : null, {
+          t: 'crashed',
+        });
     }
     for (const at of booms) this.broadcast({ t: 'boom', at });
+    this.touchProps();
     stepCubes(this.cubes, TICK_DT, this.rng, this.bodies.filter(meetsCubes));
     this.structures.placeCubes(this.cubeSnapshot());
     stepPickups(this.pickups, TICK_DT, this.rng);

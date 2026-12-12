@@ -22,6 +22,9 @@ import {
   DOOR_REACH,
   lookVector,
   movesHelp,
+  EAVED,
+  PROPS,
+  Props,
   WORLD_STRUCTURES,
   TOYS,
   middleOf,
@@ -55,6 +58,7 @@ import {
   type AvatarId,
   type Eaten,
   type FrostCell,
+  type PropKind,
   type GameState,
   type DayId,
   type Scenery,
@@ -84,6 +88,7 @@ import {
   SCOPED_SIGHT,
   SIGHT,
   hourAt,
+  growthAt,
   iceAt,
   iceShift,
 } from '@world/shared';
@@ -106,7 +111,17 @@ import {
   voiceOf,
   type SoundId,
 } from '../audio/Sfx';
-import { BOOST_CRY, mountSound, swingOf, take, tongueSounds, TONGUE_SOUNDS, twirlOf, VOICES } from '../audio/voices';
+import {
+  BOOST_CRY,
+  mountSound,
+  PROP_SOUNDS,
+  swingOf,
+  take,
+  tongueSounds,
+  TONGUE_SOUNDS,
+  twirlOf,
+  VOICES,
+} from '../audio/voices';
 import { device, isKey, nameControls, nameOf } from '../input/controls';
 import { InputManager } from '../input/InputManager';
 import { NAV, PadCursor } from '../ui/padCursor';
@@ -138,6 +153,7 @@ import { buildStructures } from '../render/Structures';
 import { Pickups } from '../render/Pickups';
 import { blast } from '../render/Blast';
 import { poof } from '../render/Poof';
+import { PropsView } from '../render/Props';
 import { poundRing } from '../render/PoundRing';
 import { footprintOf } from '../render/Prints';
 import { WallFrames, type HungFrame } from '../render/WallFrames';
@@ -270,6 +286,8 @@ export class Game {
   private filmed = false; // whether this frame is the film's camera's
   private readonly models: Models;
   private readonly frost: FrostLayer; // the ice sprayed over the world's surfaces (sim/frost.ts)
+  private readonly props = new Props(WORLD_STRUCTURES, EAVED); // the day's props as the room has them (sim/props.ts)
+  private readonly propsView: PropsView;
   // What a click uses, under the crosshair within reach: a door (sim/doors.ts).
   private hoveredUse: string | null = null;
   private introduced = false; // the look the player came into this body as has said its intro
@@ -425,6 +443,7 @@ export class Game {
     buildBoostPads(this.engine, ROAD_PADS, this.loader);
     buildSkyline(this.engine, WORLD_OUTLINE, ROAD_RAISED.flat(), WORLD_STRUCTURES.list, this.loader);
     this.frost = new FrostLayer(this.engine, WORLD_STRUCTURES.list);
+    this.propsView = new PropsView(this.engine, this.props);
     this.interiors = new Interiors(INTERIOR_BUILDINGS, (door) => this.models.ajar(door));
     this.models = new Models(this.engine, this.loader, this.interiors);
     this.driving = new Driving(this.engine);
@@ -817,6 +836,8 @@ export class Game {
           this.models.setDoor(door.id, door.open, false);
         }
         this.setFrost(m.frost, true);
+        this.props.follow(growthAt(m.game.scenery, m.tick), m.tick);
+        for (const [prop, at] of m.broken) this.props.shatter([prop], at);
         for (const p of m.players) if (p.id !== m.id) this.addAvatar(p);
         this.hud.system(
           IS_TOUCH
@@ -906,6 +927,9 @@ export class Game {
         blast(this.engine, new Vector3(m.at.x, m.at.y, m.at.z));
         this.sfx.play(KART_SOUNDS.boom, m.at);
         return;
+      case 'broke':
+        this.breakProps(m.props, m.tick);
+        return;
       case 'frost':
         this.setFrost(m.on, true);
         this.setFrost(m.off, false);
@@ -940,6 +964,11 @@ export class Game {
         this.hud.announceOutOfBounds(m.victim);
         this.hud.setDead(m.victim);
         if (m.victim === this.myId) this.die('you went out of bounds');
+        return;
+      case 'spiked':
+        this.hud.announceSpiked(m.victim, m.on);
+        this.hud.setDead(m.victim);
+        if (m.victim === this.myId) this.die(`you ran into ${PROP_NAMES[m.on]}`);
         return;
       case 'crashed':
         this.hud.announceCrash(m.victim);
@@ -1034,6 +1063,15 @@ export class Game {
     this.sfx.soon(TOY_PLAYS[toy.id].sound, at);
     if (Vector3.Distance(this.camera.position, new Vector3(at.x, at.y, at.z)) < TOY_SHOWN)
       TOY_PLAYS[toy.id].show(this.engine);
+  }
+
+  // The day's props `ids` broke off at `tick` (sim/props.ts): each goes in splinters, and is heard.
+  private breakProps(ids: readonly number[], tick: number): void {
+    for (const id of ids) {
+      const at = this.propsView.burst(id);
+      if (at) this.sfx.play(PROP_SOUNDS[this.props.list[id].kind], at);
+    }
+    this.props.shatter(ids, tick);
   }
 
   private setFrost(cells: FrostCell[], on: boolean): void {
@@ -1533,6 +1571,10 @@ export class Game {
       const cover = DAYS[day].cover;
       if (cover) this.footsteps.expect(cover.footfall);
       this.environment.ice(drawn ? iceAt(scenery, this.tick) : null, drawn ? iceShift(scenery, this.tick) : null);
+      const growth = growthAt(scenery, this.tick);
+      if (growth) for (const kind of Object.keys(PROPS) as PropKind[]) this.sfx.want(PROP_SOUNDS[kind]);
+      this.props.follow(growth, this.tick);
+      this.propsView.update(this.tick, dt, drawn);
       this.time = { hour: hourAt(scenery, this.tick), day: this.lighting.kind !== 'night' };
       this.clock.set(this.time);
     }
@@ -2081,6 +2123,8 @@ const WRENCHES: LifeSpec = { hearts: KARTS.standard.wrenches, row: 5, sprite: 'w
 
 // How the death screen says a kill was done, where it isn't a shot.
 const KILLED_BY: Partial<Record<KillItem, string>> = { kart: 'run over', explosion: 'blown up' };
+// What a prop is called, as the death screen says what its player ran into.
+const PROP_NAMES: Record<PropKind, string> = { icicle: 'an icicle' };
 
 // Takes up a reconcile's move of something drawn eased, `by`, into its correction `c`, which dies
 // away: a move further than `snap` is a jump, drawn at once.

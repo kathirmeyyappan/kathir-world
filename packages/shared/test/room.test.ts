@@ -29,6 +29,7 @@ import {
   daylightAt,
   hourAt,
   iceAt,
+  ICICLE,
   iced,
   offRoad,
   MOVE_SPEED,
@@ -337,6 +338,39 @@ test("a room has a master: whoever made it, told to everyone, whose leaving ends
   global.join('frank', f);
   assert.equal(told(f).master, null, 'nobody made global');
   assert.equal(told(f).scenery.time, 'night', 'in the scenery it was made in');
+});
+
+test('an icy day hangs icicles under an eave: touching one breaks it off for everyone and costs a heart, and it grows back', () => {
+  const deck: Structure = { kind: 'box', x: 0, z: 0, y: 6, w: 10, d: 10, h: 0.5 };
+  const room = new Room('icicles', { seed: 1, scenery: 'tundra', structures: new Structures([deck]) });
+  const a = link();
+  const ida = room.join('alice', a)!;
+  const alice = room.players.find((p) => p.id === ida)!;
+  tick(room);
+  const id = room.props.list.findIndex((prop) => prop.y === 6);
+  assert.ok(id >= 0, 'one hangs from the deck');
+  const icicle = room.props.list[id];
+  assert.ok(Math.max(Math.abs(icicle.x), Math.abs(icicle.z)) < 5, "inside the deck's edge");
+  assert.ok(room.props.reach(id, room.tick) > 0, 'grown, by day');
+
+  alice.pos = { x: icicle.x, y: icicle.y - 0.3, z: icicle.z };
+  const heard = a.inbox.length;
+  tick(room);
+  const since = a.inbox.slice(heard);
+  assert.ok(
+    since.some((m) => m.t === 'broke' && m.props.includes(id)),
+    'everyone is told it broke',
+  );
+  assert.equal(since.filter((m) => m.t === 'hit' && m.victim === ida && m.damage === 1).length, 1, 'for a heart');
+  assert.equal(room.props.reach(id, room.tick), 0, 'and it is gone');
+
+  const b = link();
+  room.join('bob', b);
+  const welcome = b.inbox[0];
+  assert.ok(welcome.t === 'welcome' && welcome.broken.some(([prop]) => prop === id), 'as whoever joins is told');
+
+  for (let i = 0; i < (ICICLE.gone + ICICLE.regrows) * TICK_RATE; i++) room.step();
+  assert.equal(room.props.reach(id, room.tick), icicle.length, 'until it has grown back');
 });
 
 test("an icy day lays ice while it's light, along a road's sides far more than down its middle, and it's ice underfoot", () => {

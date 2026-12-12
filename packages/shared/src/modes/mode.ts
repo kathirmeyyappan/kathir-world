@@ -11,6 +11,7 @@ import type { GameAction, GameModeId, GameState } from './index';
 import type { MusicId } from '../content/music';
 import { TICK_RATE } from '../sim/constants';
 import { iceAt, type Ice } from '../sim/ice';
+import { growthAt, type Growth } from '../sim/props';
 import { dealScenery, isSceneryChange, type RoomScenery, type SceneryPick } from './scenery';
 import { isMusicChange, SHUFFLE_SECONDS, shuffled, type Theme, type ThemeControl } from './soundtracks';
 
@@ -88,6 +89,11 @@ export class GameMode {
   // The ice the room's day has laid over the ground at `tick` (sim/ice.ts), or null with none.
   ice(tick: number): Ice | null {
     return iceAt(this.scenery, tick);
+  }
+
+  // The props the room's day has standing at `tick` (sim/props.ts), or null with none.
+  growth(tick: number): Growth | null {
+    return growthAt(this.scenery, tick);
   }
 
   // The game as everyone in the room is told of it.

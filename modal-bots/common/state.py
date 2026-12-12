@@ -109,7 +109,7 @@ class WorldState:
             self.game = message.data["game"]
         elif message.t == "door":
             self.doors[str(message.data["id"])] = bool(message.data["open"])
-        elif message.t in ("kill", "fell", "out", "crashed"):
+        elif message.t in ("kill", "fell", "out", "crashed", "spiked"):
             victim = self.players.get(message.data["victim"])
             if victim is not None:
                 self.players[victim.id] = replace(victim, dead=True)
