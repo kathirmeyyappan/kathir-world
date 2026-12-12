@@ -85,6 +85,7 @@ import {
   SIGHT,
   hourAt,
   iceAt,
+  iceShift,
 } from '@world/shared';
 import { Footsteps } from '../audio/Footsteps';
 import { Conductor } from './Conductor';
@@ -138,6 +139,7 @@ import { Pickups } from '../render/Pickups';
 import { blast } from '../render/Blast';
 import { poof } from '../render/Poof';
 import { poundRing } from '../render/PoundRing';
+import { footprintOf } from '../render/Prints';
 import { WallFrames, type HungFrame } from '../render/WallFrames';
 import { Viewmodel } from '../render/Weapons';
 import { MOON_ACROSS, placeSkyObjects, SkyObject } from '../render/SkyObject';
@@ -413,7 +415,7 @@ export class Game {
   ) {
     const canvas = canvasEl;
     this.engine = new Engine(canvas, true);
-    this.environment = new Environment(this.engine, WORLD_GROUND, this.loader, ROADS);
+    this.environment = new Environment(this.engine, WORLD_GROUND, WORLD_STRUCTURES, this.loader, ROADS);
     this.finishLine = new FinishLine(this.engine.scene);
     buildStructures(this.engine, WORLD_STRUCTURES.list, this.loader);
     buildBoostPads(this.engine, ROAD_PADS, this.loader);
@@ -1522,7 +1524,8 @@ export class Game {
       );
       // Ice is underfoot as the room has it, and drawn once the ground is the day it lies on.
       WORLD_STRUCTURES.ice = iceAt(this.game.scenery, this.tick);
-      this.environment.ice(this.daytime.day === dayAt(scenery, this.tick) ? iceAt(scenery, this.tick) : null);
+      const drawn = this.daytime.day === dayAt(scenery, this.tick);
+      this.environment.ice(drawn ? iceAt(scenery, this.tick) : null, drawn ? iceShift(scenery, this.tick) : null);
       this.time = { hour: hourAt(scenery, this.tick), day: this.lighting.kind !== 'night' };
       this.clock.set(this.time);
     }
@@ -1652,7 +1655,7 @@ export class Game {
 
     // Everyone else there is to hear: a ghost is seen and makes no sound but to itself.
     const heard = sampled.players.filter((rp) => !rp.ghost);
-    const stepLoops = this.footsteps.update(
+    const { loops: stepLoops, treads } = this.footsteps.update(
       [
         {
           id: this.myId,
@@ -1688,6 +1691,11 @@ export class Game {
       ],
       dt,
     );
+    for (const { id, avatar, at, heading, foot } of treads) {
+      if (id === this.myId && self.ghost) continue;
+      const print = footprintOf(avatar, at, heading, foot);
+      this.environment.tread(print.feet, heading, print.length);
+    }
     this.pounding(
       this.myId,
       self.avatar,

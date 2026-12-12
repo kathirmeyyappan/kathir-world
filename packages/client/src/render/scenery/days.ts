@@ -39,10 +39,20 @@ export interface MapLook {
   lit: string; // and what the track's own floor is lit with
 }
 
+// What a day lays over the grounds (tundra's snow), heaped here and there with height of its own,
+// which is only drawn (Cover.ts): the floor under it is flat to the sim, and whoever stands there
+// stands in it, and leaves prints in it (Prints.ts).
+export interface Cover {
+  height: number; // metres at its deepest
+  lies: (x: number, z: number) => number; // how much of that there is at a spot, 0 to 1
+  covers: (x: number, z: number) => boolean; // whether it lies at a spot at all, heaped or flat
+}
+
 export interface Day {
   noon: Palette;
   twilight: Palette; // as the sun rises and sets, halfway between night and noon
   ground: string; // GLSL: `vec3 <id>Ground(Surface s)`, the colour of its ground (shaders.ts)
+  cover?: Cover; // which its ground paints the slopes of
   map: MapLook;
 }
 

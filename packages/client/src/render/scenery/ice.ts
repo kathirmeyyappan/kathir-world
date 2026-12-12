@@ -11,34 +11,12 @@ const c = glslOf({
   rime: [0.95, 0.98, 1],
 });
 const f = (v: number): string => v.toFixed(3);
-const CELLS = f(ICE.cells);
 const HALF = f(ROAD_WIDTH / 2);
 
 export const ICE_GROUND = `
 // The day's ice: how much of a full day's there is (none at 0), how far through a breath its
 // patches are, and where in the noise it lies.
 uniform vec4 ice;
-
-float iceCube(float v) {
-  return mod(v * v * v, ${CELLS});
-}
-
-// A cell of the noise: where a patch lies, and where in its breath it is.
-vec2 iceCell(vec2 i) {
-  i = mod(i + ice.zw, ${CELLS});
-  float n = iceCube(mod(iceCube(i.x) + i.y, ${CELLS}));
-  return vec2(n, iceCube(mod(n + ${f(ICE.apart)}, ${CELLS}))) / ${CELLS};
-}
-
-vec2 iceNoise(vec2 p) {
-  vec2 i = floor(p);
-  vec2 f = p - i;
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(
-    mix(iceCell(i), iceCell(i + vec2(1.0, 0.0)), f.x),
-    mix(iceCell(i + vec2(0.0, 1.0)), iceCell(i + vec2(1.0, 1.0)), f.x),
-    f.y);
-}
 
 // How far past what ice needs the ground at p is, above 0 where it's iced: on a road, \`off\` its
 // middle, or on the floor.
@@ -47,7 +25,7 @@ float iceOver(vec2 p, bool road, float off) {
   float sway = road ? ${f(ICE.road.sway)} : ${f(ICE.land.sway)};
   float side = min(off, ${HALF}) / ${HALF};
   float lift = road ? ${f(ICE.road.side)} * side * side : ${f(ICE.land.lift)};
-  vec2 n = iceNoise(p / scale);
+  vec2 n = latticeNoise(p / scale, ice.zw);
   float turn = ice.y + ${f(ICE.paces)} * n.y;
   return n.x + lift - ${f(ICE.need)} - (1.0 - ice.x) * ${f(ICE.melt)} - sway * (abs(fract(turn) * 2.0 - 1.0) * 2.0 - 1.0);
 }

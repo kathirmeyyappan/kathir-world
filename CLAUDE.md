@@ -298,6 +298,7 @@ was settled. As they stand:
 | `LET_GO`, `FORGET` | 200 m, 30 s | same | an interior let go, neither seen nor wanted for `FORGET`; past every unscoped fetch, so no line flaps |
 | `REACH`, `SLACK` (`Loader.ts`) | 600 m, 700 m | same | what stands somewhere (a slab chunk, a region, a model's parts) wanted, and let go; past where a scope sees, so nothing is seen go and no rooms inside a shell are seen |
 | `FOGGED` (`shaders.ts`) | about 195 m | as much further as a scope sees | the ground drawn as fog alone, its own look not worked out: half again past `SIGHT`, where a pixel of it is fog to within a shade, so nothing seen changes there |
+| `COVER_REACH` (`scenery/Cover.ts`) | 220 m | same | a day's cover (tundra's mounds) built, and let go `SLACK` further out: past `FOGGED`, so unscoped it comes and goes in fog; a scope sees the floor past it flat, painted as the mounds are, where 15 cm of height is a pixel or two |
 | `SKYLINE_REACH` (`Skyline.ts`) | 2,400 m | same | a tile of the skyline kept (let go `SLACK` further out): what's past `REACH` is still seen, as its outline in the fog's colour; `REACH` is twice past where the fog is whole, so the outline and the thing itself are one colour wherever one gives way to the other |
 
 Known and accepted: an interior a scope fetched past 200 m is let go 30 s after it's last seen and
@@ -1075,9 +1076,12 @@ day's ice at a tick, or null (by night, through twilight, on any other day): its
 until the day's ground shows at dawn (the light at 0.6) and whole a few seconds on, going the
 same way at dusk; its `time`, where in a 60 s breath its patches are; and its `shift`, where in
 the noise it lies, from the scenery's `seed` and which turn of the clock it is, so every day's
-ice lies somewhere else. `iced(ice, x, z, off)` is whether a spot has ice: smooth noise over a
+ice lies somewhere else (`iceShift`, which says it by night too, for whatever keeps clear of
+where the ice will be). `iced(ice, x, z, off)` is whether a spot has ice: smooth noise over a
 lattice of 101 cells whose hash is whole numbers small enough to be exact in a shader's floats
-(a cell's number cubed, modulo 101), so the sim and the shader agree to the texel. On a road
+(a cell's number cubed, modulo 101: `latticeNoise`, `sim/lattice.ts`, and the same in GLSL,
+`scenery/lattice.ts`), so the sim and the shader agree to the texel; anything else a shader
+paints that code has to know the place of (a day's cover, below) is that noise too. On a road
 (`offRoad`, `sim/roadMiddles.ts`: metres from the middle of the road whose top is at that
 height, from an index of every road's middle, a deck apart from the road under it) the noise is
 9 m to a cell and being at the road's side adds to it by the square of the way out, so ice keeps
@@ -1094,6 +1098,31 @@ rule in GLSL (`scenery/ice.ts`, `icedOver`, its numbers read from `ICE`; the uni
 `Environment.ice`): a streaked sheet with a rime at its edge, what it lies on showing through,
 drawn only while the day drawn is the day the room is in. A day to come with something of its
 own on the ground (a desert's sand, say) is a rule beside this one, read in `footing` alike.
+
+**Cover.** A day can lay something over the grounds with height of its own (its `cover`,
+`days.ts`: tundra's snow, heaped in mounds up to 15 cm deep over about three fifths of the
+grounds, `MOUNDS` in `tundra.ts`). It's only drawn: the sim's floor is flat under it, nothing is
+kept or sent, and whoever stands on a mound stands in it, their feet sunk. A cover is its
+`height`, `lies(x, z)` (how much of that at a spot, in lattice noise, which the day's ground
+paints its slopes from in GLSL, so the shading is on a real slope) and `covers(x, z)` (whether it
+lies there at all, heaped or flat). `scenery/Cover.ts` draws it (`CoverField`, made the first
+time its day is drawn and shown only while `Lighting.kind` is that day): the floor bulged, a mesh
+to each `CHUNK` with a vertex every 2 m, positions alone, through the loader within `COVER_REACH`
+(220 m), in the ground's own shader as the floor (a vertex shader of its own, `worldCover`),
+after everything solid and writing no depth, so what's drawn on the floor after it (frost, a
+ring) shows through as on the flat. It keeps off whatever isn't open floor (within a metre of
+the edge, a road, anything built, the insides of buildings), and its vertex shader holds it flat
+wherever the day's ice may come to lie (`ponds`, from `iceShift`) and never higher than 8 cm
+under the camera, so Plankton's eye sees over it and a camera on the floor is never inside it.
+`Environment.heaped(x, z)` is how high it's drawn at a spot, from the heights each chunk keeps:
+a body's shadow is laid that high (`placeShadow`), and so is a print. Prints
+(`render/Prints.ts`) are left in a cover at each footfall the footsteps report (`Footsteps`'
+`treads`, so never a ghost's nor a gait that's a loop; `Environment.tread`: on the bare floor
+where the cover lies, off the roads and off ice and frost): a boot's print sized to the body,
+fading out over its last 8 of 25 s, the newest 384 kept in one mesh, each client's own. Known
+and accepted: a mound's top hides the lower half of Plankton from others (he's 28 cm), and with
+no depth written a far slope can be drawn over a near crest, which at this height is under a
+pixel or two.
 
 **What it costs.** Scenery is paint: each pixel of the ground and the sky is worked out from
 where it is and what time it is, in its own shader, so nothing of it is kept (no list of lit
@@ -1115,6 +1144,10 @@ out only where it could show, and anything added to a ground or a sky says where
   more on it and beside it.
 - At night nothing of a day's ground or sky is run, and by day nothing of night's: both only
   through the few seconds of the swap.
+- A day's cover only within `COVER_REACH`, only where it has height, and only while its day
+  shows. The floor under it is drawn too, so it's paid for as fill: of the frames below, a
+  tundra day's mounds are about 2 ms from the main disc, 7 over an island, 12 straight down on
+  one and 4 from the air (up to 29,400 triangles in 88 meshes, about 1 MB).
 - A tile's glow only on the grounds, and only where a tile is more than a pixel or so across, its
   colour only for the one in a dozen that's lit.
 - Night's sky only above the horizon: the dust's noise only inside its band, a star's colour,
@@ -1145,8 +1178,8 @@ menu's the same until a button in its bottom left corner picks another, which ho
 world next turns, and the guide's night until its own buttons pick a day.
 
 A new kind of day is its id in `DAY_IDS`, its name in `SCENERIES`, whether it's icy (`ICY`), its
-file (two palettes, its ground and its map's colours) and its row in `DAYS`; nothing else knows
-the kinds apart.
+file (two palettes, its ground, its map's colours and, with something heaped on its grounds, its
+`cover`) and its row in `DAYS`; nothing else knows the kinds apart.
 
 The sky's objects (`render/SkyObject.ts`, `content/sky.ts`) are pictures set in the dome, each a
 flat picture with a few lines of shader of its own; a click on one with nothing in the way opens

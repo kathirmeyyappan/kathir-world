@@ -1,11 +1,14 @@
-// Tundra: snow lying in wind-blown drifts, dead grass and stones showing through where it's
-// thin, asphalt roads with low drifts of snow blown in from their sides, deep blue
-// drifts and dark rock on the ground past the edge, and under a pale, cold sky. The ice that forms
-// on it by day is the sim's (the shared package's sim/ice.ts), drawn over any icy day's ground by
-// ice.ts.
+// Tundra: snow heaped in low mounds, dead grass and stones in the hollows between them, asphalt
+// roads with drifts of snow blown in from their sides, deep blue drifts and dark rock on the
+// ground past the edge, under a pale, cold sky. The mounds have height, which is only drawn
+// (Cover.ts): the floor under them is flat to the sim. The ice that forms on it by day is the
+// sim's (the shared package's sim/ice.ts), drawn over any icy day's ground by ice.ts.
+import { latticeNoise } from '@world/shared';
 import { ROAD } from './asphalt';
 import { TEXEL, css, glsl, glslOf } from './colours';
 import type { Day } from './days';
+
+const f = (v: number): string => v.toFixed(3);
 
 const C = {
   snow: [0.91, 0.94, 0.97],
@@ -31,6 +34,31 @@ const C = {
 } as const;
 const c = { ...glslOf(C), line: glsl(ROAD.dash) };
 
+// The mounds the snow is heaped in on the grounds, long across the wind: metres at their deepest,
+// where in the lattice's noise they lie, metres to a cell of it along a mound and across one (with
+// how far each leans into the other), and the noise a mound's foot and its flat top are at.
+const MOUNDS = { height: 0.15, shift: [13, 57], along: 9, across: 5, lean: [22, 28], foot: 0.42, top: 0.8 } as const;
+
+// How high the snow is heaped at a spot, from 0 on the flat to 1 on a mound's top: `tundraHeaped`
+// below is the same in GLSL.
+function heaped(x: number, z: number): number {
+  const { along, across, lean, foot, top, shift } = MOUNDS;
+  const n = latticeNoise(x / along + z / lean[0], z / across - x / lean[1], shift);
+  const t = Math.min(1, Math.max(0, (n - foot) / (top - foot)));
+  return t * t * (3 - 2 * t);
+}
+
+// The hollows the snow leaves on the flat, where dead grass and stones show: metres to a cell of
+// the lattice's noise, where in it they lie, the noise a hollow begins at, and how far either side
+// of that its ragged edge wanders.
+const HOLLOWS = { apart: 16, shift: [71, 29], bare: 0.92, ragged: 0.08 } as const;
+
+// Whether snow lies at a spot, heaped or flat, clear of a hollow's edge.
+function snowy(x: number, z: number): boolean {
+  const { apart, shift, bare, ragged } = HOLLOWS;
+  return heaped(x, z) > 0 || latticeNoise(x / apart, z / apart, shift) < bare - ragged;
+}
+
 const SUNWARD = 'vec2(0.24, -0.32)'; // a step toward the light the snow is shaded by, in metres
 
 const GROUND = `
@@ -42,37 +70,37 @@ vec3 tundraBank(vec3 under, vec3 top, float depth, float rise) {
   return rise > 0.0 ? under * 0.55 : under;
 }
 
-// How high the snow lies on the grounds at q: drifts across the wind.
-float tundraDrifts(vec2 q) {
-  return vnoise(vec2(q.x / 8.0 + q.y / 21.0, q.y / 3.4 - q.x / 27.0) + 9.0);
+float tundraHeaped(vec2 q) {
+  vec2 cell = vec2(q.x / ${f(MOUNDS.along)} + q.y / ${f(MOUNDS.lean[0])}, q.y / ${f(MOUNDS.across)} - q.x / ${f(MOUNDS.lean[1])});
+  return smoothstep(${f(MOUNDS.foot)}, ${f(MOUNDS.top)}, latticeNoise(cell, vec2(${f(MOUNDS.shift[0])}, ${f(MOUNDS.shift[1])})).x);
 }
 
-// How deep it lies there, 0 in the hollows where dead grass and stones show.
-float tundraCover(vec2 q, float mottle) {
-  float bare = vnoise(q / 16.0 + 5.0) + (mottle - 0.5) * 0.16;
-  return clamp((0.92 - bare) / 0.03, 0.0, 1.0);
+// How deep the snow lies on the grounds at q, heaped as it is there: 0 in the hollows on the flat
+// where dead grass and stones show.
+float tundraCover(vec2 q, float mottle, float heaped) {
+  float bare = latticeNoise(q / ${f(HOLLOWS.apart)}, vec2(${f(HOLLOWS.shift[0])}, ${f(HOLLOWS.shift[1])})).x;
+  bare += (mottle - 0.5) * ${f(HOLLOWS.ragged * 2)};
+  return heaped > 0.0 ? 1.0 : clamp((${f(HOLLOWS.bare)} - bare) / 0.03, 0.0, 1.0);
 }
 
-// The grounds: snow in drifts, each slope lit or blue by which way it faces, glinting here and
-// there, with dead grass and stones in the hollows it leaves.
+// The grounds: snow in mounds, each slope lit or blue by which way it faces, glinting here and
+// there, with dead grass and stones in the hollows it leaves on the flat.
 vec3 tundraSnow(vec2 p, float detail) {
   vec2 t = floor(p / ${TEXEL});
   vec2 q = (t + 0.5) * ${TEXEL};
-  float height = tundraDrifts(q);
+  float height = tundraHeaped(q);
   float mottle = vnoise(q / 5.0 + 17.0);
-  float depth = tundraCover(q, mottle);
-  vec3 far = mix(
-    mix(${c.mossDark}, ${c.moss}, smoothstep(0.35, 0.65, mottle)),
-    mix(${c.snowShade}, ${c.snow}, smoothstep(0.3, 0.6, height)),
-    depth);
+  float depth = tundraCover(q, mottle, height);
+  vec3 far = mix(mix(${c.mossDark}, ${c.moss}, smoothstep(0.35, 0.65, mottle)), ${c.snow}, depth);
   if (detail <= 0.0) return far;
   float speck = hash21(t);
-  float slope = tundraDrifts(q + ${SUNWARD}) - height;
-  vec3 snow = slope < -0.035 ? ${c.snowLight} : slope > 0.06 ? ${c.snowDeep} : slope > 0.02 ? ${c.snowShade} : ${c.snow};
+  float sunward = tundraHeaped(q + ${SUNWARD});
+  float slope = sunward - height;
+  vec3 snow = slope < -0.04 ? ${c.snowLight} : slope > 0.1 ? ${c.snowDeep} : slope > 0.03 ? ${c.snowShade} : ${c.snow};
   if (speck > 0.99) snow = ${c.snowLight};
   vec3 moss = mottle > 0.5 ? ${c.moss} : ${c.mossDark};
   if (speck > 0.9) moss = speck > 0.95 ? ${c.stone} : ${c.stoneDark};
-  float rise = tundraCover(q + ${SUNWARD}, mottle) - depth;
+  float rise = tundraCover(q + ${SUNWARD}, mottle, sunward) - depth;
   return mix(far, tundraBank(moss, snow, depth, rise), detail);
 }
 
@@ -177,6 +205,7 @@ export const TUNDRA: Day = {
     cloudShade: [0.36, 0.36, 0.52],
   },
   ground: GROUND,
+  cover: { height: MOUNDS.height, lies: heaped, covers: snowy },
   map: {
     outside: css(C.driftDark),
     floor: css(C.snow),
