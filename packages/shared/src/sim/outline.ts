@@ -47,14 +47,25 @@ export const BUILDING_GROUNDS: Disc[] = BUILDING_SITES.map(({ bearing, out, r = 
 // The Krusty Krab's grounds, on the fan's rim like the keeps': wide enough to walk all the way round
 // the building (36 m by 24 m, content/krustyKrab.ts) with ten metres to spare at its corners.
 export const KRUSTY_KRAB_GROUNDS: Disc = { kind: 'disc', ...turned(KRUSTY_KRAB_BEARING, KEEP_OUT, 0), r: 32 };
+// A disc of floor out among the roads, far wider than the `hub` in its middle that its roads meet
+// on: they're level right across the hub, and past it each goes its own way over the island's
+// floor, on its bank or its deck.
+export interface Island extends Disc {
+  hub: number;
+}
+const island = (x: number, z: number, hub: number, r: number): Island => ({ kind: 'disc', x, z, r, hub });
+// Metres out from a disc's middle that the roads meeting on it are level with it and one floor.
+export const hubOf = (disc: Disc | Island): number => ('hub' in disc ? disc.hub : disc.r);
+
 // A road straight out from behind the Krusty Krab, ROAD_WIDTH across and ROAD_LENGTH long past its
-// grounds, to a round plateau at the floor's height at its end, the crossroads the roads beyond
-// meet at. ROAD_WIDTH is every road's: wide enough to drift a kart round a bend on.
+// grounds, to the hub of an island at its end, the crossroads the roads beyond meet at. ROAD_WIDTH
+// is every road's: wide enough to drift a kart round a bend on.
 export const ROAD_WIDTH = 20;
 const ROAD_LENGTH = 200;
-const PLATEAU_R = 40;
-const plateauOut = KEEP_OUT + KRUSTY_KRAB_GROUNDS.r + ROAD_LENGTH + PLATEAU_R;
-export const ROAD_PLATEAU: Disc = { kind: 'disc', ...turned(KRUSTY_KRAB_BEARING, plateauOut, 0), r: PLATEAU_R };
+const PLATEAU_HUB = 40;
+const plateauOut = KEEP_OUT + KRUSTY_KRAB_GROUNDS.r + ROAD_LENGTH + PLATEAU_HUB;
+const plateauAt = turned(KRUSTY_KRAB_BEARING, plateauOut, 0);
+export const ROAD_PLATEAU = island(plateauAt.x, plateauAt.z, PLATEAU_HUB, 80);
 export const KRUSTY_KRAB_ROAD: Bridge = {
   kind: 'bridge',
   ax: KRUSTY_KRAB_GROUNDS.x,
@@ -83,20 +94,19 @@ export const FAN_SIDES: Bridge[] = [BUILDING_GROUNDS[0], BUILDING_GROUNDS[BUILDI
 );
 
 // Out past the buildings, islands of floor with nothing on them yet, where the roads meet: the big
-// ones each a site for a building to come, wide enough for a keep with room to drive round it, the
-// small ones a place to pull off, or the end of a road out to the world's edge.
-const island = (x: number, z: number, r: number): Disc => ({ kind: 'disc', x, z, r });
-export const NORTH_ISLAND = island(-130, 350, 44);
-export const NORTHWEST_ISLAND = island(-470, 370, 36);
-export const WEST_ISLAND = island(-700, 0, 40);
-export const SOUTHWEST_ISLAND = island(-470, -330, 36);
-export const SOUTH_ISLAND = island(-150, -340, 44);
-export const EAST_ISLAND = island(330, 0, 30);
-const INNER_NORTH = island(-250, 200, 30);
-const INNER_SOUTH = island(-250, -200, 30);
-const NORTH_LOOKOUT = island(-560, 500, 22);
-const SOUTH_LOOKOUT = island(-560, -470, 22);
-const WORLDS_END = island(-860, 0, 24);
+// ones each a site for a building to come, the small ones a place to pull off, or the end of a
+// road out to the world's edge. The south lookout's stops short of the gap in its road.
+export const NORTH_ISLAND = island(-130, 350, 44, 100);
+export const NORTHWEST_ISLAND = island(-470, 370, 36, 85);
+export const WEST_ISLAND = island(-700, 0, 40, 95);
+export const SOUTHWEST_ISLAND = island(-470, -330, 36, 85);
+export const SOUTH_ISLAND = island(-150, -340, 44, 100);
+export const EAST_ISLAND = island(330, 0, 30, 70);
+const INNER_NORTH = island(-250, 200, 30, 65);
+const INNER_SOUTH = island(-250, -200, 30, 65);
+const NORTH_LOOKOUT = island(-560, 500, 22, 45);
+const SOUTH_LOOKOUT = island(-560, -470, 22, 44);
+const WORLDS_END = island(-860, 0, 24, 50);
 // The corners the circuit and the east road turn at, between islands.
 const NORTH_BEND: Point = { x: -300, z: 430 };
 const NORTHWEST_BEND: Point = { x: -660, z: 250 };
@@ -150,7 +160,7 @@ const road = (name: string, from: Point, runs: Parameters<typeof layRoad>[0]['ru
   layRoad({ name, from, width: ROAD_WIDTH, runs });
 
 // A bend of a wound road: where it stands (a spot, or `at`, from 0 to 1 along the road's way
-// between `LEAD` metres clear of the disc it leaves and as far short of the one it reaches, and
+// between `LEAD` metres clear of the hub it leaves and as far short of the one it reaches, and
 // `out` metres off that way to its left, or negative, its right), its `radius` along the road's
 // middle, the `height` it's level at, whether a boost `pad` lies halfway round it, and what the
 // straight into it `carries` in its middle (a jump, a pad, a split), which only a level straight
@@ -164,7 +174,7 @@ type Turn = (Point | { at: number; out: number }) & {
 const WINDING = { lead: 30, clear: 2, steep: 0.4, short: 8 };
 // A road wound along `way` (the disc it leaves and any corners its way turns at) to the disc `to`,
 // through `turns`: level round each at its height, and between them easing from one height to the
-// next (roads.ts `grade`), from the floor at the rim of the disc it leaves and back to it at the
+// next (roads.ts `grade`), from the floor at the rim of the hub it leaves and back to it at the
 // rim of the one it reaches, so no climb of it is a flat ramp. `last` is what the straight into
 // `to` carries, as a turn's `carries`. `decked`, it goes over other roads: a deck round every bend
 // and along every straight between two, and up its first straight and down its last from as soon
@@ -179,7 +189,7 @@ const wound = (
   const [from, ...via] = way;
   const base: Point[] = [from, ...via, to];
   const lengths = base.slice(1).map((p, i) => Math.hypot(p.x - base[i].x, p.z - base[i].z));
-  const [start, end] = [from.r + WINDING.lead, lengths.reduce((sum, d) => sum + d, 0) - to.r - WINDING.lead];
+  const [start, end] = [hubOf(from) + WINDING.lead, lengths.reduce((sum, d) => sum + d, 0) - hubOf(to) - WINDING.lead];
   const corners = turns.map((turn): Point => {
     if (!('at' in turn)) return { x: turn.x, z: turn.z };
     // The spot that far along the way, and `out` to the left of the way it runs there.
@@ -202,7 +212,7 @@ const wound = (
   const runs = points.slice(1).map((p, k) => {
     const turn: Turn | undefined = turns[k];
     const straight = Math.hypot(p.x - points[k].x, p.z - points[k].z) - takes[k] - takes[k + 1];
-    const [rimFrom, rimTo] = [k === 0 ? from.r + WINDING.clear : 0, turn ? 0 : to.r + WINDING.clear];
+    const [rimFrom, rimTo] = [k === 0 ? hubOf(from) + WINDING.clear : 0, turn ? 0 : hubOf(to) + WINDING.clear];
     const [length, rise] = [straight - rimFrom - rimTo, heights[k + 1] - heights[k]];
     const carries = turn ? turn.carries : last;
     if (length < WINDING.short || (1.5 * Math.abs(rise)) / length > WINDING.steep || (carries && rise !== 0))
@@ -340,7 +350,7 @@ const REACHES: Road[] = [
   road('south lookout', SOUTHWEST_ISLAND, [{ to: SOUTH_LOOKOUT, stretches: [level(), ...hop(), level(34)] }]),
 ];
 // Where Building 4's road meets the east road's last straight, which runs level past it.
-const EAST_JUNCTION: Disc = island(KEEP_4_GROUNDS.x, SOUTH_ISLAND.z, ROAD_WIDTH / 2);
+const EAST_JUNCTION: Disc = { kind: 'disc', x: KEEP_4_GROUNDS.x, z: SOUTH_ISLAND.z, r: ROAD_WIDTH / 2 };
 // Round the east: long sweepers over hills, north and south, the south road straightening onto
 // the floor before Building 4's road meets it, with a jump beyond; and a way out to it from the
 // tower, from SpongeBob's house and from Building 4, an S each. Their pads are well along from the
@@ -391,7 +401,7 @@ export const BUILDINGS_OUTLINE: WorldPart[] = [
   BUILDING_FAN,
   ...FAN_SIDES,
 ];
-// That floor with the Krusty Krab's road and the crossroads at its end: where people mostly are,
+// That floor with the Krusty Krab's road and the crossroads' island at its end: where people mostly are,
 // which the sky's objects float round (the client's SkyObject.ts).
 export const HOME_OUTLINE: WorldPart[] = [...BUILDINGS_OUTLINE, KRUSTY_KRAB_ROAD, ROAD_PLATEAU];
 export const WORLD_OUTLINE: WorldPart[] = [...HOME_OUTLINE, ...ISLANDS, ...ROADS.flatMap((road) => road.floor)];

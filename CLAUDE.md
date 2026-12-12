@@ -378,7 +378,7 @@ wire: server and client both build the world from that file.
   annex's size round the main disc at 70°, 125°, 235° and 290°, the keeps' 100 m out and SpongeBob's house's further out, at 124 m, on much wider grounds, r 52, so its dune and the sand round it sits on
   the floor with room round it), the Krusty Krab's grounds between Buildings 2 and 3 (r 32 at 180°,
   100 m out, so the five sites are 55° apart), a road 20 m wide straight out from behind it, 200 m
-  past its grounds, to a plateau r 40 at its end, the crossroads the roads beyond meet at (`KRUSTY_KRAB_ROAD`, `ROAD_PLATEAU`), the islands
+  past its grounds, to the hub of an island at its end, the crossroads the roads beyond meet at (`KRUSTY_KRAB_ROAD`, `ROAD_PLATEAU`), the islands
   and roads out past them all (`ISLANDS`, `ROADS`, see Roads below), and the fan
   between the buildings, a slice of the main
   disc's middle out to the keeps' from the first building's bearing round to the last's, its two
@@ -572,9 +572,14 @@ Outside it (`REACHES`) a road out to a small island at each of three corners of 
 world's end and two lookouts. Round the east (`EAST`) goes one road, from the north island by the
 east island to the south, with a way out to it from the tower, from SpongeBob's house and from
 Building 4, each of those an S or a run of sweepers over hills; the south road straightens onto
-the floor before Building 4's road meets it. The big islands (r 36 to 44) are each a site for a
-building to come, the small ones (the inner ring's and the ends of the reaches) places to pull
-off. `HOME_OUTLINE` is the floor without them, where people mostly are, which the info cubes
+the floor before Building 4's road meets it. An island (`Island`, a disc with a `hub`) is far
+wider than where its roads meet: they're level right across its hub (r 22 to 44, `hubOf`, which a
+wound road is wound from and to, a track's start and finish lines are measured from, and a road's
+lines stop at), and past it each goes its own way over the island's floor, on its bank or its
+deck, with open ground between them. The big islands (r 85 to 100, and the crossroads' 80) are
+each a site for a building to come, the small ones (the inner ring's, 65, and the ends of the
+reaches, 44 to 50) places to pull off; the south lookout's stops short of the gap in its road.
+`HOME_OUTLINE` is the floor without them, where people mostly are, which the info cubes
 keep over. A walker can't cross a gap: the south lookout, past one, is a kart's alone, and
 everywhere else is reached on foot some way round. A deck is walked like any floor, with the
 drop either side of it.
@@ -972,13 +977,13 @@ staircases. List a landmark's there when it's worth navigating by.
 What the world is drawn in is its scenery, two things apart: the time of day, and by day the kind
 of day it is. Night is the world's own look and a scenery like any day, with a file of its own
 (`render/scenery/night.ts`): a party on an old poster. The floor is dark under a grid of neon whose
-colour travels out from the world's middle in bands (mint, azure, violet, pink and back, 400 m
+colour travels out from the world's middle in bands (mint to azure and back, 400 m
 from one mint to the next and 50 s to travel that), a tile of the grid in a dozen glowing in one
-of those colours, each swelling and dying on a beat of its own; a road is plain dark between lit
-side lines, gold dashes down its middle and only a ghost of the grid on it; and the sky is deep
-violet over a magenta horizon, with tinted stars, a few of them a "+" that swells and shrinks, a
-drift of far-off dust, five searchlights swaying up from past the horizon and now and then a
-shooting star. Every kind
+of those two, each swelling and dying on a beat of its own; a road is plain dark between lit
+side lines, gold dashes down its middle and only a ghost of the grid on it; and the sky is all
+but black over a dim violet horizon, quiet enough that what's set in it stands out: small tinted
+stars, a few of them bigger, a soft round glow that brightens and dims, one in six of those with
+a glint out to four sides, a drift of far-off dust and now and then a shooting star. Every kind
 of day (`DAY_IDS`, the shared package's `modes/scenery.ts`; grassland is the one there is, desert
 and snow to come) is the same world painted as a place. One gives way to the other in a moment
 halfway through dusk and dawn, never one over the other: as the light goes the day's ground dims
@@ -1002,8 +1007,11 @@ twilight one is going down in the west as the other is as far up in the east;
 which the client shows to the quarter hour beside a sun or a moon (`ui/RoomClock.ts`: in the
 menu's head, and on a mouse device in the corner over the music playing). `clockAt(seconds, tick)` is the clock that
 reads that many seconds into its turn now, which is how a time is set. `dealScenery` deals a
-pick: `dynamic` a kind of day and a moment of the clock at random (the Room's `stagingRandom`,
-never the seeded dice), anything else itself, held. It's dealt as the room is made, as its master
+pick: `dynamic` a moment of the clock at random and a kind of day for its first (the Room's
+`stagingRandom`, never the seeded dice), anything else itself, held. A clock's days are each of
+a kind of its own: `dayAt(scenery, tick)` is the kind of the day it's at or next comes to, the
+one it was dealt through its first turn and one the clock picks each turn after, changed at
+nightfall, when no day shows. It's dealt as the room is made, as its master
 picks another (the ROOM tab's SCENERY, under every mode's own settings, `modes/scenery.ts` in the
 client; in a game only in its lobby), and as a game begins and each of its rounds does
 (`Game.stage`, with the soundtrack), so every game and every race of a series has a time of its
@@ -1040,7 +1048,9 @@ every road from above (`roadsMask`, `render/RoadMasks.ts`, made once as the worl
 falls and which side of it a texel is; 45 ms and 0.9 MB), as a track's does. The roads' readings
 are smoothed as the picture is made (each with the eight round it at its height), so the point of
 floor between two roads that part, finer than a texel, is rounded off rather than read as specks,
-and a road's side lines stop on the places roads meet, where its middle has no line. A day's ground is
+and a road's side lines stop on the hubs roads meet on, where its middle has no line: there a
+hair of a line runs round the roads' outline instead (`Surface.edge`), so a road reads across
+open floor by night and by day. A day's ground is
 painted in 0.2 m texels from hashes of where it is (`hash21`, `vnoise`, `fbm`), so it's the same
 for everyone, every visit, with nothing fetched.
 
@@ -1061,12 +1071,9 @@ out only where it could show, and anything added to a ground or a sky says where
   through the few seconds of the swap.
 - A tile's glow only on the grounds, and only where a tile is more than a pixel or so across, its
   colour only for the one in a dozen that's lit.
-- Night's sky only above the horizon: the dust's noise only inside its band, a star's colour and
-  twinkle only in a star's cell, a searchlight only in front of it inside the fan it sways through,
-  the shooting star only through the second it flies.
-- What's the same for every pixel is worked out once a frame and handed to the shader, never once
-  a pixel (`NIGHT.skyFrame`: where each searchlight leans, its sine and all), and what only has
-  to look like a wave is one in straight lines (a star's twinkle), not a sine.
+- Night's sky only above the horizon: the dust's noise only inside its band, a star's colour,
+  glow and twinkle only in a star's cell, the shooting star only through the second it flies.
+- What only has to look like a wave is one in straight lines (a star's twinkle), not a sine.
 - The sky writes no depth and is drawn behind the ground, so only the sky that shows is paid for.
 - A picture in the sky is one quad, hidden while it's down or not there.
 

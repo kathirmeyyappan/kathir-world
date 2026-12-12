@@ -86,7 +86,7 @@ struct Surface {
   float part;
   float across; // on a road: metres from its middle
   float dash; // on a road: 1 along a dash of the line down its middle
-  float edge; // on a road: 1 on the line along its side
+  float edge; // on a road: 1 on the line along its side, a hair of one where roads meet
   float border; // 1 on the line along the side of the track in play
   float up; // 1 on what's stood on at its own level: the floor, a road's top, the kerb's top
   float bold; // 1 on the lines the border is drawn in: the kerb's rims, a risen road's sides
@@ -109,6 +109,7 @@ const NOWHERE = 25.5; // a reading on no road: the furthest a texel holds
 const CLEAR = TRACK_HALF + 1.5 * Math.SQRT2 * CELL;
 const MIDDLE = 5; // metres from a road's middle its dashes' picture says how far across it is
 const SIDE_LINE = 0.3; // metres across the line along a road's side
+const HAIR_LINE = 0.12; // and across the one round a road where roads meet
 const UNLINED = 'vec3(0.0, 0.0, 12.7)'; // no dash, and as far right as the picture holds
 function maskReading(name: string, dashes: boolean): string {
   const corners = [0, 1, 2, 3];
@@ -344,7 +345,10 @@ void main() {
     s.part = top || road.x < ${(TRACK_HALF + 0.4).toFixed(1)} ? ${PART.road}.0 : ${PART.grounds}.0;
     // A road's lines stop where its middle has none: on the places roads meet.
     float turn = length(road.yz);
-    s.edge = top ? lit : line * smoothstep(0.3, 0.8, turn);
+    // On those it's edged with a hair of a line, so a road reads across open floor.
+    float hair = smoothstep(${(TRACK_HALF - HAIR_LINE).toFixed(2)} - soft, ${(TRACK_HALF - HAIR_LINE).toFixed(2)} + soft, road.x)
+      * (1.0 - smoothstep(${TRACK_HALF.toFixed(1)} - soft, ${TRACK_HALF.toFixed(1)} + soft, road.x));
+    s.edge = top ? lit : mix(hair, line, smoothstep(0.3, 0.8, turn));
     // Sides that cross with the reading still high are two roads' texels, not one's middle.
     s.across = road.x < ${MIDDLE.toFixed(1)} ? abs(road.w) : road.x;
     s.dash = step(0.5, turn) * step(${Math.cos(Math.PI * DASHES.share).toFixed(3)} * turn, road.y);

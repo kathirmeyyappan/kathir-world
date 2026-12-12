@@ -2,8 +2,9 @@
 // or a day of one of several kinds, each its own ground and sky over the same world. It's only
 // ever seen: nothing in the sim reads it, so whatever is true of the game by night is true by day.
 // A room's is set to one of the SCENERY_PICKS, its master's to change: `dynamic`, a clock that
-// turns from night to a day and back, or held at night or at one kind's full day.
+// turns from night to a day of some kind and back, or held at night or at one kind's full day.
 import { TICK_RATE } from '../sim/constants';
+import { createRng } from '../sim/rng';
 
 export const DAY_IDS = ['grassland'] as const;
 export type DayId = (typeof DAY_IDS)[number];
@@ -24,7 +25,7 @@ const MOON_UP = HOURS.dusk + HOURS.night + HOURS.dawn;
 export type Time = { from: number } | 'night' | 'day';
 
 export interface Scenery {
-  day: DayId; // the kind of day its days are
+  day: DayId; // the kind of day it's held at, or of a clock's first
   time: Time;
 }
 
@@ -42,7 +43,7 @@ export interface RoomScenery extends Scenery {
 
 // What each is called wherever one is picked, with the line beside it.
 export const SCENERIES: Record<SceneryPick, { name: string; blurb: string }> = {
-  dynamic: { name: 'Dynamic', blurb: 'night and day by turns' },
+  dynamic: { name: 'Dynamic', blurb: '10 minute day cycles' },
   night: { name: 'Night', blurb: '' },
   grassland: { name: 'Grassland', blurb: '' },
 };
@@ -83,6 +84,16 @@ export function daylightAt({ time }: Scenery, tick: number): Daylight {
   return { light, sun: through(sun, SUN_UP), moon: through(risen(into + HOURS.dusk), MOON_UP) };
 }
 
+// The kind of day a scenery's day is at `tick`, or is next to be: on a clock the one it was dealt
+// through its first turn, and a kind of the clock's own choosing each turn after. A turn begins at
+// nightfall, so the kind changes while no day shows.
+export function dayAt({ day, time }: Scenery, tick: number): DayId {
+  if (typeof time === 'string') return day;
+  const turn = Math.floor((tick - time.from) / (CYCLE * TICK_RATE));
+  if (turn <= 0) return day;
+  return DAY_IDS[Math.floor(createRng(time.from + turn)() * DAY_IDS.length)];
+}
+
 // Seconds since one of them last rose, `since` seconds after a rising of its own.
 function risen(since: number): number {
   return ((since % CYCLE) + CYCLE) % CYCLE;
@@ -112,8 +123,8 @@ export function clockAt(seconds: number, tick: number): Time {
   return { from: tick - Math.round(seconds * TICK_RATE) };
 }
 
-// What `pick` comes to at `tick`, by `random` (0 up to 1): held as it says, or for `dynamic` a day
-// of any kind on a clock that's anywhere in its turn.
+// What `pick` comes to at `tick`, by `random` (0 up to 1): held as it says, or for `dynamic` a
+// clock that's anywhere in its turn, its first day of any kind.
 export function dealScenery(pick: SceneryPick, tick: number, random: () => number): Scenery {
   if (pick === 'night') return { day: DAY_IDS[0], time: 'night' };
   if (pick !== 'dynamic') return { day: pick, time: 'day' };

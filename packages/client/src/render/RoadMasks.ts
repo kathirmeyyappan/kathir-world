@@ -11,6 +11,7 @@ import {
   LEVELS,
   ROAD_WIDTH,
   follows,
+  hubOf,
   lengthOf,
   pointOn,
   runsOf,
@@ -68,11 +69,11 @@ export function trackMask(track: Track): RoadMask {
 }
 
 // Every road's middle in short straight stretches, with no road where it's a gap, and a line down
-// it wherever the road is on floor of its own: off the `places` roads meet on.
+// it wherever the road is on floor of its own: off the hubs of the `places` roads meet on.
 export function roadsMask(roads: readonly Road[], places: readonly Disc[]): LinedMask {
   const stretches: Stretch[] = [];
   const lined = (a: Vec3, b: Vec3) =>
-    !places.some((disc) => Math.hypot((a.x + b.x) / 2 - disc.x, (a.z + b.z) / 2 - disc.z) < disc.r);
+    !places.some((disc) => Math.hypot((a.x + b.x) / 2 - disc.x, (a.z + b.z) / 2 - disc.z) < hubOf(disc));
   for (const road of roads) {
     const runs = runsOf(road.middle);
     let from = 0;

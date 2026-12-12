@@ -140,8 +140,8 @@ none or a track (MUSIC), under which they can pause it and, on the shuffle, skip
 
 A room is in a scenery (`GameState.scenery`, `modes/scenery.ts`; Scenery in CLAUDE.md is how it's
 drawn): night, or one of the kinds of day, by a clock that turns from one to the other or held at
-one. Its master's SCENERY, under every mode's own settings, is `dynamic` (a clock, on a kind of
-day dealt at random), `night` or a day by name, held; in a game it's set in the lobby, in freeplay
+one. Its master's SCENERY, under every mode's own settings, is `dynamic` (a clock, each of its
+days a kind dealt at random), `night` or a day by name, held; in a game it's set in the lobby, in freeplay
 whenever, and a freeplay room can be made in one (`GameModeSpec.setup`, the home screen's field).
 It's dealt where the soundtrack is (`Game.stage`): as a game begins, and in a game of rounds as
 each does, so under `dynamic` every game and every race starts at a time of day of its own, on a
