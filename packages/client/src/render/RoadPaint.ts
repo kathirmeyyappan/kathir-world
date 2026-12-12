@@ -4,11 +4,9 @@
 // every road, its triangles in the order they're painted: the line along both sides of every part,
 // then every part's surface, a line's width narrower, which covers whatever of another part's line
 // lies inside it. What's left of the lines is the outline of all the roads together, sharp to the
-// point where two of them part. None of it is laid where a building stands (`PLOTS`): five roads
-// begin at the middle of a building's grounds, and paint under its floor, a few centimetres down,
-// would come through it at a glancing look, drawn toward the eye as it is.
+// point where two of them part. None of it is laid where a building stands (`PLOTS`).
 import type { Material } from '@babylonjs/core';
-import { PLOTS, pointOn, type Road, type WorldPart } from '@world/shared';
+import { PLOTS, fromPlots, pointOn, type Road, type WorldPart } from '@world/shared';
 import { KERB_WIDTH } from './Floor';
 import { Quads, type Vec } from './Quads';
 import { UNLIT, across } from './RaisedGround';
@@ -62,7 +60,7 @@ export function roadPaint(roads: readonly Road[]): Quads {
   const clear = (corners: Vec[], uv: [number, number]) => {
     const [x, z] = [mean(corners, 0), mean(corners, 2)];
     const reach = Math.max(...corners.map((c) => Math.hypot(c[0] - x, c[2] - z)));
-    const out = outOfPlots(x, z);
+    const out = fromPlots(PLOTS, x, z) + CUT.inset; // metres out from the cut
     if (out >= reach || (out > 0 && 2 * reach <= CUT.cell)) {
       quads.add(corners, [0, 1, 0], { uvs: [uv, uv, uv, uv] });
       return;
@@ -93,24 +91,6 @@ export function roadPaint(roads: readonly Road[]): Quads {
 
 const mean = (spots: Vec[], i: number) => spots.reduce((sum, s) => sum + s[i], 0) / spots.length;
 const mid = (a: Vec, b: Vec): Vec => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
-
-// Metres from a spot out to the nearest cut, less than 0 inside one: the least of each plot's
-// distance field, a disc's or a turned rectangle's.
-function outOfPlots(x: number, z: number): number {
-  let out = Infinity;
-  for (const plot of PLOTS) {
-    const [dx, dz] = [x - plot.x, z - plot.z];
-    if ('r' in plot) {
-      out = Math.min(out, Math.hypot(dx, dz) - (plot.r - CUT.inset));
-      continue;
-    }
-    const [cos, sin] = [Math.cos(plot.yaw), Math.sin(plot.yaw)];
-    const qx = Math.abs(dx * cos - dz * sin) - (plot.w / 2 - CUT.inset);
-    const qz = Math.abs(dx * sin + dz * cos) - (plot.d / 2 - CUT.inset);
-    out = Math.min(out, Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0));
-  }
-  return out;
-}
 
 type RoadPart = Extract<WorldPart, { kind: 'bridge' | 'bend' }>;
 

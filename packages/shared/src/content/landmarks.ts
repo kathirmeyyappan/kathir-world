@@ -66,15 +66,32 @@ export const LANDMARKS: Landmark[] = [
 ];
 
 // The ground each building stands on, a disc or a rectangle turned by `yaw` as the Krusty Krab's is:
-// what's under it is out of sight, so nothing is laid on the floor there (a road's paint, which runs
-// on under a building its road begins at the middle of).
+// what's under it is out of sight, so a road's paint, which runs on under a building its road begins
+// at the middle of, isn't laid there (render/RoadPaint.ts), where it would come through the ground
+// floor a few centimetres up at a glancing look.
 export type Plot = Disc | { x: number; z: number; w: number; d: number; yaw: number };
-export const PLOTS: Plot[] = [
-  TUNG_TUNG_TOWER_FOOTPRINT,
-  ...STANDING_KEEPS.map((k) => k.footprint),
-  PINEAPPLE_FOOTPRINT,
-  KRUSTY_KRAB_FOOTPRINT,
-];
+// The keeps' plots: each one's ground floor is tiles a few centimetres over the floor, out to
+// halfway through its wall, and the floor's top is left out under them too (render/Floor.ts). The
+// house stands on its dune, and the Krusty Krab's door is a gap in its plinth floored by the floor.
+export const KEEP_PLOTS: Disc[] = [TUNG_TUNG_TOWER_FOOTPRINT, ...STANDING_KEEPS.map((k) => k.footprint)];
+export const PLOTS: Plot[] = [...KEEP_PLOTS, PINEAPPLE_FOOTPRINT, KRUSTY_KRAB_FOOTPRINT];
+
+// Metres from a spot out to the nearest of `plots`' outlines, less than 0 inside one.
+export function fromPlots(plots: readonly Plot[], x: number, z: number): number {
+  let out = Infinity;
+  for (const plot of plots) {
+    const [dx, dz] = [x - plot.x, z - plot.z];
+    if ('r' in plot) {
+      out = Math.min(out, Math.hypot(dx, dz) - plot.r);
+      continue;
+    }
+    const [cos, sin] = [Math.cos(plot.yaw), Math.sin(plot.yaw)];
+    const qx = Math.abs(dx * cos - dz * sin) - plot.w / 2;
+    const qz = Math.abs(dx * sin + dz * cos) - plot.d / 2;
+    out = Math.min(out, Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0));
+  }
+  return out;
+}
 
 export const HIGH_UP = 35; // metres: the height of your feet past which the map shows HIGH_LANDMARKS
 export const HIGH_LANDMARKS: Landmark[] = [
