@@ -21,6 +21,7 @@
 // and its middle for whoever follows it.
 import type { Bend, WorldPart } from './ground';
 import { ramp, type Box, type Structure, type StructureMaterial } from './structures';
+import type { Vec3 } from './types';
 
 export interface Point {
   x: number;
@@ -75,15 +76,35 @@ export interface RoadSpec {
   from: Point;
   width: number;
   runs: Run[];
-  // The height it starts at and the height it ends at, where that end is up on another road's deck:
-  // a strand of a road that splits, or the road either side of the split. Its deck runs on into
-  // the other's there, with no shoulder left. An end left out is on the floor.
-  joins?: { from?: number; to?: number };
+  // Where it starts and where it ends up on another road's deck: a strand of a road that splits,
+  // at the fork and at the meeting. Its deck runs on into the other's there, with no shoulder left.
+  // An end left out is on the floor.
+  joins?: { from?: Join; to?: Join };
 }
+
+// Another road's deck an end of a road runs on into: its height there, and the way it runs there,
+// as the road does, which the end is cut to meet (Meets).
+export interface Join {
+  height: number;
+  way: Point;
+}
+
+// What runs on from an end of a straight length of deck: the way the deck beyond runs (as the road
+// does) along that end's left half and along its right. Each half is cut on the line halfway
+// between its own way and that one, a mitre, so the two pieces meet edge to edge, their sides
+// meeting on it, with nothing of either over the other; a half nothing meets is cut square. Where
+// a road splits, the road's end meets the left strand along its left half and the right along its
+// right, a V; each strand's end meets the road along the whole of it.
+export interface Meets {
+  left?: Point;
+  right?: Point;
+}
+// A straight length's two ends, where it starts and where it stops; left out, both are square.
+export type Ends = [start: Meets, end: Meets];
 
 // A length of a road the maps mark, from one end to the other along its middle, with the height
 // of its top at each.
-interface Strip {
+export interface Strip {
   ax: number;
   ay: number;
   az: number;
@@ -101,10 +122,12 @@ export interface Slope extends Strip {
 export interface Pad extends Strip {
   kind: 'pad';
 }
-// A deck something can pass under, with the side of it another deck runs along, if one does.
+// A deck something can pass under, with the side of it another deck runs along, if one does, and
+// how its ends meet the decks they run on into.
 export interface Span extends Strip {
   kind: 'span';
   bare?: Bare;
+  ends?: Ends;
 }
 // A deck round a bend: a strip round (x, z) from one bearing on to another (radians, from +x toward
 // +z), its top at height y.
@@ -138,6 +161,7 @@ export type Raised =
       deep: number;
       halfWidth: number;
       bare?: Bare; // the side another deck at its height runs along: no wall or line there
+      ends?: Ends; // how its ends meet the decks they run on into
       caps: Caps;
     }
   | {
@@ -395,28 +419,23 @@ export function layRoad(spec: RoadSpec): Road {
       const [ax, az, bx, bz] = [foot.x, foot.z, top.x, top.z];
       road.marks.push({ kind: 'slope', ax, ay: low, az, bx, by: low + rise, bz, halfWidth: half });
     }
-    // What's drawn of it, and marked where it's a deck: one length, but for the few metres next to
-    // a split, where the strands' outer sides run out from inside its own and it's bare both sides,
-    // the sides drawn there being theirs.
-    const reach = distance(a, b);
-    const [head, tail] = [legs[i - 1], legs[i + 1]].map((other) =>
-      other?.kind === 'split' ? Math.min(reach / 2, merged(spec.width, other.shape)) : 0,
-    );
-    const cuts = [...new Set([0, head, reach - tail, reach])];
-    for (let k = 0; k + 1 < cuts.length; k++) {
-      const [from, to] = [cuts[k], cuts[k + 1]];
-      const [p, q] = [moved(a, from), moved(b, to - reach)];
-      const [ay, by] = [from, to].map((d) => leg.from + ((leg.to - leg.from) * d) / reach);
-      const bare = (k === 0 && head > 0) || (k === cuts.length - 2 && tail > 0) ? 'both' : leg.bare;
-      const [ax, az, bx, bz] = [p.x, p.z, q.x, q.z];
-      if (leg.open) road.marks.push({ kind: 'span', ax, ay, az, bx, by, bz, halfWidth: half, bare });
-      if (built || low + rise === 0) continue;
-      const caps: Caps = [
-        k === 0 ? hang(before, legs[i - 1], ay, leg.open) : null,
-        k === cuts.length - 2 ? hang(after, legs[i + 1], by, leg.open) : null,
-      ];
+    // What's drawn of it, and marked where it's a deck, each end cut to meet the deck it runs on
+    // into: the strands of a split beside it, or the road a strand forks from or comes into.
+    const meets = (joined: Join | undefined, other: Leg | undefined, at: 'fork' | 'meeting'): Meets => {
+      if (other?.kind === 'split') return strandWays(other)[at];
+      return joined ? { left: joined.way, right: joined.way } : {};
+    };
+    const ends: Ends = [
+      meets(i === 0 ? spec.joins?.from : undefined, legs[i - 1], 'meeting'),
+      meets(i === legs.length - 1 ? spec.joins?.to : undefined, legs[i + 1], 'fork'),
+    ];
+    const mitred = ends.some((end) => end.left ?? end.right) ? { ends } : {};
+    const strip = { ax: a.x, ay: leg.from, az: a.z, bx: b.x, by: leg.to, bz: b.z, bare: leg.bare, ...mitred };
+    if (leg.open) road.marks.push({ kind: 'span', ...strip, halfWidth: half });
+    if (!built && low + rise > 0) {
+      const caps: Caps = [hang(before, legs[i - 1], leg.from, leg.open), hang(after, legs[i + 1], leg.to, leg.open)];
       const deep = leg.open ? DECK : Infinity;
-      road.raised.push({ kind: 'straight', ax, ay, az, bx, by, bz, deep, halfWidth: half + PROUD, bare, caps });
+      road.raised.push({ kind: 'straight', ...strip, deep, halfWidth: half + PROUD, caps });
     }
     if (!leg.pad) return;
     // The pad lies on the stretch, in from its ends: level with it, or up a climb a sliver of the
@@ -487,7 +506,7 @@ function legsOf(spec: RoadSpec): Leg[] {
     return { radius: run.radius, turn, takes: run.radius * Math.tan(Math.abs(turn) / 2) };
   });
   const legs: Leg[] = [];
-  let height = spec.joins?.from ?? 0;
+  let height = spec.joins?.from?.height ?? 0;
   spec.runs.forEach((run, i) => {
     const along = unit(points[i], points[i + 1]);
     const [before, after] = [corners[i - 1]?.takes ?? 0, corners[i]?.takes ?? 0];
@@ -556,59 +575,87 @@ function legsOf(spec: RoadSpec): Leg[] {
       pads: run.pads ?? [],
     });
   });
-  const end = spec.joins?.to ?? 0;
+  const end = spec.joins?.to?.height ?? 0;
   if (Math.abs(height - end) > ROUNDING) throw bad(`ends ${height} m up, not ${end}`);
+  // A split's road runs straight into its fork and straight on from its meeting, so its ends can be
+  // cut to meet the strands.
+  legs.forEach((leg, i) => {
+    if (leg.kind === 'split' && (legs[i - 1]?.kind !== 'straight' || legs[i + 1]?.kind !== 'straight'))
+      throw bad('a split has no straight deck either side of it');
+  });
   return legs;
 }
 
 // The two strands of a split, each as a road from the fork to the meeting, up on the road's deck
 // at both ends: out round a bend to its own side, along beside the other, and back round a bend.
 // From the fork until their inner sides part, and again into the meeting, the two are one level
-// surface, bare along the side they share; and for the first few metres from the fork, and the
-// last into the meeting, each one's outer side is still inside the road's own, so it's bare there
-// too.
+// surface, bare along the side they share.
 function strandsOf(spec: RoadSpec, leg: Extract<Leg, { kind: 'split' }>): RoadSpec[] {
   const { out, fork, rise, fall, climb, pad } = leg.shape;
-  const along = unit(leg.a, leg.b);
   const length = distance(leg.a, leg.b);
   const shared = spec.width / 2 / Math.tan(Math.atan2(out, fork)) + STRAND.spare;
-  const inside = merged(spec.width, leg.shape);
+  const way = unit(leg.a, leg.b);
   return ([1, -1] as const).map((side) => {
-    // `d` metres along the stretch and `out` to this strand's side of it: the left's is +1.
-    const corner = (d: number): Point => ({
-      x: leg.a.x + along.x * d - along.z * out * side,
-      z: leg.a.z + along.z * d + along.x * out * side,
-    });
-    const bare = side > 0 ? 'right' : 'left';
-    const one: Stretch[] = [
-      { ...span(inside), bare: 'both' },
-      { ...span(shared - inside), bare },
-    ];
+    const corner = (d: number) => strandCorner(leg, side, d);
+    const one: Stretch = { ...span(shared), bare: side > 0 ? 'right' : 'left' };
     const change = side > 0 ? rise : -fall;
     const middle = pad ? [span(), padded(span(PAD.round)), span()] : [span()];
     return {
       name: `${spec.name}, the ${side > 0 ? 'left' : 'right'} strand`,
       from: leg.a,
       width: spec.width,
-      joins: { from: leg.height, to: leg.height },
+      joins: { from: { height: leg.height, way }, to: { height: leg.height, way } },
       runs: [
-        { to: corner(fork), radius: STRAND.radius, open: true, stretches: [...one, span()] },
+        { to: corner(fork), radius: STRAND.radius, open: true, stretches: [one, span()] },
         {
           to: corner(length - fork),
           radius: STRAND.radius,
           open: true,
           stretches: [...grade(climb, change, 'all'), ...middle, ...grade(climb, -change, 'all')],
         },
-        { to: leg.b, stretches: [span(), ...[...one].reverse()] },
+        { to: leg.b, stretches: [span(), one] },
       ],
     };
   });
 }
 
-// How far along a road from where it splits, or along a strand from the fork, the strand's outer
-// side is still inside the road's own: the two sides cross that far back from the fork.
-function merged(width: number, shape: Split): number {
-  return (width / 2) * Math.tan(Math.atan2(shape.out, shape.fork) / 2);
+// The corner a strand of a split turns at: `d` metres along the split from its fork, and `out` to
+// the strand's side of it, the left's (`side` 1) or the right's (-1).
+function strandCorner(leg: Extract<Leg, { kind: 'split' }>, side: 1 | -1, d: number): Point {
+  const [along, out] = [unit(leg.a, leg.b), leg.shape.out * side];
+  return { x: leg.a.x + along.x * d - along.z * out, z: leg.a.z + along.z * d + along.x * out };
+}
+
+// The way each strand of a split runs out of the fork and into the meeting: what the road's end
+// before the fork and its end after the meeting meet, the left strand along their left halves.
+function strandWays(leg: Extract<Leg, { kind: 'split' }>): { fork: Meets; meeting: Meets } {
+  const length = distance(leg.a, leg.b);
+  const [out, back] = [leg.shape.fork, length - leg.shape.fork];
+  return {
+    fork: { left: unit(leg.a, strandCorner(leg, 1, out)), right: unit(leg.a, strandCorner(leg, -1, out)) },
+    meeting: { left: unit(strandCorner(leg, 1, back), leg.b), right: unit(strandCorner(leg, -1, back), leg.b) },
+  };
+}
+
+// A straight strip's corners at its two ends, each from its left side to its right (as it runs from
+// a to b) by way of the middle of the end, with the height of its top there, each half of an end
+// cut square or mitred to meet what runs on from it (Meets).
+export function stripEnds(s: Strip & { ends?: Ends }): [Vec3[], Vec3[]] {
+  const length = Math.hypot(s.bx - s.ax, s.bz - s.az);
+  const way = { x: (s.bx - s.ax) / length, z: (s.bz - s.az) / length };
+  const height = (x: number, z: number) => s.ay + ((s.by - s.ay) * ((x - s.ax) * way.x + (z - s.az) * way.z)) / length;
+  // The corner at the end through (x, z) on the `side` given (1 left, -1 right), mitred to `other`.
+  const corner = (x: number, z: number, side: 1 | -1, other = way): Vec3 => {
+    const k = (s.halfWidth * side) / (1 + way.x * other.x + way.z * other.z);
+    const [cx, cz] = [x + (-way.z - other.z) * k, z + (way.x + other.x) * k];
+    return { x: cx, y: height(cx, cz), z: cz };
+  };
+  const end = (x: number, y: number, z: number, meets: Meets | undefined): Vec3[] => [
+    corner(x, z, 1, meets?.left),
+    { x, y, z },
+    corner(x, z, -1, meets?.right),
+  ];
+  return [end(s.ax, s.ay, s.az, s.ends?.[0]), end(s.bx, s.by, s.bz, s.ends?.[1])];
 }
 
 // A piece of the bank where it's the floor risen: collided with, and drawn by the client as that.

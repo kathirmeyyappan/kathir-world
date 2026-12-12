@@ -69,28 +69,45 @@ export function trackMask(track: Track): RoadMask {
 }
 
 // Every road's middle in short straight stretches, with no road where it's a gap, and a line down
-// it wherever the road is on floor of its own: off the hubs of the `places` roads meet on.
+// it wherever the road is on floor of its own: off the hubs of the `places` roads meet on, and off
+// the stretch out of a split's fork and into its meeting where its two strands are one surface, so
+// the road's line stops where it forks and each strand's starts as they part.
 export function roadsMask(roads: readonly Road[], places: readonly Disc[]): LinedMask {
   const stretches: Stretch[] = [];
-  const lined = (a: Vec3, b: Vec3) =>
-    !places.some((disc) => Math.hypot((a.x + b.x) / 2 - disc.x, (a.z + b.z) / 2 - disc.z) < hubOf(disc));
+  const offHubs = (p: Vec3) => !places.some((disc) => Math.hypot(p.x - disc.x, p.z - disc.z) < hubOf(disc));
   for (const road of roads) {
     const runs = runsOf(road.middle);
     let from = 0;
     for (const run of runs) {
-      for (const strand of run.strands) {
+      // Each strand's stretches, end to end, each with the metres along its road at either end.
+      const strands = run.strands.map((strand) => {
+        const cut: Required<Stretch>[] = [];
         let at = from;
         for (const trace of strand) {
           const length = lengthOf(trace);
           const steps = Math.max(1, Math.ceil(length / STEP));
           for (let k = 0; k < steps && !(trace.kind === 'straight' && trace.gap); k++) {
             const [a, b] = [pointOn(trace, k / steps), pointOn(trace, (k + 1) / steps)];
-            const along: [number, number] = [at + (length * k) / steps, at + (length * (k + 1)) / steps];
-            stretches.push({ a, b, along: lined(a, b) ? along : undefined });
+            cut.push({ a, b, along: [at + (length * k) / steps, at + (length * (k + 1)) / steps] });
           }
           at += length;
         }
-      }
+        return cut;
+      });
+      // Clear of the other strand: further from its middle than a road is wide.
+      const apart = (p: Vec3, other: readonly Stretch[]) =>
+        other.every(({ a, b }) => {
+          const k = shareNearest(a, b, p.x, p.z);
+          return Math.hypot(p.x - (a.x + (b.x - a.x) * k), p.z - (a.z + (b.z - a.z) * k)) >= ROAD_WIDTH;
+        });
+      strands.forEach((strand, i) => {
+        const others = strands.filter((_, j) => j !== i);
+        for (const { a, b, along } of strand) {
+          const middle = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: (a.z + b.z) / 2 };
+          const lined = offHubs(middle) && others.every((other) => apart(middle, other));
+          stretches.push({ a, b, along: lined ? along : undefined });
+        }
+      });
       from += run.length;
     }
   }

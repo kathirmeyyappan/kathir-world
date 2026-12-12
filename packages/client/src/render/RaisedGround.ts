@@ -4,9 +4,9 @@
 // the risen side). What faces up is the
 // floor's grid carried on up, with the bold line of a kerb along each side, and the walls are the
 // drop's face, a bold line along their top, so the road's border reads all the way over a hill.
-import type { Raised } from '@world/shared';
+import { stripEnds, type Raised } from '@world/shared';
 import type { Circle } from './Loader';
-import { Quads, cross, flipped, minus, unit, type Vec } from './Quads';
+import { Quads, cross, dot, flipped, minus, unit, type Vec } from './Quads';
 
 // What the ground's shader draws these meshes as (its `sideOf`).
 export const RISEN_SIDE = 3;
@@ -20,11 +20,10 @@ const down = (depth: number): [number, number] => [1 - (2 * depth) / DEEP, DEEP]
 export const UNLIT = down(DEEP / 2); // nowhere near such an edge
 const SLICE = 3; // metres of a bend's outer side to one flat length of it
 
-// The road's top edge across it at one spot: its left and its right, as the road runs.
-interface Section {
-  left: Vec;
-  right: Vec;
-}
+// The road's top edge across it at one spot, from its left to its right as the road runs: its two
+// sides, and along a straight length the middle between them too, where an end cut to meet a
+// split's two strands turns (`stripEnds`).
+type Section = Vec[];
 
 // A length's quads, added to those of whatever it's drawn in one mesh with: its top, its sides and
 // a deck's underside, and across each end the wall its `caps` call for, if any.
@@ -40,21 +39,33 @@ export function raisedGround(raised: Raised, quads = new Quads()): Quads {
   const [left, right] = bare
     ? [across(lined('left') ? -1 : 0, 2 * half), across(lined('right') ? 1 : 0, 2 * half)]
     : [across(-1, half), across(1, half)];
+  // Each point's across a section, from its left to its right: the middle's halfway between, so
+  // the line along each side runs on parallel to it whatever angle the end is cut at.
+  const uvs: [number, number][] =
+    sections[0].length === 2 ? [left, right] : [left, [(left[0] + right[0]) / 2, left[1]], right];
   for (let k = 0; k + 1 < sections.length; k++) {
     const [a, b] = [sections[k], sections[k + 1]];
-    const up = unit(cross(minus(b.left, a.left), minus(a.right, a.left)));
-    quads.add([a.left, a.right, b.right, b.left], up[1] < 0 ? flipped(up) : up, { uvs: [left, right, right, left] });
-    const out = unit(minus(a.left, a.right));
-    if (lined('left')) wall(quads, a.left, b.left, out, under);
-    if (lined('right')) wall(quads, a.right, b.right, flipped(out), under);
-    if (Number.isFinite(raised.deep))
-      quads.add([a.left, a.right, b.right, b.left].map(under), [0, -1, 0], { uvs: [UNLIT, UNLIT, UNLIT, UNLIT] });
+    for (let j = 0; j + 1 < a.length; j++) {
+      const corners = [a[j], a[j + 1], b[j + 1], b[j]];
+      const up = unit(cross(minus(b[j], a[j]), minus(a[j + 1], a[j])));
+      quads.add(corners, up[1] < 0 ? flipped(up) : up, { uvs: [uvs[j], uvs[j + 1], uvs[j + 1], uvs[j]] });
+      if (Number.isFinite(raised.deep))
+        quads.add(corners.map(under), [0, -1, 0], { uvs: [UNLIT, UNLIT, UNLIT, UNLIT] });
+    }
+    const [l, r] = [a.length - 1, b.length - 1];
+    if (lined('left')) wall(quads, a[0], b[0], toLeft(minus(b[0], a[0])), under);
+    if (lined('right')) wall(quads, a[l], b[r], flipped(toLeft(minus(b[r], a[l]))), under);
   }
-  // The wall across an end, from the height its cap gives down to what the length stands on.
+  // The wall across an end, from the height its cap gives down to what the length stands on, a
+  // face to each stretch of the end between two of its points, facing away from the length.
   const cap = (end: Section, inward: Section, from: number | null) => {
     if (from === null) return;
     const hung = ([x, y, z]: Vec): Vec => [x, Math.min(y, from), z];
-    wall(quads, hung(end.left), hung(end.right), flat(minus(end.left, inward.left)), under);
+    const away = minus(end[0], inward[0]);
+    for (let j = 0; j + 1 < end.length; j++) {
+      const out = toLeft(minus(end[j + 1], end[j]));
+      wall(quads, hung(end[j]), hung(end[j + 1]), dot(out, away) < 0 ? flipped(out) : out, under);
+    }
   };
   cap(sections[0], sections[1], raised.caps[0]);
   cap(sections[sections.length - 1], sections[sections.length - 2], raised.caps[1]);
@@ -87,19 +98,13 @@ function wall(quads: Quads, p: Vec, q: Vec, out: Vec, under: (top: Vec) => Vec):
   });
 }
 
-// The level way a vector points.
-function flat(v: Vec): Vec {
-  return unit([v[0], 0, v[2]]);
+// The level way to the left of a vector's, as it points.
+function toLeft(v: Vec): Vec {
+  return unit([-v[2], 0, v[0]]);
 }
 
 function straight(r: Extract<Raised, { kind: 'straight' }>): Section[] {
-  const length = Math.hypot(r.bx - r.ax, r.bz - r.az);
-  // To the left of the way it runs.
-  const [lx, lz] = [(-(r.bz - r.az) / length) * r.halfWidth, ((r.bx - r.ax) / length) * r.halfWidth];
-  return [
-    { left: [r.ax + lx, r.ay, r.az + lz], right: [r.ax - lx, r.ay, r.az - lz] },
-    { left: [r.bx + lx, r.by, r.bz + lz], right: [r.bx - lx, r.by, r.bz - lz] },
-  ];
+  return stripEnds(r).map((end) => end.map(({ x, y, z }): Vec => [x, y, z]));
 }
 
 function bend(r: Extract<Raised, { kind: 'bend' }>): Section[] {
@@ -107,6 +112,6 @@ function bend(r: Extract<Raised, { kind: 'bend' }>): Section[] {
   return Array.from({ length: slices + 1 }, (_, k) => {
     const angle = r.from + ((r.to - r.from) * k) / slices;
     const at = (radius: number): Vec => [r.x + radius * Math.cos(angle), r.y, r.z + radius * Math.sin(angle)];
-    return { left: at(r.r - r.halfWidth), right: at(r.r + r.halfWidth) };
+    return [at(r.r - r.halfWidth), at(r.r + r.halfWidth)];
   });
 }

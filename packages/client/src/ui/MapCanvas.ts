@@ -17,6 +17,7 @@ import {
   ROADS,
   ROAD_WIDTH,
   spotAt,
+  stripEnds,
   type Track,
   HIGH_LANDMARKS,
   HIGH_UP,
@@ -32,6 +33,7 @@ import {
   type Slope,
   type Span,
   type Sweep,
+  type Vec3,
   type WorldPart,
 } from '@world/shared';
 import { BOOST_RAINBOW } from '../render/BoostPads';
@@ -607,16 +609,12 @@ function trackPath(track: Track): Path2D {
 // A landmark filled in grey: any but those drawn as themselves.
 type Footprint = Exclude<Landmark, PineappleMark | KrustyKrabMark | RoadMark>;
 
-// The corners of a strip of road from its one end to its other, its left side then its right.
+// The corners of a strip of road round its outline: along its left side from where it starts to
+// where it stops, back across that end and along its right side, and across the end it starts
+// at, each end cut as it meets whatever runs on from it (`stripEnds`).
 function stripCorners(s: Pad | Span): [number, number][] {
-  const length = Math.hypot(s.bx - s.ax, s.bz - s.az);
-  const [px, pz] = [(-(s.bz - s.az) / length) * s.halfWidth, ((s.bx - s.ax) / length) * s.halfWidth];
-  return [
-    [s.ax + px, s.az + pz],
-    [s.bx + px, s.bz + pz],
-    [s.bx - px, s.bz - pz],
-    [s.ax - px, s.az - pz],
-  ];
+  const [start, stop] = stripEnds(s);
+  return [start[0], ...stop, ...[...start].reverse().slice(0, -1)].map(({ x, z }) => [x, z]);
 }
 
 // A strip of road, filled.
@@ -630,16 +628,14 @@ function stripPath(s: Pad | Span): Path2D {
 // A deck's two sides, its left and its right as it runs, which cross whatever road passes under
 // it; a side another deck runs along (where a road splits) has no line.
 function deckPath(s: Span): Path2D {
-  const [a, b, c, d] = stripCorners(s);
+  const [start, stop] = stripEnds(s);
   const path = new Path2D();
-  if (s.bare !== 'left' && s.bare !== 'both') {
-    path.moveTo(...a);
-    path.lineTo(...b);
-  }
-  if (s.bare !== 'right' && s.bare !== 'both') {
-    path.moveTo(...d);
-    path.lineTo(...c);
-  }
+  const side = (from: Vec3, to: Vec3) => {
+    path.moveTo(from.x, from.z);
+    path.lineTo(to.x, to.z);
+  };
+  if (s.bare !== 'left' && s.bare !== 'both') side(start[0], stop[0]);
+  if (s.bare !== 'right' && s.bare !== 'both') side(start[2], stop[2]);
   return path;
 }
 

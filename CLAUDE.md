@@ -460,12 +460,12 @@ wire: server and client both build the world from that file.
   `worldTop: true` on them so their tops map alike. The same goes for anything else the client
   draws: never lay a decal, glow or second mesh exactly on a surface.
 - Client cost: the renderer merges pieces with the same look in the same 48 m square into one mesh,
-  so draw calls stay in the tens however many pieces there are. The world's 16,024 pieces (5,630
+  so draw calls stay in the tens however many pieces there are. The world's 16,012 pieces (5,630
   drawn; the house's rooms and shell are 7,516 hidden pieces, the Krusty Krab 175 and the roads'
   2,703: their risen banks, a block and a wedge to each 4 m of a graded climb, their decks and
   their boost pads) render as
   about 90 meshes (about 15 in view at once; the roads' built ramps are 12 pieces in 9 of them, a
-  road's lengths of risen road are one mesh, 1,165 lengths in 20, the roads' paint one more, and its boost pads a mesh of their
+  road's lengths of risen road are one mesh, 1,147 lengths in 20, the roads' paint one more, and its boost pads a mesh of their
   frames and a panel each, 39 pads in 64, and the floor is 342 chunks), and a raycast tries the pieces a stretch of grid cells at a
   time, so one across open floor costs a few µs, one through the Krusty Krab about 10 µs and one
   through the house about 130 µs. The sim's grid has height bands as well as cells, so a walker's
@@ -492,9 +492,13 @@ each eased up and back (`grade`), and come together again at the stretch's end, 
 part of the road, a road of its own up on the deck at both ends (`RoadSpec.joins`); from the
 fork until their inner sides part, and again into the meeting, the two are one level surface,
 each `bare` along the side they share (no wall and no kerb's line there, and no line on the
-maps), so which strand a kart takes is where it is across the road. For the few metres next to a
-split the road and each strand are bare both sides, where a strand's outer side is still inside
-the road's own, so no line of one is drawn in the other's surface; and a risen length has a wall
+maps), so which strand a kart takes is where it is across the road. Where a strand forks from
+the road and comes back into it, the two are cut to meet edge to edge (`Meets`, `stripEnds`,
+which the drawn road and the maps both cut by): each half of an end mitred on the line halfway
+between its way and the way of what runs on from it, the road's end a V (its left half to the
+left strand, its right to the right) and each strand's one line across, so their sides meet on
+those lines and nothing of one lies over another's line; the dashes down the middle stop where
+the road forks and start on each strand as they part (`roadsMask`); and a risen length has a wall
 across an end only where that end shows (`Caps`: all of it where the road stops there, under a
 deck that carries on from a bank, and none between two lengths that run on into each other), so
 none stands edge-on in a surface. Two things drawn in one plane flicker wherever they differ. A bank looks one of two ways: under a padded stretch that climbs it's a ramp built
