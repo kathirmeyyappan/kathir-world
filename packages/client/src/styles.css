@@ -1032,6 +1032,11 @@ body {
   border-bottom: 1px dashed rgba(255, 255, 255, 0.4);
   padding: 0 0 1px;
 }
+#room-count {
+  margin-left: auto;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.6);
+}
 #room-code:hover {
   color: var(--accent);
 }

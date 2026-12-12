@@ -59,6 +59,7 @@ export class Hud {
   private readonly panelToggle = document.getElementById('panel-toggle') as HTMLButtonElement;
   private readonly playerMe = document.getElementById('player-me')!;
   private readonly playerList = document.getElementById('player-list')!;
+  private readonly roomCount = document.getElementById('room-count')!;
   private readonly ping = document.getElementById('ping')!;
   private readonly rosterMore = document.getElementById('roster-more')!;
   private rosterFirst = 0; // the first of everyone else's cells shown
@@ -588,6 +589,8 @@ export class Hud {
 
   private renderPlayers(): void {
     const me = this.players.get(this.myId);
+    const bots = [...this.players.values()].filter((p) => p.bot).length;
+    this.roomCount.textContent = `${this.players.size} online${bots ? ` (${bots} bot${bots === 1 ? '' : 's'})` : ''}`;
     this.playerMe.replaceChildren(...(me ? [rosterRow(me, true, this.myId === this.master)] : []));
     // Everyone else, a side's players together (in the sides' order, those on none after them).
     const others = [...this.players]
