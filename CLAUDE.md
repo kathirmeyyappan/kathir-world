@@ -1095,10 +1095,11 @@ ground and its map's colours) and its row in `DAYS`; nothing else knows the kind
 The sky's objects (`render/SkyObject.ts`, `content/sky.ts`) are pictures set in the dome, each a
 flat picture with a few lines of shader of its own; a click on one with nothing in the way opens
 its card. The moon (`MOON`) is one, the biggest thing in the sky (16° across, three times the
-sun's disc), on `Lighting.moonDir`: it lights nothing and has no glow of its own. Low in the sky a
-picture is lost in the horizon's haze pixel by pixel, so the moon comes up out of the haze and
-goes down into it, half risen and faint at the middle of twilight, all there by dark, and never
-in a day's sky (`Lighting.moon`). The rest (`SKY_OBJECTS`) are small (6.5° across), spread round
+sun's disc), on `Lighting.moonDir`: it lights nothing and has no glow of its own, and the day's
+clouds pass in front of it, as they do any picture (its shader asks the sky's own `cloudOver`).
+Low in the sky a picture is lost in the horizon's haze pixel by pixel, so the moon comes up out
+of the haze and goes down into it, half risen at the middle of twilight and whole all through
+it, washed out only as day comes, so it's never in a day's sky (`Lighting.moon`). The rest (`SKY_OBJECTS`) are small (6.5° across), spread round
 the sky from the room's name, clear of the moon's way over (`moonRoad`), there at night and gone
 by day with the stars (`Lighting.stars`).
 

@@ -50,7 +50,7 @@ float reliefShade(vec3 n) {
 
 // Noise for whatever is painted by rule: a number from 0 to 1 for a cell, the same blended smoothly
 // between cells, and three octaves of that.
-const NOISE = `
+export const NOISE = `
 float hash21(vec2 p) {
   p = fract(p * vec2(123.34, 456.21));
   p += dot(p, p + 45.32);
@@ -370,6 +370,17 @@ void main() {
 }
 `;
 
+// The day's clouds: whether one is over a direction, some texels of the clouds' own along from it.
+// The sky overhead is a flat sheet of noise in texels, drifting, thinning out toward the horizon.
+// Needs `time` (the sky's) and the noise.
+export const CLOUDS = `
+float cloudOver(vec3 d, vec2 texels) {
+  vec2 sheet = d.xz / (d.y + 0.22) * 1.3 + vec2(time * 0.006, time * 0.002);
+  vec2 texel = (floor(sheet * 44.0) + texels + 0.5) / 44.0;
+  return step(0.57, fbm(texel * 2.3) * smoothstep(0.0, 0.16, d.y));
+}
+`;
+
 export const SKY_VERTEX = `
 precision highp float;
 attribute vec3 position;
@@ -397,14 +408,7 @@ uniform vec3 cloudShade; // and its underside
 ${SKY_GRADIENT}
 ${NOISE}
 
-// How much cloud there is in a direction, 0 to 1, some texels of the clouds' own along from it: the
-// sky overhead as a flat sheet of noise in texels, drifting, thinning out toward the horizon.
-float cloudAt(vec3 d, vec2 texels) {
-  vec2 sheet = d.xz / (d.y + 0.22) * 1.3 + vec2(time * 0.006, time * 0.002);
-  vec2 texel = (floor(sheet * 44.0) + texels + 0.5) / 44.0;
-  return fbm(texel * 2.3) * smoothstep(0.0, 0.16, d.y);
-}
-
+${CLOUDS}
 ${NIGHT.sky}
 void main() {
   vec3 d = normalize(vDir);
@@ -417,8 +421,7 @@ void main() {
     col = mix(col, sunColor, smoothstep(0.9988, 0.9992, toSun) * clouds);
     // A cloud is in shade along the side of it away from the sun, two of its texels deep.
     vec2 away = -floor(normalize(sunDir.xz + 0.0001) * 2.0 + 0.5);
-    float lit = step(0.57, cloudAt(d, away));
-    col = mix(col, mix(cloudShade, cloudColor, lit), step(0.57, cloudAt(d, vec2(0.0))) * clouds);
+    col = mix(col, mix(cloudShade, cloudColor, cloudOver(d, away)), cloudOver(d, vec2(0.0)) * clouds);
   }
   gl_FragColor = vec4(col, 1.0);
 }

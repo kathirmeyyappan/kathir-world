@@ -1519,8 +1519,8 @@ export class Game {
       this.time = { hour: hourAt(scenery, this.tick), day: this.lighting.kind !== 'night' };
       this.clock.set(this.time);
     }
-    for (const object of this.sky) object.update(this.camera.position);
     this.environment.update(dt, centre);
+    for (const object of this.sky) object.update(this.camera.position, this.lighting.clouds, this.environment.time);
     this.frost.update(dt, this.camera.position);
     this.interiors.update(this.camera, this.scoped ? this.scopeCone() : null);
     this.wallFrames.update(this.camera);

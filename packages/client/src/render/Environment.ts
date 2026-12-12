@@ -46,7 +46,7 @@ export class Environment {
   private readonly bounds;
   private readonly span: number;
   private readonly outside: Mesh;
-  private time = 0;
+  time = 0; // seconds the sky and the ground have run: their shaders' clock
   // The track in play as the ground's shader reads it (RoadMasks.ts), and where its corner is; with
   // no track, a picture of nowhere, for the shader to have one bound.
   private track: { picture: RawTexture; corner: Vector2 } | null = null;

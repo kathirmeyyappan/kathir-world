@@ -1,10 +1,11 @@
 // A picture in the sky for one SkyContent entry: set in the dome as a star is, in a direction that's
 // the same from anywhere in the world. Low in the sky it's lost in the horizon's haze, pixel by
-// pixel, so one that rises comes up out of it. Placement and size are uniform here; the content
-// file only knows the image and the line it says.
+// pixel, so one that rises comes up out of it, and the day's clouds pass in front of it. Placement and size are uniform here; the content file only knows the
+// image and the line it says.
 import { Effect, Mesh, MeshBuilder, ShaderMaterial, Texture, Vector3 } from '@babylonjs/core';
 import type { Rng, SkyContent } from '@world/shared';
 import type { Engine } from './Engine';
+import { CLOUDS, NOISE } from './shaders';
 
 const RADIANS = Math.PI / 180;
 const ACROSS = 6.5 * RADIANS; // the angle the longer side of one among the stars takes up
@@ -39,10 +40,17 @@ uniform sampler2D picture;
 uniform vec3 eye;
 uniform float there;
 uniform float level;
+uniform float time;
+uniform float clouds;
+${NOISE}
+${CLOUDS}
 void main() {
   vec4 c = texture2D(picture, vUv);
-  float clear = smoothstep(0.0, ${HAZE.toFixed(2)}, normalize(vWorld - eye).y);
-  gl_FragColor = vec4(c.rgb * level, c.a * there * clear);
+  vec3 dir = normalize(vWorld - eye);
+  float clear = smoothstep(0.0, ${HAZE.toFixed(2)}, dir.y);
+  // The sky's own cloud shows where one is over it.
+  float open = clouds > 0.0 ? 1.0 - cloudOver(dir, vec2(0.0)) * clouds : 1.0;
+  gl_FragColor = vec4(c.rgb * level, c.a * there * clear * open);
 }
 `;
 
@@ -72,7 +80,7 @@ export class SkyObject {
 
     const mat = new ShaderMaterial(`sky-mat-${content.id}`, scene, 'skyPicture', {
       attributes: ['position', 'uv'],
-      uniforms: ['world', 'viewProjection', 'eye', 'there', 'level'],
+      uniforms: ['world', 'viewProjection', 'eye', 'there', 'level', 'time', 'clouds'],
       samplers: ['picture'],
       needAlphaBlending: true,
     });
@@ -90,13 +98,16 @@ export class SkyObject {
     this.mesh.material = this.material = mat;
   }
 
-  // Sets it in the sky as it's seen from `eye`.
-  update(eye: Vector3): void {
+  // Sets it in the sky as it's seen from `eye`, behind `clouds` of the day's clouds at `time` on
+  // the sky's clock.
+  update(eye: Vector3, clouds: number, time: number): void {
     this.toward.scaleToRef(FAR, this.mesh.position).addInPlace(eye);
     this.above.copyFrom(this.mesh.position).y += this.size * 0.55;
     const there = this.there();
     this.material.setFloat('there', there);
     this.material.setVector3('eye', eye);
+    this.material.setFloat('clouds', clouds);
+    this.material.setFloat('time', time);
     this.mesh.isVisible = there > 0.02 && this.toward.y > -Math.sin(this.across / 2);
   }
 

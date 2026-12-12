@@ -113,10 +113,10 @@ export class Lighting {
     return this.light > 0.5 ? this.day : 'night';
   }
 
-  // How much of the moon is there, of the stars and of the clouds: the moon from the middle of
-  // twilight, faint, to all of it by dark, and never in a day's sky.
+  // How much of the moon is there, of the stars and of the clouds: the moon whole through
+  // twilight and washed out of the sky as day comes.
   get moon(): number {
-    return 1 - smooth(Math.max(0, Math.min(1, (this.light - 0.3) / 0.4)));
+    return 1 - smooth(Math.max(0, Math.min(1, (this.light - 0.7) / 0.25)));
   }
   get stars(): number {
     return 1 - smooth(Math.min(1, this.light / 0.45));
