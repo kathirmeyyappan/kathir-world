@@ -7,7 +7,7 @@
 // track itself (its middle, its lines, its grid) is worked out from the roads as they're laid.
 import type { Disc } from './ground';
 import { BUILDINGS_OUTLINE, ISLANDS, ROADS, ROAD_WIDTH, WORLD_OUTLINE, hubOf } from './outline';
-import type { Trace } from './roads';
+import type { Road, Trace } from './roads';
 import type { Vec3 } from './types';
 import type { Course } from './vehicles/rescue';
 
@@ -93,6 +93,15 @@ export function pointOn(t: Trace, share: number): Vec3 & { yaw: number } {
     z: t.z + t.r * Math.sin(a),
     yaw: Math.atan2(Math.cos(way), Math.sin(way)),
   };
+}
+
+// The disc of its width round each end of a road that has floor of its own: a road ends round,
+// in the world's paint and on the maps.
+export function roadEnds(road: Road): Disc[] {
+  const part = road.floor.find((p) => p.kind === 'bridge' || p.kind === 'bend');
+  if (!part) return [];
+  const ends = [pointOn(road.middle[0][0], 0), pointOn(road.middle.at(-1)!.at(-1)!, 1)];
+  return ends.map(({ x, z }) => ({ kind: 'disc', x, z, r: part.halfWidth }));
 }
 
 let graph: { places: Place[]; legs: Leg[] } | null = null;

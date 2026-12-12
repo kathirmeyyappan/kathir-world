@@ -6,7 +6,7 @@
 // lies inside it. What's left of the lines is the outline of all the roads together, sharp to the
 // point where two of them part. None of it is laid where a building stands (`PLOTS`).
 import type { Material } from '@babylonjs/core';
-import { PLOTS, fromPlots, pointOn, type Road, type WorldPart } from '@world/shared';
+import { PLOTS, fromPlots, roadEnds, type Road, type WorldPart } from '@world/shared';
 import { KERB_WIDTH } from './Floor';
 import { Quads, type Vec } from './Quads';
 import { UNLIT, across } from './RaisedGround';
@@ -45,13 +45,11 @@ export function roadPaint(roads: readonly Road[]): Quads {
       lines.push([edge.left, inner.left], [inner.right, edge.right]);
       surfaces.push([inner.left, inner.right]);
     }
-    const [first, last] = [road.middle[0][0], road.middle.at(-1)!.at(-1)!];
-    const half = parts[0].halfWidth;
-    const slices = slicesOf(half, 2 * Math.PI);
-    for (const { x, z } of [pointOn(first, 0), pointOn(last, 1)]) {
+    for (const { x, z, r } of roadEnds(road)) {
+      const slices = slicesOf(r, 2 * Math.PI);
       const ring = (radius: number) => arc(x, z, radius, 0, 2 * Math.PI, slices);
-      lines.push([ring(half), ring(half - KERB_WIDTH)]);
-      surfaces.push([ring(0), ring(half - KERB_WIDTH)]);
+      lines.push([ring(r), ring(r - KERB_WIDTH)]);
+      surfaces.push([ring(0), ring(r - KERB_WIDTH)]);
     }
   }
   const quads = new Quads();
