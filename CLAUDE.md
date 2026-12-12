@@ -996,11 +996,11 @@ staircases. List a landmark's there when it's worth navigating by.
 What the world is drawn in is its scenery, two things apart: the time of day, and by day the kind
 of day it is. Night is the world's own look and a scenery like any day, with a file of its own
 (`render/scenery/night.ts`): a party on an old poster. The floor is dark under a grid of neon whose
-colour travels out from the world's middle in bands (mint to azure and back, 400 m
-from one mint to the next and 50 s to travel that), a tile of the grid in a dozen glowing in one
-of those two, each swelling and dying on a beat of its own; a road is plain dark between lit
+colour travels out from the world's middle in bands (green through mint to azure and back, 400 m
+from one green to the next and 50 s to travel that), a tile of the grid in a dozen glowing in one
+of mint and azure, each swelling and dying on a beat of its own; a road is plain dark between lit
 side lines, gold dashes down its middle and only a ghost of the grid on it, all of it lit in
-lights of its own (pink to violet, the bands travelling in as the floor's travel out, so a road
+lights of its own (orange through pink to violet, the bands travelling in as the floor's travel out, so a road
 never matches the floor beside it), out to the kerb along a road's floor (`Surface.road`); and
 the sky is all but black over a dim violet horizon: stars in three sizes, each tinted and
 twinkling on a beat of its own (points a texel each, fewer a little bigger, and a few bright ones,
