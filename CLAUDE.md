@@ -1048,9 +1048,12 @@ every road from above (`roadsMask`, `render/RoadMasks.ts`, made once as the worl
 falls and which side of it a texel is; 45 ms and 0.9 MB), as a track's does. The roads' readings
 are smoothed as the picture is made (each with the eight round it at its height), so the point of
 floor between two roads that part, finer than a texel, is rounded off rather than read as specks,
-and a road's side lines stop on the hubs roads meet on, where its middle has no line: there a
-hair of a line runs round the roads' outline instead (`Surface.edge`), so a road reads across
-open floor by night and by day. A day's ground is
+and a line runs along the side of every road over open floor (`Surface.edge`), one width all the
+way round the roads' outline, measured in metres in from it (where roads part the readings climb
+slower than the ground does), so a road reads across an island by night and by day. A bank under
+a step's height is lined the same way and its wall is the road's own; as it rises the line moves
+out to the bank's own edge and widens to a kerb's (`LOW`, `RIM_RISE`), and the floor under it is
+the grounds. A day's ground is
 painted in 0.2 m texels from hashes of where it is (`hash21`, `vnoise`, `fbm`), so it's the same
 for everyone, every visit, with nothing fetched.
 
