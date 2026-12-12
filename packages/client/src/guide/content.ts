@@ -225,6 +225,15 @@ export interface Place extends Entry {
 
 export const MUSIC_TEXT = 'These are the selected soundtracks used as music in the game.';
 
+// The world as a whole, under its map (public/assets/guide/places/, as every place's photos are:
+// filmed by `npm run film -- places`, each file a shot of that scene by name).
+export const WORLD_PHOTOS: Photo[] = [
+  { file: 'world-home', caption: 'The buildings and the roads round them, by day' },
+  { file: 'world-home-night', caption: 'The same by night' },
+  { file: 'world-roads', caption: 'The roads west of the crossroads' },
+  { file: 'world-roads-night', caption: 'The same roads by night' },
+];
+
 export const PLACES: Place[] = [
   {
     id: 'pineapple',
@@ -252,7 +261,7 @@ export const PLACES: Place[] = [
       { file: 'krusty-krab-outside', caption: 'The Krusty Krab, from outside' },
       { file: 'krusty-krab-end', caption: 'The rope net under one of its arches' },
       { file: 'krusty-krab-inside', caption: 'The dining room' },
-      { file: 'krusty-krab-boat', caption: 'The cashier’s boat, under the order window' },
+      { file: 'krusty-krab-boat', caption: 'The cashier’s boat, under the menu and the order window' },
     ],
   },
   {
@@ -263,8 +272,9 @@ export const PLACES: Place[] = [
     facts: [],
     photos: [
       { file: 'welcome-building-outside', caption: 'Outside' },
+      { file: 'welcome-building-climb', caption: 'Its staircase from the roof up to the terrace' },
+      { file: 'welcome-building-inside', caption: 'Inside' },
       { file: 'welcome-building-spotify', caption: 'The Spotify widget' },
-      { file: 'welcome-building-photos', caption: 'Inside' },
     ],
   },
   {
@@ -275,8 +285,9 @@ export const PLACES: Place[] = [
     facts: [],
     photos: [
       { file: 'anime-building-outside', caption: 'Outside' },
+      { file: 'anime-building-climb', caption: 'Its staircase from the roof up to the terrace' },
+      { file: 'anime-building-inside', caption: 'Inside' },
       { file: 'anime-building-anime', caption: 'The anime list' },
-      { file: 'anime-building-covers', caption: 'Inside' },
     ],
   },
   {
@@ -287,7 +298,8 @@ export const PLACES: Place[] = [
     facts: [],
     photos: [
       { file: 'building-4-outside', caption: 'Outside' },
-      { file: 'building-4-inside', caption: 'Inside' },
+      { file: 'building-4-climb', caption: 'Its staircase from the roof up to the terrace' },
+      { file: 'building-4-inside', caption: 'Inside, under the open roof' },
     ],
   },
   {
@@ -298,8 +310,12 @@ export const PLACES: Place[] = [
     facts: [],
     photos: [
       { file: 'tower-outside', caption: 'Tung Tung Tower from the bridge' },
-      { file: 'tower-inside', caption: 'The ground floor' },
-      { file: 'tower-bridge', caption: 'The sky bridge from the tower’s top to the terrace' },
+      { file: 'tower-outside-night', caption: 'The tower by night' },
+      { file: 'tower-aerial', caption: 'The tower, with the sky bridge from its top to the terrace' },
+      { file: 'tower-inside', caption: 'The ground floor, and its stalker' },
+      { file: 'tower-stalker', caption: 'The stalker on the second floor' },
+      { file: 'tower-bridge', caption: 'Along the sky bridge to the tower' },
+      { file: 'tower-roof', caption: 'The roof' },
     ],
   },
   {
@@ -309,7 +325,8 @@ export const PLACES: Place[] = [
       'A brick terrace above the middle of the world, reached by staircases from the roofs of the Welcome Building, the Anime Building and Building 4, and by the bridge from the tower.',
     facts: [],
     photos: [
-      { file: 'terrace-overview', caption: 'The terrace, with its staircases' },
+      { file: 'terrace-overview', caption: 'The terrace, with its staircases and the sky bridge' },
+      { file: 'terrace-below', caption: 'From the floor under it' },
       { file: 'terrace-deck', caption: 'On the deck' },
     ],
   },
