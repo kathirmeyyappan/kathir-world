@@ -1,17 +1,20 @@
-// Things floating in the sky. Click one and it says its line in a speech bubble. Add an entry
-// here and drop the image in packages/client/public/assets/textures/sky; the client handles the rest.
+// Pictures in the sky. Click one and it says its line in a speech bubble. Add an entry here and
+// drop the image in packages/client/public/assets/textures/sky; the client handles the rest.
 export interface SkyContent {
   id: string;
   image: string;
   line: string;
 }
 
+// The moon, which crosses the sky opposite the sun (the client's scenery/days.ts).
+export const MOON: SkyContent = {
+  id: 'moon',
+  image: '/assets/textures/sky/moon.png',
+  line: 'Zelda and Mario games are peak. Nintendo only creates goated media.',
+};
+
+// What's set among the stars.
 export const SKY_OBJECTS: SkyContent[] = [
-  {
-    id: 'moon',
-    image: '/assets/textures/sky/moon.png',
-    line: 'Zelda and Mario games are peak. Nintendo only creates goated media.',
-  },
   {
     id: 'mugiwara',
     image: '/assets/textures/sky/mugiwara.png',

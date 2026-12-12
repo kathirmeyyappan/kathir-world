@@ -4,10 +4,14 @@ import { BASE_FOG_DENSITY } from './Engine';
 import { KERB_HEIGHT, KERB_WIDTH } from './Floor';
 import { CELL, DASHES, EDGE_STEP, HEIGHT_STEP, TRACK_HALF } from './RoadMasks';
 import { DAYS } from './scenery/days';
+import { NIGHT } from './scenery/night';
 
 // The floor's fog: 1 - exp(-d² × GROUND_FOG × fogScale) at d metres from the camera, the scene's
 // own EXP2 fog, so the floor under anything far off fades exactly as much as it does.
 export const GROUND_FOG = BASE_FOG_DENSITY ** 2;
+// How much of a pixel of the ground is fog before it's drawn as fog alone, its own colour not
+// worked out: a step of a shade at the most, about 195 m off, half again as far as SIGHT.
+const FOGGED = 0.996;
 
 // The sky's colour in a direction: at the horizon and under it the haze the ground past the edge
 // fades to (the sky's `fogColor`), so the two meet as one, the glow above that, and the dark
@@ -46,7 +50,7 @@ float reliefShade(vec3 n) {
 
 // Noise for whatever is painted by rule: a number from 0 to 1 for a cell, the same blended smoothly
 // between cells, and three octaves of that.
-const NOISE = `
+export const NOISE = `
 float hash21(vec2 p) {
   p = fract(p * vec2(123.34, 456.21));
   p += dot(p, p + 45.32);
@@ -84,53 +88,81 @@ struct Surface {
   float dash; // on a road: 1 along a dash of the line down its middle
   float edge; // on a road: 1 on the line along its side
   float border; // 1 on the line along the side of the track in play
+  float up; // 1 on what's stood on at its own level: the floor, a road's top, the kerb's top
+  float bold; // 1 on the lines the border is drawn in: the kerb's rims, a risen road's sides
+  float rim; // on the kerb: 1 on its inner face
   float detail; // 1 up close, down to 0 where the ground's texels are smaller than the picture's
 };
 `;
 
-// A road mask's reading at the pixel (RoadMasks.ts), as GLSL: `<name>At(texel)` one texel's, on
-// whichever of its two levels is at the pixel's own height, and `<name>Reading()` that blended from
-// the four texels round the pixel, the levels told apart texel by texel, which a filtered read of
-// the picture couldn't do. A reading is how far from the road's middle the pixel is (its edge at
-// ${TRACK_HALF.toFixed(1)}), and with `dashes`, the picture of where its dashes fall, that turn's cosine and sine.
+// A road mask's reading at the pixel (RoadMasks.ts), as GLSL: `<name>Near(uv)` one texel's, on
+// whichever of its two levels is at the pixel's own height, with which level that is, and
+// `<name>Reading()` that blended from the four texels round the pixel, the levels told apart texel
+// by texel, which a filtered read of the picture couldn't do. A reading is how far from the road's
+// middle the pixel is (its edge at ${TRACK_HALF.toFixed(1)}), and with `dashes`, the picture of where its dashes fall, that
+// turn's cosine and sine and how far to the right of the middle. Most of the floor is nowhere near
+// a road, and there one texel is read and no more; and the dashes' picture is read only where
+// something is drawn from it.
+const NOWHERE = 25.5; // a reading on no road: the furthest a texel holds
+// A reading from which the pixel is on no road whatever the texels round it say: a reading changes
+// no faster than the ground does, and the four are within a texel and a half of each other.
+const CLEAR = TRACK_HALF + 1.5 * Math.SQRT2 * CELL;
+const MIDDLE = 5; // metres from a road's middle its dashes' picture says how far across it is
+const SIDE_LINE = 0.3; // metres across the line along a road's side
+const UNLINED = 'vec3(0.0, 0.0, 12.7)'; // no dash, and as far right as the picture holds
 function maskReading(name: string, dashes: boolean): string {
-  const type = dashes ? 'vec4' : 'float';
-  const far = dashes ? 'vec4(25.5, 0.0, 0.0, 12.7)' : '25.5';
-  const level = (reading: string, line: string) =>
-    dashes ? `vec4(${reading} * ${EDGE_STEP.toFixed(2)}, line(uv, ${line}))` : `${reading} * ${EDGE_STEP.toFixed(2)}`;
+  const corners = [0, 1, 2, 3];
+  const blend = (at: (corner: number) => string) =>
+    `mix(mix(${at(0)}, ${at(1)}, f.x), mix(${at(2)}, ${at(3)}, f.x), f.y)`;
   return `
 uniform sampler2D ${name}Mask;
 ${dashes ? `uniform sampler2D ${name}Dashes;` : ''}
 uniform vec2 ${name}Corner; // the world's x and z at the picture's corner
 uniform vec2 ${name}Size; // its texels across and deep
 
+vec2 ${name}Near(vec2 uv) {
+  vec4 m = texture2D(${name}Mask, uv) * 255.0;
+  float lower = abs(vWorld.y - m.g * ${HEIGHT_STEP.toFixed(2)});
+  float upper = abs(vWorld.y - m.a * ${HEIGHT_STEP.toFixed(2)});
+  if (min(lower, upper) > ${LEVELS.toFixed(1)}) return vec2(${NOWHERE}, 0.0);
+  return lower <= upper ? vec2(m.r * ${EDGE_STEP.toFixed(2)}, 0.0) : vec2(m.b * ${EDGE_STEP.toFixed(2)}, 1.0);
+}
+
 ${
   dashes
-    ? `// A level's line at a texel: its dash's turn, and metres to the right of the middle.
-vec3 line(vec2 uv, float level) {
-  vec3 l = texture2D(${name}Dashes, vec2(uv.x, (uv.y + level) / 2.0)).rgb * 255.0 - 128.0;
+    ? `// The line at a texel, on the level its reading is of: its dash's turn, and metres to the right
+// of the middle.
+vec3 ${name}Line(vec2 uv, vec2 near) {
+  if (near.x > ${CLEAR.toFixed(2)}) return ${UNLINED};
+  vec3 l = texture2D(${name}Dashes, vec2(uv.x, (uv.y + near.y) / 2.0)).rgb * 255.0 - 128.0;
   return vec3(l.xy / 127.0, l.z * ${EDGE_STEP.toFixed(2)});
 }
 `
     : ''
 }
-${type} ${name}At(vec2 texel) {
-  vec2 uv = (texel + 0.5) / ${name}Size;
-  vec4 m = texture2D(${name}Mask, uv) * 255.0;
-  float lower = abs(vWorld.y - m.g * ${HEIGHT_STEP.toFixed(2)});
-  float upper = abs(vWorld.y - m.a * ${HEIGHT_STEP.toFixed(2)});
-  if (min(lower, upper) > ${LEVELS.toFixed(1)}) return ${far};
-  return lower <= upper ? ${level('m.r', '0.0')} : ${level('m.b', '1.0')};
-}
-
-${type} ${name}Reading() {
+${dashes ? 'vec4' : 'float'} ${name}Reading() {
   vec2 t = (vWorld.xz - ${name}Corner) / ${CELL.toFixed(1)} - 0.5;
+  float nearest = ${name}Near((floor(t + 0.5) + 0.5) / ${name}Size).x;
+  if (nearest > ${CLEAR.toFixed(2)}) return ${dashes ? `vec4(nearest, ${UNLINED})` : 'nearest'};
   vec2 i = floor(t);
   vec2 f = t - i;
-  return mix(
-    mix(${name}At(i), ${name}At(i + vec2(1.0, 0.0)), f.x),
-    mix(${name}At(i + vec2(0.0, 1.0)), ${name}At(i + vec2(1.0, 1.0)), f.x),
-    f.y);
+${corners
+  .map(
+    (k) => `  vec2 uv${k} = (i + vec2(${k % 2}.5, ${k >> 1}.5)) / ${name}Size;
+  vec2 near${k} = ${name}Near(uv${k});`,
+  )
+  .join('\n')}
+  float reading = ${blend((k) => `near${k}.x`)};
+${
+  dashes
+    ? `  // Between a road's middle and the line along its side, and off it, nothing is drawn from the line.
+  float soft = 2.0 * fwidth(reading);
+  bool lined = reading < ${MIDDLE.toFixed(1)} + soft
+    || (reading > ${(TRACK_HALF - SIDE_LINE).toFixed(1)} - soft && reading < ${TRACK_HALF.toFixed(1)} + soft);
+  if (!lined) return vec4(reading, ${UNLINED});
+  return vec4(reading, ${blend((k) => `${name}Line(uv${k}, near${k})`)});`
+    : '  return reading;'
+}
 }
 `;
 }
@@ -183,9 +215,6 @@ varying float vSide;
 // (vSide, the slab's meshes carrying the floor and the kerb both, Floor.ts).
 uniform float sideOf;
 uniform vec3 cameraPos;
-uniform vec3 lineColor;
-uniform vec3 majorColor;
-uniform vec3 floorColor;
 uniform vec3 fogColor;
 uniform vec3 hazeColor;
 uniform float fogScale; // 1 normally, small while scoped so the far end is visible
@@ -205,8 +234,7 @@ uniform float reliefStrength;
 uniform float trackOn;
 ${maskReading('track', false)}
 // The day the ground is painted as (scenery/days.ts), and how much of it shows: daylight from 0,
-// night, when none of this is read, to 1; what it's lit by; and every road there is, as a picture
-// of them from above, for the day's roads.
+// night, to 1; what it's lit by; and every road there is, as a picture of them from above.
 uniform float daylight;
 uniform float dayKind; // its place in DAY_IDS
 uniform vec3 dayLight;
@@ -242,6 +270,7 @@ float surfaceGridLine(vec3 w, vec3 normal, float spacing, float width) {
 
 ${RELIEF_SHADE}
 
+${NIGHT.ground}
 ${DAY_IDS.map((id) => DAYS[id].ground).join('\n')}
 
 vec3 dayGround(Surface s) {
@@ -256,6 +285,13 @@ void main() {
   float side = sideOf < -0.5 ? floor(vSide + 0.5) : sideOf;
   vec2 p = vWorld.xz;
   float dist = length(p - cameraPos.xz);
+  bool past = side > 0.5 && side < 1.5;
+  // Where the fog is whole there's nothing of the ground to work out.
+  float fog = 1.0 - exp(-dist * dist * ${GROUND_FOG} * fogScale);
+  if (fog > ${FOGGED} && relief < 0.5) {
+    gl_FragColor = vec4(past ? hazeColor : fogColor, 1.0);
+    return;
+  }
   // On the kerb: lit along both rims of the drop, the top with the band of the face under it and
   // the toe with the band over it, so the border reads as bold seen from above or from the drop;
   // its inner face the grid's colour; and the drop between them gridded.
@@ -273,78 +309,55 @@ void main() {
     rim = vRim;
     lit = (1.0 - rim) * max(step(${-KERB_WIDTH / 2}, vWorld.y), step(vWorld.y, ${(OUTSIDE_HEIGHT + KERB_HEIGHT + KERB_WIDTH / 2).toFixed(3)}));
   }
-  float minor;
-  float major;
-  if (side > 1.5) {
-    // The lit parts are drawn as a bold line of the grid, so they're its colour exactly.
-    float drop = (1.0 - lit) * (1.0 - rim);
-    minor = max(surfaceGridLine(vWorld, vNormal, 2.0, 0.045) * drop, lit);
-    major = max(surfaceGridLine(vWorld, vNormal, 10.0, 0.09) * drop, lit);
-  } else {
-    minor = gridLine(p, 2.0, 0.045);
-    major = gridLine(p, 10.0, 0.09);
-  }
   // Off the track in play, what would be floor is as the ground past the edge, and just inside the
-  // track's edge runs a bold line of the grid: on what faces up alone (the floor, the kerb's top, a
-  // risen road's), never down the drop under the track's edge.
+  // track's edge runs a bold line: on what faces up alone (the floor, the kerb's top, a risen
+  // road's), never down the drop under the track's edge.
   float offTrack = 0.0;
   float border = 0.0;
   bool kerbTop = side > 1.5 && !risen && vWorld.y > ${(KERB_HEIGHT - 0.001).toFixed(3)};
-  if (trackOn > 0.5 && (side < 0.5 || top || kerbTop)) {
+  bool up = side < 0.5 || top || kerbTop;
+  if (trackOn > 0.5 && up) {
     float reading = trackReading();
     float soft = fwidth(reading);
     offTrack = smoothstep(${TRACK_HALF.toFixed(1)} - soft, ${TRACK_HALF.toFixed(1)} + soft, reading);
     border = smoothstep(${(TRACK_HALF - KERB_WIDTH).toFixed(1)} - soft, ${(TRACK_HALF - KERB_WIDTH).toFixed(1)} + soft, reading) * (1.0 - offTrack);
-    minor = max(minor, border);
-    major = max(major, border);
   }
-  // How bright the grid is: all of it on the floor, dim on the ground past the edge, and between on the kerb.
-  float inside = (side < 0.5 || top ? 1.0 : side < 1.5 ? 0.0 : 0.8) * (1.0 - offTrack);
-  float pulse = 0.85 + 0.15 * sin(time * 1.5 - length(p) * 0.15);
-  // Grey past the edge: the ground there and all of the kerb but its top, at the floor's edge.
-  float outside = risen ? 1.0 - float(top) : side > 1.5 ? 1.0 - step(${(KERB_HEIGHT - 0.001).toFixed(3)}, vWorld.y) : side > 0.5 ? 1.0 : 0.0;
-  // By night the ground is dark and the grid is lit on it; by day it's painted as the day has it.
-  // One gives way to the other in a moment halfway through dusk: the day's ground goes dark, and
-  // only then do the lines come on.
-  vec3 col = floorColor;
-  float dark = 1.0;
-  float lamps = 1.0;
-  if (daylight > 0.0) {
-    Surface s;
-    s.at = vWorld;
-    s.normal = normalize(vNormal);
-    s.across = 0.0;
-    s.dash = 0.0;
-    s.edge = 0.0;
-    s.border = border;
-    s.detail = 1.0 - smoothstep(0.6, 2.0, length(fwidth(vWorld)) / 0.2);
-    bool past = side > 0.5 && side < 1.5;
-    if (past || offTrack > 0.5) {
-      s.part = ${PART.wild}.0;
-    } else if (side < 0.5 || top) {
-      vec4 road = roadReading();
-      // A road over open floor is a shoulder wider than its line; a risen one is lined at its rim.
-      float soft = fwidth(road.x);
-      float line = smoothstep(${(TRACK_HALF - 0.3).toFixed(1)} - soft, ${(TRACK_HALF - 0.3).toFixed(1)} + soft, road.x)
-        * (1.0 - smoothstep(${TRACK_HALF.toFixed(1)} - soft, ${TRACK_HALF.toFixed(1)} + soft, road.x));
-      s.part = top || road.x < ${(TRACK_HALF + 0.4).toFixed(1)} ? ${PART.road}.0 : ${PART.grounds}.0;
-      // A road's lines stop where its middle has none: on the places roads meet.
-      float turn = length(road.yz);
-      s.edge = top ? lit : line * smoothstep(0.3, 0.8, turn);
-      // Sides that cross with the reading still high are two roads' texels, not one's middle.
-      s.across = road.x < 5.0 ? abs(road.w) : road.x;
-      s.dash = step(0.5, turn) * step(${Math.cos(Math.PI * DASHES.share).toFixed(3)} * turn, road.y);
-    } else {
-      s.part = risen ? ${PART.wall}.0 : kerbTop || rim > 0.5 ? ${PART.kerb}.0 : ${PART.face}.0;
-    }
-    dark = 1.0 - smoothstep(0.48, 0.58, daylight);
-    lamps = 1.0 - smoothstep(0.42, 0.52, daylight);
-    col = mix(dayGround(s) * dayLight, floorColor, dark);
+  Surface s;
+  s.at = vWorld;
+  s.normal = normalize(vNormal);
+  s.across = 0.0;
+  s.dash = 0.0;
+  s.edge = 0.0;
+  s.border = border;
+  s.up = float(up);
+  s.bold = lit;
+  s.rim = rim;
+  s.detail = 1.0 - smoothstep(0.6, 2.0, length(fwidth(vWorld)) / 0.2);
+  if (past || offTrack > 0.5) {
+    s.part = ${PART.wild}.0;
+  } else if (side < 0.5 || top) {
+    vec4 road = roadReading();
+    // A road over open floor is a shoulder wider than its line; a risen one is lined at its rim.
+    float soft = fwidth(road.x);
+    float line = smoothstep(${(TRACK_HALF - SIDE_LINE).toFixed(1)} - soft, ${(TRACK_HALF - SIDE_LINE).toFixed(1)} + soft, road.x)
+      * (1.0 - smoothstep(${TRACK_HALF.toFixed(1)} - soft, ${TRACK_HALF.toFixed(1)} + soft, road.x));
+    s.part = top || road.x < ${(TRACK_HALF + 0.4).toFixed(1)} ? ${PART.road}.0 : ${PART.grounds}.0;
+    // A road's lines stop where its middle has none: on the places roads meet.
+    float turn = length(road.yz);
+    s.edge = top ? lit : line * smoothstep(0.3, 0.8, turn);
+    // Sides that cross with the reading still high are two roads' texels, not one's middle.
+    s.across = road.x < ${MIDDLE.toFixed(1)} ? abs(road.w) : road.x;
+    s.dash = step(0.5, turn) * step(${Math.cos(Math.PI * DASHES.share).toFixed(3)} * turn, road.y);
+  } else {
+    s.part = risen ? ${PART.wall}.0 : kerbTop || rim > 0.5 ? ${PART.kerb}.0 : ${PART.face}.0;
   }
-  col = mix(col, lineColor * pulse, minor * 0.55 * (0.4 + 0.6 * inside) * lamps);
-  col = mix(col, majorColor * pulse, major * 0.9 * (0.5 + 0.5 * inside) * lamps);
-  col = mix(col, vec3(dot(col, vec3(0.299, 0.587, 0.114))), max(outside, offTrack) * dark);
-  col = mix(col, lineColor * 0.45, rim * lamps);
+  // The ground is night's or the day's, one giving way to the other in a moment halfway through
+  // dusk: the day's ground goes dark, and only then do night's lights come on.
+  float dark = 1.0 - smoothstep(0.48, 0.58, daylight);
+  float lamps = 1.0 - smoothstep(0.42, 0.52, daylight);
+  vec3 col = vec3(0.0);
+  if (dark < 1.0) col = dayGround(s) * dayLight;
+  if (dark > 0.0) col = mix(col, nightGround(s, lamps), dark);
   if (relief > 0.5) {
     vec3 n = normalize(vNormal);
     col *= reliefShade(n);
@@ -352,10 +365,19 @@ void main() {
     float crest = clamp((vWorld.y - reliefBase) / reliefHeight, 0.0, 1.0);
     col += reliefGlow * reliefLight(out_, crest, reliefStrength);
   }
-  float fog = 1.0 - exp(-dist * dist * ${GROUND_FOG} * fogScale);
-  bool past = side > 0.5 && side < 1.5;
   col = mix(col, past ? hazeColor : fogColor, fog);
   gl_FragColor = vec4(col, 1.0);
+}
+`;
+
+// The day's clouds: whether one is over a direction, some texels of the clouds' own along from it.
+// The sky overhead is a flat sheet of noise in texels, drifting, thinning out toward the horizon.
+// Needs `time` (the sky's) and the noise.
+export const CLOUDS = `
+float cloudOver(vec3 d, vec2 texels) {
+  vec2 sheet = d.xz / (d.y + 0.22) * 1.3 + vec2(time * 0.006, time * 0.002);
+  vec2 texel = (floor(sheet * 44.0) + texels + 0.5) / 44.0;
+  return step(0.57, fbm(texel * 2.3) * smoothstep(0.0, 0.16, d.y));
 }
 `;
 
@@ -370,14 +392,14 @@ void main() {
 }
 `;
 
-// Vertical gradient with a horizon glow; by night a sparse field of stars from a hash, and by day
-// the sun and drifting clouds, each there by how light it is (scenery/days.ts).
+// Vertical gradient with a horizon glow; by night what night's sky has (scenery/night.ts), and by
+// day the sun and drifting clouds, each there by how light it is (scenery/days.ts).
 export const SKY_FRAGMENT = `
 precision highp float;
 varying vec3 vDir;
 uniform vec3 fogColor;
 uniform float time;
-uniform float stars; // how bright the stars are, 1 by night
+uniform float stars; // how much of the night's sky is there, 1 by night
 uniform float clouds; // how much of the clouds is there, 1 by day
 uniform vec3 sunDir; // toward the sun
 uniform vec3 sunColor;
@@ -386,54 +408,20 @@ uniform vec3 cloudShade; // and its underside
 ${SKY_GRADIENT}
 ${NOISE}
 
-// How much cloud there is in a direction, 0 to 1, some texels of the clouds' own along from it: the
-// sky overhead as a flat sheet of noise in texels, drifting, thinning out toward the horizon.
-float cloudAt(vec3 d, vec2 texels) {
-  vec2 sheet = d.xz / (d.y + 0.22) * 1.3 + vec2(time * 0.006, time * 0.002);
-  vec2 texel = (floor(sheet * 44.0) + texels + 0.5) / 44.0;
-  return fbm(texel * 2.3) * smoothstep(0.0, 0.16, d.y);
-}
-
-float hash(vec2 p) {
-  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
-}
-
-// A star cell for a direction: the direction projected onto the face of a cube around the camera
-// that it points through, cut into 400 × 400 cells per face (a few pixels each), so stars are spread evenly down to
-// the horizon.
-vec2 starCell(vec3 d) {
-  vec3 a = abs(d);
-  vec2 uv;
-  float face;
-  if (a.y >= a.x && a.y >= a.z) {
-    uv = d.xz / a.y;
-    face = d.y > 0.0 ? 0.0 : 1.0;
-  } else if (a.x >= a.z) {
-    uv = d.zy / a.x;
-    face = d.x > 0.0 ? 2.0 : 3.0;
-  } else {
-    uv = d.xy / a.z;
-    face = d.z > 0.0 ? 4.0 : 5.0;
-  }
-  return floor(uv * 200.0) + vec2(face * 500.0, 0.0);
-}
-
+${CLOUDS}
+${NIGHT.sky}
 void main() {
-  vec3 col = skyColor(vDir);
-  vec2 cell = starCell(vDir);
-  float star = step(0.995, hash(cell)) * smoothstep(0.08, 0.35, vDir.y);
-  float twinkle = 0.6 + 0.4 * sin(time * 2.0 + hash(cell + 1.0) * 6.28);
-  col += vec3(0.9, 0.95, 1.0) * star * twinkle * 0.8 * stars;
+  vec3 d = normalize(vDir);
+  vec3 col = skyColor(d);
+  if (stars > 0.0) col = nightSky(d, col, stars);
   if (clouds > 0.0) {
-    vec3 d = normalize(vDir);
     float toSun = dot(d, sunDir);
     // The sun: its disc, and the sky brighter round it.
     col += sunColor * (0.35 * pow(max(toSun, 0.0), 24.0) + 0.12 * pow(max(toSun, 0.0), 4.0)) * clouds;
     col = mix(col, sunColor, smoothstep(0.9988, 0.9992, toSun) * clouds);
     // A cloud is in shade along the side of it away from the sun, two of its texels deep.
     vec2 away = -floor(normalize(sunDir.xz + 0.0001) * 2.0 + 0.5);
-    float lit = step(0.57, cloudAt(d, away));
-    col = mix(col, mix(cloudShade, cloudColor, lit), step(0.57, cloudAt(d, vec2(0.0))) * clouds);
+    col = mix(col, mix(cloudShade, cloudColor, cloudOver(d, away)), cloudOver(d, vec2(0.0)) * clouds);
   }
   gl_FragColor = vec4(col, 1.0);
 }

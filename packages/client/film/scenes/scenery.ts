@@ -11,6 +11,7 @@ const DAY: DayId = 'grassland';
 const HOUR: Record<string, 'night' | 'day' | number> = {
   night: 'night',
   dusk: HOURS.night + HOURS.dawn * 0.3,
+  half: HOURS.night + HOURS.dawn * 0.45,
   twilight: HOURS.night + HOURS.dawn * 0.65,
   morning: HOURS.night + HOURS.dawn * 0.8,
   day: 'day',
@@ -35,6 +36,12 @@ export const VIEWS: Record<string, Camera> = {
   verge: { from: { x: -112, y: 1.8, z: 372 }, at: { x: -150, y: 0, z: 340 }, fov: 62 },
   // The sky alone.
   sky: { from: { x: 0, y: 2, z: 0 }, at: { x: 60, y: 60, z: -40 }, fov: 70 },
+  // The moon at its height, in the north.
+  moon: { from: { x: 0, y: 2, z: 0 }, at: { x: 14, y: 52, z: 62 }, fov: 70 },
+  // The horizon east and west from over the Krusty Krab's road: where the sun and the moon come up
+  // and go down, one each way at twilight.
+  east: { from: { x: -210, y: 30, z: 0 }, at: { x: 100, y: 75, z: -40 }, fov: 80 },
+  west: { from: { x: -210, y: 30, z: 0 }, at: { x: -520, y: 75, z: 40 }, fov: 80 },
 };
 
 export default async function scenery(take: Take): Promise<void> {

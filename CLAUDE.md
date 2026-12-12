@@ -297,6 +297,7 @@ was settled. As they stand:
 | `CRISP_RANGE` | 45 m | 45 m | a wall frame's picture drawn crisp rather than as a texture |
 | `LET_GO`, `FORGET` | 200 m, 30 s | same | an interior let go, neither seen nor wanted for `FORGET`; past every unscoped fetch, so no line flaps |
 | `REACH`, `SLACK` (`Loader.ts`) | 600 m, 700 m | same | what stands somewhere (a slab chunk, a region, a model's parts) wanted, and let go; past where a scope sees, so nothing is seen go and no rooms inside a shell are seen |
+| `FOGGED` (`shaders.ts`) | about 195 m | as much further as a scope sees | the ground drawn as fog alone, its own look not worked out: half again past `SIGHT`, where a pixel of it is fog to within a shade, so nothing seen changes there |
 | `SKYLINE_REACH` (`Skyline.ts`) | 2,400 m | same | a tile of the skyline kept (let go `SLACK` further out): what's past `REACH` is still seen, as its outline in the fog's colour; `REACH` is twice past where the fog is whole, so the outline and the thing itself are one colour wherever one gives way to the other |
 
 Known and accepted: an interior a scope fetched past 200 m is let go 30 s after it's last seen and
@@ -969,11 +970,19 @@ staircases. List a landmark's there when it's worth navigating by.
 ## Scenery
 
 What the world is drawn in is its scenery, two things apart: the time of day, and by day the kind
-of day it is. Night is the world's own look, the dark with the neon grid and kerbs, and every kind
+of day it is. Night is the world's own look and a scenery like any day, with a file of its own
+(`render/scenery/night.ts`): a party on an old poster. The floor is dark under a grid of neon whose
+colour travels out from the world's middle in bands (mint, azure, violet, pink and back, 400 m
+from one mint to the next and 50 s to travel that), a tile of the grid in a dozen glowing in one
+of those colours, each swelling and dying on a beat of its own; a road is plain dark between lit
+side lines, gold dashes down its middle and only a ghost of the grid on it; and the sky is deep
+violet over a magenta horizon, with tinted stars, a few of them a "+" that swells and shrinks, a
+drift of far-off dust, five searchlights swaying up from past the horizon and now and then a
+shooting star. Every kind
 of day (`DAY_IDS`, the shared package's `modes/scenery.ts`; grassland is the one there is, desert
 and snow to come) is the same world painted as a place. One gives way to the other in a moment
 halfway through dusk and dawn, never one over the other: as the light goes the day's ground dims
-with the sky, then goes dark, and only then do the grid and the lit kerbs come on (`dark` and
+with the sky, then goes dark, and only then do night's lights come on (`dark` and
 `lamps` in the ground's shader, a few seconds between them of the fifty a dusk takes), the sky
 carrying on slowly either side. Scenery is colour alone: nothing in the sim reads it, no distance
 changes with it (the fog is as thick by day), and a rule that should one day differ by day (ice on
@@ -985,7 +994,10 @@ and what that was dealt as, a `day` and a `time`, which is held at `night` or `d
 clock (`{ from }`, the tick its night began). The clock's day is 24 hours, a turn of ten minutes,
 25 s to the hour (`HOURS`: night from 7pm to 5am, dawn to 7am, day to 5pm, dusk to 7pm), and
 `daylightAt(scenery, tick)` is the one reading of its light, for the Room, the client and anything
-to come: `light` from 0 at night to 1 by day, and `sun`, how far through its time up the sun is;
+to come: `light` from 0 at night to 1 by day, and `sun` and `moon`, how far through its time up
+each is (0 rising to 1 setting, and 0 while it's down). The two are half a turn of the clock apart
+and each is up through both twilights, the sun from 5am to 7pm and the moon from 5pm to 7am, so at
+twilight one is going down in the west as the other is as far up in the east;
 `hourAt(scenery, tick)` is the hour on it, midnight where it's held at night and noon at day,
 which the client shows to the quarter hour beside a sun or a moon (`ui/RoomClock.ts`: in the
 menu's head, and on a mouse device in the corner over the music playing). `clockAt(seconds, tick)` is the clock that
@@ -1004,19 +1016,25 @@ is, `RoomOptions.scenery`); `global` is always `dynamic`.
 than the eye takes: a clock's dawn and dusk as they come, a change all at once (a game beginning)
 eased over a couple of seconds, and one kind of day into another by way of night, where no day's
 ground shows, so nothing is seen to swap. `Lighting` is every colour that follows from the day
-and the light (`days.ts`: a `Palette` for night, and for each day at noon and at twilight), set
+and the light (`days.ts`: night's `Palette`, and each day's at noon and at twilight), set
 once a frame and handed to `Environment.light`: the sky's colours, the sun and the clouds, the
 ground's light, the engine's three lights, and the scene's fog colour, which is the one colour
-everything fades to. Whatever fades into the distance reads `scene.fogColor` (the skyline, frost,
+everything fades to; and where the sun and the moon stand (`sunDir`, `moonDir`), which cross the
+sky by one arc (`arcAt`), the sun's leaning south and the moon's north. Whatever fades into the distance reads `scene.fogColor` (the skyline, frost,
 the ground's shader), never a colour of its own, so it's right at any hour with nothing to do.
 
-The ground's shader (`GROUND_FRAGMENT`, `render/shaders.ts`) draws the night's look and the day's
-and crosses them by the light, so at night nothing of a day costs or shows. For the day it works
-out, once for every kind alike, what the pixel is (`Surface`: where it is, its `part` (the
+The ground's shader (`GROUND_FRAGMENT`, `render/shaders.ts`) knows no scenery's look. It works
+out, once for every scenery alike, what the pixel is (`Surface`: where it is, its `part` (the
 grounds, a road, the wild ground nobody is meant on, the kerb, the drop's face, a risen road's
 wall), how far across a road it is, whether it's on a dash of the line down the middle or the
-line along the side) and asks the day's own function for its colour (`<id>Ground(Surface s)`,
-GLSL in the day's file, `scenery/grassland.ts`). Where the roads are comes from a picture of
+line along the side, and the bold lines of the world's border: the kerb's rims, a risen road's
+sides, the track's in play) and asks the scenery's own function for its colour: night's
+(`nightGround(Surface s, float lamps)`, GLSL in `scenery/night.ts`), the day's
+(`<id>Ground(Surface s)`, GLSL in the day's file, `scenery/grassland.ts`), or through the moment
+of the swap both, crossed by the light, so at night nothing of a day costs or shows and by day
+nothing of night. The sky's shader is the same: its gradient, then night's sky
+(`nightSky`, GLSL in `night.ts`) by how much of it is there (`Lighting.stars`), then the day's sun
+and clouds. Where the roads are comes from a picture of
 every road from above (`roadsMask`, `render/RoadMasks.ts`, made once as the world is: a texel to
 4 m, a deck and the road under it apart, with a second picture of where along each middle a dash
 falls and which side of it a texel is; 45 ms and 0.9 MB), as a track's does. The roads' readings
@@ -1025,6 +1043,45 @@ floor between two roads that part, finer than a texel, is rounded off rather tha
 and a road's side lines stop on the places roads meet, where its middle has no line. A day's ground is
 painted in 0.2 m texels from hashes of where it is (`hash21`, `vnoise`, `fbm`), so it's the same
 for everyone, every visit, with nothing fetched.
+
+**What it costs.** Scenery is paint: each pixel of the ground and the sky is worked out from
+where it is and what time it is, in its own shader, so nothing of it is kept (no list of lit
+tiles, no stars), nothing is sent and the Room knows none of it, and nothing is fetched. Which
+tiles glow is a hash of the tile and of the beat it's on; a band's colour is the distance from the
+world's middle less the time; a star is a cell of the sky whose hash says so. What it costs is
+fill, the thing this game spends on (see the picture's settings, Menu), so each part is worked
+out only where it could show, and anything added to a ground or a sky says where that is:
+
+- The ground past where the fog is whole (`FOGGED`: about 195 m off unscoped, half again as far
+  as `SIGHT`, and as much further as a scope sees) is drawn as fog alone, by night and by day.
+- A road picture is read once where no road is near (`CLEAR`, most of the floor), four times more
+  on a road and beside one, and the picture of its dashes (four more) only near a road's middle
+  and along its side line, where something is drawn from it.
+- At night nothing of a day's ground or sky is run, and by day nothing of night's: both only
+  through the few seconds of the swap.
+- A tile's glow only on the grounds, and only where a tile is more than a pixel or so across, its
+  colour only for the one in a dozen that's lit.
+- Night's sky only above the horizon: the dust's noise only inside its band, a star's colour and
+  twinkle only in a star's cell, a searchlight only in front of it inside the fan it sways through,
+  the shooting star only through the second it flies.
+- What's the same for every pixel is worked out once a frame and handed to the shader, never once
+  a pixel (`NIGHT.skyFrame`: where each searchlight leans, its sine and all), and what only has
+  to look like a wave is one in straight lines (a star's twinkle), not a sine.
+- The sky writes no depth and is drawn behind the ground, so only the sky that shows is paid for.
+- A picture in the sky is one quad, hidden while it's down or not there.
+
+Night costs no more than a day does. Timed headless (a scratch film scene that draws a still
+frame over and over and reads a pixel back each time, timed from Node, the page's own clock being
+stopped; 1280 × 720 at 1x, in the software renderer), a frame at night and by day takes 81 and 94
+ms from the main disc, 95 and 97 down a road, 77 and 83 over an island, 74 and 79 straight down
+on one, 92 and 98 from the air, and 80 and 81 looking at the sky alone. That renderer runs both
+sides of a branch on anything that differs by pixel unless it ends the shader (the fog's does) or
+turns on a uniform (night or day), so its numbers are the cost with every other gate above
+counting for nothing, which a graphics card does better than. Of a frame straight down on roads
+the road pictures are about 10 ms, night's grid 3, its bands 2 and its tiles under 1; of one of
+the sky, the searchlights 3, the dust 3 and the stars 4. Time a change to a ground or a sky the
+same way, each part switched off in turn, and cut what's paid with the gates flattened before
+trusting a gate to save it.
 
 Every map is drawn in a scenery's colours too (a `MapLook`, `days.ts`: night's is the mint grid,
 and a day's, in its file, its floor, its roads, the ground past the edge, its kerb and decks,
@@ -1036,9 +1093,16 @@ world next turns, and the guide's night until its own buttons pick a day.
 A new kind of day is its id in `DAY_IDS`, its name in `SCENERIES`, its file (two palettes, its
 ground and its map's colours) and its row in `DAYS`; nothing else knows the kinds apart.
 
-The sky's objects (`render/SkyObject.ts`, `content/sky.ts`) are pictures set in the dome,
-small (6.5° across), spread round the sky from the room's name, there at night and gone by day
-with the stars (`Lighting.stars`); a click on one with nothing in the way opens its card.
+The sky's objects (`render/SkyObject.ts`, `content/sky.ts`) are pictures set in the dome, each a
+flat picture with a few lines of shader of its own; a click on one with nothing in the way opens
+its card. The moon (`MOON`) is one, the biggest thing in the sky (16° across, three times the
+sun's disc), on `Lighting.moonDir`: it lights nothing and has no glow of its own, and the day's
+clouds pass in front of it, as they do any picture (its shader asks the sky's own `cloudOver`).
+Low in the sky a picture is lost in the horizon's haze pixel by pixel, so the moon comes up out
+of the haze and goes down into it, half risen at the middle of twilight and whole all through
+it, washed out only as day comes, so it's never in a day's sky (`Lighting.moon`). The rest (`SKY_OBJECTS`) are small (6.5° across), spread round
+the sky from the room's name, clear of the moon's way over (`moonRoad`), there at night and gone
+by day with the stars (`Lighting.stars`).
 
 Whatever is drawn is looked at by night and by day, as every look is audited in every state:
 film `npm run film -- scenery` (each viewpoint at night, at twilight and by day;
