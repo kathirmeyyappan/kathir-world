@@ -1,13 +1,17 @@
 // The scenery a room is seen in (docs/game-modes.md): night, which is the world's own look,
-// or a day of one of several kinds, each its own ground and sky over the same world. It's only
-// ever seen: nothing in the sim reads it, so whatever is true of the game by night is true by day.
+// or a day of one of several kinds, each its own ground and sky over the same world. What's seen
+// of it is the client's alone; the one thing of it the sim reads is the ice an icy day lays
+// (sim/ice.ts).
 // A room's is set to one of the SCENERY_PICKS, its master's to change: `dynamic`, a clock that
 // turns from night to a day of some kind and back, or held at night or at one kind's full day.
 import { TICK_RATE } from '../sim/constants';
 import { createRng } from '../sim/rng';
 
-export const DAY_IDS = ['grassland'] as const;
+export const DAY_IDS = ['grassland', 'tundra'] as const;
 export type DayId = (typeof DAY_IDS)[number];
+
+// The days that lay ice over the ground while they're light (sim/ice.ts).
+export const ICY: Record<DayId, boolean> = { grassland: false, tundra: true };
 
 // The clock's day is 24 hours, a turn of ten minutes, and night begins it at seven in the evening.
 const HOUR = 25; // seconds
@@ -17,6 +21,7 @@ const NIGHTFALL = 19;
 // to 7am, day to 5pm and dusk to 7pm.
 export const HOURS = { night: 10 * HOUR, dawn: 2 * HOUR, day: 10 * HOUR, dusk: 2 * HOUR } as const;
 const CYCLE = HOURS.night + HOURS.dawn + HOURS.day + HOURS.dusk;
+const SEEDS = 2 ** 20; // how many seeds a scenery is dealt one of
 // Seconds the sun is up, and the moon: its day or its night, and the twilight either side.
 const SUN_UP = HOURS.dawn + HOURS.day + HOURS.dusk;
 const MOON_UP = HOURS.dusk + HOURS.night + HOURS.dawn;
@@ -27,6 +32,7 @@ export type Time = { from: number } | 'night' | 'day';
 export interface Scenery {
   day: DayId; // the kind of day it's held at, or of a clock's first
   time: Time;
+  seed: number; // a whole number its days' own chances fall by: where an icy day's ice lies
 }
 
 // What the world is seen as at a moment: night, or a kind of day.
@@ -46,6 +52,7 @@ export const SCENERIES: Record<SceneryPick, { name: string; blurb: string }> = {
   dynamic: { name: 'Dynamic', blurb: '10 minute day cycles' },
   night: { name: 'Night', blurb: '' },
   grassland: { name: 'Grassland', blurb: '' },
+  tundra: { name: 'Tundra', blurb: '' },
 };
 
 export function isSceneryPick(v: unknown): v is SceneryPick {
@@ -88,10 +95,14 @@ export function daylightAt({ time }: Scenery, tick: number): Daylight {
 // through its first turn, and a kind of the clock's own choosing each turn after. A turn begins at
 // nightfall, so the kind changes while no day shows.
 export function dayAt({ day, time }: Scenery, tick: number): DayId {
-  if (typeof time === 'string') return day;
-  const turn = Math.floor((tick - time.from) / (CYCLE * TICK_RATE));
-  if (turn <= 0) return day;
+  const turn = turnAt(time, tick);
+  if (typeof time === 'string' || turn <= 0) return day;
   return DAY_IDS[Math.floor(createRng(time.from + turn)() * DAY_IDS.length)];
+}
+
+// Which turn of its clock a time is in at `tick`, its first 0: always 0 for one that's held.
+export function turnAt(time: Time, tick: number): number {
+  return typeof time === 'string' ? 0 : Math.floor((tick - time.from) / (CYCLE * TICK_RATE));
 }
 
 // Seconds since one of them last rose, `since` seconds after a rising of its own.
@@ -126,8 +137,9 @@ export function clockAt(seconds: number, tick: number): Time {
 // What `pick` comes to at `tick`, by `random` (0 up to 1): held as it says, or for `dynamic` a
 // clock that's anywhere in its turn, its first day of any kind.
 export function dealScenery(pick: SceneryPick, tick: number, random: () => number): Scenery {
-  if (pick === 'night') return { day: DAY_IDS[0], time: 'night' };
-  if (pick !== 'dynamic') return { day: pick, time: 'day' };
+  const seed = Math.floor(random() * SEEDS);
+  if (pick === 'night') return { day: DAY_IDS[0], time: 'night', seed };
+  if (pick !== 'dynamic') return { day: pick, time: 'day', seed };
   const day = DAY_IDS[Math.floor(random() * DAY_IDS.length)];
-  return { day, time: clockAt(random() * CYCLE, tick) };
+  return { day, time: clockAt(random() * CYCLE, tick), seed };
 }

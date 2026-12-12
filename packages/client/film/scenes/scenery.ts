@@ -1,11 +1,12 @@
 // The world's scenery from a set of fixed viewpoints, each at night, at twilight and by day, with
 // nobody in it: what to look at whenever a sky, a ground or the fog changes. `SCENERY_ONLY` (names
-// of hours or viewpoints, comma separated) films only those.
-import { HOURS, SCOPED_SIGHT, type DayId } from '@world/shared';
+// of hours or viewpoints, comma separated) films only those, and `SCENERY_DAY` another day than
+// grassland.
+import { DAY_IDS, HOURS, SCOPED_SIGHT, type DayId } from '@world/shared';
 import type { Camera } from '../../src/film/Director';
 import type { Take } from '../take';
 
-const DAY: DayId = 'grassland';
+const DAY: DayId = DAY_IDS.find((id) => id === process.env.SCENERY_DAY) ?? 'grassland';
 
 // Seconds into the clock's turn.
 const HOUR: Record<string, 'night' | 'day' | number> = {

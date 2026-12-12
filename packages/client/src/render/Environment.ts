@@ -14,9 +14,20 @@ import {
   Texture,
   Vector2,
   Vector3,
+  Vector4,
   type Scene,
 } from '@babylonjs/core';
-import { CHUNK, DAY_IDS, OUTSIDE_HEIGHT, type Ground, type Raised, type Road, type Track } from '@world/shared';
+import {
+  CHUNK,
+  DAY_IDS,
+  OUTSIDE_HEIGHT,
+  ICE,
+  type Ground,
+  type Ice,
+  type Raised,
+  type Road,
+  type Track,
+} from '@world/shared';
 import { BASE_FOG_DENSITY, Engine } from './Engine';
 import { GROUND_FRAGMENT, GROUND_VERTEX, SKY_FRAGMENT, SKY_VERTEX } from './shaders';
 import { floorChunk } from './Floor';
@@ -47,6 +58,7 @@ export class Environment {
   private readonly span: number;
   private readonly outside: Mesh;
   time = 0; // seconds the sky and the ground have run: their shaders' clock
+  private readonly iced = new Vector4(); // the ground's `ice`
   // The track in play as the ground's shader reads it (RoadMasks.ts), and where its corner is; with
   // no track, a picture of nowhere, for the shader to have one bound.
   private track: { picture: RawTexture; corner: Vector2 } | null = null;
@@ -246,6 +258,13 @@ export class Environment {
     this.sky.setColor3('cloudShade', look.cloudShade);
   }
 
+  // The ice the day has laid over the ground (the shared package's sim/ice.ts), drawn from now on.
+  ice(ice: Ice | null): void {
+    if (ice) this.iced.set(ice.cover, ice.time / ICE.breath, ice.shift[0], ice.shift[1]);
+    else this.iced.set(0, 0, 0, 0);
+    for (const mat of this.grounds) mat.setVector4('ice', this.iced);
+  }
+
   private paint(mat: ShaderMaterial): void {
     mat.setColor3('fogColor', this.lighting.fog);
     mat.setColor3('hazeColor', this.lighting.haze);
@@ -282,6 +301,7 @@ export class Environment {
         'daylight',
         'dayKind',
         'dayLight',
+        'ice',
         'roadCorner',
         'roadSize',
       ],
@@ -295,6 +315,7 @@ export class Environment {
     mat.setVector2('roadCorner', this.roads.corner);
     const { width, height } = this.roads.picture.getSize();
     mat.setVector2('roadSize', new Vector2(width, height));
+    mat.setVector4('ice', this.iced);
     this.paint(mat);
     this.showTrack(mat);
     mat.backFaceCulling = false;

@@ -53,6 +53,10 @@ UNRATED = 0.5  # the rating of a racer no game brought
 TALENT = 0.1
 DAY = 0.05
 NARROWER = (0, 0.5, 1)  # metres its line may keep nearer the middle than its skill's
+# The days that ice the roads' sides while they're light (sim/ice.ts), and the metres from the
+# middle a line keeps within on one, along the road and round a corner: where ice is seldom met.
+ICY_DAYS = ("tundra",)
+ICY = (5.0, 6.0)
 # A mood is two waves, a long one and a short one over it: the seconds each takes, least and most.
 LONG = (14, 26)
 SHORT = (5, 9)
@@ -88,9 +92,17 @@ class Race:
         return 0.6 * math.sin(2 * math.pi * (t / long + a)) + 0.4 * math.sin(2 * math.pi * (t / short + b))
 
 
-def race_of(seed: str, track: int, go: int, kart: str, rating: float) -> Race:
+def icy(game: Mapping[str, Any]) -> bool:
+    """Whether the game's day is one that ices the roads: its scenery's day, unless it's held at
+    night."""
+    scenery = game.get("scenery")
+    return isinstance(scenery, Mapping) and scenery.get("day") in ICY_DAYS and scenery.get("time") != "night"
+
+
+def race_of(seed: str, track: int, go: int, kart: str, rating: float, iced: bool = False) -> Race:
     """The race the racer seeded ``seed`` (where it is and what it's called) drives on race track
-    ``track``, let go at tick ``go``, rated ``rating`` (0 the least there is to 1 the most)."""
+    ``track``, let go at tick ``go``, rated ``rating`` (0 the least there is to 1 the most), on
+    roads ``iced`` along their sides or not."""
     dice = random.Random(f"{seed}/{track}/{go}")
     # Its line and whether it chains drifts are its rating's, the same for every racer rated so
     # (but for how much of the road's width it leaves): its talent and its day move how well it
@@ -98,6 +110,8 @@ def race_of(seed: str, track: int, go: int, kart: str, rating: float) -> Race:
     # them, not one each.
     rated = skill(rating)
     shape = replace(rated.shape, width=rated.shape.width - dice.choice(NARROWER))
+    if iced:
+        shape = replace(shape, width=min(shape.width, ICY[0]), most=min(shape.most, ICY[1]))
     rating += random.Random(seed).uniform(-TALENT, TALENT) + dice.uniform(-DAY, DAY)
     skilled = replace(skill(rating), shape=shape, chains=rated.chains)
     waves = ((dice.uniform(*LONG), dice.random()), (dice.uniform(*SHORT), dice.random()))
@@ -127,7 +141,7 @@ class Racer:
             self.races += 1
             rating = state.rating(RATINGS, UNRATED)
             self._race = asyncio.create_task(
-                asyncio.to_thread(race_of, self._seed, race["track"], race["go"], kart.kart, rating)
+                asyncio.to_thread(race_of, self._seed, race["track"], race["go"], kart.kart, rating, icy(state.game))
             )
         late = max(0, min(MOST_LATE, sent - me.last_seq))
         if state.tick + late < race["go"]:

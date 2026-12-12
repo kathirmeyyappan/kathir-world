@@ -9,6 +9,8 @@ export * from './sim/tracks';
 export * from './sim/structures';
 export * from './sim/surfaces';
 export * from './sim/frost';
+export * from './sim/ice';
+export * from './sim/roadMiddles';
 export * from './sim/collision';
 export * from './sim/doors';
 export * from './sim/toys';

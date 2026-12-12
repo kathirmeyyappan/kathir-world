@@ -107,6 +107,7 @@ const SPAWN_MARGIN = 1; // metres a spawn keeps inside its area: more than a bod
 // How long a dead bot lies where it fell before its seat is dropped, unless the room says: a bot is
 // never brought back. A person is, when the room's game says (modes/rules.ts `Dying`).
 const BOT_CORPSE_SECONDS = 5;
+const STAGING = 0x5ce4e; // what sets the staging dice apart from the room's own, seeded alike
 const OUT_OF_BOUNDS_STEPS = Math.round(OUT_OF_BOUNDS_SECONDS * TICK_RATE);
 const SPAWN_CUBE_MARGIN = 4;
 const POUND_HEIGHT = 1; // metres over or under where a ground pound lands that its reach goes: a jump clears it
@@ -177,9 +178,7 @@ export class Room {
   private readonly corpseDrop: PickupKind | null;
   private readonly botCorpseTicks: number;
   private readonly rng: Rng;
-  // Never seeded, so every room's music and scenery are dealt afresh, and neither moves anything in
-  // the world
-  private readonly stagingRng = createRng((Math.random() * 2 ** 32) >>> 0);
+  private readonly stagingRng: Rng; // its music and its scenery are dealt by dice of their own
   private readonly mode: GameMode; // its game (modes/)
   private ended: string | null = null; // why it ended itself, once it has
   private readonly onEmpty?: () => void;
@@ -194,6 +193,7 @@ export class Room {
 
   constructor(id: string, opts: RoomOptions = {}) {
     this.id = id;
+    this.stagingRng = createRng(((opts.seed ?? Math.random() * 2 ** 32) ^ STAGING) >>> 0);
     this.mode = makeMode(opts.mode ?? FREEPLAY, opts.scenery ?? 'dynamic', {
       tick: () => this.tick,
       random: () => this.rng(),
@@ -823,6 +823,7 @@ export class Room {
 
   step(): void {
     this.mode.step();
+    this.structures.ice = this.mode.ice(this.tick);
     this.holdToTrack();
     const lies = Math.round(this.dying.seconds * TICK_RATE); // ticks a dead person's body lies
     const crowd = crowdOf(this.bodies, 0);

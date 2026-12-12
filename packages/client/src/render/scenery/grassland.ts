@@ -1,11 +1,9 @@
 // Grassland: turf in tussocks with flowers out in it and a patch of bare earth here and there,
 // asphalt roads with a dashed yellow line down the middle, dry scrub and stones on the ground past
 // the edge, and under a pale blue sky.
+import { ROAD } from './asphalt';
+import { TEXEL, css, glsl, glslOf } from './colours';
 import type { Day } from './days';
-
-type Rgb = readonly [number, number, number];
-const glsl = (rgb: Rgb): string => `vec3(${rgb.map((v) => v.toFixed(3)).join(', ')})`;
-const css = (rgb: Rgb, alpha = 1): string => `rgba(${rgb.map((v) => Math.round(v * 255)).join(', ')}, ${alpha})`;
 
 // Its ground's colours, a few to each surface, as a pixel texture's are.
 const C = {
@@ -24,12 +22,6 @@ const C = {
   dryDark: [0.3, 0.23, 0.16],
   stone: [0.5, 0.5, 0.48],
   stoneDark: [0.36, 0.36, 0.36],
-  asphalt: [0.2, 0.21, 0.23],
-  asphaltLight: [0.27, 0.28, 0.3],
-  asphaltDark: [0.15, 0.16, 0.18],
-  dash: [0.93, 0.74, 0.16],
-  line: [0.88, 0.88, 0.84],
-  rumble: [0.78, 0.16, 0.13],
   kerb: [0.7, 0.69, 0.64],
   kerbDark: [0.52, 0.51, 0.48],
   soil: [0.27, 0.19, 0.12],
@@ -40,12 +32,7 @@ const C = {
   concreteDark: [0.46, 0.46, 0.45],
   joint: [0.33, 0.33, 0.33],
 } as const;
-const c = Object.fromEntries(Object.entries(C).map(([name, rgb]) => [name, glsl(rgb)])) as Record<
-  keyof typeof C,
-  string
->;
-
-const TEXEL = '0.2'; // metres to a texel of the ground
+const c = { ...glslOf(C), line: glsl(ROAD.line) };
 
 const GROUND = `
 // Turf: tussocks of darker grass with flowers scattered through it in drifts, and bare earth where
@@ -98,22 +85,6 @@ vec3 grasslandWild(vec2 p, float detail) {
   return mix(far, near, detail);
 }
 
-vec3 grasslandRoad(Surface s) {
-  vec2 p = s.at.xz;
-  vec2 t = floor(p / ${TEXEL});
-  float speck = hash21(t + 7.0);
-  float worn = vnoise(p / 6.0 + 5.0);
-  vec3 col = mix(${c.asphalt}, ${c.asphaltLight}, 0.35 * smoothstep(0.5, 0.8, worn));
-  if (speck > 0.93) col = mix(col, ${c.asphaltLight}, 0.5 * s.detail);
-  else if (speck < 0.1) col = mix(col, ${c.asphaltDark}, 0.5 * s.detail);
-  float soft = fwidth(s.across);
-  col = mix(col, ${c.dash}, s.dash * (1.0 - smoothstep(0.2 - soft, 0.2 + soft, s.across)));
-  col = mix(col, ${c.line}, s.edge);
-  // A track's side is a rumble strip, red and white by turns.
-  float blocks = mod(floor(p.x / 1.5) + floor(p.y / 1.5), 2.0);
-  return mix(col, blocks > 0.5 ? ${c.rumble} : ${c.line}, s.border);
-}
-
 // The drop's face: rock in beds a metre or so thick, wavering along it, under a lip of soil.
 vec3 grasslandFace(Surface s) {
   float along = abs(s.normal.x) >= abs(s.normal.z) ? s.at.z : s.at.x;
@@ -141,7 +112,7 @@ vec3 grasslandGround(Surface s) {
   if (s.part > 3.5) return grasslandFace(s);
   if (s.part > 2.5) return mix(${c.kerb}, ${c.kerbDark}, gridLine(s.at.xz, 2.0, 0.04) * s.detail);
   if (s.part > 1.5) return grasslandWild(s.at.xz, s.detail);
-  if (s.part > 0.5) return grasslandRoad(s);
+  if (s.part > 0.5) return roadSides(asphalt(s), s, ${c.line});
   return grasslandTurf(s.at.xz, s.detail);
 }
 `;
@@ -177,12 +148,12 @@ export const GRASSLAND: Day = {
   map: {
     outside: css(C.strawDark),
     floor: css(C.grass),
-    road: css(C.asphalt),
+    road: css(ROAD.asphalt),
     grid: null,
     edge: css(C.kerb),
-    deck: css(C.asphaltLight),
-    climb: css(C.line, 0.85),
+    deck: css(ROAD.asphaltLight),
+    climb: css(ROAD.line, 0.85),
     dull: css(C.dryDark, 0.72),
-    lit: css(C.line, 0.2),
+    lit: css(ROAD.line, 0.2),
   },
 };

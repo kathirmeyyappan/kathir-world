@@ -28,6 +28,9 @@ import {
   HOURS,
   daylightAt,
   hourAt,
+  iceAt,
+  iced,
+  offRoad,
   MOVE_SPEED,
   PICKUP_AREAS,
   RENAME_SECONDS,
@@ -323,7 +326,9 @@ test("a room has a master: whoever made it, told to everyone, whose leaving ends
   free.receive(ide, { t: 'settings', change: { scenery: 'night' } });
   assert.equal(told(e).scenery.pick, 'dynamic', 'as its scenery is');
   free.receive(idd, { t: 'settings', change: { scenery: 'grassland' } });
-  assert.deepEqual(told(e).scenery, { pick: 'grassland', day: 'grassland', time: 'day' }, 'held at that day');
+  const { seed, ...held } = told(e).scenery;
+  assert.deepEqual(held, { pick: 'grassland', day: 'grassland', time: 'day' }, 'held at that day');
+  assert.ok(Number.isInteger(seed), 'with a seed of its own');
   free.leave(idd);
   assert.deepEqual(ends, [MASTER_LEFT, MASTER_LEFT], 'and ends with its master leaving');
 
@@ -334,8 +339,28 @@ test("a room has a master: whoever made it, told to everyone, whose leaving ends
   assert.equal(told(f).scenery.time, 'night', 'in the scenery it was made in');
 });
 
+test("an icy day lays ice while it's light, along a road's sides far more than down its middle, and it's ice underfoot", () => {
+  const day = { day: 'tundra', time: 'day', seed: 7 } as const;
+  assert.equal(iceAt({ ...day, time: 'night' }, 0), null, 'none by night');
+  assert.equal(iceAt({ ...day, day: 'grassland' }, 0), null, 'nor on a day that lays none');
+  const ice = iceAt(day, 0);
+  assert.ok(ice);
+  // Along the Krusty Krab's road, which runs straight down z = 0.
+  const along = Array.from({ length: 150 }, (_, i) => -320 + i);
+  const side = along.filter((x) => iced(ice, x, 9, offRoad(x, 0, 9)));
+  const middle = along.filter((x) => iced(ice, x, 0, offRoad(x, 0, 0)));
+  assert.ok(
+    side.length > 40 && middle.length < side.length / 5,
+    `${side.length} at its side, ${middle.length} down its middle`,
+  );
+  const structures = new Structures([]);
+  assert.equal(structures.footing(side[0], 9, 0.5).surface, 'hard');
+  structures.ice = ice;
+  assert.equal(structures.footing(side[0], 9, 0.5).surface, 'ice');
+});
+
 test("a room's clock: night from 7pm, the light coming up through dawn and down through dusk, the sun and the moon half a turn apart and both up at twilight", () => {
-  const clock = { day: 'grassland', time: { from: 30 } } as const;
+  const clock = { day: 'grassland', time: { from: 30 }, seed: 0 } as const;
   const at = (seconds: number) => daylightAt(clock, 30 + seconds * TICK_RATE);
   assert.deepEqual(
     [0, HOURS.night, HOURS.night + HOURS.dawn].map((seconds) => hourAt(clock, 30 + seconds * TICK_RATE)),

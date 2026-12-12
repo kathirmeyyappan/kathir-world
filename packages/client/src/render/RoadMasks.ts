@@ -12,10 +12,8 @@ import {
   ROAD_WIDTH,
   follows,
   hubOf,
-  lengthOf,
-  pointOn,
-  runsOf,
   shareNearest,
+  stretchesOf,
   type Disc,
   type Road,
   type Track,
@@ -34,7 +32,6 @@ const REACH = TRACK_HALF + 3 * CELL;
 // The line down a road's middle: metres from one dash's start to the next's, and the share of that
 // a dash is.
 export const DASHES = { every: 16, share: 0.375 };
-const STEP = 2; // metres of a middle to one straight stretch of it, at the most
 
 // A straight stretch of a middle; with `along`, the metres along its road at each end, for a road
 // whose middle is lined.
@@ -74,26 +71,8 @@ export function roadsMask(roads: readonly Road[], places: readonly Disc[]): Line
   const stretches: Stretch[] = [];
   const lined = (a: Vec3, b: Vec3) =>
     !places.some((disc) => Math.hypot((a.x + b.x) / 2 - disc.x, (a.z + b.z) / 2 - disc.z) < hubOf(disc));
-  for (const road of roads) {
-    const runs = runsOf(road.middle);
-    let from = 0;
-    for (const run of runs) {
-      for (const strand of run.strands) {
-        let at = from;
-        for (const trace of strand) {
-          const length = lengthOf(trace);
-          const steps = Math.max(1, Math.ceil(length / STEP));
-          for (let k = 0; k < steps && !(trace.kind === 'straight' && trace.gap); k++) {
-            const [a, b] = [pointOn(trace, k / steps), pointOn(trace, (k + 1) / steps)];
-            const along: [number, number] = [at + (length * k) / steps, at + (length * (k + 1)) / steps];
-            stretches.push({ a, b, along: lined(a, b) ? along : undefined });
-          }
-          at += length;
-        }
-      }
-      from += run.length;
-    }
-  }
+  for (const road of roads)
+    for (const { a, b, along } of stretchesOf(road)) stretches.push({ a, b, along: lined(a, b) ? along : undefined });
   return mask(stretches, null, true);
 }
 

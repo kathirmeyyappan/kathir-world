@@ -145,8 +145,14 @@ days a kind dealt at random), `night` or a day by name, held; in a game it's set
 whenever, and a freeplay room can be made in one (`GameModeSpec.setup`, the home screen's field).
 It's dealt where the soundtrack is (`Game.stage`): as a game begins, and in a game of rounds as
 each does, so under `dynamic` every game and every race starts at a time of day of its own, on a
-kind of day of its own, and the lobby after carries on with that clock. Scenery is seen and
-nothing else: no rule, bound or bot reads it, and a ghost sees what everyone does.
+kind of day of its own, and the lobby after carries on with that clock. A ghost sees what
+everyone does. Scenery is seen, and one thing more: an icy day (tundra) lays ice over the floor
+and the roads while it's light (`GameMode.ice`, `sim/ice.ts`; Scenery in CLAUDE.md), slippery to
+a walker and a kart in a lobby, in every mode's game and over its results alike. No mode refuses
+it and none scores it: nobody is hurt or placed by it, it's kept nowhere (a spot's ice is worked
+out from the scenery and the tick), so a game's start and end and a player leaving change
+nothing of it, and a race on an icy day is a race on ice along the road's sides, which its
+racers keep in from.
 
 ### Refused commands
 

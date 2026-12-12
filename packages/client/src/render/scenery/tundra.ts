@@ -1,0 +1,169 @@
+// Tundra: snow lying in wind-blown drifts, dead grass and stones showing through where it's
+// thin, asphalt roads with snow blown over them in patches, thickest along their sides, deep blue
+// drifts and dark rock on the ground past the edge, and under a pale, cold sky. The ice that forms
+// on it by day is the sim's (the shared package's sim/ice.ts), drawn over any icy day's ground by
+// ice.ts.
+import { ROAD } from './asphalt';
+import { TEXEL, css, glsl, glslOf } from './colours';
+import type { Day } from './days';
+
+const C = {
+  snow: [0.91, 0.94, 0.97],
+  snowLight: [0.98, 0.99, 1],
+  snowShade: [0.84, 0.88, 0.95],
+  snowDeep: [0.76, 0.82, 0.92],
+  moss: [0.58, 0.53, 0.37],
+  mossDark: [0.46, 0.42, 0.3],
+  stone: [0.5, 0.52, 0.56],
+  stoneDark: [0.34, 0.36, 0.41],
+  drift: [0.66, 0.74, 0.86],
+  driftDark: [0.52, 0.61, 0.76],
+  scree: [0.3, 0.32, 0.37],
+  screeDark: [0.21, 0.23, 0.28],
+  slush: [0.7, 0.74, 0.8],
+  kerb: [0.62, 0.67, 0.74],
+  kerbDark: [0.44, 0.49, 0.57],
+  rock: [0.36, 0.39, 0.46],
+  rockDark: [0.25, 0.27, 0.33],
+  icicle: [0.72, 0.86, 0.96],
+  concrete: [0.55, 0.57, 0.6],
+  concreteDark: [0.44, 0.46, 0.5],
+  joint: [0.31, 0.33, 0.37],
+} as const;
+const c = { ...glslOf(C), line: glsl(ROAD.dash) };
+
+const GROUND = `
+// Snow: drifts lying across the wind, bright on their crests and blue in their lee, glinting here
+// and there, with dead grass and stones where a slow noise runs high.
+vec3 tundraSnow(vec2 p, float detail) {
+  vec2 t = floor(p / ${TEXEL});
+  vec2 q = (t + 0.5) * ${TEXEL};
+  float drift = vnoise(vec2(q.x / 8.0 + q.y / 21.0, q.y / 3.4 - q.x / 27.0) + 9.0);
+  float mottle = vnoise(q / 5.0 + 17.0);
+  float bare = 0.62 * vnoise(q / 26.0 + 5.0) + 0.38 * vnoise(q / 11.5 + 16.0) + (mottle - 0.5) * 0.16;
+  vec3 far = mix(
+    mix(${c.snowShade}, ${c.snow}, smoothstep(0.3, 0.6, drift)),
+    mix(${c.mossDark}, ${c.moss}, smoothstep(0.35, 0.65, mottle)),
+    smoothstep(0.75, 0.8, bare));
+  if (detail <= 0.0) return far;
+  float speck = hash21(t);
+  vec3 snow = drift > 0.7 ? ${c.snowLight} : drift > 0.36 ? ${c.snow} : drift > 0.2 ? ${c.snowShade} : ${c.snowDeep};
+  if (speck > 0.99) snow = ${c.snowLight};
+  else if (speck < 0.04) snow = ${c.snowShade};
+  vec3 moss = mottle > 0.5 ? ${c.moss} : ${c.mossDark};
+  if (speck > 0.9) moss = speck > 0.95 ? ${c.stone} : ${c.stoneDark};
+  // 0 where the snow is whole, 1 where there's none.
+  float thin = (bare - 0.73) / 0.08;
+  return mix(far, hash21(t + 31.0) < thin ? moss : snow, detail);
+}
+
+// The ground nothing is kept on: deep drifts in shadow, and dark scree the wind keeps clear.
+vec3 tundraWild(vec2 p, float detail) {
+  vec2 t = floor(p / ${TEXEL});
+  vec2 q = (t + 0.5) * ${TEXEL};
+  float mottle = vnoise(q / 6.0 + 3.0);
+  float bare = 0.62 * vnoise(q / 30.0 + 40.0) + 0.38 * vnoise(q / 13.0 + 7.0) + (mottle - 0.5) * 0.2;
+  vec3 far = mix(
+    mix(${c.driftDark}, ${c.drift}, smoothstep(0.35, 0.65, mottle)),
+    mix(${c.screeDark}, ${c.scree}, smoothstep(0.35, 0.65, mottle)),
+    smoothstep(0.5, 0.56, bare));
+  if (detail <= 0.0) return far;
+  float speck = hash21(t + 91.0);
+  vec3 drift = mottle > 0.5 ? ${c.drift} : ${c.driftDark};
+  vec3 scree = speck > 0.6 ? ${c.scree} : ${c.screeDark};
+  if (speck > 0.94) scree = ${c.stone};
+  float thin = (bare - 0.47) / 0.12;
+  return mix(far, hash21(t + 57.0) < thin ? scree : drift, detail);
+}
+
+// A road: asphalt with snow blown over it in patches, slush at their edges, and the lines along
+// its sides the yellow of its dashes, which shows against snow, kept clear.
+vec3 tundraRoad(Surface s) {
+  vec3 col = asphalt(s);
+  vec2 t = floor(s.at.xz / ${TEXEL});
+  vec2 q = (t + 0.5) * ${TEXEL};
+  float side = clamp(s.across / 10.0, 0.0, 1.0);
+  float lying = vnoise(q / 4.2 + 71.0) + 0.1 * side * side;
+  float thin = (lying - 0.74) / 0.08;
+  if (thin > 0.0) {
+    vec3 snow = thin > 1.0 ? ${c.snow} : ${c.slush};
+    col = mix(col, snow, hash21(t + 19.0) < thin * 1.6 || s.detail <= 0.0 ? 1.0 : 0.0);
+  }
+  return roadSides(col, s, ${c.line});
+}
+
+// The drop's face: dark rock in beds, snow lying along each bed's ledge, under a lip of snow with
+// icicles hanging from it.
+vec3 tundraFace(Surface s) {
+  float along = abs(s.normal.x) >= abs(s.normal.z) ? s.at.z : s.at.x;
+  vec2 t = floor(vec2(along, s.at.y) / ${TEXEL});
+  vec2 f = (t + 0.5) * ${TEXEL};
+  float bed = (f.y + 1.6 * vnoise(vec2(f.x / 11.0, 3.0))) / 1.3;
+  vec3 col = mix(${c.rockDark}, ${c.rock}, hash21(vec2(floor(bed), 7.0)));
+  if (fract(bed) > 0.84) col = mix(col, ${c.snowShade}, s.detail);
+  if (hash21(t) > 0.9) col = mix(col, ${c.rockDark}, s.detail);
+  if (s.at.y > -0.4 && s.at.y < 0.0) return ${c.snow};
+  float hang = 0.4 + 1.5 * hash21(vec2(t.x, 5.0)) * step(0.55, hash21(vec2(t.x, 11.0)));
+  return s.at.y > -hang && s.at.y < 0.0 ? mix(col, ${c.icicle}, s.detail) : col;
+}
+
+// What a road stands on: concrete, poured in panels, rimed along its top, in shade under a deck.
+vec3 tundraWall(Surface s) {
+  if (s.normal.y < -0.5) return ${c.concreteDark} * 0.8;
+  float along = abs(s.normal.x) >= abs(s.normal.z) ? s.at.z : s.at.x;
+  vec2 f = floor(vec2(along, s.at.y) / ${TEXEL});
+  vec3 col = hash21(floor(vec2(along / 4.0, 3.0))) > 0.5 ? ${c.concrete} : mix(${c.concrete}, ${c.concreteDark}, 0.5);
+  if (hash21(f) > 0.9) col = mix(col, ${c.concreteDark}, s.detail);
+  return mix(col, ${c.joint}, gridLine1(along, 4.0, 0.05) * s.detail);
+}
+
+vec3 tundraGround(Surface s) {
+  if (s.part > 4.5) return tundraWall(s);
+  if (s.part > 3.5) return tundraFace(s);
+  if (s.part > 2.5) return mix(${c.kerb}, ${c.kerbDark}, gridLine(s.at.xz, 2.0, 0.04) * s.detail);
+  if (s.part > 1.5) return tundraWild(s.at.xz, s.detail);
+  if (s.part > 0.5) return tundraRoad(s);
+  return tundraSnow(s.at.xz, s.detail);
+}
+`;
+
+export const TUNDRA: Day = {
+  noon: {
+    zenith: [0.27, 0.5, 0.8],
+    horizon: [0.8, 0.89, 0.96],
+    haze: [0.78, 0.85, 0.92],
+    fog: [0.64, 0.74, 0.87],
+    key: [0.95, 0.97, 1],
+    fill: [0.66, 0.76, 0.94],
+    bounce: [0.5, 0.56, 0.66],
+    ground: [0.94, 0.94, 0.94],
+    sun: [1, 0.98, 0.9],
+    cloud: [1, 1, 1],
+    cloudShade: [0.76, 0.82, 0.92],
+  },
+  twilight: {
+    zenith: [0.08, 0.14, 0.32],
+    horizon: [0.86, 0.6, 0.42],
+    haze: [0.46, 0.46, 0.56],
+    fog: [0.3, 0.33, 0.46],
+    key: [1, 0.8, 0.66],
+    fill: [0.42, 0.5, 0.74],
+    bounce: [0.26, 0.3, 0.4],
+    ground: [0.62, 0.56, 0.6],
+    sun: [1, 0.66, 0.36],
+    cloud: [0.96, 0.7, 0.56],
+    cloudShade: [0.36, 0.36, 0.52],
+  },
+  ground: GROUND,
+  map: {
+    outside: css(C.driftDark),
+    floor: css(C.snow),
+    road: css(ROAD.asphalt),
+    grid: null,
+    edge: css(C.kerbDark),
+    deck: css(ROAD.asphaltLight),
+    climb: css(ROAD.line, 0.85),
+    dull: css(C.screeDark, 0.72),
+    lit: css(ROAD.line, 0.2),
+  },
+};

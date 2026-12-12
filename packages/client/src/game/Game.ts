@@ -35,6 +35,8 @@ import {
   classOf,
   lifeOf,
   createRng,
+  clockAt,
+  dayAt,
   hashSeed,
   isGrounded,
   poundOf,
@@ -54,6 +56,7 @@ import {
   type Eaten,
   type FrostCell,
   type GameState,
+  type DayId,
   type Scenery,
   type ItemAction,
   type ItemId,
@@ -81,6 +84,7 @@ import {
   SCOPED_SIGHT,
   SIGHT,
   hourAt,
+  iceAt,
 } from '@world/shared';
 import { Footsteps } from '../audio/Footsteps';
 import { Conductor } from './Conductor';
@@ -320,7 +324,7 @@ export class Game {
     standardBots: false,
     soundtrack: null,
     theme: { pick: 'shuffle', on: null, paused: false },
-    scenery: { pick: 'night', day: 'grassland', time: 'night' },
+    scenery: { pick: 'night', day: 'grassland', time: 'night', seed: 0 },
   };
   private tick = 0;
   // The time of day the world is drawn at (render/scenery), following the room's scenery from its
@@ -1516,6 +1520,9 @@ export class Game {
       this.environment.light(
         this.lighting.set(this.daytime.day, this.daytime.light, this.daytime.sun, this.daytime.moon),
       );
+      // Ice is underfoot as the room has it, and drawn once the ground is the day it lies on.
+      WORLD_STRUCTURES.ice = iceAt(this.game.scenery, this.tick);
+      this.environment.ice(this.daytime.day === dayAt(scenery, this.tick) ? iceAt(scenery, this.tick) : null);
       this.time = { hour: hourAt(scenery, this.tick), day: this.lighting.kind !== 'night' };
       this.clock.set(this.time);
     }
@@ -1959,13 +1966,14 @@ export class Game {
     this.hud.setCrosshairHot(!!nextCube || !!nextSky || !!nextFrame || !!toy);
   }
 
-  // Hands the camera to a film (film/Director.ts), or back to the player with null. While it's
-  // filmed, the player's own body and hands aren't drawn, and the world streams in round the camera.
-  // Holds the world in `scenery` whatever the room says, or with null gives it back to the room.
-  stage(scenery: Scenery | null): void {
-    this.staged = scenery;
+  // Holds the world in a `day` at an hour whatever the room says: night, full day, or `at` seconds
+  // into the clock's turn, from where it runs on.
+  stage(day: DayId, at: 'night' | 'day' | number): void {
+    this.staged = { day, time: typeof at === 'number' ? clockAt(at, this.tick) : at, seed: 0 };
   }
 
+  // Hands the camera to a film (film/Director.ts), or back to the player with null. While it's
+  // filmed, the player's own body and hands aren't drawn, and the world streams in round the camera.
   direct(direction: Direction | null): void {
     this.direction = direction;
   }

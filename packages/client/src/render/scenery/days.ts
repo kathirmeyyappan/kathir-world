@@ -7,6 +7,7 @@ import { Color3, Vector3 } from '@babylonjs/core';
 import type { DayId, SceneryKind } from '@world/shared';
 import { GRASSLAND } from './grassland';
 import { NIGHT } from './night';
+import { TUNDRA } from './tundra';
 
 type Rgb = readonly [r: number, g: number, b: number];
 
@@ -47,6 +48,7 @@ export interface Day {
 
 export const DAYS: Record<DayId, Day> = {
   grassland: GRASSLAND,
+  tundra: TUNDRA,
 };
 
 export function mapLook(kind: SceneryKind): MapLook {

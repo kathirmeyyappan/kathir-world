@@ -10,6 +10,7 @@ import type { Plays } from './bots';
 import type { GameAction, GameModeId, GameState } from './index';
 import type { MusicId } from '../content/music';
 import { TICK_RATE } from '../sim/constants';
+import { iceAt, type Ice } from '../sim/ice';
 import { dealScenery, isSceneryChange, type RoomScenery, type SceneryPick } from './scenery';
 import { isMusicChange, SHUFFLE_SECONDS, shuffled, type Theme, type ThemeControl } from './soundtracks';
 
@@ -20,8 +21,8 @@ export const MASTER_LEFT = 'the room master ended the room';
 export interface ModeRoom {
   tick(): number; // the room's tick as it stands
   random(): number; // the room's own dice, from 0 up to 1: a seeded room plays out the same
-  // Its dice for what's only seen and heard of it (its music, its scenery), from 0 up to 1, never
-  // seeded: they move nothing in the world.
+  // Its dice for its music and its scenery, from 0 up to 1, apart from the room's own so that a
+  // deal of either changes nothing else that's thrown for.
   stagingRandom(): number;
   publish(): void; // tells everyone in the room the game's state as it stands
   close(reason: string): void; // ends the room for everyone in it, who are told why
@@ -82,6 +83,11 @@ export class GameMode {
   // The room's scenery set to `pick` and dealt afresh: a new day and a new time for `dynamic`.
   protected staged(pick: SceneryPick): RoomScenery {
     return { pick, ...dealScenery(pick, this.room.tick(), () => this.room.stagingRandom()) };
+  }
+
+  // The ice the room's day has laid over the ground at `tick` (sim/ice.ts), or null with none.
+  ice(tick: number): Ice | null {
+    return iceAt(this.scenery, tick);
   }
 
   // The game as everyone in the room is told of it.

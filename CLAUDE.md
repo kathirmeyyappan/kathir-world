@@ -704,7 +704,9 @@ keys' walk on a slippery footing (feet scrabbling on ice at full pace while the 
 standing still while it slides), the body's own anywhere else (none against a wall).
 A new surface is a row in `SURFACES`, and with a new footfall, its sounds in the client. On a
 slippery footing a tick the server runs without a frame (one arriving late) moves the walk too,
-so `correction` can show a tick's worth of slide there; on a sure footing it stays 0.
+so `correction` can show a tick's worth of slide there; on a sure footing it stays 0. A footing
+is ice two ways besides a piece's own surface: frosted (below), or under the ice an icy day lays
+(see Scenery), which `footing` asks of `Structures.ice`.
 
 Frost (`sim/frost.ts`) is ice laid over surfaces by an ice spray and melted by fire, kept by the
 Room like the doors (`Structures.frost`, its own per room) and sent to every client (`welcome.frost`,
@@ -995,18 +997,19 @@ side lines, gold dashes down its middle and only a ghost of the grid on it; and 
 but black over a dim violet horizon, quiet enough that what's set in it stands out: small tinted
 stars, a few of them bigger, a soft round glow that brightens and dims, one in six of those with
 a glint out to four sides, a drift of far-off dust and now and then a shooting star. Every kind
-of day (`DAY_IDS`, the shared package's `modes/scenery.ts`; grassland is the one there is, desert
-and snow to come) is the same world painted as a place. One gives way to the other in a moment
+of day (`DAY_IDS`, the shared package's `modes/scenery.ts`: grassland and tundra, desert to
+come) is the same world painted as a place. One gives way to the other in a moment
 halfway through dusk and dawn, never one over the other: as the light goes the day's ground dims
 with the sky, then goes dark, and only then do night's lights come on (`dark` and
 `lamps` in the ground's shader, a few seconds between them of the fifty a dusk takes), the sky
-carrying on slowly either side. Scenery is colour alone: nothing in the sim reads it, no distance
-changes with it (the fog is as thick by day), and a rule that should one day differ by day (ice on
-a snowy road) is a rule of the sim's that says so, never read off what's drawn.
+carrying on slowly either side. Scenery is colour, and no distance changes with it (the fog is as
+thick by day). A rule that differs by day is a rule of the sim's that says so, read from the
+scenery the room is in and never off what's drawn: an icy day's ice (below) is the one there is.
 
 **What a room is in** is its game's to say, as its music is (`GameState.scenery`, a
 `RoomScenery`): the `pick` its master set (`SCENERY_PICKS`: `dynamic`, `night` or a day by name)
-and what that was dealt as, a `day` and a `time`, which is held at `night` or `day` (noon) or is a
+and what that was dealt as, a `day`, a `seed` (a number of its own, which whatever a day lays
+over the world is placed by) and a `time`, which is held at `night` or `day` (noon) or is a
 clock (`{ from }`, the tick its night began). The clock's day is 24 hours, a turn of ten minutes,
 25 s to the hour (`HOURS`: night from 7pm to 5am, dawn to 7am, day to 5pm, dusk to 7pm), and
 `daylightAt(scenery, tick)` is the one reading of its light, for the Room, the client and anything
@@ -1018,8 +1021,9 @@ twilight one is going down in the west as the other is as far up in the east;
 which the client shows to the quarter hour beside a sun or a moon (`ui/RoomClock.ts`: in the
 menu's head, and on a mouse device in the corner over the music playing). `clockAt(seconds, tick)` is the clock that
 reads that many seconds into its turn now, which is how a time is set. `dealScenery` deals a
-pick: `dynamic` a moment of the clock at random and a kind of day for its first (the Room's
-`stagingRandom`, never the seeded dice), anything else itself, held. A clock's days are each of
+pick: `dynamic` a moment of the clock at random and a kind of day for its first, anything else
+itself, held, by the Room's `stagingRandom`: dice apart from the room's own, so a deal changes
+nothing else that's thrown for, and seeded as they are, since a scenery can move the world. A clock's days are each of
 a kind of its own: `dayAt(scenery, tick)` is the kind of the day it's at or next comes to, the
 one it was dealt through its first turn and one the clock picks each turn after, changed at
 nightfall, when no day shows. It's dealt as the room is made, as its master
@@ -1049,7 +1053,7 @@ wall), how far across a road it is, whether it's on a dash of the line down the 
 line along the side, and the bold lines of the world's border: the kerb's rims, a road's
 sides, the track's in play) and asks the scenery's own function for its colour: night's
 (`nightGround(Surface s, float lamps)`, GLSL in `scenery/night.ts`), the day's
-(`<id>Ground(Surface s)`, GLSL in the day's file, `scenery/grassland.ts`), or through the moment
+(`<id>Ground(Surface s)`, GLSL in the day's file, `scenery/grassland.ts`, `scenery/tundra.ts`), or through the moment
 of the swap both, crossed by the light, so at night nothing of a day costs or shows and by day
 nothing of night. The sky's shader is the same: its gradient, then night's sky
 (`nightSky`, GLSL in `night.ts`) by how much of it is there (`Lighting.stars`), then the day's sun
@@ -1059,8 +1063,37 @@ middle come from a picture of every road from above (`roadsMask`, `render/RoadMa
 once as the world is: a texel to 4 m, a deck and the road under it apart, each saying how far
 from the nearest middle it is, with a second picture of where along each middle a dash falls and
 which side of it a texel is; 45 ms and 0.9 MB), read as the track in play's is. A day's ground is
-painted in 0.2 m texels from hashes of where it is (`hash21`, `vnoise`, `fbm`), so it's the same
-for everyone, every visit, with nothing fetched.
+painted in 0.2 m texels (`TEXEL`, `scenery/colours.ts`) from hashes of where it is (`hash21`,
+`vnoise`, `fbm`), so it's the same for everyone, every visit, with nothing fetched. What days
+share is said once: a road's asphalt and the line along its sides (`scenery/asphalt.ts`), which
+grassland's and tundra's roads both are, tundra's under patches of snow that are only drawn.
+
+**Ice.** An icy day (`ICY`, `modes/scenery.ts`: tundra) lays ice over the ground while it's light
+(`sim/ice.ts`): real ice, the surface a frosted top is (see Surfaces and frost), to a walker and
+a kart alike, in every room and mode. None of it is kept or sent. `iceAt(scenery, tick)` is the
+day's ice at a tick, or null (by night, through twilight, on any other day): its `cover`, none
+until the day's ground shows at dawn (the light at 0.6) and whole a few seconds on, going the
+same way at dusk; its `time`, where in a 60 s breath its patches are; and its `shift`, where in
+the noise it lies, from the scenery's `seed` and which turn of the clock it is, so every day's
+ice lies somewhere else. `iced(ice, x, z, off)` is whether a spot has ice: smooth noise over a
+lattice of 101 cells whose hash is whole numbers small enough to be exact in a shader's floats
+(a cell's number cubed, modulo 101), so the sim and the shader agree to the texel. On a road
+(`offRoad`, `sim/roadMiddles.ts`: metres from the middle of the road whose top is at that
+height, from an index of every road's middle, a deck apart from the road under it) the noise is
+9 m to a cell and being at the road's side adds to it by the square of the way out, so ice keeps
+to a road's sides (about 30% of the outer metre and a half iced at full cover, 1% of the
+middle) and reaches across only here and there; on the bare floor it's 34 m to a cell, a few
+big ponds (about 7% of the floor). Each patch swells and shrinks through the breath, at a pace
+of its own from the same cells. It lies only on the bare floor and on a road's top (a risen
+road's or a deck's too, hard surfaces alone: never on sand, a boost pad or anything built), and
+`Structures.footing` is where it's read (`Structures.ice`, set by the Room each tick from
+`GameMode.ice` and by the client each frame from the game's scenery, so prediction agrees): a
+footing costs about 1 µs more while there's ice. Nothing melts it and no spray adds to it;
+frost is apart and lies over it as over any floor. The ground's shader draws it by the same
+rule in GLSL (`scenery/ice.ts`, `icedOver`, its numbers read from `ICE`; the uniform `ice`,
+`Environment.ice`): a streaked sheet with a rime at its edge, what it lies on showing through,
+drawn only while the day drawn is the day the room is in. A day to come with something of its
+own on the ground (a desert's sand, say) is a rule beside this one, read in `footing` alike.
 
 **What it costs.** Scenery is paint: each pixel of the ground and the sky is worked out from
 where it is and what time it is, in its own shader, so nothing of it is kept (no list of lit
@@ -1073,7 +1106,11 @@ out only where it could show, and anything added to a ground or a sky says where
 - The ground past where the fog is whole (`FOGGED`: about 195 m off unscoped, half again as far
   as `SIGHT`, and as much further as a scope sees) is drawn as fog alone, by night and by day.
 - The roads' picture is read only on a road, never on the floor: five times, and the picture of
-  its dashes (four more) only near the road's middle, where something is drawn from it. The
+  its dashes (four more) only near the road's middle, where something is drawn from it; off the
+  track in play only while there's ice, which is all that's drawn from it there.
+- The day's ice only while there is any (the uniform's cover), on the floor and a road's top:
+  four cells of its lattice a pixel, place and pace from one reading, and its streaks' noise
+  only on ice. The
   track in play's is read once where no track is near (`CLEAR`, most of the floor) and four times
   more on it and beside it.
 - At night nothing of a day's ground or sky is run, and by day nothing of night's: both only
@@ -1107,8 +1144,9 @@ and a track's preview as the world is drawn (`Lighting.kind`, the day once its g
 menu's the same until a button in its bottom left corner picks another, which holds until the
 world next turns, and the guide's night until its own buttons pick a day.
 
-A new kind of day is its id in `DAY_IDS`, its name in `SCENERIES`, its file (two palettes, its
-ground and its map's colours) and its row in `DAYS`; nothing else knows the kinds apart.
+A new kind of day is its id in `DAY_IDS`, its name in `SCENERIES`, whether it's icy (`ICY`), its
+file (two palettes, its ground and its map's colours) and its row in `DAYS`; nothing else knows
+the kinds apart.
 
 The sky's objects (`render/SkyObject.ts`, `content/sky.ts`) are pictures set in the dome, each a
 flat picture with a few lines of shader of its own; a click on one with nothing in the way opens
@@ -1123,7 +1161,7 @@ by day with the stars (`Lighting.stars`).
 
 Whatever is drawn is looked at by night and by day, as every look is audited in every state:
 film `npm run film -- scenery` (each viewpoint at night, at twilight and by day;
-`SCENERY_ONLY=day,road` for some) after changing a sky, a ground, the fog or anything that
+`SCENERY_ONLY=day,road` for some, `SCENERY_DAY=tundra` for another day than grassland) after changing a sky, a ground, the fog or anything that
 glows, and put the shots in the PR. What's lit by the scene's lights and fades by its fog follows
 with nothing to do; what has a colour of its own against the dark (a glow, a jet, a name, the
 crosshair) is checked against a bright sky and a green floor.
@@ -2303,7 +2341,9 @@ still to do. Where each bot's knowledge of the game is kept:
 - **How a kart is driven** (`common/driving.py`, `common/racing_line.py` and the karts map):
   drifts, tricks, boost pads, gaps, what Lakitu does. Something new on a road, a new kart or a new
   way to go faster is weighed for the racers there, and a driver that uses it is run against the
-  real `stepKart` in a scratch script, over the tracks, before it's trusted.
+  real `stepKart` in a scratch script, over the tracks, before it's trusted. On an icy day
+  (`ICY_DAYS` in `bots/racer_bot.py`, mirroring `ICY`) a racer keeps its line within a few
+  metres of the road's middle, where there's all but no ice; it doesn't know where the ice is.
 - **How a body fights and gets about on foot** (`bots/fighter_bot.py`, with
   `common/fighting.py`, whose `ARMS` is the weapons as it knows them, `common/navigation.py`,
   and for its long ways `common/trip.py` and `common/flight.py`, which reckons by the jetpack's
