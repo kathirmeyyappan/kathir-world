@@ -65,6 +65,7 @@ import {
   KART_TEXT,
   PICKUP_TEXT,
   PLACES,
+  WORLD_PHOTOS,
   RESUME_CUBE,
   SPEEDY,
   ITEM_TEXT,
@@ -588,12 +589,13 @@ class Lightbox {
   }
 }
 
-function gallery(album: Album, photos: Photo[], lightbox: Lightbox): HTMLElement {
-  const row = el('div', 'gallery');
+// A row of photos, each opening big at a click; with `lead`, the first of them big across the row.
+function gallery(album: Album, photos: Photo[], lightbox: Lightbox, { lead = false } = {}): HTMLElement {
+  const row = el('div', lead ? 'gallery lead' : 'gallery');
   photos.forEach((photo, i) => {
     const b = el('button');
     const img = el('img');
-    img.src = `${PHOTOS}/${album}/${photo.file}-thumb.jpg`;
+    img.src = `${PHOTOS}/${album}/${photo.file}${lead && i === 0 ? '' : '-thumb'}.jpg`;
     img.alt = photo.caption;
     img.loading = 'lazy';
     b.title = photo.caption;
@@ -757,12 +759,13 @@ function worldPanel(lightbox: Lightbox): { panel: HTMLElement; map: WorldMap } {
     card.classList.add('flash');
     window.setTimeout(() => card.classList.remove('flash'), FLASH_MS);
   });
+  map.el.append(gallery('places', WORLD_PHOTOS, lightbox));
   panel.append(map.el);
   for (const place of PLACES) {
     const card = el('section', 'card');
     card.append(
       el('h2', '', placeTitle(place)),
-      gallery('places', place.photos, lightbox),
+      gallery('places', place.photos, lightbox, { lead: true }),
       el('p', 'summary', place.summary),
       statTable(placeStats(place)),
       ...facts(place.facts),

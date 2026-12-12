@@ -218,7 +218,6 @@ export class Environment {
     this.lighting = look;
     const { scene } = this.engine;
     scene.fogColor.copyFrom(look.fog);
-    scene.clearColor.set(look.fog.r, look.fog.g, look.fog.b, 1);
     this.engine.light(look.key, look.fill, look.bounce);
     for (const mat of this.grounds) this.paint(mat);
     this.sky.setColor3('fogColor', look.haze);
