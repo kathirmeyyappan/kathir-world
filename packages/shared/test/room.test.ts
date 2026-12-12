@@ -2528,8 +2528,8 @@ test("a kart held to a course (a race's track) that leaves it is fished back ont
 });
 
 test('a kart dropped from out of bounds is fished back onto the road, not set down out there again', () => {
-  // On the ground past the edge of a road whose bank stands 3.4 m over the floor there.
-  const { room, ids } = kartRoomIn(WORLD_STRUCTURES, { x: -241, y: OUTSIDE_HEIGHT, z: -140 });
+  // On the ground past the edge of a road whose bank stands 3.7 m over the floor there.
+  const { room, ids } = kartRoomIn(WORLD_STRUCTURES, { x: -295, y: OUTSIDE_HEIGHT, z: 97 });
   const [id] = ids;
   getIn(room, id);
   const k = room.garage.list[0];

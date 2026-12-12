@@ -14,10 +14,10 @@ export const RISEN_SIDE = 3;
 // shader multiplies back together between vertices: metres = (1 - |u|) * v. Across a top, u runs
 // from -1 at one side to 1 at the other and v is half its width, so the line runs down both
 // sides; down a wall, the line is along the top.
-const across = (side: -1 | 0 | 1, half: number): [number, number] => [side, half];
+export const across = (side: -1 | 0 | 1, half: number): [number, number] => [side, half];
 const DEEP = 64; // metres: more than twice as far down as any wall goes
 const down = (depth: number): [number, number] => [1 - (2 * depth) / DEEP, DEEP];
-const UNLIT = down(DEEP / 2); // nowhere near such an edge
+export const UNLIT = down(DEEP / 2); // nowhere near such an edge
 const SLICE = 3; // metres of a bend's outer side to one flat length of it
 
 // The road's top edge across it at one spot: its left and its right, as the road runs.

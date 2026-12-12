@@ -13,6 +13,7 @@ import type { Engine } from './Engine';
 import { around, type Loader } from './Loader';
 import { perScene } from './perScene';
 import { Quads, flipped, type Vec } from './Quads';
+import { nudge } from './RoadPaint';
 
 // A pad's colours, in the order they run along it.
 export const BOOST_RAINBOW = ['#ff5468', '#ffa23e', '#ffe85a', '#63dd73', '#3fd6c8', '#55b8ff', '#b784ff', '#ff7fd0'];
@@ -62,6 +63,8 @@ const looksIn = perScene((scene) => {
   frame.disableLighting = true;
   frame.specularColor = Color3.Black();
   frame.emissiveColor = Color3.White();
+  nudge(panel, true);
+  nudge(frame, true);
   frame.freeze();
   return { panel, frame };
 });

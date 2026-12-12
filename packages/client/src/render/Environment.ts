@@ -23,9 +23,9 @@ import { floorChunk } from './Floor';
 import { around, type Loader } from './Loader';
 import { Quads } from './Quads';
 import { RISEN_SIDE, over, raisedGround } from './RaisedGround';
+import { nudge, roadPaint } from './RoadPaint';
 import { roadsMask, trackMask, type RoadMask } from './RoadMasks';
 import { Lighting } from './scenery/days';
-import { NIGHT } from './scenery/night';
 
 // The ground shader's `side` for the slab's meshes, which carry each vertex's own (Floor.ts).
 const SIDE_PER_VERTEX = -1;
@@ -94,8 +94,23 @@ export class Environment {
       loader,
       roads.map((road) => road.raised).filter((lengths) => lengths.length > 0),
     );
+    this.createPaint(roads);
     this.sky = this.createSky();
     this.light(this.lighting);
+  }
+
+  // The roads painted on the floor (RoadPaint.ts): drawn after everything solid, over the floor
+  // it lies in, and writing no depth, so each of its triangles covers the ones before it.
+  private createPaint(roads: readonly Road[]): void {
+    if (roads.length === 0) return;
+    const material = this.groundMaterial('paint', RISEN_SIDE, true);
+    material.disableDepthWrite = true;
+    nudge(material);
+    const mesh = new Mesh('road-paint', this.engine.scene);
+    roadPaint(roads).data().applyToMesh(mesh);
+    mesh.isPickable = false;
+    mesh.material = material;
+    mesh.freezeWorldMatrix();
   }
 
   // A road mask's bytes as a picture the shader reads texel by texel.
@@ -239,8 +254,11 @@ export class Environment {
     mat.setColor3('dayLight', this.lighting.ground);
   }
 
-  private groundMaterial(name: string, side: number): ShaderMaterial {
+  // A material in the ground's shader, drawing its meshes as `side`; `last`, after everything
+  // solid has been drawn.
+  private groundMaterial(name: string, side: number, last = false): ShaderMaterial {
     const mat = new ShaderMaterial(`${name}Mat`, this.engine.scene, 'worldGround', {
+      needAlphaTesting: last, // the queue drawn between what's solid and what's seen through
       attributes: ['position', 'normal', 'uv'],
       uniforms: [
         'world',
@@ -340,10 +358,8 @@ export class Environment {
         'sunColor',
         'cloudColor',
         'cloudShade',
-        NIGHT.skyFrame.uniform,
       ],
     });
-    mat.setArray2(NIGHT.skyFrame.uniform, NIGHT.skyFrame.at(0));
     mat.backFaceCulling = false;
     mat.disableDepthWrite = true;
     sky.material = mat;
@@ -369,7 +385,6 @@ export class Environment {
       for (const g of this.grounds) g.setFloat('fogScale', this.fogScale);
       this.engine.scene.fogDensity = BASE_FOG_DENSITY * Math.sqrt(this.fogScale);
     }
-    if (this.lighting.stars > 0) this.sky.setArray2(NIGHT.skyFrame.uniform, NIGHT.skyFrame.at(this.time));
     for (const m of this.materials) {
       m.setFloat('time', this.time);
       m.setVector3('cameraPos', cameraPos);

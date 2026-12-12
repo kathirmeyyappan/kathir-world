@@ -89,7 +89,7 @@ struct Surface {
   float edge; // on a road: 1 on the line along its side
   float border; // 1 on the line along the side of the track in play
   float up; // 1 on what's stood on at its own level: the floor, a road's top, the kerb's top
-  float bold; // 1 on the lines the border is drawn in: the kerb's rims, a risen road's sides
+  float bold; // 1 on the lines the border is drawn in: the kerb's rims, a road's sides
   float rim; // on the kerb: 1 on its inner face
   float detail; // 1 up close, down to 0 where the ground's texels are smaller than the picture's
 };
@@ -108,7 +108,6 @@ const NOWHERE = 25.5; // a reading on no road: the furthest a texel holds
 // no faster than the ground does, and the four are within a texel and a half of each other.
 const CLEAR = TRACK_HALF + 1.5 * Math.SQRT2 * CELL;
 const MIDDLE = 5; // metres from a road's middle its dashes' picture says how far across it is
-const SIDE_LINE = 0.3; // metres across the line along a road's side
 const UNLINED = 'vec3(0.0, 0.0, 12.7)'; // no dash, and as far right as the picture holds
 function maskReading(name: string, dashes: boolean): string {
   const corners = [0, 1, 2, 3];
@@ -155,10 +154,8 @@ ${corners
   float reading = ${blend((k) => `near${k}.x`)};
 ${
   dashes
-    ? `  // Between a road's middle and the line along its side, and off it, nothing is drawn from the line.
-  float soft = 2.0 * fwidth(reading);
-  bool lined = reading < ${MIDDLE.toFixed(1)} + soft
-    || (reading > ${(TRACK_HALF - SIDE_LINE).toFixed(1)} - soft && reading < ${TRACK_HALF.toFixed(1)} + soft);
+    ? `  // Past a road's middle nothing is drawn from the line.
+  bool lined = reading < ${MIDDLE.toFixed(1)} + 2.0 * fwidth(reading);
   if (!lined) return vec4(reading, ${UNLINED});
   return vec4(reading, ${blend((k) => `${name}Line(uv${k}, near${k})`)});`
     : '  return reading;'
@@ -297,8 +294,9 @@ void main() {
   // its inner face the grid's colour; and the drop between them gridded.
   float lit = 0.0;
   float rim = 0.0;
-  // Risen floor (RaisedGround.ts): what faces up is the floor and the rest the drop's face, with a
-  // bold line within a kerb's width of the edge its uv measures from.
+  // A road, risen (RaisedGround.ts) or painted on the floor (RoadPaint.ts): what faces up is its
+  // top and the rest the drop's face, with a bold line within a kerb's width of the edge its uv
+  // measures from.
   bool risen = side > 2.5;
   bool top = risen && normalize(vNormal).y > 0.7;
   if (risen) {
@@ -335,21 +333,17 @@ void main() {
   s.detail = 1.0 - smoothstep(0.6, 2.0, length(fwidth(vWorld)) / 0.2);
   if (past || offTrack > 0.5) {
     s.part = ${PART.wild}.0;
-  } else if (side < 0.5 || top) {
+  } else if (top || (side < 0.5 && relief > 0.5)) {
+    // A patch of floor that ripples is drawn over the roads' paint, so is road where the picture has one.
     vec4 road = roadReading();
-    // A road over open floor is a shoulder wider than its line; a risen one is lined at its rim.
-    float soft = fwidth(road.x);
-    float line = smoothstep(${(TRACK_HALF - SIDE_LINE).toFixed(1)} - soft, ${(TRACK_HALF - SIDE_LINE).toFixed(1)} + soft, road.x)
-      * (1.0 - smoothstep(${TRACK_HALF.toFixed(1)} - soft, ${TRACK_HALF.toFixed(1)} + soft, road.x));
-    s.part = top || road.x < ${(TRACK_HALF + 0.4).toFixed(1)} ? ${PART.road}.0 : ${PART.grounds}.0;
-    // A road's lines stop where its middle has none: on the places roads meet.
-    float turn = length(road.yz);
-    s.edge = top ? lit : line * smoothstep(0.3, 0.8, turn);
+    s.part = top || road.x < ${TRACK_HALF.toFixed(1)} ? ${PART.road}.0 : ${PART.grounds}.0;
+    s.edge = lit;
     // Sides that cross with the reading still high are two roads' texels, not one's middle.
     s.across = road.x < ${MIDDLE.toFixed(1)} ? abs(road.w) : road.x;
+    float turn = length(road.yz);
     s.dash = step(0.5, turn) * step(${Math.cos(Math.PI * DASHES.share).toFixed(3)} * turn, road.y);
   } else {
-    s.part = risen ? ${PART.wall}.0 : kerbTop || rim > 0.5 ? ${PART.kerb}.0 : ${PART.face}.0;
+    s.part = side < 0.5 ? ${PART.grounds}.0 : risen ? ${PART.wall}.0 : kerbTop || rim > 0.5 ? ${PART.kerb}.0 : ${PART.face}.0;
   }
   // The ground is night's or the day's, one giving way to the other in a moment halfway through
   // dusk: the day's ground goes dark, and only then do night's lights come on.

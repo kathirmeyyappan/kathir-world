@@ -2,6 +2,7 @@
 // road, lying a hair over it with the road's own slope.
 import { Mesh, RawTexture, StandardMaterial, Texture, VertexData, type Scene } from '@babylonjs/core';
 import { ROAD_WIDTH, spotAt, type Track, type TrackSpot } from '@world/shared';
+import { nudge } from './RoadPaint';
 
 const SQUARE = 1; // metres across a square
 const ROWS = 2; // rows of squares along the road
@@ -56,7 +57,7 @@ export class FinishLine {
     material.emissiveTexture = picture;
     material.disableLighting = true;
     material.backFaceCulling = false;
-    material.zOffset = -2; // toward the eye, so a far-off road's coarse depth can't swallow it
+    nudge(material, true);
     return material;
   }
 }

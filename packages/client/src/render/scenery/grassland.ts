@@ -1,5 +1,6 @@
-// Grassland: turf with bare earth showing through in patches, asphalt roads with a dashed yellow
-// line down the middle, dry scrub and stones on the ground past the edge, and under a pale blue sky.
+// Grassland: turf in tussocks with flowers out in it and a patch of bare earth here and there,
+// asphalt roads with a dashed yellow line down the middle, dry scrub and stones on the ground past
+// the edge, and under a pale blue sky.
 import type { Day } from './days';
 
 type Rgb = readonly [number, number, number];
@@ -12,6 +13,8 @@ const C = {
   grassDark: [0.19, 0.39, 0.14],
   grassLight: [0.38, 0.58, 0.2],
   grassDeep: [0.13, 0.3, 0.12],
+  daisy: [0.95, 0.94, 0.86],
+  buttercup: [0.95, 0.8, 0.22],
   dirt: [0.5, 0.39, 0.23],
   dirtDark: [0.42, 0.33, 0.19],
   pebble: [0.62, 0.53, 0.38],
@@ -45,7 +48,8 @@ const c = Object.fromEntries(Object.entries(C).map(([name, rgb]) => [name, glsl(
 const TEXEL = '0.2'; // metres to a texel of the ground
 
 const GROUND = `
-// Turf, with bare earth where a slow noise runs high, the grass thinning out round each patch.
+// Turf: tussocks of darker grass with flowers scattered through it in drifts, and bare earth where
+// a slow noise runs high, the grass thinning out round each patch.
 vec3 grasslandTurf(vec2 p, float detail) {
   vec2 t = floor(p / ${TEXEL});
   vec2 q = (t + 0.5) * ${TEXEL};
@@ -55,16 +59,19 @@ vec3 grasslandTurf(vec2 p, float detail) {
   vec3 far = mix(
     mix(${c.grassDark}, ${c.grass}, smoothstep(0.35, 0.65, mottle)),
     mix(${c.dirtDark}, ${c.dirt}, smoothstep(0.35, 0.65, mottle)),
-    smoothstep(0.585, 0.635, bare));
+    smoothstep(0.685, 0.735, bare));
   if (detail <= 0.0) return far;
   vec3 grass = mottle > 0.5 ? ${c.grass} : ${c.grassDark};
-  if (speck > 0.9) grass = ${c.grassLight};
+  if (vnoise(q / 1.3 + 31.0) > 0.66) grass = speck > 0.45 ? ${c.grassDeep} : ${c.grassDark};
+  else if (speck > 0.9) grass = ${c.grassLight};
   else if (speck < 0.08) grass = ${c.grassDeep};
+  float flower = hash21(t + 53.0);
+  if (flower > 0.992 && mottle > 0.56) grass = flower > 0.996 ? ${c.daisy} : ${c.buttercup};
   vec3 dirt = mottle > 0.5 ? ${c.dirt} : ${c.dirtDark};
   if (speck > 0.95) dirt = ${c.pebble};
   // 0 where the grass is whole, 1 where there's none; a bare texel out in the grass is worn turf,
   // nearer the grass's own colour than the earth's, which alone on green reads as a stain.
-  float thin = (bare - 0.57) / 0.08;
+  float thin = (bare - 0.67) / 0.08;
   vec3 worn = mix(grass, dirt, clamp(thin * 1.4 - 0.2, 0.25, 1.0));
   return mix(far, speck < thin ? worn : grass, detail);
 }

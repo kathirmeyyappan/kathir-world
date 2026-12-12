@@ -6,7 +6,7 @@
 // runs, so a race names its track by its place in that list and nothing else of it is sent: the
 // track itself (its middle, its lines, its grid) is worked out from the roads as they're laid.
 import type { Disc } from './ground';
-import { BUILDINGS_OUTLINE, ISLANDS, ROADS, ROAD_WIDTH, WORLD_OUTLINE } from './outline';
+import { BUILDINGS_OUTLINE, ISLANDS, ROADS, ROAD_WIDTH, WORLD_OUTLINE, hubOf } from './outline';
 import type { Trace } from './roads';
 import type { Vec3 } from './types';
 import type { Course } from './vehicles/rescue';
@@ -14,7 +14,7 @@ import type { Course } from './vehicles/rescue';
 // Metres from a track's start line to its finish: a minute or two in a kart.
 export const TRACK_LENGTH = { min: 1200, max: 2400 };
 const SPACING = 4; // metres between the spots a track's middle is kept as
-// The finish line stands this far short of the rim of the disc a track ends on, so what crosses it
+// The finish line stands this far short of the hub of the disc a track ends on, so what crosses it
 // flat out has the rest of the road and the disc to stop in.
 const FINISH_SHORT = 15;
 // The grid: metres from the start line back to its first row, between rows, and between the karts
@@ -193,7 +193,7 @@ export function layTrack(route: Route): Track {
       along += run.length;
     }
   }
-  return { route, spots, start: route.start.r, finish: route.length - route.end.r - FINISH_SHORT };
+  return { route, spots, start: hubOf(route.start), finish: route.length - hubOf(route.end) - FINISH_SHORT };
 }
 
 // Whether the spot after `i` of a track's middle follows it along the track, the two the ends of

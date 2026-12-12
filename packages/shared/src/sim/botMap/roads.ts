@@ -8,7 +8,7 @@
 // sim: where the ground it has under a node isn't the road's top, building it throws.
 import { STEP_UP } from '../constants';
 import type { Disc } from '../ground';
-import { ROADS, ROAD_WIDTH, WORLD_OUTLINE } from '../outline';
+import { ROADS, ROAD_WIDTH, WORLD_OUTLINE, hubOf } from '../outline';
 import type { Trace } from '../roads';
 import { SURFACES } from '../surfaces';
 import { lengthOf, pointOn, routes, runsOf, trackOf } from '../tracks';
@@ -124,7 +124,7 @@ export function buildRoadsMap(): RoadsMap {
   return stamped({ nodes, edges, gaps, pads, roads, tracks, checks, width: ROAD_WIDTH, junction: junction() });
 }
 
-// The radius of the smallest disc any track goes from one of its roads to the next on: where one
+// The radius of the smallest hub any track goes from one of its roads to the next on: where one
 // length of its middle ends and the next begins, at a place's middle (a split's fork is no place).
 function junction(): number {
   const discs = WORLD_OUTLINE.filter((part): part is Disc => part.kind === 'disc');
@@ -135,7 +135,7 @@ function junction(): number {
       const next = spots[i + 1];
       if (!next || Math.hypot(next.x - spot.x, next.z - spot.z) > 1e-6) return;
       const disc = discs.find((d) => Math.hypot(d.x - spot.x, d.z - spot.z) < MEET_PLACE);
-      if (disc) least = Math.min(least, disc.r);
+      if (disc) least = Math.min(least, hubOf(disc));
     });
   });
   return least;

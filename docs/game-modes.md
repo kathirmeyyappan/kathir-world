@@ -140,8 +140,8 @@ none or a track (MUSIC), under which they can pause it and, on the shuffle, skip
 
 A room is in a scenery (`GameState.scenery`, `modes/scenery.ts`; Scenery in CLAUDE.md is how it's
 drawn): night, or one of the kinds of day, by a clock that turns from one to the other or held at
-one. Its master's SCENERY, under every mode's own settings, is `dynamic` (a clock, on a kind of
-day dealt at random), `night` or a day by name, held; in a game it's set in the lobby, in freeplay
+one. Its master's SCENERY, under every mode's own settings, is `dynamic` (a clock, each of its
+days a kind dealt at random), `night` or a day by name, held; in a game it's set in the lobby, in freeplay
 whenever, and a freeplay room can be made in one (`GameModeSpec.setup`, the home screen's field).
 It's dealt where the soundtrack is (`Game.stage`): as a game begins, and in a game of rounds as
 each does, so under `dynamic` every game and every race starts at a time of day of its own, on a
@@ -486,8 +486,8 @@ is a run of legs from an island to a dead-end island or onto the buildings' floo
 taking no road and passing no place twice (`routes()`, about a thousand of them, listed once in an
 order that's the same everywhere, so a race names its track by its place in the list). `layTrack`
 turns a route into its track: its middle as a spot every few metres with the road's height and the
-way it runs (both strands of a split), its start line at the rim of the island it leaves, with a
-grid behind it (`gridOf`), and its finish line short of where it ends. `onTrack` places a body
+way it runs (both strands of a split), its start line at the rim of the hub of the island it leaves (`hubOf`), with a
+grid behind it (`gridOf`), and its finish line short of the hub it ends at. `onTrack` places a body
 against it (how far along, how far off the middle, by the road's own level, so a deck and the road
 under it are apart), which is what the floor in play, a racer's place and the finish are all asked
 of. The bots' roads map (`sim/botMap/roads.ts`) is built from the same `Road.middle` and lists
