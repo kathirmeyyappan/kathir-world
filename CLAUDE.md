@@ -465,7 +465,7 @@ wire: server and client both build the world from that file.
   2,703: their risen banks, a block and a wedge to each 4 m of a graded climb, their decks and
   their boost pads) render as
   about 90 meshes (about 15 in view at once; the roads' built ramps are 12 pieces in 9 of them, a
-  road's lengths of risen road are one mesh, 1,165 lengths in 20, and its boost pads a mesh of their
+  road's lengths of risen road are one mesh, 1,165 lengths in 20, the roads' paint one more, and its boost pads a mesh of their
   frames and a panel each, 39 pads in 64, and the floor is 342 chunks), and a raycast tries the pieces a stretch of grid cells at a
   time, so one across open floor costs a few µs, one through the Krusty Krab about 10 µs and one
   through the house about 130 µs. The sim's grid has height bands as well as cells, so a walker's
@@ -504,7 +504,18 @@ its pieces `hidden`, and the client draws the road there in the floor's own look
 (`render/RaisedGround.ts`, from the road's `raised`, `ROAD_RAISED`, a road's lengths one mesh: the grid carried on up over
 what faces up with a bold green line down each side, and walls of the drop's grey face with a bold
 line along their top, so a road's border reads all the way over a hill; a bend is drawn round,
-whatever blocks its bank is to the sim, and a deck with its underside). A gap is a stretch with neither floor nor bank, to be jumped; `jump(run,
+whatever blocks its bank is to the sim, and a deck with its underside). A road lying on the floor
+is painted on it in the same look (`render/RoadPaint.ts`, from each road's `floor` and a disc of
+its width round each of its ends, so a road ends round): one mesh for all the roads, 8,600
+triangles, built in 4 ms and kept for good, drawn after everything solid and writing no depth, so
+each of its triangles covers the ones before it, and a pixel's slope of depth toward the eye
+(`nudge`), since no two meshes in one plane come to quite the same depth; whatever lies flat on a
+road within centimetres of it (a boost pad, the finish line) is nudged twice as far, or the paint
+would cover it from afar. The line along both sides of every part is
+painted first and then every part's surface, a line's width narrower, which covers whatever of
+another part's line lies inside it: what's left of the lines is the outline of all the roads
+together, sharp to the point where two of them part, and it runs on into a bank's own as the road
+rises. The floor under a road is drawn as any floor is. A gap is a stretch with neither floor nor bank, to be jumped; `jump(run,
 rise, across)` is one with a ramp either side, so it's jumped both ways. A boost pad is a stretch
 `padded`: to the sim a sliver of its own shape lying a hair over it, four fifths of the road
 across, hidden, whose surface (`boost`) boosts a kart rolling forward over it (see Surfaces and
@@ -574,8 +585,8 @@ east island to the south, with a way out to it from the tower, from SpongeBob's 
 Building 4, each of those an S or a run of sweepers over hills; the south road straightens onto
 the floor before Building 4's road meets it. An island (`Island`, a disc with a `hub`) is far
 wider than where its roads meet: they're level right across its hub (r 22 to 44, `hubOf`, which a
-wound road is wound from and to, a track's start and finish lines are measured from, and a road's
-lines stop at), and past it each goes its own way over the island's floor, on its bank or its
+wound road is wound from and to, a track's start and finish lines are measured from, and the dashes
+down a road's middle stop at), and past it each goes its own way over the island's floor, on its bank or its
 deck, with open ground between them. The big islands (r 85 to 100, and the crossroads' 80) are
 each a site for a building to come, the small ones (the inner ring's, 65, and the ends of the
 reaches, 44 to 50) places to pull off; the south lookout's stops short of the gap in its road.
@@ -1035,25 +1046,19 @@ The ground's shader (`GROUND_FRAGMENT`, `render/shaders.ts`) knows no scenery's 
 out, once for every scenery alike, what the pixel is (`Surface`: where it is, its `part` (the
 grounds, a road, the wild ground nobody is meant on, the kerb, the drop's face, a risen road's
 wall), how far across a road it is, whether it's on a dash of the line down the middle or the
-line along the side, and the bold lines of the world's border: the kerb's rims, a risen road's
+line along the side, and the bold lines of the world's border: the kerb's rims, a road's
 sides, the track's in play) and asks the scenery's own function for its colour: night's
 (`nightGround(Surface s, float lamps)`, GLSL in `scenery/night.ts`), the day's
 (`<id>Ground(Surface s)`, GLSL in the day's file, `scenery/grassland.ts`), or through the moment
 of the swap both, crossed by the light, so at night nothing of a day costs or shows and by day
 nothing of night. The sky's shader is the same: its gradient, then night's sky
 (`nightSky`, GLSL in `night.ts`) by how much of it is there (`Lighting.stars`), then the day's sun
-and clouds. Where the roads are comes from a picture of
-every road from above (`roadsMask`, `render/RoadMasks.ts`, made once as the world is: a texel to
-4 m, a deck and the road under it apart, with a second picture of where along each middle a dash
-falls and which side of it a texel is; 45 ms and 0.9 MB), as a track's does. The roads' readings
-are smoothed as the picture is made (each with the eight round it at its height), so the point of
-floor between two roads that part, finer than a texel, is rounded off rather than read as specks,
-and a line runs along the side of every road over open floor (`Surface.edge`), one width all the
-way round the roads' outline, measured in metres in from it (where roads part the readings climb
-slower than the ground does), so a road reads across an island by night and by day. A bank under
-a step's height is lined the same way and its wall is the road's own; as it rises the line moves
-out to the bank's own edge and widens to a kerb's (`LOW`, `RIM_RISE`), and the floor under it is
-the grounds. A day's ground is
+and clouds. A road is drawn by its own meshes (risen, or painted on the floor: see Roads), with
+the line along its sides, and the floor under it is the grounds like any. The dashes down its
+middle come from a picture of every road from above (`roadsMask`, `render/RoadMasks.ts`, made
+once as the world is: a texel to 4 m, a deck and the road under it apart, each saying how far
+from the nearest middle it is, with a second picture of where along each middle a dash falls and
+which side of it a texel is; 45 ms and 0.9 MB), read as the track in play's is. A day's ground is
 painted in 0.2 m texels from hashes of where it is (`hash21`, `vnoise`, `fbm`), so it's the same
 for everyone, every visit, with nothing fetched.
 
@@ -1067,9 +1072,10 @@ out only where it could show, and anything added to a ground or a sky says where
 
 - The ground past where the fog is whole (`FOGGED`: about 195 m off unscoped, half again as far
   as `SIGHT`, and as much further as a scope sees) is drawn as fog alone, by night and by day.
-- A road picture is read once where no road is near (`CLEAR`, most of the floor), four times more
-  on a road and beside one, and the picture of its dashes (four more) only near a road's middle
-  and along its side line, where something is drawn from it.
+- The roads' picture is read only on a road, never on the floor: five times, and the picture of
+  its dashes (four more) only near the road's middle, where something is drawn from it. The
+  track in play's is read once where no track is near (`CLEAR`, most of the floor) and four times
+  more on it and beside it.
 - At night nothing of a day's ground or sky is run, and by day nothing of night's: both only
   through the few seconds of the swap.
 - A tile's glow only on the grounds, and only where a tile is more than a pixel or so across, its
@@ -1082,13 +1088,14 @@ out only where it could show, and anything added to a ground or a sky says where
 
 Night costs no more than a day does. Timed headless (a scratch film scene that draws a still
 frame over and over and reads a pixel back each time, timed from Node, the page's own clock being
-stopped; 1280 × 720 at 1x, in the software renderer), a frame at night and by day takes 94 and 99
-ms from the main disc, 97 and 102 down a road, 96 and 100 over an island, 107 and 113 straight
-down on one, 124 and 130 from the air, and 82 and 87 looking at the sky alone. That renderer runs both
+stopped; 1280 × 720 at 1x, in the software renderer), a frame at night and by day takes 88 and 96
+ms from the main disc, 102 and 107 down a road, 91 and 95 over an island, 106 and 112 straight
+down on one, 122 and 127 from the air, and 82 and 86 looking at the sky alone. That renderer runs both
 sides of a branch on anything that differs by pixel unless it ends the shader (the fog's does) or
 turns on a uniform (night or day), so its numbers are the cost with every other gate above
-counting for nothing, which a graphics card does better than. Of a frame straight down on roads
-the road pictures are about 10 ms, night's grid 3, its bands 2 and its tiles under 1; of one of
+counting for nothing, which a graphics card does better than. Of a frame down a road
+the roads' paint is about 5 ms (the floor under it is drawn too), and of one straight down on
+roads night's grid 3, its bands 2 and its tiles under 1; of one of
 the sky, the dust 3 and the stars 4. Time a change to a ground or a sky the
 same way, each part switched off in turn, and cut what's paid with the gates flattened before
 trusting a gate to save it.

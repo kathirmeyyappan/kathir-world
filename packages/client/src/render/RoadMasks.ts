@@ -5,8 +5,8 @@
 // road's edge comes out a clean line however coarse the picture. Two are made: the track in play
 // (what's on the track is the sim's to say, sim/tracks.ts `onTrack`, which a kart's rescue goes by;
 // this draws the same strip, from the same stretches of its middle, and all of the disc the track
-// ends on reads as on it, its rim the edge), and every road there is, for whatever paints a road
-// its own way (a day's asphalt), which also says where the dashes of the line down its middle fall.
+// ends on reads as on it, its rim the edge), and every road there is, which says where the dashes
+// of the line down its middle fall.
 import {
   LEVELS,
   ROAD_WIDTH,
@@ -158,16 +158,13 @@ function mask(stretches: readonly Stretch[], end: { disc: Disc; y: number } | nu
         height[level][texel] = floor;
       }
   }
-  // Where roads part, the floor between them comes to a point finer than a texel, which blended
-  // reads as specks: every road's mask is smoothed, so nothing in it is finer than it shows.
-  const read = lined ? smoothed(off, height, width, depth) : off;
   const data = new Uint8Array(width * depth * 4);
   const dashes = lined ? new Uint8Array(width * depth * 8).fill(128) : null;
   for (let texel = 0; texel < width * depth; texel++)
     for (const level of [0, 1]) {
       // A texel with one level reads it for both, and one with none reads as nowhere near.
       const from = off[level][texel] < Infinity ? level : 0;
-      data[texel * 4 + level * 2] = Math.round(Math.min(EDGE_FAR, read[from][texel]) / EDGE_STEP);
+      data[texel * 4 + level * 2] = Math.round(Math.min(EDGE_FAR, off[from][texel]) / EDGE_STEP);
       data[texel * 4 + level * 2 + 1] = Math.round(height[from][texel] / HEIGHT_STEP);
       if (!dashes) continue;
       const line = (level * width * depth + texel) * 4;
@@ -180,28 +177,4 @@ function mask(stretches: readonly Stretch[], end: { disc: Disc; y: number } | nu
       dashes[line + 1] = Math.round(128 + 127 * Math.sin(turn));
     }
   return { data, dashes, width, depth, x, z };
-}
-
-// Each level's readings, each averaged with the eight round it at its own height (one with no road
-// at that height counting as far off), the nearer weighing more: a straight side reads as it did,
-// and a point or a crease is rounded to what four texels blended can show.
-function smoothed(off: Float32Array[], height: Float32Array[], width: number, depth: number): Float32Array[] {
-  return off.map((readings, level) =>
-    readings.map((reading, texel) => {
-      if (reading === Infinity) return reading;
-      const [i, j] = [texel % width, Math.floor(texel / width)];
-      let [sum, weights] = [0, 0];
-      for (let v = Math.max(0, j - 1); v <= Math.min(depth - 1, j + 1); v++)
-        for (let u = Math.max(0, i - 1); u <= Math.min(width - 1, i + 1); u++) {
-          const near = v * width + u;
-          const same = [0, 1].find(
-            (l) => off[l][near] < Infinity && Math.abs(height[l][near] - height[level][texel]) <= LEVELS,
-          );
-          const weight = (u === i ? 2 : 1) * (v === j ? 2 : 1);
-          sum += weight * (same === undefined ? EDGE_FAR : Math.min(EDGE_FAR, off[same][near]));
-          weights += weight;
-        }
-      return sum / weights;
-    }),
-  );
 }
