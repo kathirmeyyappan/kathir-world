@@ -210,6 +210,7 @@ export const TUNDRA: Day = {
     outside: css(C.driftDark),
     floor: css(C.snow),
     road: css(ROAD.asphalt),
+    roadSide: null,
     grid: null,
     edge: css(C.kerbDark),
     deck: css(ROAD.asphaltLight),

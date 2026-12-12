@@ -149,6 +149,7 @@ export const GRASSLAND: Day = {
     outside: css(C.strawDark),
     floor: css(C.grass),
     road: css(ROAD.asphalt),
+    roadSide: null,
     grid: null,
     edge: css(C.kerb),
     deck: css(ROAD.asphaltLight),

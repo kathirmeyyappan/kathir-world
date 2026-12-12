@@ -1111,7 +1111,7 @@ to each `CHUNK` with a vertex every 2 m, positions alone, through the loader wit
 (220 m), in the ground's own shader as the floor (a vertex shader of its own, `worldCover`),
 after everything solid and writing no depth, so what's drawn on the floor after it (frost, a
 ring) shows through as on the flat. It keeps off whatever isn't open floor (within a metre of
-the edge, a road, anything built, the insides of buildings), and its vertex shader holds it flat
+the edge, a road, anything built, a building's plot, `PLOTS`), and its vertex shader holds it flat
 wherever the day's ice may come to lie (`ponds`, from `iceShift`) and never higher than 8 cm
 under the camera, so Plankton's eye sees over it and a camera on the floor is never inside it.
 `Environment.heaped(x, z)` is how high it's drawn at a spot, from the heights each chunk keeps:

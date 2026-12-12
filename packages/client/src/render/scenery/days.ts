@@ -30,7 +30,8 @@ export interface Palette {
 export interface MapLook {
   outside: string | null; // the ground past the world's edge, where the map draws it
   floor: string;
-  road: string | null; // a road's own floor, where it isn't the floor's colour
+  road: string | null; // a road's own floor, where it isn't the floor's colour, with no grid on it
+  roadSide: string | null; // a thin line along a road's sides where it crosses the floor, if it has one
   grid: string | null; // the floor's grid, where it has one
   edge: string; // the world's edge, and a deck's sides
   deck: string; // a deck's top, apart from the floor it crosses over

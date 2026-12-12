@@ -3,12 +3,13 @@
 // a slope is painted on a real one. It's only drawn. The sim's floor is flat under it and whoever
 // stands there stands in it, and it writes no depth, so whatever is drawn on the floor after it
 // (frost, a ring) shows through it as it would on the flat. It keeps off whatever isn't open
-// floor: the edge, the roads, anything built and the insides of buildings.
+// floor: the edge, the roads, anything built and the plots buildings stand on.
 import { Mesh, VertexData, type Material, type Scene } from '@babylonjs/core';
 import {
   CHUNK,
   ICE,
-  INTERIOR_BUILDINGS,
+  PLOTS,
+  fromPlots,
   latticeNoise,
   offRoad,
   type Ground,
@@ -180,10 +181,10 @@ function* coverChunk(
 }
 
 // Whether (x, z) is open floor: inside the edge, off every road, with nothing built on it and
-// outside every building.
+// off every building's plot.
 function isOpen(ground: Ground, structures: Structures, x: number, z: number): boolean {
   if (ground.edge(x, z) > -EDGE) return false;
   if (offRoad(x, 0, z) < Infinity) return false;
   if (!structures.fits(x, z, 0, CLEAR)) return false;
-  return !INTERIOR_BUILDINGS.some((b) => b.bottom < CLEAR && Math.hypot(x - b.x, z - b.z) <= b.r);
+  return fromPlots(PLOTS, x, z) > 0;
 }
