@@ -205,7 +205,7 @@ const MAP: MapLook = {
   roadSide: `rgba(${MINT}, 0.75)`,
   grid: `rgba(${MINT}, 0.27)`,
   edge: `rgba(${MINT}, 0.9)`,
-  deck: 'rgb(46, 84, 72)',
+  deck: 'rgb(16, 22, 28)', // a road's dark, a shade lighter so it reads over what it crosses
   climb: `rgba(${MINT}, 0.85)`,
   dull: 'rgba(9, 11, 16, 0.74)',
   lit: `rgba(${MINT}, 0.3)`,
