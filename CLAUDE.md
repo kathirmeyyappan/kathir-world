@@ -982,7 +982,8 @@ costs what's on the map however big the world is, and they all show one world an
 change there: footprints grey on the floor (a disc's
 `rings` drawn inside it: Tung Tung Tower has one per floor above the ground), SpongeBob's house as
 itself (a `PineappleMark`: the fruit hatched, its leaves in the middle, on the sand of its dune), the
-Krusty Krab as itself (a `KrustyKrabMark`: its plinth, the barrel of its roof, its arches), and
+Krusty Krab as itself (a `KrustyKrabMark`: its plinth, the barrel of its roof, its arches), none
+of a road drawn under whatever stands on it, and
 with your feet past `HIGH_UP` (35 m) `HIGH_LANDMARKS` too: the terrace, the sky bridge and the
 staircases. List a landmark's there when it's worth navigating by.
 
