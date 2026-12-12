@@ -4,9 +4,11 @@
 // every road, its triangles in the order they're painted: the line along both sides of every part,
 // then every part's surface, a line's width narrower, which covers whatever of another part's line
 // lies inside it. What's left of the lines is the outline of all the roads together, sharp to the
-// point where two of them part.
+// point where two of them part. None of it is laid where a building stands (`PLOTS`): five roads
+// begin at the middle of a building's grounds, and paint under its floor, a few centimetres down,
+// would come through it at a glancing look, drawn toward the eye as it is.
 import type { Material } from '@babylonjs/core';
-import { pointOn, type Road, type WorldPart } from '@world/shared';
+import { PLOTS, pointOn, type Road, type WorldPart } from '@world/shared';
 import { KERB_WIDTH } from './Floor';
 import { Quads, type Vec } from './Quads';
 import { UNLIT, across } from './RaisedGround';
@@ -24,6 +26,12 @@ export function nudge(material: Material, over = false): void {
   material.zOffset = NUDGE.slope * (over ? 2 : 1);
   material.zOffsetUnits = NUDGE.steps * (over ? 2 : 1);
 }
+
+// Where the paint stops under a building: `inset` metres in from its plot's edge, which is inside a
+// keep's wall (a metre thick, its floor reaching halfway through it) and under the rest's solid sides,
+// so the cut is never seen; and the metres across the cells a quad crossing it is cut into, each
+// laid or not by its middle, fine enough that its steps along the cut are lost in the wall.
+const CUT = { inset: 0.25, cell: 0.25 };
 
 // Two rows of spots, as many in each, that a strip of paint lies between.
 type Strip = [Vec[], Vec[]];
@@ -49,13 +57,59 @@ export function roadPaint(roads: readonly Road[]): Quads {
     }
   }
   const quads = new Quads();
+  // A quad laid wherever it's clear of the buildings: whole where it's all clear, not at all where
+  // none of it is, and halved across its longer sides where it crosses a cut, down to cells.
+  const clear = (corners: Vec[], uv: [number, number]) => {
+    const [x, z] = [mean(corners, 0), mean(corners, 2)];
+    const reach = Math.max(...corners.map((c) => Math.hypot(c[0] - x, c[2] - z)));
+    const out = outOfPlots(x, z);
+    if (out >= reach || (out > 0 && 2 * reach <= CUT.cell)) {
+      quads.add(corners, [0, 1, 0], { uvs: [uv, uv, uv, uv] });
+      return;
+    }
+    if (out <= -reach || 2 * reach <= CUT.cell) return;
+    const [a, b, c, d] = corners;
+    const [ab, bc, cd, da] = [mid(a, b), mid(b, c), mid(c, d), mid(d, a)];
+    const long = (p: Vec, q: Vec) => Math.hypot(q[0] - p[0], q[2] - p[2]);
+    const halves =
+      long(a, b) + long(c, d) > long(b, c) + long(d, a)
+        ? [
+            [a, ab, cd, d],
+            [ab, b, c, cd],
+          ]
+        : [
+            [a, b, bc, da],
+            [da, bc, c, d],
+          ];
+    for (const half of halves) clear(half, uv);
+  };
   const lay = ([a, b]: Strip, uv: [number, number]) => {
-    for (let k = 0; k + 1 < a.length; k++)
-      quads.add([a[k], b[k], b[k + 1], a[k + 1]], [0, 1, 0], { uvs: [uv, uv, uv, uv] });
+    for (let k = 0; k + 1 < a.length; k++) clear([a[k], b[k], b[k + 1], a[k + 1]], uv);
   };
   for (const line of lines) lay(line, LINE);
   for (const surface of surfaces) lay(surface, UNLIT);
   return quads;
+}
+
+const mean = (spots: Vec[], i: number) => spots.reduce((sum, s) => sum + s[i], 0) / spots.length;
+const mid = (a: Vec, b: Vec): Vec => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
+
+// Metres from a spot out to the nearest cut, less than 0 inside one: the least of each plot's
+// distance field, a disc's or a turned rectangle's.
+function outOfPlots(x: number, z: number): number {
+  let out = Infinity;
+  for (const plot of PLOTS) {
+    const [dx, dz] = [x - plot.x, z - plot.z];
+    if ('r' in plot) {
+      out = Math.min(out, Math.hypot(dx, dz) - (plot.r - CUT.inset));
+      continue;
+    }
+    const [cos, sin] = [Math.cos(plot.yaw), Math.sin(plot.yaw)];
+    const qx = Math.abs(dx * cos - dz * sin) - (plot.w / 2 - CUT.inset);
+    const qz = Math.abs(dx * sin + dz * cos) - (plot.d / 2 - CUT.inset);
+    out = Math.min(out, Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0));
+  }
+  return out;
 }
 
 type RoadPart = Extract<WorldPart, { kind: 'bridge' | 'bend' }>;

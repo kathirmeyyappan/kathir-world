@@ -65,6 +65,17 @@ export const LANDMARKS: Landmark[] = [
   ...ROAD_MARKS,
 ];
 
+// The ground each building stands on, a disc or a rectangle turned by `yaw` as the Krusty Krab's is:
+// what's under it is out of sight, so nothing is laid on the floor there (a road's paint, which runs
+// on under a building its road begins at the middle of).
+export type Plot = Disc | { x: number; z: number; w: number; d: number; yaw: number };
+export const PLOTS: Plot[] = [
+  TUNG_TUNG_TOWER_FOOTPRINT,
+  ...STANDING_KEEPS.map((k) => k.footprint),
+  PINEAPPLE_FOOTPRINT,
+  KRUSTY_KRAB_FOOTPRINT,
+];
+
 export const HIGH_UP = 35; // metres: the height of your feet past which the map shows HIGH_LANDMARKS
 export const HIGH_LANDMARKS: Landmark[] = [
   { kind: 'disc', ...TERRACE_RING },
