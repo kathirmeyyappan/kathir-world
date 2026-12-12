@@ -1970,6 +1970,7 @@ export class Game {
   // into the clock's turn, from where it runs on.
   stage(day: DayId, at: 'night' | 'day' | number): void {
     this.staged = { day, time: typeof at === 'number' ? clockAt(at, this.tick) : at, seed: 0 };
+    this.daytime = new Daytime(this.staged, this.tick);
   }
 
   // Hands the camera to a film (film/Director.ts), or back to the player with null. While it's

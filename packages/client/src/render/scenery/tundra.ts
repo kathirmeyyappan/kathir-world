@@ -31,29 +31,49 @@ const C = {
 } as const;
 const c = { ...glslOf(C), line: glsl(ROAD.dash) };
 
+const SUNWARD = 'vec2(0.24, -0.32)'; // a step toward the light the snow is shaded by, in metres
+
 const GROUND = `
-// Snow: drifts lying across the wind, bright on their crests and blue in their lee, glinting here
-// and there, with dead grass and stones where a slow noise runs high.
+// Snow lying a depth (0 none, 1 a bank's flat top, which is drawn as top) on something, and by rise
+// deeper a step toward the light: a low bank by its shading, lit up the slope that faces the
+// light, blue down the one that doesn't, with a shadow on what's under it past its foot.
+vec3 tundraBank(vec3 under, vec3 top, float depth, float rise) {
+  if (depth > 0.0) return rise < -0.1 ? ${c.snowLight} : rise > 0.1 ? ${c.driftDark} : top;
+  return rise > 0.0 ? under * 0.55 : under;
+}
+
+// How high the snow lies on the grounds at q: drifts across the wind.
+float tundraDrifts(vec2 q) {
+  return vnoise(vec2(q.x / 8.0 + q.y / 21.0, q.y / 3.4 - q.x / 27.0) + 9.0);
+}
+
+// How deep it lies there, 0 in the hollows where dead grass and stones show.
+float tundraCover(vec2 q, float mottle) {
+  float bare = vnoise(q / 16.0 + 5.0) + (mottle - 0.5) * 0.16;
+  return clamp((0.92 - bare) / 0.03, 0.0, 1.0);
+}
+
+// The grounds: snow in drifts, each slope lit or blue by which way it faces, glinting here and
+// there, with dead grass and stones in the hollows it leaves.
 vec3 tundraSnow(vec2 p, float detail) {
   vec2 t = floor(p / ${TEXEL});
   vec2 q = (t + 0.5) * ${TEXEL};
-  float drift = vnoise(vec2(q.x / 8.0 + q.y / 21.0, q.y / 3.4 - q.x / 27.0) + 9.0);
+  float height = tundraDrifts(q);
   float mottle = vnoise(q / 5.0 + 17.0);
-  float bare = 0.62 * vnoise(q / 26.0 + 5.0) + 0.38 * vnoise(q / 11.5 + 16.0) + (mottle - 0.5) * 0.16;
+  float depth = tundraCover(q, mottle);
   vec3 far = mix(
-    mix(${c.snowShade}, ${c.snow}, smoothstep(0.3, 0.6, drift)),
     mix(${c.mossDark}, ${c.moss}, smoothstep(0.35, 0.65, mottle)),
-    smoothstep(0.75, 0.8, bare));
+    mix(${c.snowShade}, ${c.snow}, smoothstep(0.3, 0.6, height)),
+    depth);
   if (detail <= 0.0) return far;
   float speck = hash21(t);
-  vec3 snow = drift > 0.7 ? ${c.snowLight} : drift > 0.36 ? ${c.snow} : drift > 0.2 ? ${c.snowShade} : ${c.snowDeep};
+  float slope = tundraDrifts(q + ${SUNWARD}) - height;
+  vec3 snow = slope < -0.035 ? ${c.snowLight} : slope > 0.06 ? ${c.snowDeep} : slope > 0.02 ? ${c.snowShade} : ${c.snow};
   if (speck > 0.99) snow = ${c.snowLight};
-  else if (speck < 0.04) snow = ${c.snowShade};
   vec3 moss = mottle > 0.5 ? ${c.moss} : ${c.mossDark};
   if (speck > 0.9) moss = speck > 0.95 ? ${c.stone} : ${c.stoneDark};
-  // 0 where the snow is whole, 1 where there's none.
-  float thin = (bare - 0.73) / 0.08;
-  return mix(far, hash21(t + 31.0) < thin ? moss : snow, detail);
+  float rise = tundraCover(q + ${SUNWARD}, mottle) - depth;
+  return mix(far, tundraBank(moss, snow, depth, rise), detail);
 }
 
 // The ground nothing is kept on: deep drifts in shadow, and dark scree the wind keeps clear.
@@ -83,19 +103,14 @@ float tundraDrift(vec2 q, float across) {
   return clamp(lying / 0.03, 0.0, 1.0);
 }
 
-// A road: asphalt with drifts of snow on it, each a low mound by its shading (lit up the slope
-// that faces the light, blue down the one that doesn't, a shadow on the asphalt past it), and the
-// lines along its sides the yellow of its dashes, which shows against snow, kept clear.
+// A road: asphalt with drifts of snow banked on it, and the lines along its sides the yellow of
+// its dashes, which shows against snow, kept clear.
 vec3 tundraRoad(Surface s) {
   vec3 col = asphalt(s);
   vec2 q = (floor(s.at.xz / ${TEXEL}) + 0.5) * ${TEXEL};
   float depth = tundraDrift(q, s.across);
-  // How much deeper it lies a step toward the light.
-  float rise = tundraDrift(q + vec2(0.24, -0.32), s.across) - depth;
-  if (depth > 0.0) {
-    vec3 slope = rise < -0.1 ? ${c.snowLight} : rise > 0.1 ? ${c.driftDark} : ${c.snow};
-    col = mix(${c.snow}, slope, s.detail);
-  } else if (rise > 0.0) col *= 1.0 - 0.45 * s.detail;
+  float rise = tundraDrift(q + ${SUNWARD}, s.across) - depth;
+  col = mix(depth > 0.0 ? ${c.snow} : col, tundraBank(col, ${c.snow}, depth, rise), s.detail);
   return roadSides(col, s, ${c.line});
 }
 

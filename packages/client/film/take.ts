@@ -130,10 +130,9 @@ export class Take {
   }
 
   // Holds the world in a `day` at an hour (night, full day, or seconds into the clock's turn, night
-  // first: HOURS in the shared package), and waits for the light to come round to it.
+  // first: HOURS in the shared package), from the next frame.
   async scenery(day: DayId, at: 'night' | 'day' | number): Promise<void> {
     await this.page.evaluate(([day, at]) => window.__film!.scenery(day, at), [day, at] as const);
-    await this.wait(3);
   }
 
   // Draws a sniper's scope over the view, or takes it away.
