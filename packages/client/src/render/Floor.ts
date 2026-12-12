@@ -3,8 +3,9 @@
 // chunk's edge is traced from the ground's distance to it, sampled on one grid for the whole world
 // (CELL metres), so the chunks' meshes meet along their sides without a seam. The ground past the
 // edge is one plane under everything (Environment.ts), hidden by the slab wherever the floor is.
+// The floor's top leaves out where a keep stands (`KEEP_PLOTS`), under its own ground floor.
 import { VertexData } from '@babylonjs/core';
-import { CHUNK, OUTSIDE_HEIGHT, type Ground } from '@world/shared';
+import { CHUNK, KEEP_PLOTS, OUTSIDE_HEIGHT, fromPlots, type Ground } from '@world/shared';
 
 // Metres between samples of the ground's edge: the length of a stretch of kerb, which on the
 // tightest curve there is (a plateau of 20 m) leaves the edge a few millimetres off the circle.
@@ -16,6 +17,12 @@ const SAMPLES = CHUNK / CELL + 1;
 // a foot sinks its 8 cm into it unseen.
 export const KERB_WIDTH = 0.5;
 export const KERB_HEIGHT = 0.08;
+
+// Metres in from a keep's outline the floor's top stops: inside a keep's wall (a metre thick)
+// and under its ground floor's tiles, which reach halfway through it, so the floor runs on under
+// their edge in the wall, never shows through them a few centimetres down, and meets the floor of a
+// doorway, which is the floor's own, whole.
+const UNDER_KEEP = 0.75;
 
 type Point = { x: number; z: number };
 
@@ -35,17 +42,22 @@ export function* floorChunk(ground: Ground, cx: number, cz: number): Generator<v
     for (let i = 0; i < SAMPLES; i++) edge[j * SAMPLES + i] = ground.edge(x0 + i * CELL, z0 + j * CELL);
     yield;
   }
-  const floor = floorOf(edge, x0, z0);
+  // Where the floor's top is, less than 0 inside it: inside the edge by half the kerb (so it stops
+  // under the kerb), and outside every keep.
+  const top = edge.map((e, k) => {
+    const [x, z] = [x0 + (k % SAMPLES) * CELL, z0 + Math.floor(k / SAMPLES) * CELL];
+    return Math.max(e + KERB_WIDTH / 2, -(fromPlots(KEEP_PLOTS, x, z) + UNDER_KEEP));
+  });
+  const floor = floorOf(top, x0, z0);
   yield;
   const kerb = yield* kerbOf(ground, edge, x0, z0);
   const parts = [floor, kerb].filter((d): d is VertexData => d !== null);
   return parts.length === 0 ? null : parts[0].merge(parts.slice(1), true);
 }
 
-// The floor's top: inside the edge by half the kerb, a quad for each run of cells wholly inside it
+// The floor's top, wherever `field` is less than 0: a quad for each run of cells wholly inside it
 // along a row and the inside of each cell it crosses, as a fan.
-function floorOf(edge: Float64Array, x0: number, z0: number): VertexData | null {
-  const level = -KERB_WIDTH / 2;
+function floorOf(field: Float64Array, x0: number, z0: number): VertexData | null {
   const positions: number[] = [];
   const indices: number[] = [];
   const polygon = (points: Point[]) => {
@@ -53,7 +65,7 @@ function floorOf(edge: Float64Array, x0: number, z0: number): VertexData | null 
     for (const p of points) positions.push(p.x, 0, p.z);
     for (let k = 1; k + 1 < points.length; k++) indices.push(base, base + k, base + k + 1);
   };
-  const at = (i: number, j: number) => edge[j * SAMPLES + i] - level;
+  const at = (i: number, j: number) => field[j * SAMPLES + i];
   for (let j = 0; j < SAMPLES - 1; j++) {
     let run = -1; // the first cell of the run of whole cells along this row, if one is open
     const close = (end: number) => {

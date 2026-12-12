@@ -71,6 +71,7 @@ const WORLD_MARGIN = 8; // metres round the outline in the world view
 const HEIGHTS_BUDGET = 8; // milliseconds a draw spends working out the heights, until they're all in
 const GRID_SPACING = 10;
 const EDGE = 2.2; // CSS pixels of outline outside the world's edge
+const ROAD_SIDE = 1; // CSS pixels of a road's side line, outside it on the floor it crosses
 const LANDMARK = 'rgba(150, 150, 158, 0.78)';
 const RING = 'rgb(70, 70, 78)'; // a landmark's inner circles
 // A slope's arrowheads: CSS pixels from one to the next at the least (and metres, zoomed in), and
@@ -117,6 +118,7 @@ export class MapCanvas {
   private readonly gridLayer = layer();
   private readonly floorLayer = layer();
   private readonly roadLayer = layer();
+  private readonly roadSideLayer = layer();
   private readonly landmarkLayer = layer();
   private readonly woodLayer = layer();
   private readonly houseLayer = layer();
@@ -279,6 +281,7 @@ export class MapCanvas {
       this.gridLayer.canvas,
       this.floorLayer.canvas,
       this.roadLayer.canvas,
+      this.roadSideLayer.canvas,
       this.landmarkLayer.canvas,
       this.woodLayer.canvas,
       this.houseLayer.canvas,
@@ -427,6 +430,30 @@ export class MapCanvas {
     place(this.floorLayer);
     cover(this.floorLayer, parts);
     const under = [this.houseLayer, this.landmarkLayer, this.woodLayer];
+    const roads = inView.filter((part) => ROAD_PARTS.has(part)).map((part) => this.parts.get(part)!);
+    if (look.roadSide && roads.length) {
+      // Every road's outline in one stroke with the roads rubbed out again, as the world's edge is,
+      // so where roads meet the line goes round them all, and kept only on the floor: over the drop
+      // the world's edge is the road's side.
+      const side = this.roadSideLayer;
+      place(side);
+      const outlines = new Path2D();
+      for (const r of roads) outlines.addPath(r);
+      side.strokeStyle = look.roadSide;
+      side.lineWidth = px(2 * ROAD_SIDE);
+      side.stroke(outlines);
+      side.globalCompositeOperation = 'destination-out';
+      for (const r of roads) side.fill(r);
+      side.setTransform(1, 0, 0, 1, 0, 0);
+      side.globalCompositeOperation = 'destination-in';
+      side.drawImage(this.floorLayer.canvas, 0, 0);
+      under.push(side);
+    }
+    if (look.road) {
+      place(this.roadLayer);
+      cover(this.roadLayer, roads);
+      tint(this.roadLayer, look.road);
+    }
     if (look.grid) {
       const grid = this.gridLayer;
       place(grid);
@@ -448,21 +475,17 @@ export class MapCanvas {
       grid.strokeStyle = look.grid;
       grid.lineWidth = px(1);
       grid.stroke();
-      // Only on the floor.
+      // Only on the floor, and off any road that has a floor of its own.
       grid.setTransform(1, 0, 0, 1, 0, 0);
       grid.globalCompositeOperation = 'destination-in';
       grid.drawImage(this.floorLayer.canvas, 0, 0);
+      if (look.road) {
+        grid.globalCompositeOperation = 'destination-out';
+        grid.drawImage(this.roadLayer.canvas, 0, 0);
+      }
       under.push(grid);
     }
-    if (look.road) {
-      place(this.roadLayer);
-      cover(
-        this.roadLayer,
-        inView.filter((part) => ROAD_PARTS.has(part)).map((part) => this.parts.get(part)!),
-      );
-      tint(this.roadLayer, look.road);
-      under.push(this.roadLayer);
-    }
+    if (look.road) under.push(this.roadLayer);
     tint(this.floorLayer, look.floor);
     under.push(this.floorLayer);
 
