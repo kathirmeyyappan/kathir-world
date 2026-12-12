@@ -1,6 +1,7 @@
 // Night: the world's own look, a party on an old poster. The floor dark under a grid of neon whose
 // colour travels out from the world's middle, tiles of it lighting by turns; roads plain dark between
-// lit lines; and over it stars and a drift of far-off dust. The moon is a picture of the sky's
+// lines lit in neon of their own, travelling the other way; and over it, in a sky all but black,
+// stars that twinkle and flare and a drift of far-off dust. The moon is a picture of the sky's
 // (SkyObject.ts).
 //
 // All of it is painted by rule from where a pixel is and what time it is: nothing is kept, sent or
@@ -27,7 +28,7 @@ const c = Object.fromEntries(Object.entries(C).map(([name, rgb]) => [name, glsl(
   string
 >;
 
-const WAVE = 400; // metres from one band of mint to the next, azure between
+const WAVE = 400; // metres from one band of mint to the next, azure between (and on a road, pink and violet)
 const TURN = 50; // seconds a band takes to travel that far
 const TILE = 2; // metres across a tile, the grid's own
 const DUST_TEXELS = 110; // the dust's texels to a radian, about
@@ -38,6 +39,13 @@ const GROUND = `
 vec3 nightNeon(float out_) {
   float t = abs(fract(out_ / ${WAVE.toFixed(1)} - time / ${TURN.toFixed(1)}) * 2.0 - 1.0);
   return mix(${c.mint}, ${c.azure}, smoothstep(0.1, 0.9, t));
+}
+
+// A road's lights \`out_\` metres from the world's middle: pink and violet, their bands travelling in
+// as the floor's travel out, so a road and the floor beside it are never one colour.
+vec3 nightRoadNeon(float out_) {
+  float t = abs(fract(out_ / ${WAVE.toFixed(1)} + time / ${TURN.toFixed(1)}) * 2.0 - 1.0);
+  return mix(${c.pink}, ${c.violet}, smoothstep(0.1, 0.9, t));
 }
 
 // A tile's glow: one in a dozen lit at a time, each in one of the grid's colours, swelling and
@@ -60,6 +68,7 @@ vec3 nightTile(vec2 p) {
 vec3 nightGround(Surface s, float lamps) {
   bool wild = s.part > 1.5 && s.part < 2.5;
   bool road = s.part > 0.5 && s.part < 1.5;
+  bool roads = s.road > 0.5; // lit in the road's lights
   // How bright the lights are: all of them on the floor, dim where nobody is meant, between on the kerb.
   float inside = wild ? 0.0 : s.part < 1.5 ? 1.0 : 0.8;
   float drop = (1.0 - s.bold) * (1.0 - s.rim);
@@ -77,7 +86,7 @@ vec3 nightGround(Surface s, float lamps) {
   minor = max(minor * drop, bold);
   major = max(major * drop, bold);
   float out_ = length(s.at.xz);
-  vec3 neon = nightNeon(out_) * (0.85 + 0.15 * sin(time * 1.5 - out_ * 0.15));
+  vec3 neon = (roads ? nightRoadNeon(out_) : nightNeon(out_)) * (0.85 + 0.15 * sin(time * 1.5 - out_ * 0.15));
   vec3 col = road ? ${c.road} : ${c.floor};
   if (s.part < 0.5 && lamps > 0.0) col += nightTile(s.at.xz) * 0.3 * lamps;
   // A road is plain between its lines, the grid only a ghost on it.
@@ -115,31 +124,52 @@ vec3 nightFace(vec3 d) {
   return vec3(d.xy / a.z, d.z > 0.0 ? 4.0 : 5.0);
 }
 
-// Stars: a field of points a few pixels each, tinted, and among them a few bright ones, each a
-// soft round glow that brightens and dims, one in six with a glint out to four sides; \`dust\` more
-// of the points where the far-off dust lies. A cell is a star by its hash, and only a star's cell
-// works out its colour and its twinkle. None low in the sky.
+// How a star flares, 0 to 1, on a beat \`seconds\` long begun at \`phase\` of it: up in a moment and
+// slowly down again, then dark the rest of the beat.
+float nightFlare(float seconds, float phase) {
+  float t = fract(time / seconds + phase);
+  return smoothstep(0.0, 0.04, t) * (1.0 - smoothstep(0.04, 0.3, t));
+}
+
+// Stars, three sizes of them, each tinted: a field of points a texel each; fewer a little bigger,
+// round; and a few bright ones, a soft glow each with a glint out to four sides, which now and then
+// flares, the glow brighter and the glint reaching out further, and is still again. Each twinkles
+// on its own beat; \`dust\` more of the points where the far-off dust lies. A cell is a star by its
+// hash, and only a star's cell works out its colour and its twinkle. None low in the sky.
 vec3 nightStars(vec3 d, float dust) {
   if (d.y < 0.06) return vec3(0.0);
   vec3 face = nightFace(d);
   vec2 cell = floor(face.xy * 200.0) + vec2(face.z * 500.0, 0.0);
   vec3 col = vec3(0.0);
-  if (hash21(cell) > 0.995 - 0.02 * dust) {
+  if (hash21(cell) > 0.992 - 0.02 * dust) {
     float tint = hash21(cell + 2.0);
     vec3 colour = tint < 0.7 ? ${c.star} : tint < 0.8 ? mix(${c.star}, ${c.pink}, 0.5) : mix(${c.star}, ${c.azure}, 0.6);
-    col = colour * (0.42 + 0.28 * nightWave(time * 0.32 + hash21(cell + 1.0)));
+    float h = hash21(cell + 1.0);
+    col = colour * (0.5 + 0.38 * nightWave(time * (0.25 + 0.6 * h) + h));
+  }
+  vec2 mid = face.xy * 70.0;
+  vec2 mi = floor(mid) + vec2(face.z * 300.0, 0.0);
+  if (hash21(mi) > 0.965) {
+    vec2 f = fract(mid) - 0.5 - (vec2(hash21(mi + 3.0), hash21(mi + 4.0)) - 0.5) * 0.6;
+    float dot_ = 1.0 - smoothstep(0.04, 0.13, length(f));
+    float h = hash21(mi + 1.0);
+    vec3 colour = h < 0.75 ? ${c.star} : mix(${c.star}, ${c.cream}, 0.7);
+    col = max(col, colour * dot_ * (0.65 + 0.3 * nightWave(time * (0.2 + 0.4 * h) + h)));
   }
   vec2 big = face.xy * 26.0;
   vec2 id = floor(big) + vec2(face.z * 100.0, 0.0);
-  float kind = hash21(id);
-  if (kind > 0.95) {
-    vec2 f = abs(fract(big) - 0.5 - (vec2(hash21(id + 3.0), hash21(id + 4.0)) - 0.5) * 0.5);
-    float size = 0.05 + 0.07 * hash21(id + 7.0);
-    float glow = 1.0 - smoothstep(0.0, size, length(f));
-    if (kind > 0.992) glow = max(glow, 0.7 * (1.0 - smoothstep(0.0, 0.03, min(f.x, f.y))) * (1.0 - smoothstep(0.0, 3.0 * size, max(f.x, f.y))));
+  if (hash21(id) > 0.93) {
+    vec2 f = abs(fract(big) - 0.5 - (vec2(hash21(id + 3.0), hash21(id + 4.0)) - 0.5) * 0.3);
+    float size = 0.05 + 0.06 * hash21(id + 7.0);
+    float flare = nightFlare(4.0 + 6.0 * hash21(id + 8.0), hash21(id + 5.0));
+    float glow = 1.0 - smoothstep(0.0, size * (1.0 + 0.4 * flare), length(f));
+    float reach = size * (1.6 + 2.4 * flare);
+    float arm = (1.0 - smoothstep(0.0, 0.025, min(f.x, f.y))) * max(1.0 - max(f.x, f.y) / reach, 0.0);
+    glow = max(glow * glow, arm * (0.45 + 0.55 * flare));
     float t = hash21(id + 6.0);
     vec3 colour = t < 0.6 ? ${c.cream} : t < 0.85 ? ${c.azure} : ${c.pink};
-    col = max(col, mix(colour, vec3(1.0), 0.4 * glow) * glow * glow * (0.75 + 0.25 * nightWave(time * 0.2 + hash21(id + 5.0))));
+    float twinkle = 0.8 + 0.2 * nightWave(time * 0.35 + hash21(id + 9.0));
+    col = max(col, mix(colour, vec3(1.0), 0.5 * glow) * glow * (twinkle + 0.5 * flare));
   }
   return col * smoothstep(0.06, 0.3, d.y);
 }
@@ -177,15 +207,15 @@ vec3 nightSky(vec3 d, vec3 col, float there) {
   // None of it reaches down to the horizon.
   if (d.y <= 0.0) return col;
   vec4 dust = nightDust(d);
-  col += dust.rgb * dust.a * 0.12 * smoothstep(0.04, 0.3, d.y) * there;
+  col += dust.rgb * dust.a * 0.16 * smoothstep(0.04, 0.3, d.y) * there;
   col += nightStars(d, dust.a) * there;
   return col + ${c.star} * nightStreak(d) * there;
 }
 `;
 
 const PALETTE: Palette = {
-  zenith: [0.008, 0.008, 0.04],
-  horizon: [0.2, 0.045, 0.26],
+  zenith: [0.003, 0.003, 0.014],
+  horizon: [0.1, 0.028, 0.14],
   haze: [0.05, 0.03, 0.085],
   fog: [0.03, 0.02, 0.07],
   key: [0.82, 0.82, 1],
