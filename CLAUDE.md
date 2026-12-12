@@ -1053,17 +1053,34 @@ out only where it could show, and anything added to a ground or a sky says where
 
 - The ground past where the fog is whole (`FOGGED`: about 195 m off unscoped, half again as far
   as `SIGHT`, and as much further as a scope sees) is drawn as fog alone, by night and by day.
-- A road picture is read once where no road is near (`CLEAR`, most of the floor), and eight times
-  only on a road and beside one.
+- A road picture is read once where no road is near (`CLEAR`, most of the floor), four times more
+  on a road and beside one, and the picture of its dashes (four more) only near a road's middle
+  and along its side line, where something is drawn from it.
 - At night nothing of a day's ground or sky is run, and by day nothing of night's: both only
   through the few seconds of the swap.
 - A tile's glow only on the grounds, and only where a tile is more than a pixel or so across, its
   colour only for the one in a dozen that's lit.
 - Night's sky only above the horizon: the dust's noise only inside its band, a star's colour and
-  twinkle only in a star's cell, a searchlight only on its own side of the sky, the shooting star
-  only through the second it flies.
+  twinkle only in a star's cell, a searchlight only in front of it inside the fan it sways through,
+  the shooting star only through the second it flies.
+- What's the same for every pixel is worked out once a frame and handed to the shader, never once
+  a pixel (`NIGHT.skyFrame`: where each searchlight leans, its sine and all), and what only has
+  to look like a wave is one in straight lines (a star's twinkle), not a sine.
 - The sky writes no depth and is drawn behind the ground, so only the sky that shows is paid for.
 - A picture in the sky is one quad, hidden while it's down or not there.
+
+Night costs no more than a day does. Timed headless (a scratch film scene that draws a still
+frame over and over and reads a pixel back each time, timed from Node, the page's own clock being
+stopped; 1280 × 720 at 1x, in the software renderer), a frame at night and by day takes 81 and 94
+ms from the main disc, 95 and 97 down a road, 77 and 83 over an island, 74 and 79 straight down
+on one, 92 and 98 from the air, and 80 and 81 looking at the sky alone. That renderer runs both
+sides of a branch on anything that differs by pixel unless it ends the shader (the fog's does) or
+turns on a uniform (night or day), so its numbers are the cost with every other gate above
+counting for nothing, which a graphics card does better than. Of a frame straight down on roads
+the road pictures are about 10 ms, night's grid 3, its bands 2 and its tiles under 1; of one of
+the sky, the searchlights 3, the dust 3 and the stars 4. Time a change to a ground or a sky the
+same way, each part switched off in turn, and cut what's paid with the gates flattened before
+trusting a gate to save it.
 
 Every map is drawn in a scenery's colours too (a `MapLook`, `days.ts`: night's is the mint grid,
 and a day's, in its file, its floor, its roads, the ground past the edge, its kerb and decks,

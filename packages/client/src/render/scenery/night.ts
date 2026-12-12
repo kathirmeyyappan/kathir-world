@@ -112,10 +112,29 @@ const BEAMS: { at: number; lean: number; seconds: number; colour: keyof typeof N
   { at: 5.4, lean: 0.5, seconds: 10, colour: 'pink' },
 ];
 const BEAM_WIDTH = { foot: 0.012, top: 0.05 }; // a shaft's half width, in radians about
+// Where the searchlights lean this frame, worked out once for every pixel of the sky: for each, the
+// slope it stands at and one over that slope's length.
+const SWAY = 'nightSway';
+const sways = new Array<number>(BEAMS.length * 2);
+function swaysAt(time: number): number[] {
+  BEAMS.forEach((b, i) => {
+    const slope = Math.tan(b.lean) * Math.sin((time * 2 * Math.PI) / b.seconds + b.at);
+    sways[i * 2] = slope;
+    sways[i * 2 + 1] = 1 / Math.hypot(1, slope);
+  });
+  return sways;
+}
 const DUST_BAND = 1.5; // how far out from its middle the dust's band reaches, in its own widths
 
 // Needs `time` and the noise (shaders.ts).
 const SKY = `
+uniform vec2 ${SWAY}[${BEAMS.length}];
+
+// A wave from -1 to 1 and back each turn, in straight lines.
+float nightWave(float turns) {
+  return abs(fract(turns) * 4.0 - 2.0) - 1.0;
+}
+
 // A direction on the face of a cube round the camera that it points through: where on the face,
 // -1 to 1 each way, and which face, so whatever is cut into cells of it is spread evenly down to
 // the horizon.
@@ -138,14 +157,14 @@ vec3 nightStars(vec3 d, float dust) {
   if (hash21(cell) > 0.995 - 0.02 * dust) {
     float tint = hash21(cell + 2.0);
     vec3 colour = tint < 0.6 ? ${c.star} : tint < 0.8 ? mix(${c.star}, ${c.pink}, 0.6) : mix(${c.star}, ${c.azure}, 0.6);
-    col = colour * (0.48 + 0.32 * sin(time * 2.0 + hash21(cell + 1.0) * 6.28));
+    col = colour * (0.48 + 0.32 * nightWave(time * 0.32 + hash21(cell + 1.0)));
   }
   vec2 big = face.xy * 26.0;
   vec2 id = floor(big) + vec2(face.z * 100.0, 0.0);
   if (hash21(id) > 0.955) {
     // Drawn in texels of its own, as a pixel sprite is.
     vec2 f = (floor(fract(big) * 13.0) - 6.0) + (floor(vec2(hash21(id + 3.0), hash21(id + 4.0)) * 5.0) - 2.0);
-    float arm = 1.0 + floor(1.6 + 1.5 * sin(time * 1.3 + hash21(id + 5.0) * 6.28));
+    float arm = 1.0 + floor(1.6 + 1.5 * nightWave(time * 0.2 + hash21(id + 5.0)));
     float plus = max(step(abs(f.x), 0.5) * step(abs(f.y), arm + 0.5), step(abs(f.y), 0.5) * step(abs(f.x), arm + 0.5));
     float t = hash21(id + 6.0);
     col = max(col, (t < 0.5 ? ${c.cream} : t < 0.75 ? ${c.pink} : ${c.azure}) * plus);
@@ -154,38 +173,37 @@ vec3 nightStars(vec3 d, float dust) {
 }
 
 // The far-off dust: a band of it right round the sky, in texels of its own, violet into azure.
-// Its noise is worked out only inside the band, and its colour only where there's dust.
+// Its noise is worked out only inside the band.
 vec4 nightDust(vec3 d) {
   vec3 q = (floor(d * ${DUST_TEXELS.toFixed(1)}) + 0.5) / ${DUST_TEXELS.toFixed(1)};
   float off = dot(q, vec3(0.42, 0.56, 0.71)) / 0.26;
   float band = 1.0 - off * off / ${(DUST_BAND * DUST_BAND).toFixed(2)};
   if (band <= 0.0) return vec4(0.0);
-  float there = band * band * smoothstep(0.3, 0.75, fbm(q.xz * 3.1 + q.y * 2.3 + 4.0));
-  if (there <= 0.0) return vec4(0.0);
-  return vec4(mix(${c.violet}, ${c.azure}, smoothstep(0.3, 0.7, vnoise(q.zx * 2.0 + q.y + 9.0))), there);
+  vec2 at = q.xz * 3.1 + q.y * 2.3 + 4.0;
+  float fine = vnoise(at * 2.03 + 11.0);
+  float there = band * band * smoothstep(0.3, 0.75, 0.6 * vnoise(at) + 0.4 * fine);
+  return vec4(mix(${c.violet}, ${c.azure}, smoothstep(0.3, 0.7, fine)), there);
 }
 
 // A searchlight standing at \`foot\` on the horizon, swaying along it as far as a slope of \`reach\`
-// either way, \`turn\` radians into its sway: how bright it is in a direction, a shaft that widens as
-// it climbs and thins out toward its top. Worked out only inside the fan it sways through, in
-// front of it.
-float nightBeam(vec3 d, vec2 foot, float reach, float turn) {
+// either way and at \`sway\` this frame: how bright it is in a direction, a shaft that widens as it
+// climbs and thins out toward its top. Worked out only inside the fan it sways through, in front
+// of it.
+float nightBeam(vec3 d, vec2 foot, float reach, vec2 sway) {
   float facing = dot(d.xz, foot);
   float across = dot(d.xz, vec2(-foot.y, foot.x));
   if (facing < -0.05 || abs(across) > reach * d.y + ${(1.3 * (BEAM_WIDTH.foot + BEAM_WIDTH.top)).toFixed(3)}) return 0.0;
-  float lean = reach * sin(turn);
-  float straight = inversesqrt(1.0 + lean * lean);
-  float off = abs(across - lean * d.y) * straight;
-  float up = (d.y + lean * across) * straight;
+  float off = abs(across - sway.x * d.y) * sway.y;
+  float up = (d.y + sway.x * across) * sway.y;
   float shaft = 1.0 - smoothstep(0.0, ${BEAM_WIDTH.foot} + ${BEAM_WIDTH.top} * up, off);
-  return shaft * smoothstep(0.95, 0.1, up) * smoothstep(-0.05, 0.3, facing) * step(0.0, up);
+  return shaft * (1.0 - smoothstep(0.1, 0.95, up)) * smoothstep(-0.05, 0.3, facing) * step(0.0, up);
 }
 
 vec3 nightBeams(vec3 d) {
   vec3 col = vec3(0.0);
 ${BEAMS.map(
-  (b) =>
-    `  col += ${c[b.colour]} * nightBeam(d, vec2(${Math.cos(b.at).toFixed(3)}, ${Math.sin(b.at).toFixed(3)}), ${Math.tan(b.lean).toFixed(3)}, time * ${((2 * Math.PI) / b.seconds).toFixed(3)} + ${b.at.toFixed(1)});`,
+  (b, i) =>
+    `  col += ${c[b.colour]} * nightBeam(d, vec2(${Math.cos(b.at).toFixed(3)}, ${Math.sin(b.at).toFixed(3)}), ${Math.tan(b.lean).toFixed(3)}, ${SWAY}[${i}]);`,
 ).join('\n')}
   return col * smoothstep(0.0, 0.12, d.y);
 }
@@ -248,5 +266,7 @@ export const NIGHT = {
   palette: PALETTE,
   ground: GROUND, // GLSL: `vec3 nightGround(Surface s, float lamps)` (shaders.ts)
   sky: SKY, // GLSL: `vec3 nightSky(vec3 dir, vec3 col, float there)`
+  // What that asks of each frame: a uniform, and its value at a time.
+  skyFrame: { uniform: SWAY, at: swaysAt },
   map: MAP,
 };

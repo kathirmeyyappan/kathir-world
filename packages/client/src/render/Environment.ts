@@ -25,6 +25,7 @@ import { Quads } from './Quads';
 import { RISEN_SIDE, over, raisedGround } from './RaisedGround';
 import { roadsMask, trackMask, type RoadMask } from './RoadMasks';
 import { Lighting } from './scenery/days';
+import { NIGHT } from './scenery/night';
 
 // The ground shader's `side` for the slab's meshes, which carry each vertex's own (Floor.ts).
 const SIDE_PER_VERTEX = -1;
@@ -340,8 +341,10 @@ export class Environment {
         'sunColor',
         'cloudColor',
         'cloudShade',
+        NIGHT.skyFrame.uniform,
       ],
     });
+    mat.setArray2(NIGHT.skyFrame.uniform, NIGHT.skyFrame.at(0));
     mat.backFaceCulling = false;
     mat.disableDepthWrite = true;
     sky.material = mat;
@@ -367,6 +370,7 @@ export class Environment {
       for (const g of this.grounds) g.setFloat('fogScale', this.fogScale);
       this.engine.scene.fogDensity = BASE_FOG_DENSITY * Math.sqrt(this.fogScale);
     }
+    if (this.lighting.stars > 0) this.sky.setArray2(NIGHT.skyFrame.uniform, NIGHT.skyFrame.at(this.time));
     for (const m of this.materials) {
       m.setFloat('time', this.time);
       m.setVector3('cameraPos', cameraPos);
