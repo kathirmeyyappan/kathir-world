@@ -650,6 +650,18 @@ h2.command .args {
   pointer-events: none;
 }
 
+/* What the map is drawn as, night or a day, in its bottom left corner. */
+.world-map .toggle.sceneries {
+  top: auto;
+  right: auto;
+  left: 8px;
+  bottom: 8px;
+}
+
+.world-map .toggle.sceneries button {
+  text-transform: uppercase;
+}
+
 /* The scale the heights are coloured by, low to high, under the toggle while they show. */
 .world-map .elevation-scale {
   position: absolute;

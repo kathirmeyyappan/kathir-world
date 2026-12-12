@@ -10,6 +10,7 @@ import type { Plays } from './bots';
 import type { GameAction, GameModeId, GameState } from './index';
 import type { MusicId } from '../content/music';
 import { TICK_RATE } from '../sim/constants';
+import { dealScenery, isSceneryChange, type RoomScenery, type SceneryPick } from './scenery';
 import { isMusicChange, SHUFFLE_SECONDS, shuffled, type Theme, type ThemeControl } from './soundtracks';
 
 // What everyone is told as the room closes behind its master.
@@ -19,7 +20,9 @@ export const MASTER_LEFT = 'the room master ended the room';
 export interface ModeRoom {
   tick(): number; // the room's tick as it stands
   random(): number; // the room's own dice, from 0 up to 1: a seeded room plays out the same
-  musicRandom(): number; // its dice for the music it deals, from 0 up to 1, never seeded
+  // Its dice for what's only seen and heard of it (its music, its scenery), from 0 up to 1, never
+  // seeded: they move nothing in the world.
+  stagingRandom(): number;
   publish(): void; // tells everyone in the room the game's state as it stands
   close(reason: string): void; // ends the room for everyone in it, who are told why
   people(): PlayerState[]; // everyone seated who isn't a bot
@@ -66,11 +69,20 @@ export class GameMode {
   private turn = 0; // how many of them the shuffle has been on
   private nextTurn = 0; // the tick the shuffle moves on at
   private turnLeft = 0; // ticks of its piece the shuffle had left as it was paused
+  protected scenery: RoomScenery; // the room's scenery (scenery.ts), its master's to set
 
   constructor(
     readonly id: GameModeId,
+    scenery: SceneryPick,
     protected readonly room: ModeRoom,
-  ) {}
+  ) {
+    this.scenery = this.staged(scenery);
+  }
+
+  // The room's scenery set to `pick` and dealt afresh: a new day and a new time for `dynamic`.
+  protected staged(pick: SceneryPick): RoomScenery {
+    return { pick, ...dealScenery(pick, this.room.tick(), () => this.room.stagingRandom()) };
+  }
 
   // The game as everyone in the room is told of it.
   get state(): GameState {
@@ -83,6 +95,7 @@ export class GameMode {
       standardBots: false,
       soundtrack: null,
       theme: { ...this.theme },
+      scenery: { ...this.scenery },
     };
   }
 
@@ -116,10 +129,15 @@ export class GameMode {
   // ground past the edge, a crash).
   died(_victim: PlayerState, _killer: PlayerState | null): void {}
 
-  // A player asked for a change to the game's settings (a `settings` message): the room's theme,
-  // its master's to set.
+  // A player asked for a change to the game's settings (a `settings` message): the room's scenery
+  // and its theme, its master's to set.
   changed(player: PlayerState, change: unknown): void {
-    if (player.id !== this.master || !isMusicChange(change) || 'soundtrack' in change) return;
+    if (player.id !== this.master) return;
+    if (isSceneryChange(change)) {
+      this.scenery = this.staged(change.scenery);
+      return this.room.publish();
+    }
+    if (!isMusicChange(change) || 'soundtrack' in change) return;
     if ('control' in change) return this.control(change.control);
     this.theme.pick = change.theme;
     this.theme.paused = false;
@@ -151,7 +169,7 @@ export class GameMode {
 
   // The shuffle moves on to its next piece.
   protected shuffle(): void {
-    if (this.order.length === 0) this.order = shuffled(() => this.room.musicRandom());
+    if (this.order.length === 0) this.order = shuffled(() => this.room.stagingRandom());
     this.theme.on = this.order[this.turn++ % this.order.length];
     this.nextTurn = this.room.tick() + SHUFFLE_SECONDS * TICK_RATE;
     this.room.publish();

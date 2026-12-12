@@ -1,0 +1,154 @@
+// What the world is drawn in (the shared package's modes/scenery.ts): night, and each kind of day.
+// A day is a row in DAYS: the colours of its sky, its haze and its light at noon and at twilight,
+// and how its ground is painted (shaders.ts, a `<id>Ground` function of GLSL); night is NIGHT, the
+// world's own look. Everything else that's drawn knows nothing of this: whatever fades into
+// the distance reads the scene's own fog colour, and what's lit is lit by the scene's lights.
+import { Color3, Vector3 } from '@babylonjs/core';
+import type { DayId, SceneryKind } from '@world/shared';
+import { GRASSLAND } from './grassland';
+
+type Rgb = readonly [r: number, g: number, b: number];
+
+// The colours of one hour of one scenery.
+export interface Palette {
+  zenith: Rgb; // the sky overhead
+  horizon: Rgb; // and low down, over the haze
+  haze: Rgb; // what the ground past the edge fades to, which the sky is at the horizon
+  fog: Rgb; // what everything on the floor fades to: the colour of the skyline
+  key: Rgb; // the light that falls on whatever is lit
+  fill: Rgb; // the light from the sky all round
+  bounce: Rgb; // and what comes back up off the ground
+  ground: Rgb; // what a day's ground is lit by
+  sun: Rgb; // the sun's disc
+  cloud: Rgb; // a cloud's lit side
+  cloudShade: Rgb; // and its underside
+}
+
+// The colours a map of the world is drawn in (ui/MapCanvas.ts), as CSS colours.
+export interface MapLook {
+  outside: string | null; // the ground past the world's edge, where the map draws it
+  floor: string;
+  road: string | null; // a road's own floor, where it isn't the floor's colour
+  grid: string | null; // the floor's grid, where it has one
+  edge: string; // the world's edge, and a deck's sides
+  deck: string; // a deck's top, apart from the floor it crosses over
+  climb: string; // the arrowheads up a road's slope
+  dull: string; // with a track in play, what's laid over everything off it
+  lit: string; // and what the track's own floor is lit with
+}
+
+export interface Day {
+  noon: Palette;
+  twilight: Palette; // as the sun rises and sets, halfway between night and noon
+  ground: string; // GLSL: `vec3 <id>Ground(Surface s)`, the colour of its ground (shaders.ts)
+  map: MapLook;
+}
+
+export const NIGHT: Palette = {
+  zenith: [0.01, 0.01, 0.04],
+  horizon: [0.12, 0.03, 0.14],
+  haze: [0.05, 0.05, 0.07],
+  fog: [0.02, 0.02, 0.05],
+  key: [0.8, 0.85, 1],
+  fill: [0.5, 0.6, 0.9],
+  bounce: [0.05, 0.2, 0.1],
+  ground: [0.1, 0.12, 0.2],
+  sun: [0, 0, 0],
+  cloud: [0.05, 0.05, 0.07],
+  cloudShade: [0.05, 0.05, 0.07],
+};
+
+const MINT = '127, 209, 174'; // the UI's accent
+const NIGHT_MAP: MapLook = {
+  outside: null,
+  floor: `rgba(${MINT}, 0.11)`,
+  road: null,
+  grid: `rgba(${MINT}, 0.27)`,
+  edge: `rgba(${MINT}, 0.9)`,
+  deck: 'rgb(46, 84, 72)',
+  climb: `rgba(${MINT}, 0.85)`,
+  dull: 'rgba(9, 11, 16, 0.74)',
+  lit: `rgba(${MINT}, 0.3)`,
+};
+
+export const DAYS: Record<DayId, Day> = {
+  grassland: GRASSLAND,
+};
+
+export function mapLook(kind: SceneryKind): MapLook {
+  return kind === 'night' ? NIGHT_MAP : DAYS[kind].map;
+}
+
+// Where the sun stands `sun` of the way through its time up (0 rising, 1 setting): up out of the
+// east, over toward the south, and down in the west, a unit vector toward it.
+const SUN_HEIGHT = 0.95; // how high it climbs against how far it travels
+const SUN_SOUTH = 0.45;
+function sunAt(sun: number, into: Vector3): Vector3 {
+  const a = Math.PI * sun;
+  return into.set(Math.cos(a), Math.sin(a) * SUN_HEIGHT - 0.06, -SUN_SOUTH).normalize();
+}
+
+const smooth = (t: number): number => t * t * (3 - 2 * t);
+
+// The world's lighting this frame: its kind of day, how light it is, and every colour that follows
+// from the two, kept in place so nothing is made each frame.
+export class Lighting {
+  day: DayId = 'grassland';
+  light = 0; // 0 night to 1 full day
+  readonly sunDir = new Vector3(1, 0, 0);
+  readonly zenith = new Color3();
+  readonly horizon = new Color3();
+  readonly haze = new Color3();
+  readonly fog = new Color3();
+  readonly key = new Color3();
+  readonly fill = new Color3();
+  readonly bounce = new Color3();
+  readonly ground = new Color3();
+  readonly sun = new Color3();
+  readonly cloud = new Color3();
+  readonly cloudShade = new Color3();
+
+  constructor() {
+    this.set('grassland', 0, 0);
+  }
+
+  set(day: DayId, light: number, sun: number): this {
+    this.day = day;
+    this.light = light;
+    sunAt(sun, this.sunDir);
+    const { noon, twilight } = DAYS[day];
+    const [a, b, t] = light < 0.5 ? [NIGHT, twilight, smooth(light * 2)] : [twilight, noon, smooth(light * 2 - 1)];
+    for (const name of COLOURS) {
+      const [from, to] = [a[name], b[name]];
+      this[name].set(from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t, from[2] + (to[2] - from[2]) * t);
+    }
+    return this;
+  }
+
+  // What the world reads as: its day once the day's ground shows (shaders.ts), and night until then.
+  get kind(): SceneryKind {
+    return this.light > 0.5 ? this.day : 'night';
+  }
+
+  // How bright the stars are, and how much of the clouds is there.
+  get stars(): number {
+    return 1 - smooth(Math.min(1, this.light / 0.45));
+  }
+  get clouds(): number {
+    return smooth(Math.min(1, this.light / 0.4));
+  }
+}
+
+const COLOURS = [
+  'zenith',
+  'horizon',
+  'haze',
+  'fog',
+  'key',
+  'fill',
+  'bounce',
+  'ground',
+  'sun',
+  'cloud',
+  'cloudShade',
+] as const satisfies readonly (keyof Palette)[];

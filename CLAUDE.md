@@ -410,8 +410,8 @@ wire: server and client both build the world from that file.
   game has a track in play (`Rules.track`, see Game modes) the same shader draws whatever of the
   floor and the risen roads is off it grey, as the ground past the edge is, and a bold line of the
   grid along the track's sides, from a picture of the track made as it's set
-  (`render/TrackMask.ts`, `Environment.setTrack`: a texel to 4 m, a deck and the road under it
-  apart, 20 ms and under 100 KB a track); `render/FinishLine.ts` lays the checkered line across
+  (`render/RoadMasks.ts`, `Environment.setTrack`: a texel to 4 m, a deck and the road under it
+  apart, about 6 ms and 150 KB a track); `render/FinishLine.ts` lays the checkered line across
   its finish, and every map dulls all but the track (`MinimapFrame.track`). A dragon can fly
   down into the drop, where the floor's rim is a wall it climbs before coming back in
   (`dragon.ts`), and a walker it turns back into there, or anywhere out over the void, falls where
@@ -573,8 +573,8 @@ east island to the south, with a way out to it from the tower, from SpongeBob's 
 Building 4, each of those an S or a run of sweepers over hills; the south road straightens onto
 the floor before Building 4's road meets it. The big islands (r 36 to 44) are each a site for a
 building to come, the small ones (the inner ring's and the ends of the reaches) places to pull
-off. `HOME_OUTLINE` is the floor without them, where people mostly are, which the sky's objects
-float round. A walker can't cross a gap: the south lookout, past one, is a kart's alone, and
+off. `HOME_OUTLINE` is the floor without them, where people mostly are, which the info cubes
+keep over. A walker can't cross a gap: the south lookout, past one, is a kart's alone, and
 everywhere else is reached on foot some way round. A deck is walked like any floor, with the
 drop either side of it.
 
@@ -965,6 +965,87 @@ itself (a `PineappleMark`: the fruit hatched, its leaves in the middle, on the s
 Krusty Krab as itself (a `KrustyKrabMark`: its plinth, the barrel of its roof, its arches), and
 with your feet past `HIGH_UP` (35 m) `HIGH_LANDMARKS` too: the terrace, the sky bridge and the
 staircases. List a landmark's there when it's worth navigating by.
+
+## Scenery
+
+What the world is drawn in is its scenery, two things apart: the time of day, and by day the kind
+of day it is. Night is the world's own look, the dark with the neon grid and kerbs, and every kind
+of day (`DAY_IDS`, the shared package's `modes/scenery.ts`; grassland is the one there is, desert
+and snow to come) is the same world painted as a place. One gives way to the other in a moment
+halfway through dusk and dawn, never one over the other: as the light goes the day's ground dims
+with the sky, then goes dark, and only then do the grid and the lit kerbs come on (`dark` and
+`lamps` in the ground's shader, a few seconds between them of the fifty a dusk takes), the sky
+carrying on slowly either side. Scenery is colour alone: nothing in the sim reads it, no distance
+changes with it (the fog is as thick by day), and a rule that should one day differ by day (ice on
+a snowy road) is a rule of the sim's that says so, never read off what's drawn.
+
+**What a room is in** is its game's to say, as its music is (`GameState.scenery`, a
+`RoomScenery`): the `pick` its master set (`SCENERY_PICKS`: `dynamic`, `night` or a day by name)
+and what that was dealt as, a `day` and a `time`, which is held at `night` or `day` (noon) or is a
+clock (`{ from }`, the tick its night began). The clock's day is 24 hours, a turn of ten minutes,
+25 s to the hour (`HOURS`: night from 7pm to 5am, dawn to 7am, day to 5pm, dusk to 7pm), and
+`daylightAt(scenery, tick)` is the one reading of its light, for the Room, the client and anything
+to come: `light` from 0 at night to 1 by day, and `sun`, how far through its time up the sun is;
+`hourAt(scenery, tick)` is the hour on it, midnight where it's held at night and noon at day,
+which the client shows to the quarter hour beside a sun or a moon (`ui/RoomClock.ts`: in the
+menu's head, and on a mouse device in the corner over the music playing). `clockAt(seconds, tick)` is the clock that
+reads that many seconds into its turn now, which is how a time is set. `dealScenery` deals a
+pick: `dynamic` a kind of day and a moment of the clock at random (the Room's `stagingRandom`,
+never the seeded dice), anything else itself, held. It's dealt as the room is made, as its master
+picks another (the ROOM tab's SCENERY, first of every mode's settings, `modes/scenery.ts` in the
+client; in a game only in its lobby), and as a game begins and each of its rounds does
+(`Game.stage`, with the soundtrack), so every game and every race of a series has a time of its
+own, the lobby after it carrying on with that clock, and a room fixed to one scenery stays in it.
+A freeplay room's is picked as it's created too (the home screen's SCENERY, there for the modes
+whose `GameModeSpec.setup` names it; `?scenery=`, kept by the lobby and handed on as the game mode
+is, `RoomOptions.scenery`); `global` is always `dynamic`.
+
+**Drawing it** is `render/scenery/` on the client. `Daytime` follows the room's scenery no faster
+than the eye takes: a clock's dawn and dusk as they come, a change all at once (a game beginning)
+eased over a couple of seconds, and one kind of day into another by way of night, where no day's
+ground shows, so nothing is seen to swap. `Lighting` is every colour that follows from the day
+and the light (`days.ts`: a `Palette` for night, and for each day at noon and at twilight), set
+once a frame and handed to `Environment.light`: the sky's colours, the sun and the clouds, the
+ground's light, the engine's three lights, and the scene's fog colour, which is the one colour
+everything fades to. Whatever fades into the distance reads `scene.fogColor` (the skyline, frost,
+the ground's shader), never a colour of its own, so it's right at any hour with nothing to do.
+
+The ground's shader (`GROUND_FRAGMENT`, `render/shaders.ts`) draws the night's look and the day's
+and crosses them by the light, so at night nothing of a day costs or shows. For the day it works
+out, once for every kind alike, what the pixel is (`Surface`: where it is, its `part` (the
+grounds, a road, the wild ground nobody is meant on, the kerb, the drop's face, a risen road's
+wall), how far across a road it is, whether it's on a dash of the line down the middle or the
+line along the side) and asks the day's own function for its colour (`<id>Ground(Surface s)`,
+GLSL in the day's file, `scenery/grassland.ts`). Where the roads are comes from a picture of
+every road from above (`roadsMask`, `render/RoadMasks.ts`, made once as the world is: a texel to
+4 m, a deck and the road under it apart, with a second picture of where along each middle a dash
+falls and which side of it a texel is; 45 ms and 0.9 MB), as a track's does. The roads' readings
+are smoothed as the picture is made (each with the eight round it at its height), so the point of
+floor between two roads that part, finer than a texel, is rounded off rather than read as specks,
+and a road's side lines stop on the places roads meet, where its middle has no line. A day's ground is
+painted in 0.2 m texels from hashes of where it is (`hash21`, `vnoise`, `fbm`), so it's the same
+for everyone, every visit, with nothing fetched.
+
+Every map is drawn in a scenery's colours too (a `MapLook`, `days.ts`: night's is the mint grid,
+and a day's, in its file, its floor, its roads, the ground past the edge, its kerb and decks,
+with no grid), asked for by kind (`SceneryKind`, night or a day; `mapLook`): the HUD's minimap
+and a track's preview as the world is drawn (`Lighting.kind`, the day once its ground shows), the
+menu's the same until a button in its bottom left corner picks another, which holds until the
+world next turns, and the guide's night until its own buttons pick a day.
+
+A new kind of day is its id in `DAY_IDS`, its name in `SCENERIES`, its file (two palettes, its
+ground and its map's colours) and its row in `DAYS`; nothing else knows the kinds apart.
+
+The sky's objects (`render/SkyObject.ts`, `content/sky.ts`) are pictures set in the dome,
+small (6.5° across), spread round the sky from the room's name, there at night and gone by day
+with the stars (`Lighting.stars`); a click on one with nothing in the way opens its card.
+
+Whatever is drawn is looked at by night and by day, as every look is audited in every state:
+film `npm run film -- scenery` (each viewpoint at night, at twilight and by day;
+`SCENERY_ONLY=day,road` for some) after changing a sky, a ground, the fog or anything that
+glows, and put the shots in the PR. What's lit by the scene's lights and fades by its fog follows
+with nothing to do; what has a colour of its own against the dark (a glow, a jet, a name, the
+crosshair) is checked against a bright sky and a green floor.
 
 ## Death and respawn
 
@@ -1948,7 +2029,7 @@ pressed as the card's are, `Game.useCommand`), SETTINGS and, in a room with a ro
 (`Tab.first`): the ROOM tab is there in a room with a room master, and their menu opens on it in
 a room with a game (see Game modes). A section can come and go too (`Section.shown`): each mode's
 settings are a section of the ROOM tab (`modes/index.ts` `MODE_SETTINGS`, the mode's own rows,
-first among them its music, `modes/music.ts`), there in a room of that mode. What a mode's game has on the HUD while it's played is its to say the same way
+first among them its music, `modes/music.ts`), there in a room of that mode, under the room's scenery, which every mode's settings begin with (`modes/scenery.ts`, see Scenery). What a mode's game has on the HUD while it's played is its to say the same way
 (`MODE_HUD`: the line over the view, the top right, a leaderboard, the track's map before a race),
 drawn by the shared `ui/GameBanner.ts`, `ui/Scores.ts`, `ui/Results.ts` and `ui/TrackPreview.ts`. A
 new setting is a row in `tabs.ts`, and a new kind of row a type and a case in `rows.ts`. The PLAY
@@ -1969,7 +2050,10 @@ HUD's `Minimap` is a panel round one, and keeps the view and the latest frame fo
 with the same toggle (P too), a wheel or a pinch to zoom it and a drag to slide it; on touch,
 where the HUD has no minimap, it's the only map. Its ELEVATION button, apart from the views, lays
 the world's heights over the floor in whichever view is up (`ui/Elevation.ts`, as the guide's map
-does), in the landmarks' place, with the scale they're coloured by. A texture a renderer draws once and shares (the
+does), in the landmarks' place, with the scale they're coloured by, and the buttons in its bottom
+left corner draw it as night or a day (see Scenery). On touch, where the window is nearer
+square and the buttons are a thumb's, the views are one button and the sceneries another, each
+naming what's up and stepping to the next at a tap, and there's no ELEVATION. A texture a renderer draws once and shares (the
 shadow, a storm's fog) is made per scene (`render/perScene.ts`), since a second
 scene can't use the first's.
 
@@ -2058,7 +2142,7 @@ The home screen (`app/home.ts`) has under its title a line of news (`.home-news`
 changelog), and is the room on the left (a JOIN tab, the default, with JOIN GLOBAL over a code and, under it, a button for each public room running, with its code, its game mode and how many people and bots are in it (`publicRooms` in `net/lobby.ts`: the lobby's `GET /rooms`, which asks each public room's server for its own, or in dev the room server's; asked again every 15 s while the form is up), and a CREATE tab, which makes a room public (`?public=1`, kept and handed on as the game mode is) unless PRIVATE is picked, joined by its code alone;
 the lobby, or Node in dev, turns away a create on a running room and a join on none, back to home
 with `?error=`; global is always there to join, and so never anyone's to create; the CREATE tab
-picks the room's game mode from a row of them all (`app/Choice.ts`) with the picked mode's line under it, `GAME_MODES` in the shared
+picks the room's game mode from a row of them all (`app/Choice.ts`) with the picked mode's line under it, and under that the fields the picked mode is set up with as it's made (a field marked `data-setup` shows for the modes whose `GameModeSpec.setup` names it: a freeplay room's SCENERY, see Scenery), `GAME_MODES` in the shared
 package's `modes/index.ts`, and the pick rides the create as `?game=`: the lobby keeps it with the room's session and
 hands it to every join, the room server makes the Room in it (`RoomOptions.mode`), and `welcome.game`
 tells everyone)
@@ -2095,7 +2179,7 @@ footsteps (`GAITS`) and a dragon's roars, rise and theme, leaving out what every
 `audio/voices.ts` (`twirlOf`, `swingOf`, `shimmerOf`) that the game plays and the guide lists, never
 a literal where it's played, so a look can't make a sound the guide doesn't show: a new look's or
 move's sound goes through one of those, or a new one, and into `linesOf`. The World tab opens on the world's map (`MapCanvas`, to drag about and zoom, `ui/mapControls.ts` as
-the menu's map is), with a MAP and ELEVATION toggle: elevation is the floor under how high everything
+the menu's map is), drawn as night or as a day by the buttons in its bottom left corner (see Scenery), with a MAP and ELEVATION toggle: elevation is the floor under how high everything
 on it stands (`ui/Elevation.ts`, a picture a pixel a metre of `Structures.groundAt`, worked out a few
 rows each time `MapCanvas` draws it until it's all there, coloured by the root of the height so a
 road's bank reads beside the tower), with its scale (`Elevation.legend`, which each page styles) and

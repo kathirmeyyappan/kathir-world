@@ -2,38 +2,81 @@
 // same toggle, P too) drawn in the preview's window, with a wheel or a pinch to zoom it, about the point
 // under the pointer, and a drag to slide it about. A change of view starts the framing afresh.
 // ELEVATION, a button of its own, lays the world's heights over the floor in whichever view
-// (Elevation.ts), with the scale they're coloured by under it.
+// (Elevation.ts), with the scale they're coloured by under it. It's drawn as the world is, night or
+// its day, or as another the buttons in its corner pick, until the world next turns. On touch the
+// views are one button and the sceneries another, each stepping at a tap, and there's no ELEVATION.
+import { SCENERIES, SCENERY_KINDS, type SceneryKind } from '@world/shared';
+import { IS_TOUCH } from '../../input/touch';
 import { Elevation } from '../Elevation';
 import { MINIMAP_VIEWS, MapCanvas, coordsOf, type MinimapView } from '../MapCanvas';
 import { MapControls } from '../mapControls';
 import type { Minimap } from '../Minimap';
+
+// A button to each value with the one that's so lit, or on touch one that names it and steps to the
+// next. Returns what shows which is so.
+function choice<T extends string>(
+  el: HTMLElement,
+  values: readonly T[],
+  name: (value: T) => string,
+  pick: (value: T) => void,
+): (on: T) => void {
+  const button = (text = ''): HTMLButtonElement =>
+    el.appendChild(Object.assign(document.createElement('button'), { textContent: text }));
+  if (IS_TOUCH) {
+    let at = -1;
+    const step = button();
+    step.addEventListener('click', () => pick(values[(at + 1) % values.length]));
+    return (on) => {
+      if (values[at] === on) return;
+      at = values.indexOf(on);
+      step.textContent = name(on);
+    };
+  }
+  const buttons = values.map((value) => {
+    const one = button(name(value));
+    one.addEventListener('click', () => pick(value));
+    return one;
+  });
+  return (on) => buttons.forEach((one, i) => one.classList.toggle('on', values[i] === on));
+}
 
 export class MenuMap {
   readonly el = document.createElement('div');
   private readonly canvas = document.createElement('canvas');
   private readonly map = new MapCanvas(this.canvas);
   private readonly controls = new MapControls(this.canvas, () => this.map.baseScale(this.view));
-  private readonly toggle = document.createElement('div');
+  private readonly showView: (view: MinimapView) => void;
   private readonly coords = document.createElement('span');
   private readonly elevation = Object.assign(document.createElement('button'), { textContent: 'ELEVATION' });
   private heights: Elevation | null = null; // made, with its scale, the first time heights are shown
   private showsHeights = false;
   private view: MinimapView; // the view the framing is for
+  private readonly showScenery: (kind: SceneryKind) => void;
+  private world: SceneryKind = 'night'; // what the world was last drawn as
+  private picked: SceneryKind | null = null; // null: as the world is
 
   constructor(private readonly minimap: Minimap) {
     this.el.className = 'view map';
     this.view = minimap.view;
-    this.toggle.className = 'toggle';
-    for (const view of MINIMAP_VIEWS) {
-      const button = Object.assign(document.createElement('button'), { textContent: view.toUpperCase() });
-      button.dataset.view = view;
-      button.addEventListener('click', () => minimap.setView(view));
-      this.toggle.append(button);
-    }
+    const views = Object.assign(document.createElement('div'), { className: 'toggle' });
+    this.showView = choice(
+      views,
+      MINIMAP_VIEWS,
+      (view) => view.toUpperCase(),
+      (view) => minimap.setView(view),
+    );
+    const sceneries = Object.assign(document.createElement('div'), { className: 'sceneries' });
+    this.showScenery = choice(
+      sceneries,
+      SCENERY_KINDS,
+      (kind) => SCENERIES[kind].name,
+      (kind) => (this.picked = kind),
+    );
     this.coords.className = 'coords';
     this.elevation.className = 'elevation';
     this.elevation.addEventListener('click', () => this.show(!this.showsHeights));
-    this.el.append(this.canvas, this.toggle, this.elevation, this.coords);
+    this.el.append(this.canvas, views, this.coords, sceneries);
+    if (!IS_TOUCH) this.el.append(this.elevation);
   }
 
   private show(heights: boolean): void {
@@ -53,12 +96,14 @@ export class MenuMap {
       this.view = view;
       this.controls.reset();
     }
-    for (const b of this.toggle.children) {
-      if (b instanceof HTMLElement) b.classList.toggle('on', b.dataset.view === view);
-    }
+    this.showView(view);
     const frame = this.minimap.frame;
     if (!frame) return;
+    if (frame.scenery !== this.world) this.picked = null;
+    this.world = frame.scenery;
+    const scenery = this.picked ?? this.world;
+    this.showScenery(scenery);
     this.coords.textContent = coordsOf(frame.me);
-    this.map.draw(frame, view, this.controls.framing, this.showsHeights ? this.heights : null);
+    this.map.draw({ ...frame, scenery }, view, this.controls.framing, this.showsHeights ? this.heights : null);
   }
 }

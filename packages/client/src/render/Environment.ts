@@ -1,7 +1,9 @@
 // Static scenery: the ground's slab, its floor and the kerb along its edge built a chunk at a time
 // (Floor.ts) and streamed in by the loader, the ground past the edge OUTSIDE_HEIGHT below as one
-// plane under it all, all three gridded by one shader; and a gradient sky with stars. Sky
-// billboards live in SkyObject.ts.
+// plane under it all, all three drawn by one shader; and the sky. Each is drawn as the world's
+// lighting has it this frame (scenery/days.ts): by night the ground gridded under stars, by day painted as
+// the day's ground under its sun and clouds, and the fog and the lights with them. Sky billboards
+// live in SkyObject.ts.
 import {
   Color3,
   Effect,
@@ -14,23 +16,19 @@ import {
   Vector3,
   type Scene,
 } from '@babylonjs/core';
-import { CHUNK, OUTSIDE_HEIGHT, type Ground, type Raised, type Track } from '@world/shared';
-import { BASE_FOG_DENSITY, Engine, FOG_COLOR } from './Engine';
+import { CHUNK, DAY_IDS, OUTSIDE_HEIGHT, type Ground, type Raised, type Road, type Track } from '@world/shared';
+import { BASE_FOG_DENSITY, Engine } from './Engine';
 import { GROUND_FRAGMENT, GROUND_VERTEX, SKY_FRAGMENT, SKY_VERTEX } from './shaders';
 import { floorChunk } from './Floor';
 import { around, type Loader } from './Loader';
 import { Quads } from './Quads';
 import { RISEN_SIDE, over, raisedGround } from './RaisedGround';
-import { trackMask } from './TrackMask';
+import { roadsMask, trackMask, type RoadMask } from './RoadMasks';
+import { Lighting } from './scenery/days';
 
 // The ground shader's `side` for the slab's meshes, which carry each vertex's own (Floor.ts).
 const SIDE_PER_VERTEX = -1;
 const FOG_HALF_LIFE = 0.12; // seconds, for the scope's fog change
-const ZENITH_COLOR = new Color3(0.01, 0.01, 0.04);
-const HORIZON_COLOR = new Color3(0.12, 0.03, 0.14);
-// What the ground past the edge fades to, and the sky is at the horizon: a grey a little lighter
-// than the fog's colour, so the world, all fog far off, lies on it as a darker shape.
-const HAZE_COLOR = new Color3(0.05, 0.05, 0.07);
 
 const ENVIRONMENTS = new WeakMap<Scene, Environment>();
 
@@ -48,16 +46,21 @@ export class Environment {
   private readonly span: number;
   private readonly outside: Mesh;
   private time = 0;
-  // The track in play as the ground's shader reads it (TrackMask.ts), and where its corner is; with
+  // The track in play as the ground's shader reads it (RoadMasks.ts), and where its corner is; with
   // no track, a picture of nowhere, for the shader to have one bound.
   private track: { picture: RawTexture; corner: Vector2 } | null = null;
   private readonly noTrack: RawTexture;
+  // Every road, read the same way, with where the dashes down their middles fall: what a day's
+  // ground paints its roads from.
+  private readonly roads: { picture: RawTexture; dashes: RawTexture; corner: Vector2 };
+  private readonly sky: ShaderMaterial;
+  private lighting = new Lighting();
 
   constructor(
     private readonly engine: Engine,
     private readonly ground: Ground,
     loader: Loader,
-    raised: readonly (readonly Raised[])[] = [],
+    roads: readonly Road[] = [],
   ) {
     ENVIRONMENTS.set(engine.scene, this);
     this.bounds = ground.bounds;
@@ -75,10 +78,38 @@ export class Environment {
       false,
       Texture.NEAREST_SAMPLINGMODE,
     );
+    const mask = roadsMask(
+      roads,
+      ground.parts.filter((part) => part.kind === 'disc'),
+    );
+    this.roads = {
+      picture: this.picture(mask, mask.data),
+      dashes: this.picture(mask, mask.dashes),
+      corner: new Vector2(mask.x, mask.z),
+    };
     this.outside = this.createOutside();
     this.createGround(loader);
-    this.createRaised(loader, raised);
-    this.createSky();
+    this.createRaised(
+      loader,
+      roads.map((road) => road.raised).filter((lengths) => lengths.length > 0),
+    );
+    this.sky = this.createSky();
+    this.light(this.lighting);
+  }
+
+  // A road mask's bytes as a picture the shader reads texel by texel.
+  private picture(mask: RoadMask, bytes: Uint8Array): RawTexture {
+    const picture = RawTexture.CreateRGBATexture(
+      bytes,
+      mask.width,
+      bytes.length / 4 / mask.width,
+      this.engine.scene,
+      false,
+      false,
+      Texture.NEAREST_SAMPLINGMODE,
+    );
+    picture.wrapU = picture.wrapV = Texture.CLAMP_ADDRESSMODE;
+    return picture;
   }
 
   // The ground past the edge as one plane under everything, hidden by the slab wherever the floor
@@ -167,17 +198,7 @@ export class Environment {
     this.track = null;
     if (track) {
       const mask = trackMask(track);
-      const picture = RawTexture.CreateRGBATexture(
-        mask.data,
-        mask.width,
-        mask.depth,
-        this.engine.scene,
-        false,
-        false,
-        Texture.NEAREST_SAMPLINGMODE,
-      );
-      picture.wrapU = picture.wrapV = Texture.CLAMP_ADDRESSMODE;
-      this.track = { picture, corner: new Vector2(mask.x, mask.z) };
+      this.track = { picture: this.picture(mask, mask.data), corner: new Vector2(mask.x, mask.z) };
     }
     for (const mat of this.grounds) this.showTrack(mat);
   }
@@ -188,6 +209,34 @@ export class Environment {
     mat.setTexture('trackMask', picture);
     mat.setVector2('trackCorner', this.track?.corner ?? Vector2.Zero());
     mat.setVector2('trackSize', new Vector2(picture.getSize().width, picture.getSize().height));
+  }
+
+  // The world's lighting from this frame on: the sky's colours and what's in it, the day the ground
+  // is painted as and how much of it shows, the fog everything fades to and the scene's lights.
+  light(look: Lighting): void {
+    this.lighting = look;
+    const { scene } = this.engine;
+    scene.fogColor.copyFrom(look.fog);
+    scene.clearColor.set(look.fog.r, look.fog.g, look.fog.b, 1);
+    this.engine.light(look.key, look.fill, look.bounce);
+    for (const mat of this.grounds) this.paint(mat);
+    this.sky.setColor3('fogColor', look.haze);
+    this.sky.setColor3('zenithColor', look.zenith);
+    this.sky.setColor3('horizonColor', look.horizon);
+    this.sky.setFloat('stars', look.stars);
+    this.sky.setFloat('clouds', look.clouds);
+    this.sky.setVector3('sunDir', look.sunDir);
+    this.sky.setColor3('sunColor', look.sun);
+    this.sky.setColor3('cloudColor', look.cloud);
+    this.sky.setColor3('cloudShade', look.cloudShade);
+  }
+
+  private paint(mat: ShaderMaterial): void {
+    mat.setColor3('fogColor', this.lighting.fog);
+    mat.setColor3('hazeColor', this.lighting.haze);
+    mat.setFloat('daylight', this.lighting.light);
+    mat.setFloat('dayKind', DAY_IDS.indexOf(this.lighting.day));
+    mat.setColor3('dayLight', this.lighting.ground);
   }
 
   private groundMaterial(name: string, side: number): ShaderMaterial {
@@ -215,17 +264,26 @@ export class Environment {
         'trackOn',
         'trackCorner',
         'trackSize',
+        'daylight',
+        'dayKind',
+        'dayLight',
+        'roadCorner',
+        'roadSize',
       ],
-      samplers: ['trackMask'],
+      samplers: ['trackMask', 'roadMask', 'roadDashes'],
     });
     mat.setFloat('sideOf', side);
     mat.setFloat('relief', 0);
     mat.setColor3('lineColor', new Color3(0.2, 0.9, 0.5));
     mat.setColor3('majorColor', new Color3(0.45, 1.0, 0.7));
     mat.setColor3('floorColor', new Color3(0.03, 0.06, 0.05));
-    mat.setColor3('fogColor', FOG_COLOR);
-    mat.setColor3('hazeColor', HAZE_COLOR);
     mat.setFloat('fogScale', 1);
+    mat.setTexture('roadMask', this.roads.picture);
+    mat.setTexture('roadDashes', this.roads.dashes);
+    mat.setVector2('roadCorner', this.roads.corner);
+    const { width, height } = this.roads.picture.getSize();
+    mat.setVector2('roadSize', new Vector2(width, height));
+    this.paint(mat);
     this.showTrack(mat);
     mat.backFaceCulling = false;
     this.grounds.push(mat);
@@ -264,7 +322,7 @@ export class Environment {
     mat.dispose();
   }
 
-  private createSky(): void {
+  private createSky(): ShaderMaterial {
     const scene = this.engine.scene;
     const sky = MeshBuilder.CreateSphere(
       'sky',
@@ -276,15 +334,25 @@ export class Environment {
     sky.applyFog = false;
     const mat = new ShaderMaterial('skyMat', scene, 'worldSky', {
       attributes: ['position'],
-      uniforms: ['worldViewProjection', 'fogColor', 'zenithColor', 'horizonColor', 'time'],
+      uniforms: [
+        'worldViewProjection',
+        'fogColor',
+        'zenithColor',
+        'horizonColor',
+        'time',
+        'stars',
+        'clouds',
+        'sunDir',
+        'sunColor',
+        'cloudColor',
+        'cloudShade',
+      ],
     });
-    mat.setColor3('fogColor', HAZE_COLOR);
-    mat.setColor3('zenithColor', ZENITH_COLOR);
-    mat.setColor3('horizonColor', HORIZON_COLOR);
     mat.backFaceCulling = false;
     mat.disableDepthWrite = true;
     sky.material = mat;
     this.materials.push(mat);
+    return mat;
   }
 
   // How far you can see, as a multiplier on the squared fog term: 1 is the normal murk, a small

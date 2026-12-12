@@ -10,6 +10,7 @@ import { Racing } from './racing/referee';
 import { RACING_RULES } from './racing/rules';
 import { Shootout } from './shootout/referee';
 import { SHOOTOUT_RULES } from './shootout/rules';
+import type { RoomScenery, SceneryPick } from './scenery';
 import type { Soundtrack, Theme } from './soundtracks';
 
 export * from './bots';
@@ -19,16 +20,21 @@ export { FREEPLAY_DYING } from './rules';
 export type { Dying, Rules, Side, Sight, Standing } from './rules';
 export * from './racing/state';
 export * from './shootout/state';
+export * from './scenery';
 export * from './soundtracks';
 
 export const GAME_MODE_IDS = ['freeplay', 'racing', 'shootout'] as const;
 export type GameModeId = (typeof GAME_MODE_IDS)[number];
 export const FREEPLAY: GameModeId = 'freeplay';
 
+// What a room's creator can set as they make it, each a field of the create form.
+export type RoomSetup = 'scenery';
+
 export interface GameModeSpec {
   id: GameModeId;
   name: string; // what it's called wherever a mode is picked or named
   blurb: string; // the line under it where it's picked
+  setup: readonly RoomSetup[]; // what its create form asks: a mode with a lobby sets its room up there
 }
 
 export const GAME_MODES: Record<GameModeId, GameModeSpec> = {
@@ -36,16 +42,19 @@ export const GAME_MODES: Record<GameModeId, GameModeSpec> = {
     id: 'freeplay',
     name: 'Freeplay',
     blurb: 'No rules.',
+    setup: ['scenery'],
   },
   racing: {
     id: 'racing',
     name: 'Racing',
     blurb: 'Race against other players (and bots) across hundreds of unique paths on the map.',
+    setup: [],
   },
   shootout: {
     id: 'shootout',
     name: 'Shootout',
     blurb: 'Go head to head against players and AI bots in a krunker-style timed battle.',
+    setup: [],
   },
 };
 
@@ -63,7 +72,7 @@ export function isGameModeId(v: unknown): v is GameModeId {
 }
 
 // What makes each mode's game, and its rules.
-const GAMES: Record<GameModeId, new (id: GameModeId, room: ModeRoom) => GameMode> = {
+const GAMES: Record<GameModeId, new (id: GameModeId, scenery: SceneryPick, room: ModeRoom) => GameMode> = {
   freeplay: GameMode,
   racing: Racing,
   shootout: Shootout,
@@ -74,9 +83,9 @@ const RULES: Record<GameModeId, Rules> = {
   shootout: SHOOTOUT_RULES,
 };
 
-// A room's game in mode `id`.
-export function makeMode(id: GameModeId, room: ModeRoom): GameMode {
-  return new GAMES[id](id, room);
+// A room's game in mode `id`, its scenery set to `scenery`.
+export function makeMode(id: GameModeId, scenery: SceneryPick, room: ModeRoom): GameMode {
+  return new GAMES[id](id, scenery, room);
 }
 
 // The rules of the mode a game is in, which the Room enforces and the client shows: each is asked
@@ -106,6 +115,7 @@ export interface GameState {
   standardBots: boolean; // whether they come in standard skins alone, the standard body in a named colour each
   soundtrack: Soundtrack | null; // the music its game is played to (soundtracks.ts); null in freeplay
   theme: Theme; // the room's theme (soundtracks.ts), heard among the world's others
+  scenery: RoomScenery; // what the world is seen in (scenery.ts)
 }
 
 // What a player asks of the game (a `game` message): its master's to ask, starting it and ending it.

@@ -26,9 +26,11 @@ import type { Conductor } from '../../game/Conductor';
 import type { View } from '../../game/View';
 import { MODE_SETTINGS } from '../../modes';
 import { TRACKS } from '../../modes/music';
+import { sceneryRow } from '../../modes/scenery';
 import { commandSections, type Row as Command } from '../commands';
 import { GLOBAL_ROOM, SERVED_BY_ROOM_HOST, leaveRoom, roomLink, switchRoom } from '../../net/lobby';
 import type { Picture } from '../../render/Picture';
+import type { ClockTime } from '../RoomClock';
 import type { Listed } from '../emblem';
 import type { Minimap } from '../Minimap';
 import { BOOK, GITHUB, NOTES } from '../pixelIcons';
@@ -64,6 +66,7 @@ export interface MenuHooks {
   useCommand: (command: Command) => void;
   pointCommand: (command: Command) => void;
   conductor: Conductor; // the music: what's playing, credited at the top, and the player's stereo
+  time: () => ClockTime; // the room's clock, at the top
 }
 
 // The player as the menu last saw them (Menu.sync, once a frame): their name, and the body the
@@ -117,11 +120,12 @@ function commands(hooks: MenuHooks): Section[] {
   }));
 }
 
-// Each mode's own settings (modes/), there in a room whose game is in that mode.
+// The room's scenery and then each mode's own settings (modes/), there in a room whose game is in
+// that mode.
 function settings(hooks: MenuHooks): Section[] {
   return GAME_MODE_IDS.map((mode) => ({
     title: 'SETTINGS',
-    rows: MODE_SETTINGS[mode](hooks),
+    rows: [sceneryRow(hooks), ...MODE_SETTINGS[mode](hooks)],
     shown: () => hooks.game().mode === mode,
     wide: true,
   }));

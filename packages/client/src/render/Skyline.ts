@@ -7,7 +7,7 @@
 // thing is the fog's colour too, so nothing shows where one takes over from the other.
 import { Color3, Mesh, StandardMaterial, VertexData, type Scene } from '@babylonjs/core';
 import { CHUNK, OUTSIDE_HEIGHT, type Raised, type Structure, type WorldPart } from '@world/shared';
-import { FOG_COLOR, type Engine } from './Engine';
+import type { Engine } from './Engine';
 import type { Loader } from './Loader';
 import { perScene } from './perScene';
 import { over, raisedGround } from './RaisedGround';
@@ -33,10 +33,10 @@ const blackIn = perScene((scene) => {
   const black = new StandardMaterial('skyline', scene);
   black.disableLighting = true;
   black.diffuseColor = black.specularColor = Color3.Black();
-  black.emissiveColor = FOG_COLOR;
+  // The fog's colour as the scene has it, whatever that turns to.
+  black.emissiveColor = scene.fogColor;
   // Seen from inside as from out: it's an outline, with no sides to tell apart.
   black.backFaceCulling = false;
-  black.freeze();
   return black;
 });
 

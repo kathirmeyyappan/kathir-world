@@ -169,7 +169,7 @@ export class Racing extends Game {
   private next(round: Round): void {
     if (round.number + 1 >= this.races) return this.finish();
     this.room.clear();
-    this.deal();
+    this.stage();
     this.round = this.setUp(round.number + 1);
     const here = new Map(this.room.everyone().map((p) => [p.id, p]));
     for (const racer of this.racers) {

@@ -1,28 +1,35 @@
-// A billboard in the sky for one SkyContent entry. Placement, size and glow are uniform here;
-// the content file only knows the image and the line it says.
+// A picture in the night sky for one SkyContent entry: set in the dome as a star is, in a direction
+// of its own that's the same from anywhere in the world, small, and there only by night. Placement,
+// size and glow are uniform here; the content file only knows the image and the line it says.
 import { Color3, Mesh, MeshBuilder, StandardMaterial, Texture, Vector3 } from '@babylonjs/core';
-import { partDistance, type Ground, type Rng, type SkyContent } from '@world/shared';
+import type { Rng, SkyContent } from '@world/shared';
 import type { Engine } from './Engine';
 
-const BASE_SIZE = 22;
-const MIN_SPACING = 60;
-const MIN_OUTSIDE = 15; // metres beyond the edge, so nothing floats over the playable floor
-const MAX_OUTSIDE = 85;
+const RADIANS = Math.PI / 180;
+const ACROSS = 6.5 * RADIANS; // the angle its longer side takes up
+const FAR = 3000; // metres from the eye it's drawn at: past all that's kept of the world (Skyline.ts)
+const SIZE = 2 * FAR * Math.tan(ACROSS / 2);
+const SPACING = 26 * RADIANS; // between any two, at the least
+const LOW = 14 * RADIANS; // how far over the horizon they're set: clear of its haze,
+const HIGH = 48 * RADIANS; // and no higher than a look up from the ground finds
 
 export class SkyObject {
   readonly mesh: Mesh;
+  private readonly material: StandardMaterial;
+  private readonly above = new Vector3();
+  private reach = ACROSS / 2; // the angle from its middle a look is on it within
 
+  // `toward`: the direction it's seen in, a unit vector.
   constructor(
     engine: Engine,
     readonly content: SkyContent,
-    position: Vector3,
+    private readonly toward: Vector3,
   ) {
     const scene = engine.scene;
-    this.mesh = MeshBuilder.CreatePlane(`sky-${content.id}`, { size: BASE_SIZE }, scene);
-    this.mesh.position = position;
+    this.mesh = MeshBuilder.CreatePlane(`sky-${content.id}`, { size: SIZE }, scene);
     this.mesh.billboardMode = Mesh.BILLBOARDMODE_ALL;
     this.mesh.applyFog = false;
-    this.mesh.isPickable = true;
+    this.mesh.isPickable = false;
 
     const mat = new StandardMaterial(`sky-mat-${content.id}`, scene);
     const tex = new Texture(content.image, scene, false, true, Texture.NEAREST_NEAREST_MIPLINEAR);
@@ -31,7 +38,8 @@ export class SkyObject {
       const internal = tex.getInternalTexture();
       if (!internal) return;
       const aspect = internal.width / internal.height;
-      this.mesh.scaling.set(aspect >= 1 ? aspect : 1, aspect >= 1 ? 1 : 1 / aspect, 1);
+      this.mesh.scaling.set(aspect >= 1 ? 1 : aspect, aspect >= 1 ? 1 / aspect : 1, 1);
+      this.reach = (ACROSS / 2) * Math.min(aspect, 1 / aspect);
     });
     mat.diffuseTexture = tex;
     mat.emissiveTexture = tex;
@@ -39,45 +47,46 @@ export class SkyObject {
     mat.useAlphaFromDiffuseTexture = true;
     mat.backFaceCulling = false;
     mat.disableLighting = true;
-    this.mesh.material = mat;
+    this.mesh.material = this.material = mat;
+  }
+
+  // Sets it in the sky as it's seen from `eye`, as much there as the night is (`night`, 1 by
+  // night down to none by day).
+  update(eye: Vector3, night: number): void {
+    this.toward.scaleToRef(FAR, this.mesh.position).addInPlace(eye);
+    this.above.copyFrom(this.mesh.position).y += SIZE * 0.55;
+    this.material.alpha = night;
+    this.mesh.isVisible = night > 0.02;
+  }
+
+  // Whether a look along `look` (a unit vector) is on it.
+  under(look: Vector3): boolean {
+    return this.mesh.isVisible && Vector3.Dot(look, this.toward) > Math.cos(this.reach);
   }
 
   setHovered(hovered: boolean): void {
     const v = hovered ? 1 : 0.7;
-    (this.mesh.material as StandardMaterial).emissiveColor.set(v, v, v);
+    this.material.emissiveColor.set(v, v, v);
   }
 
-  // Where a speech bubble should point: just above the object.
+  // Where a speech bubble should point: just above the object, wherever the eye has got to.
   anchor(): Vector3 {
-    return this.mesh.position.add(new Vector3(0, BASE_SIZE * 0.55, 0));
+    return this.above;
   }
 }
 
-// Spread the objects around the sky beyond the edge of `home`, the floor people are mostly on, well
-// apart, at a distance where they read as scenery, and clear of the rest of the `ground` too.
-// Driven by a seeded rng so everyone in a room sees the same sky.
-export function placeSkyObjects(
-  engine: Engine,
-  contents: SkyContent[],
-  home: Ground,
-  ground: Ground,
-  rng: Rng,
-): SkyObject[] {
+// Spreads the objects round the sky, well apart. Driven by a seeded rng so everyone in a room sees
+// the same sky.
+export function placeSkyObjects(engine: Engine, contents: SkyContent[], rng: Rng): SkyObject[] {
   const placed: Vector3[] = [];
-  const b = home.bounds;
-  const pad = MAX_OUTSIDE;
   return contents.map((content) => {
-    let position = Vector3.Zero();
+    let toward = Vector3.Up();
     for (let attempt = 0; attempt < 200; attempt++) {
-      const x = b.minX - pad + rng() * (b.maxX - b.minX + pad * 2);
-      const z = b.minZ - pad + rng() * (b.maxZ - b.minZ + pad * 2);
-      // Further out than the ground measures (`Ground.edge`), so every part is asked, once, at load.
-      const outside = Math.min(...home.parts.map((part) => partDistance(x, z, part)));
-      if (outside < MIN_OUTSIDE || outside > MAX_OUTSIDE || ground.edge(x, z) < MIN_OUTSIDE) continue;
-      position = new Vector3(x, 25 + rng() * 45, z);
-      if (placed.every((p) => Vector3.Distance(p, position) >= MIN_SPACING)) break;
+      const [round, up] = [rng() * 2 * Math.PI, LOW + rng() * (HIGH - LOW)];
+      toward = new Vector3(Math.sin(round) * Math.cos(up), Math.sin(up), Math.cos(round) * Math.cos(up));
+      if (placed.every((p) => Vector3.Dot(p, toward) <= Math.cos(SPACING))) break;
     }
-    placed.push(position);
-    return new SkyObject(engine, content, position);
+    placed.push(toward);
+    return new SkyObject(engine, content, toward);
   });
 }

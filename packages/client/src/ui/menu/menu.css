@@ -226,6 +226,7 @@
   gap: 4px;
 }
 #menu .preview .map .toggle button,
+#menu .preview .map .sceneries button,
 #menu .preview .map .elevation {
   min-width: 58px;
   padding: 4px 6px 3px;
@@ -237,15 +238,27 @@
   box-shadow: none;
 }
 #menu .preview .map .toggle button.on,
+#menu .preview .map .sceneries button.on,
 #menu .preview .map .elevation.on {
   color: #05070c;
   background: var(--accent-soft);
   border-color: var(--accent-soft);
 }
+/* What it's drawn as, night or a day, in the corner under your x, y, z. */
+#menu .preview .map .sceneries {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  display: flex;
+  gap: 4px;
+}
+#menu .preview .map .sceneries button {
+  text-transform: uppercase;
+}
 #menu .preview .map .coords {
   position: absolute;
-  left: 4px;
-  bottom: 4px;
+  left: 6px;
+  bottom: 32px;
   padding: 1px 5px;
   font: 14px var(--mono);
   color: rgba(255, 255, 255, 0.85);
@@ -281,6 +294,7 @@
   height: 6px;
 }
 #menu .preview .map.small .toggle,
+#menu .preview .map.small .sceneries,
 #menu .preview .map.small .elevation,
 #menu .preview .map.small .elevation-scale,
 #menu .preview .map.small .coords {
@@ -880,6 +894,23 @@
   #menu .share .link {
     margin-top: 6px;
     font-size: 14px;
+  }
+  /* The window nearer square, and each of the map's buttons one a thumb finds. */
+  #menu .preview {
+    aspect-ratio: 5 / 4;
+  }
+  #menu .preview .view.small {
+    height: 28%;
+  }
+  #menu .preview .map .toggle button,
+  #menu .preview .map .sceneries button {
+    min-width: 84px;
+    padding: 8px 8px 7px;
+    color: #fff;
+    border-color: rgba(100, 181, 246, 0.6);
+  }
+  #menu .preview .map .coords {
+    bottom: 40px;
   }
 }
 /* A phone on its side: a tab's three sections side by side, so the card fits without scrolling. In

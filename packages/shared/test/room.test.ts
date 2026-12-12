@@ -25,6 +25,9 @@ import {
   MASTER_LEFT,
   MAX_REWIND_TICKS,
   START_SECONDS,
+  HOURS,
+  daylightAt,
+  hourAt,
   MOVE_SPEED,
   PICKUP_AREAS,
   RENAME_SECONDS,
@@ -284,8 +287,10 @@ test("a room has a master: whoever made it, told to everyone, whose leaving ends
   const [d, e] = [link(), link()];
   const idd = free.join('dave', d, { made: true })!;
   const ide = free.join('erin', e)!;
+  const { scenery, ...rest } = told(d);
+  assert.ok(scenery.pick === 'dynamic' && typeof scenery.time === 'object', 'on a clock of its own');
   assert.deepEqual(
-    told(d),
+    rest,
     {
       mode: 'freeplay',
       master: idd,
@@ -296,7 +301,7 @@ test("a room has a master: whoever made it, told to everyone, whose leaving ends
       soundtrack: null,
       theme: { pick: 'shuffle', on: null, paused: false },
     },
-    'a master, the shuffle, and no game',
+    'a master, the shuffle and no game',
   );
   free.step();
   const first = told(d).theme.on;
@@ -315,13 +320,34 @@ test("a room has a master: whoever made it, told to everyone, whose leaving ends
   assert.equal(told(e).theme.pick, 'shuffle', "the theme is its master's to set");
   free.receive(idd, { t: 'settings', change: { theme: 'rake-hornpipe' } });
   assert.deepEqual(told(e).theme, { pick: 'rake-hornpipe', on: 'rake-hornpipe', paused: false });
+  free.receive(ide, { t: 'settings', change: { scenery: 'night' } });
+  assert.equal(told(e).scenery.pick, 'dynamic', 'as its scenery is');
+  free.receive(idd, { t: 'settings', change: { scenery: 'grassland' } });
+  assert.deepEqual(told(e).scenery, { pick: 'grassland', day: 'grassland', time: 'day' }, 'held at that day');
   free.leave(idd);
   assert.deepEqual(ends, [MASTER_LEFT, MASTER_LEFT], 'and ends with its master leaving');
 
-  const global = new Room('global', { seed: 1 });
+  const global = new Room('global', { seed: 1, scenery: 'night' });
   const f = link();
   global.join('frank', f);
   assert.equal(told(f).master, null, 'nobody made global');
+  assert.equal(told(f).scenery.time, 'night', 'in the scenery it was made in');
+});
+
+test("a room's clock: night from 7pm, the light coming up through dawn, the sun over through the day, and down again", () => {
+  const clock = { day: 'grassland', time: { from: 30 } } as const;
+  const at = (seconds: number) => daylightAt(clock, 30 + seconds * TICK_RATE);
+  assert.deepEqual(
+    [0, HOURS.night, HOURS.night + HOURS.dawn].map((seconds) => hourAt(clock, 30 + seconds * TICK_RATE)),
+    [19, 5, 7],
+  );
+  const turn = HOURS.night + HOURS.dawn + HOURS.day + HOURS.dusk;
+  assert.deepEqual(at(HOURS.night - 1), { light: 0, sun: 0 });
+  assert.equal(at(HOURS.night + HOURS.dawn / 2).light, 0.5);
+  const noon = at(HOURS.night + HOURS.dawn + HOURS.day / 2);
+  assert.deepEqual([noon.light, noon.sun], [1, 0.5]);
+  assert.equal(at(turn - HOURS.dusk / 4).light, 0.25);
+  assert.deepEqual(at(turn + 1), { light: 0, sun: 0 }, 'and round again');
 });
 
 test("a game's flow: its master starts it from the lobby, counted down, on a world cleared with everyone in a new body, and ends it back to the lobby", () => {
@@ -366,6 +392,7 @@ test("a game's flow: its master starts it from the lobby, counted down, on a wor
 
   room.receive(idb, { t: 'game', do: 'start' });
   assert.equal(told(a).phase, 'lobby', "the game is its master's to start");
+  const lobbyClock = told(a).scenery.time;
   room.receive(ida, { t: 'game', do: 'start' });
   const starts = room.tick + START_SECONDS * TICK_RATE;
   assert.deepEqual([told(b).phase, told(b).until], ['starting', starts], 'counted down for everyone');
@@ -375,6 +402,7 @@ test("a game's flow: its master starts it from the lobby, counted down, on a wor
   assert.equal(told(a).phase, 'starting');
   room.step();
   assert.equal(told(b).phase, 'playing');
+  assert.notDeepEqual(told(b).scenery.time, lobbyClock, 'at a time of day of its own');
   assert.ok(
     snap().karts.length === 0 && snap().pickups.length === 0 && room.structures.frost.size === 0,
     'a clear world',
