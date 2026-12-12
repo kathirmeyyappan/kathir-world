@@ -45,6 +45,9 @@ section oldest first, and the build fails on a row it can't read.
   asked for. No exceptions: a row not vetted by him doesn't merge.
 - Append the row at the end, in the PR it describes (opened first, so its own number can be cited)
   or in the last of the PRs it cites. A row's PRs may be from days before its date.
+- **A PR that resolves an issue always cites it.** Put the issue's number in the issues column of
+  the row, and for each issue the PR resolves, suggest an entry in the chat (for Kathir to approve,
+  as above) so it shows up on the page, even when the PR is otherwise not worth a line.
 
 ## Writing for the long run
 
