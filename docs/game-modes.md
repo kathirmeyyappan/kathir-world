@@ -113,7 +113,7 @@ it (`MODE_SETTINGS`, the client's `modes/index.ts`, a section to each mode, ther
 mode): everyone sees the same ones, changing as the master changes them, only the master's live,
 and only in the lobby. A change goes up as a `settings` message, which the Room hands its mode to
 read (`GameMode.changed`; `Game.changed` takes one from the master, in the lobby, and the mode's
-own `set` reads it). First among every mode's settings is its music (`modes/music.ts`), below. Its
+own `set` reads it). Last of every mode's settings is its music (`modes/music.ts`), below. Its
 rows are the menu's own kinds with the few new ones the modes need (a
 board of players in columns, `Board` in `ui/menu/rows.ts`), and it has to stay clean and easy on a
 phone: a player is dragged to a team, or tapped and then the team.
@@ -126,7 +126,7 @@ tiers), and each lobby a theme (`GameState.theme`), heard among the music round 
 building's or a dragon's near enough plays over it). Every piece of music can be either (the
 catalogue, `content/music.ts`), and its `fit` is the stages it's dealt to by chance (`lobby`, or a
 mode; none, only picked by name).
-The master's SOUNDTRACK, first in the settings, is `random` (its row's word in `MODE_MUSIC`: a
+The master's SOUNDTRACK, last in the settings, is `random` (its row's word in `MODE_MUSIC`: a
 racing game deals one for each race), `none` or any track: a random deal picks among the tracks
 that fit the mode, none of them among the latest half as many the room has dealt (`deal`, `Game.heard`,
 so a room goes through most of them before any comes back), as the game begins and, in a game
@@ -140,7 +140,7 @@ none or a track (MUSIC), under which they can pause it and, on the shuffle, skip
 
 A room is in a scenery (`GameState.scenery`, `modes/scenery.ts`; Scenery in CLAUDE.md is how it's
 drawn): night, or one of the kinds of day, by a clock that turns from one to the other or held at
-one. Its master's SCENERY, first in every mode's settings, is `dynamic` (a clock, on a kind of
+one. Its master's SCENERY, under every mode's own settings, is `dynamic` (a clock, on a kind of
 day dealt at random), `night` or a day by name, held; in a game it's set in the lobby, in freeplay
 whenever, and a freeplay room can be made in one (`GameModeSpec.setup`, the home screen's field).
 It's dealt where the soundtrack is (`Game.stage`): as a game begins, and in a game of rounds as
