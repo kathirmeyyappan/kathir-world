@@ -393,7 +393,11 @@ export class Game {
   private hoveredFrame: HungFrame | null = null;
   private readonly sfx = new Sfx();
   readonly conductor = new Conductor(this.sfx, boomLength);
-  private readonly footsteps = new Footsteps(this.sfx, WORLD_STRUCTURES);
+  private readonly footsteps = new Footsteps(
+    this.sfx,
+    WORLD_STRUCTURES,
+    (feet) => this.environment.trodden(feet)?.footfall ?? null,
+  );
   // Other players' tap shots this tick, heard before the tick's snapshot says where they stood and
   // looked; `hitMe` once a hit on the local player from them comes in.
   private pendingShots: { shooter: string; hitMe: boolean }[] = [];

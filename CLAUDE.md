@@ -298,7 +298,7 @@ was settled. As they stand:
 | `LET_GO`, `FORGET` | 200 m, 30 s | same | an interior let go, neither seen nor wanted for `FORGET`; past every unscoped fetch, so no line flaps |
 | `REACH`, `SLACK` (`Loader.ts`) | 600 m, 700 m | same | what stands somewhere (a slab chunk, a region, a model's parts) wanted, and let go; past where a scope sees, so nothing is seen go and no rooms inside a shell are seen |
 | `FOGGED` (`shaders.ts`) | about 195 m | as much further as a scope sees | the ground drawn as fog alone, its own look not worked out: half again past `SIGHT`, where a pixel of it is fog to within a shade, so nothing seen changes there |
-| `COVER_REACH` (`scenery/Cover.ts`) | 220 m | same | a day's cover (tundra's mounds) built, and let go `SLACK` further out: past `FOGGED`, so unscoped it comes and goes in fog; a scope sees the floor past it flat, painted as the mounds are, where 15 cm of height is a pixel or two |
+| `COVER_REACH` (`scenery/Cover.ts`) | 220 m | same | a day's cover (tundra's mounds) built, and let go `SLACK` further out: past `FOGGED`, so unscoped it comes and goes in fog; a scope sees the floor past it flat, painted as the mounds are, where 10 cm of height is a pixel or so |
 | `SKYLINE_REACH` (`Skyline.ts`) | 2,400 m | same | a tile of the skyline kept (let go `SLACK` further out): what's past `REACH` is still seen, as its outline in the fog's colour; `REACH` is twice past where the fog is whole, so the outline and the thing itself are one colour wherever one gives way to the other |
 
 Known and accepted: an interior a scope fetched past 200 m is let go 30 s after it's last seen and
@@ -1100,12 +1100,13 @@ drawn only while the day drawn is the day the room is in. A day to come with som
 own on the ground (a desert's sand, say) is a rule beside this one, read in `footing` alike.
 
 **Cover.** A day can lay something over the grounds with height of its own (its `cover`,
-`days.ts`: tundra's snow, heaped in mounds up to 15 cm deep over about three fifths of the
+`days.ts`: tundra's snow, heaped in mounds up to 10 cm deep over about three fifths of the
 grounds, `MOUNDS` in `tundra.ts`). It's only drawn: the sim's floor is flat under it, nothing is
 kept or sent, and whoever stands on a mound stands in it, their feet sunk. A cover is its
 `height`, `lies(x, z)` (how much of that at a spot, in lattice noise, which the day's ground
 paints its slopes from in GLSL, so the shading is on a real slope) and `covers(x, z)` (whether it
-lies there at all, heaped or flat). `scenery/Cover.ts` draws it (`CoverField`, made the first
+lies there at all, heaped or flat) and its `footfall`, what a step in it sounds like in the
+place of the floor's own (snow crunches, `Footsteps`' `lying`). `scenery/Cover.ts` draws it (`CoverField`, made the first
 time its day is drawn and shown only while `Lighting.kind` is that day): the floor bulged, a mesh
 to each `CHUNK` with a vertex every 2 m, positions alone, through the loader within `COVER_REACH`
 (220 m), in the ground's own shader as the floor (a vertex shader of its own, `worldCover`),
@@ -1117,10 +1118,11 @@ under the camera, so Plankton's eye sees over it and a camera on the floor is ne
 `Environment.heaped(x, z)` is how high it's drawn at a spot, from the heights each chunk keeps:
 a body's shadow is laid that high (`placeShadow`), and so is a print. Prints
 (`render/Prints.ts`) are left in a cover at each footfall the footsteps report (`Footsteps`'
-`treads`, so never a ghost's nor a gait that's a loop; `Environment.tread`: on the bare floor
-where the cover lies, off the roads and off ice and frost): a boot's print sized to the body,
+`treads`, so never a ghost's nor a gait that's a loop; `Environment.tread`, wherever a foot
+comes down in the cover, `trodden`: on the bare floor where it lies, off the roads and off ice
+and frost, which is where a step sounds as its `footfall` too): a boot's print sized to the body,
 fading out over its last 8 of 25 s, the newest 384 kept in one mesh, each client's own. Known
-and accepted: a mound's top hides the lower half of Plankton from others (he's 28 cm), and with
+and accepted: a mound's top hides the lower third of Plankton from others (he's 28 cm), and with
 no depth written a far slope can be drawn over a near crest, which at this height is under a
 pixel or two.
 

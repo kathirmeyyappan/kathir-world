@@ -4,7 +4,7 @@
 // (night.ts), the world's own look. Everything else that's drawn knows nothing of this: whatever fades into
 // the distance reads the scene's own fog colour, and what's lit is lit by the scene's lights.
 import { Color3, Vector3 } from '@babylonjs/core';
-import type { DayId, SceneryKind } from '@world/shared';
+import type { DayId, Footfall, SceneryKind } from '@world/shared';
 import { GRASSLAND } from './grassland';
 import { NIGHT } from './night';
 import { TUNDRA } from './tundra';
@@ -47,6 +47,7 @@ export interface Cover {
   height: number; // metres at its deepest
   lies: (x: number, z: number) => number; // how much of that there is at a spot, 0 to 1
   covers: (x: number, z: number) => boolean; // whether it lies at a spot at all, heaped or flat
+  footfall: Footfall; // what a step in it sounds like
 }
 
 export interface Day {

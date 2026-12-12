@@ -37,7 +37,7 @@ const c = { ...glslOf(C), line: glsl(ROAD.dash) };
 // The mounds the snow is heaped in on the grounds, long across the wind: metres at their deepest,
 // where in the lattice's noise they lie, metres to a cell of it along a mound and across one (with
 // how far each leans into the other), and the noise a mound's foot and its flat top are at.
-const MOUNDS = { height: 0.15, shift: [13, 57], along: 9, across: 5, lean: [22, 28], foot: 0.42, top: 0.8 } as const;
+const MOUNDS = { height: 0.1, shift: [13, 57], along: 9, across: 5, lean: [22, 28], foot: 0.42, top: 0.8 } as const;
 
 // How high the snow is heaped at a spot, from 0 on the flat to 1 on a mound's top: `tundraHeaped`
 // below is the same in GLSL.
@@ -205,7 +205,7 @@ export const TUNDRA: Day = {
     cloudShade: [0.36, 0.36, 0.52],
   },
   ground: GROUND,
-  cover: { height: MOUNDS.height, lies: heaped, covers: snowy },
+  cover: { height: MOUNDS.height, lies: heaped, covers: snowy, footfall: 'crunch' },
   map: {
     outside: css(C.driftDark),
     floor: css(C.snow),

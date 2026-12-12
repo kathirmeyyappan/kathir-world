@@ -5,7 +5,8 @@
 // as hard as the fall was fast. Worked out from each player's walk, position and whether they're
 // grounded, frame to frame, so it's the same for everyone. Each avatar's gait
 // (render/avatars/gaits.ts) sets its stride, what its steps are and how heavy it sounds, and paces
-// its limbs too (phase); a gait of thuds takes them from whatever is underfoot (sim/surfaces.ts).
+// its limbs too (phase); a gait of thuds takes them from whatever is underfoot (sim/surfaces.ts),
+// or from what the day has laid over it (a day's cover: snow crunches).
 import {
   chainOf,
   EYE_HEIGHT,
@@ -78,9 +79,12 @@ interface Walker {
 export class Footsteps {
   private readonly walkers = new Map<string, Walker>();
 
+  // `lying` is what a step sounds like in whatever lies on the floor where feet come down (a day's
+  // cover, Environment.trodden), null where nothing does.
   constructor(
     private readonly sfx: Sfx,
     private readonly structures: Structures,
+    private readonly lying: (feet: Vec3) => Footfall | null = () => null,
   ) {}
 
   // Where a player is in their stride: 0 at a footfall of one foot, 1 at the other's, and back to
@@ -221,8 +225,11 @@ export class Footsteps {
       if (!crawl)
         treads.push({ id: p.id, avatar: p.avatar, at: p.pos, heading: w.heading, foot: w.footfalls % 2 ? 1 : 0 });
       const bar = typeof steps === 'object' && 'bar' in steps ? steps.bar : null;
+      const feet = { x: p.pos.x, y: p.pos.y - EYE_HEIGHT, z: p.pos.z };
       const thuds =
-        FOOTFALLS[SURFACES[this.structures.footing(p.pos.x, p.pos.z, p.pos.y - EYE_HEIGHT + STEP_UP).surface].footfall];
+        FOOTFALLS[
+          this.lying(feet) ?? SURFACES[this.structures.footing(feet.x, feet.z, feet.y + STEP_UP).surface].footfall
+        ];
       const falling = crawl ? SHUFFLES : thuds;
       w.step =
         bar && !crawl

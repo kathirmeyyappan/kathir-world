@@ -255,15 +255,23 @@ export class Environment {
     return this.lighting.kind === 'night' ? undefined : DAYS[this.lighting.kind].cover;
   }
 
-  // A footfall, `feet` where the body stands and `heading` the way it's going: leaves a print
-  // `length` long wherever the day's cover lies on the bare floor, off the roads and the ice.
-  tread(feet: Vec3, heading: number, length: number): void {
+  // The cover a foot at `feet` comes down in: the day's, wherever it lies on the bare floor, off
+  // the roads and the ice.
+  trodden(feet: Vec3): Cover | null {
     const { x, z } = feet;
-    if (!this.cover?.covers(x, z) || offRoad(x, 0, z) < Infinity) return;
+    const cover = this.cover;
+    if (!cover?.covers(x, z) || offRoad(x, 0, z) < Infinity) return null;
     const footing = this.structures.footing(x, z, feet.y + STEP_UP);
-    if (footing.piece !== null || Math.abs(footing.y) > BARE_FLOOR || footing.surface !== 'hard') return;
+    const bare = footing.piece === null && Math.abs(footing.y) < BARE_FLOOR && footing.surface === 'hard';
+    return bare ? cover : null;
+  }
+
+  // A footfall, `feet` where the foot comes down and `heading` the way its body is going: leaves a
+  // print `length` long in whatever cover it comes down in.
+  tread(feet: Vec3, heading: number, length: number): void {
+    if (!this.trodden(feet)) return;
     this.prints ??= new Prints(this.engine);
-    this.prints.stamp(x, this.heaped(x, z), z, heading, length);
+    this.prints.stamp(feet.x, this.heaped(feet.x, feet.z), feet.z, heading, length);
   }
 
   // Metres the day's cover is drawn over the floor at (x, z): what stands on the floor there (a
