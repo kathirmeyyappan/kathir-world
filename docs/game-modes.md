@@ -486,8 +486,8 @@ is a run of legs from an island to a dead-end island or onto the buildings' floo
 taking no road and passing no place twice (`routes()`, about a thousand of them, listed once in an
 order that's the same everywhere, so a race names its track by its place in the list). `layTrack`
 turns a route into its track: its middle as a spot every few metres with the road's height and the
-way it runs (both strands of a split), its start line at the rim of the island it leaves, with a
-grid behind it (`gridOf`), and its finish line short of where it ends. `onTrack` places a body
+way it runs (both strands of a split), its start line at the rim of the hub of the island it leaves (`hubOf`), with a
+grid behind it (`gridOf`), and its finish line short of the hub it ends at. `onTrack` places a body
 against it (how far along, how far off the middle, by the road's own level, so a deck and the road
 under it are apart), which is what the floor in play, a racer's place and the finish are all asked
 of. The bots' roads map (`sim/botMap/roads.ts`) is built from the same `Road.middle` and lists

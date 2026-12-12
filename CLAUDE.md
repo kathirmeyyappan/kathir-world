@@ -270,14 +270,14 @@ skyline (`render/Skyline.ts`): the world's whole shape in the fog's colour, the 
 by part, the roads' risen lengths and every built piece 8 m or more some way, made from the
 content with no texture, a mesh to each 960 m square (`TILE`), through the loader with a reach of
 its own (`SKYLINE_REACH`, 2,400 m, about where a deck is down to a pixel; today's whole world is
-4 tiles, 25,400 triangles and 0.9 MB, built in about 40 ms across the loader's frames, and however big
+4 tiles, 26,900 triangles and about 1 MB, built in about 40 ms across the loader's frames, and however big
 the world grows only the tiles within that reach are kept). Each of its shapes stands 0.3 m inside
 the real thing, which covers it wherever that's loaded, and anything far enough off to be let go is
 all fog, the skyline's own colour, so nothing shows where one takes over from the other (the floor
 too: its shader fades it, its kerb and its risen roads to the fog's colour, and the ground past
 the edge to a grey haze a little lighter, which the sky takes up at the horizon,
 `render/shaders.ts`, so far off the world is one dark shape lying on ground that reads as ground). A new
-landmark of structures is in it with nothing to do. With its roads the world is about 1,250 m by 1,000 m, the buildings toward its east: from them
+landmark of structures is in it with nothing to do. With its roads the world is about 1,300 m by 1,050 m, the buildings toward its east: from them
 everything east of the west island is within reach, and the roads' far west (the west island, the
 world's end, the lookouts) is let go and comes back as it's driven toward, as the buildings are
 from out there.
@@ -466,7 +466,7 @@ wire: server and client both build the world from that file.
   their boost pads) render as
   about 90 meshes (about 15 in view at once; the roads' built ramps are 12 pieces in 9 of them, a
   road's lengths of risen road are one mesh, 1,165 lengths in 20, and its boost pads a mesh of their
-  frames and a panel each, 39 pads in 64, and the floor is 299 chunks), and a raycast tries the pieces a stretch of grid cells at a
+  frames and a panel each, 39 pads in 64, and the floor is 342 chunks), and a raycast tries the pieces a stretch of grid cells at a
   time, so one across open floor costs a few µs, one through the Krusty Krab about 10 µs and one
   through the house about 130 µs. The sim's grid has height bands as well as cells, so a walker's
   tick pays only for the pieces at its own height (about 70 µs inside the house, 27 µs inside the
@@ -552,7 +552,7 @@ road an S that rises to 7 m once the flyover is behind it, the northwest spoke a
 under the high road three times, the southwest spoke three sweepers over a hill 14 m up, the
 ring's roads a bend or two each. Over them go three roads up on decks, a triangle between the west
 island and the ring's two small ones, each a wound road `decked`: its first straight a ramp up
-from just clear of the island it leaves, its last a ramp down to the one it reaches, each a bank
+from just clear of the hub of the island it leaves, its last a ramp down to the one it reaches, each a bank
 only until there's `HEADROOM` under it, and deck all between, round every bend. A deck has no
 floor of its own under it, so an overpass is over the roads it crosses and otherwise over the
 drop. Along one long straight each splits in two, as Rainbow Road does (`SPLIT`): the strands
@@ -1079,14 +1079,14 @@ out only where it could show, and anything added to a ground or a sky says where
 
 Night costs no more than a day does. Timed headless (a scratch film scene that draws a still
 frame over and over and reads a pixel back each time, timed from Node, the page's own clock being
-stopped; 1280 × 720 at 1x, in the software renderer), a frame at night and by day takes 81 and 94
-ms from the main disc, 95 and 97 down a road, 77 and 83 over an island, 74 and 79 straight down
-on one, 92 and 98 from the air, and 80 and 81 looking at the sky alone. That renderer runs both
+stopped; 1280 × 720 at 1x, in the software renderer), a frame at night and by day takes 94 and 99
+ms from the main disc, 97 and 102 down a road, 96 and 100 over an island, 107 and 113 straight
+down on one, 124 and 130 from the air, and 82 and 87 looking at the sky alone. That renderer runs both
 sides of a branch on anything that differs by pixel unless it ends the shader (the fog's does) or
 turns on a uniform (night or day), so its numbers are the cost with every other gate above
 counting for nothing, which a graphics card does better than. Of a frame straight down on roads
 the road pictures are about 10 ms, night's grid 3, its bands 2 and its tiles under 1; of one of
-the sky, the searchlights 3, the dust 3 and the stars 4. Time a change to a ground or a sky the
+the sky, the dust 3 and the stars 4. Time a change to a ground or a sky the
 same way, each part switched off in turn, and cut what's paid with the gates flattened before
 trusting a gate to save it.
 
