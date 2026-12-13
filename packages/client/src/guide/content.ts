@@ -230,8 +230,12 @@ export const MUSIC_TEXT = 'These are the selected soundtracks used as music in t
 export const WORLD_PHOTOS: Photo[] = [
   { file: 'world-home', caption: 'The buildings and the roads round them, by day' },
   { file: 'world-home-night', caption: 'The same by night' },
+  { file: 'world-home-tundra', caption: 'The same on a tundra day' },
+  { file: 'world-home-desert', caption: 'The same on a desert day' },
   { file: 'world-roads', caption: 'The roads west of the crossroads' },
   { file: 'world-roads-night', caption: 'The same roads by night' },
+  { file: 'world-roads-tundra', caption: 'The same roads on a tundra day' },
+  { file: 'world-roads-desert', caption: 'The same roads on a desert day' },
 ];
 
 export const PLACES: Place[] = [

@@ -8,7 +8,15 @@ over the world, left in `packages/client/film/out/<scene>/` (not committed).
 ```bash
 npm run film -- krusty-krab                           # film/scenes/krusty-krab.ts
 npm run film -- krusty-krab --size 800x450 --scale 1  # a quick look at the framing
+npm run film -- krusty-krab --day tundra              # the same scene on a tundra day
+npm run film -- war --day grassland --hour night      # or at night
 ```
+
+`--day` holds any scene in a scenery (a day by name, at `--hour day` unless it's `night`) and
+writes its shots to `film/out/<scene>-<day>-<hour>/`, so a scene filmed in each scenery keeps them
+all; a scene that sets a scenery of its own (`places`, `tour`, `scenery`) goes by its own. `--port`
+is Vite's, for two films at once. Don't edit anything under `packages/client` while one runs: Vite
+reloads the page, which ends the take.
 
 ## How it works
 
