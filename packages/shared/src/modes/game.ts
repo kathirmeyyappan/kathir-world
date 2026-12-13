@@ -122,9 +122,13 @@ export abstract class Game extends GameMode {
     if (maker) this.fill();
   }
 
-  // The bots a new room starts with, added as its master would.
+  // The bots a new room starts with, added as its master would, the first at the least level and
+  // each after it one level up (`DEFAULT_BOTS` of them, one at each).
   private fill(): void {
-    for (let i = 0; i < DEFAULT_BOTS; i++) this.setBots({ bots: 'more' });
+    for (let i = 0; i < DEFAULT_BOTS; i++) {
+      this.setBots({ bots: 'more' });
+      this.setBots({ bot: i, level: BOT_LEVELS.least + i });
+    }
   }
 
   // A bot of the game's that goes is still one of its bots: let back in for as long as the game

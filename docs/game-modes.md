@@ -232,7 +232,7 @@ door.
 Every game brings bots of its own the one way (`Game`, with `modes/bots.ts`). Its master adds and
 takes them away in its settings, up to sixteen (`MOST_BOTS`), and steps each one's level, 1 to 5
 (`BOT_LEVELS`; a new one is at the last one's). A new room's game begins with `DEFAULT_BOTS` (5)
-of them, added as the room's maker joins, so with its master there are six: a shootout's two teams
+of them, one at each level, added as the room's maker joins, so with its master there are six: a shootout's two teams
 are even and a race has a field. The master takes them away as they would any. Each is a `GameBot`
 in the game's state (`GameState.bots`, the first of them bot 1): its `key`, which its mode lists it by among its
 players, its level, the `look` the room drew for it as it was added (one nobody there wears, while
