@@ -1170,7 +1170,12 @@ building is caked, nor the floor, a road or the top of anything under 2.5 m.
 client's own, never kept, sent or the same on two screens, and nothing to the sim
 (`scenery/Air.ts`, an `AirField` made the first time its day's ground shows): flecks `falling`
 round the camera, one mesh whose vertex shader wraps them in a box 36 m across and 24 m high
-that goes where the camera does, each carried by the `wind` and never under a pixel; and
+that goes where the camera does, each carried by the `wind` and never under a pixel, always or
+in `spells` (`Spells`, `spellAt` in the shared package's `modes/scenery.ts`: of every `every` of
+the clock's hours since the room began, one spell of `lasts`, begun wherever in them the
+scenery's seed has it, so two can run back to back and everyone in the room sees it come on and
+clear together, over 12 s; tundra's snow falls 3 hours in every 6, and the air is clear
+between); and
 `whisks`, a gust of flecks blown low across the ground now and then (every 6 to 14 s on
 tundra, a second or two long, within 22 m, one in four from upwind so it blows past), one
 particle system that's stopped between them. Both are lit as the ground is, and neither is
@@ -1237,9 +1242,10 @@ out only where it could show, and anything added to a ground or a sky says where
   hash and a mix a pixel on what's within a lip of an open top while something is, with two
   readings of noise more on a side it drifts down. What's open is worked out as a region is
   built, five rays up a tall box and one up beside each side of a wall (about 220 ms over the
-  whole world, across the loader's frames). Its air is 500 flecks, 1,000 triangles in one draw, each a
-  pixel or two, and a particle system of 200 at most. Of the frames below, neither is
-  measurable on a tundra day (within the 3 ms a frame's time varies by).
+  whole world, across the loader's frames). Its air is 2,400 flecks, 4,800 triangles in one draw, each a
+  pixel or two, drawn only through a spell of it, and a particle system of 200 at most. Of the
+  frames below, neither is measurable on a tundra day (within the 3 ms a frame's time varies
+  by; timed at 500 flecks).
 - A day's props are one draw of thin instances (tundra's icicles: about 5,000, 5 triangles
   each), shown only while any stands; the Room's touch is a few bodies against the props in
   their 4 m cell, a few µs a tick.

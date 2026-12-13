@@ -1571,6 +1571,7 @@ export class Game {
       const cover = DAYS[day].cover;
       if (cover) this.footsteps.expect(cover.footfall);
       this.environment.ice(drawn ? iceAt(scenery, this.tick) : null, drawn ? iceShift(scenery, this.tick) : null);
+      this.environment.weather(scenery, this.tick);
       const growth = growthAt(scenery, this.tick);
       if (growth) for (const kind of Object.keys(PROPS) as PropKind[]) this.sfx.want(PROP_SOUNDS[kind]);
       this.props.follow(growth, this.tick);

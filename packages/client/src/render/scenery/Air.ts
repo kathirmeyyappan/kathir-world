@@ -1,7 +1,8 @@
 // What a day's air carries (days.ts, a Day's `air`: tundra's snow), only drawn and each client's
 // own: nothing of it is the sim's, kept or sent, and no two players see the same fleck. Flecks
 // fall all round the camera, one mesh whose vertex shader wraps them into a box that goes where
-// the camera does, so nothing of them is moved from here; and now and then a whisk of it is blown
+// the camera does, so nothing of them is moved from here, in spells everyone in the room sees
+// begin and end together; and now and then a whisk of it is blown
 // along the ground somewhere near, sometimes past the camera, a burst of one particle system.
 // Neither is drawn while the camera is under a roof.
 import {
@@ -16,7 +17,7 @@ import {
   VertexData,
   type Scene,
 } from '@babylonjs/core';
-import type { Structures } from '@world/shared';
+import { spellAt, type Scenery, type Structures } from '@world/shared';
 import type { Air } from './days';
 
 // The box round the camera the flecks fall in, in metres: the camera is in its middle.
@@ -28,6 +29,7 @@ const WRAP = 3600; // seconds the flecks' clock runs before it starts again
 const SKY = 25; // metres up a roof shelters what's under it: one higher lets it blow in
 const LOOK_EVERY = 0.25; // seconds between looks up for a roof
 const EASE = 2; // a second, of the way in or out from under a roof
+const SPELL_EASE = 12; // seconds a spell of it takes to come on, and to clear
 
 // A whisk: how far from the camera one starts, how far upwind one blown past the camera does and
 // how often one is, how much room over the ground it needs, and its flecks.
@@ -81,6 +83,15 @@ void main() {
   gl_FragColor = vec4(colour, solid);
 }`;
 
+// How much of a day's air is falling at `tick`, 0 to 1: all of it, or what the spell it's in has
+// come to.
+export function fallingAt(air: Air, scenery: Scenery, tick: number): number {
+  const spells = air.falling?.spells;
+  if (!spells) return 1;
+  const spell = spellAt(spells, scenery, tick);
+  return spell ? Math.min(1, spell.run / SPELL_EASE, spell.left / SPELL_EASE) : 0;
+}
+
 export class AirField {
   private readonly flecks: { mesh: Mesh; material: ShaderMaterial } | null = null;
   private readonly whisk: ParticleSystem;
@@ -114,8 +125,9 @@ export class AirField {
     this.wait = between(air.whisks.every);
   }
 
-  // Once a frame: `shown` of it is drawn (0: none, its day isn't the one drawn), in `light`.
-  update(dt: number, shown: number, light: Color3): void {
+  // Once a frame: `shown` of it is drawn (0: none, its day isn't the one drawn), in `light`,
+  // `falling` of its flecks coming down.
+  update(dt: number, shown: number, light: Color3, falling: number): void {
     const camera = this.scene.activeCamera;
     if (!camera) return;
     const eye = camera.globalPosition;
@@ -129,8 +141,9 @@ export class AirField {
     const [r, g, b] = this.air.colour;
     this.lit.set(r * light.r, g * light.g, b * light.b);
 
-    this.flecks?.mesh.setEnabled(amount > 0);
-    if (this.flecks && amount > 0) {
+    const fall = amount * falling;
+    this.flecks?.mesh.setEnabled(fall > 0);
+    if (this.flecks && fall > 0) {
       const { mesh, material } = this.flecks;
       this.time = (this.time + dt) % WRAP;
       // At the camera, so of everything seen through it's sorted as the nearest and drawn last.
@@ -139,7 +152,7 @@ export class AirField {
       material.setVector3('drift', this.drift);
       material.setFloat('time', this.time);
       material.setFloat('pixel', (2 * Math.tan(camera.fov / 2)) / this.scene.getEngine().getRenderHeight());
-      material.setFloat('amount', amount);
+      material.setFloat('amount', fall);
       material.setColor3('colour', this.lit);
     }
 
