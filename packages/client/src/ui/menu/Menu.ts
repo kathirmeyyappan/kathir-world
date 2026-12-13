@@ -78,7 +78,7 @@ export class Menu {
     opener.id = 'menu-button';
     opener.className = 'corner-button';
     opener.append(gearIcon('gear'), Object.assign(document.createElement('span'), { textContent: 'MENU' }));
-    if (!IS_TOUCH) opener.insertAdjacentHTML('beforeend', kbd('menu') + kbd('mouse'));
+    if (!IS_TOUCH) opener.insertAdjacentHTML('beforeend', kbd('menu') + '<span class="or">OR</span>' + kbd('mouse'));
     opener.addEventListener('click', () => this.show());
     document.getElementById('corner')!.prepend(opener);
   }
