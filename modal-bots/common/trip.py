@@ -201,7 +201,7 @@ class Trip:
             self._driver = Driver(self.plan.line, self._skill, self._karts.of(kart.kart), self._dice)
             self.kart = kart.id
         late = max(0, min(MOST_LATE, controls.seq - me.last_seq))
-        others = tuple(other.pos for other in state.karts.values() if other is not kart)
+        others = tuple(other for other in state.karts.values() if other is not kart)
         keys = self._driver.keys(kart, late, 0, others)
         controls.look(kart.yaw, 0)
         if not self.leave and _apart(kart.pos, self.plan.end) > STOP:

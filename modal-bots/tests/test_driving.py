@@ -69,31 +69,37 @@ def test_a_line_keeps_to_its_road_and_a_driver_follows_it() -> None:
     assert len(top) == 1 and min(top) > 0 and under == {0}
 
 
-def test_the_best_chain_drifts_down_a_straight() -> None:
-    car = load_karts().of("standard")
-    # A straight road with nothing on it, the line down its middle.
+def _straight(fall: float = 0, road: float = ROAD) -> Line:
+    """A straight road with nothing on it, the line down its middle: falling by ``fall`` for each
+    metre along it, with ``road`` metres of it either side of the line."""
     n = 100
     along = tuple(3.0 * i for i in range(n))
-    line = Line(
+    return Line(
         x=(0.0,) * n,
-        y=(0.0,) * n,
+        y=tuple(-fall * a for a in along),
         z=along,
         s=along,
         k=(0.0,) * n,
         gap=(False,) * n,
         lift=(math.inf,) * n,
-        left=(ROAD,) * n,
-        right=(ROAD,) * n,
+        left=(road,) * n,
+        right=(road,) * n,
     )
+
+
+def test_the_best_chain_drifts_down_a_straight() -> None:
+    car = load_karts().of("standard")
+    line = _straight()
     at = Vec3(0, 0, 60)
     # A driver short of the best leaves the drift key be down it.
     assert Driver(line, skill(0.7), car, random.Random(1)).keys(_kart(at, 0, 15), 0) == Keys(gas=1)
 
     # Nor does the best with a kart close ahead of it, though one behind is no matter.
     best = Driver(line, skill(1), car, random.Random(1))
-    assert best.keys(_kart(at, 0, 15), 0, 0, (Vec3(1, 0, 70),)) == Keys(gas=1)
+    assert not best.keys(_kart(at, 0, 15), 0, 0, (_kart(Vec3(1, 0, 70), 0, 15),)).drift
+    best = Driver(line, skill(1), car, random.Random(1))
     # It turns its nose out of a drift's way first, and hops into the drift once that's done.
-    yaw, keys = 0.0, best.keys(_kart(at, 0, 15), 0, 0, (Vec3(1, 0, 50),))
+    yaw, keys = 0.0, best.keys(_kart(at, 0, 15), 0, 0, (_kart(Vec3(1, 0, 50), 0, 15),))
     turned = keys.steer
     assert not keys.drift and turned != 0
     for _ in range(30):
@@ -108,6 +114,40 @@ def test_the_best_chain_drifts_down_a_straight() -> None:
     assert best.keys(_kart(at, 0, 15, drift=Drift(way, 0.5)), 0) == Keys(gas=1, steer=-way, drift=True)
     assert not copy.deepcopy(best).keys(_kart(at, 0, 15, drift=Drift(-way, 0.6)), 0).drift
     assert not best.keys(_kart(at, 0, 15, drift=Drift(way, car.sparks[0] + 0.1)), 0).drift
+
+
+def test_a_driver_goes_round_a_kart_it_catches_and_lifts_behind_one_it_cant() -> None:
+    car = load_karts().of("standard")
+    me, slow = _kart(Vec3(0, 0, 60), 0, 16), (_kart(Vec3(0, 0, 73), 0, 8),)
+    # A kart ahead on its line, a second and more off at the rate it's catching it: the best go
+    # round it, out of its way well before they're on it, where the least haven't seen it yet.
+    sides = []
+    for rating in (0, 1):
+        driver = Driver(_straight(), skill(rating), car, random.Random(1))
+        keys = [driver.keys(me, 0, 0, slow) for _ in range(10)]
+        assert all(k.gas == 1 for k in keys)
+        sides.append(abs(driver.traffic.side))
+    assert sides[0] == 0 and sides[1] > car.width
+    # With no road to go round it on, it lifts, and brakes as it closes.
+    hemmed = Driver(_straight(road=car.width), skill(1), car, random.Random(1))
+    assert hemmed.keys(me, 0, 0, (_kart(Vec3(0, 0, 66), 0, 8),)).gas == -1
+
+
+def test_the_better_hop_off_a_drop_and_trick() -> None:
+    car = load_karts().of("standard")
+    # Down a straight that falls a metre in five: the best hop off it as it falls away, the wheel
+    # all but straight, and press again for the trick once they're falling clear of the road;
+    # the least drive on down it.
+    line = _straight(fall=0.2)
+    at = Vec3(0, -12, 60)
+    assert not Driver(line, skill(0.3), car, random.Random(1)).keys(_kart(at, 0, 20), 0).drift
+    best = Driver(line, skill(1), car, random.Random(1))
+    keys = [best.keys(_kart(at, 0, 20), 0)]
+    up = Kart("k1", "standard", "p1", at, Vec3(0, 4, 20), 0, False, True, None, False, 0, False, 5)
+    keys += [best.keys(up, 0) for _ in range(30)]
+    presses = [i for i, k in enumerate(keys) if k.drift and (i == 0 or not keys[i - 1].drift)]
+    assert len(presses) == 2 and presses[1] * TICK_SECONDS > car.hop - car.trick_early
+    assert all(abs(k.steer) < 0.3 for k in keys)
 
 
 def _off(x: float, z: float, a: Vec3, b: Vec3) -> float:

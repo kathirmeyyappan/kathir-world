@@ -1,12 +1,15 @@
 """Race: whenever the room's game is a race and this bot is sat in a kart on its grid, drive it
 down the track to the line, as well as the game rates it (``common.driving``): from keeping to the
-middle of the road, short of flat out, to the whole road for its line, a drift through every bend,
-drift after drift down the straights and a trick off every flight.
+middle of the road, short of flat out, and braking behind whoever it comes up on, to the whole road
+for its line, a drift through every bend, drift after drift down the straights, a trick off every
+flight and every drop, and a way round whoever is in front of it, seen coming from far back.
 
 No two racers of one rating race alike. Each has a talent of its own, the same all through a
-lobby, that sets it a little above or below its rating, so one of them is the one to beat; a day
-it's having, from one race to the next; a mood that warms and cools through a race, and with it
-its pace and how many of its chances it takes; and a line a little its own. All of it comes from dice seeded by where it is and what it's called, so a race could be
+lobby, that sets it a little above or below its rating, so one of them is the one to beat; a nerve,
+the same all through a lobby too, for leaning on whoever is beside it; a day it's having, from one
+race to the next; a mood that warms and cools through a race, and with it its pace and how many of
+its chances it takes; and a line a little its own. On a day that lays ice on the roads, the
+better read where it lies and keep off it in the bends, as ``common.driving`` says. All of it comes from dice seeded by where it is and what it's called, so a race could be
 run again as it was.
 
 The room seats its racers and holds them on the grid, lets them go, sets a kart that leaves the
@@ -34,6 +37,7 @@ from common import (
     Vec3,
     WorldState,
     connect,
+    load_ice,
     load_karts,
     load_roads,
     log_message,
@@ -52,11 +56,13 @@ UNRATED = 0.5  # the rating of a racer no game brought
 # day it's having sets it from that.
 TALENT = 0.1
 DAY = 0.05
+NERVE = (0, 2)  # times its skill's share of chances to lean on a kart beside it, the least and most
 NARROWER = (0, 0.5, 1)  # metres its line may keep nearer the middle than its skill's
-# The days that ice the roads' sides while they're light (sim/ice.ts), and the metres from the
-# middle a line keeps within on one, along the road and round a corner: where ice is seldom met.
-ICY_DAYS = ("tundra",)
-ICY = (5.0, 6.0)
+# The metres from the middle a line keeps within along the road and round a corner, through a race
+# that the day's ice lies on (sim/ice.ts): the ice keeps to the road's sides, and a kart that slides
+# off its line there is over the edge before it has its grip back.
+ICY = (6.5, 7.0)
+ICY_SECONDS = 180  # how far into a race it looks for the day's ice: longer than one runs
 # A mood is two waves, a long one and a short one over it: the seconds each takes, least and most.
 LONG = (14, 26)
 SHORT = (5, 9)
@@ -92,17 +98,10 @@ class Race:
         return 0.6 * math.sin(2 * math.pi * (t / long + a)) + 0.4 * math.sin(2 * math.pi * (t / short + b))
 
 
-def icy(game: Mapping[str, Any]) -> bool:
-    """Whether the game's day is one that ices the roads: its scenery's day, unless it's held at
-    night."""
-    scenery = game.get("scenery")
-    return isinstance(scenery, Mapping) and scenery.get("day") in ICY_DAYS and scenery.get("time") != "night"
-
-
 def race_of(seed: str, track: int, go: int, kart: str, rating: float, iced: bool = False) -> Race:
     """The race the racer seeded ``seed`` (where it is and what it's called) drives on race track
-    ``track``, let go at tick ``go``, rated ``rating`` (0 the least there is to 1 the most), on
-    roads ``iced`` along their sides or not."""
+    ``track``, let go at tick ``go``, rated ``rating`` (0 the least there is to 1 the most), with
+    the day's ice on the roads through it or not."""
     dice = random.Random(f"{seed}/{track}/{go}")
     # Its line and whether it chains drifts are its rating's, the same for every racer rated so
     # (but for how much of the road's width it leaves): its talent and its day move how well it
@@ -112,11 +111,23 @@ def race_of(seed: str, track: int, go: int, kart: str, rating: float, iced: bool
     shape = replace(rated.shape, width=rated.shape.width - dice.choice(NARROWER))
     if iced:
         shape = replace(shape, width=min(shape.width, ICY[0]), most=min(shape.most, ICY[1]))
-    rating += random.Random(seed).uniform(-TALENT, TALENT) + dice.uniform(-DAY, DAY)
+    character = random.Random(seed)
+    rating += character.uniform(-TALENT, TALENT) + dice.uniform(-DAY, DAY)
     skilled = replace(skill(rating), shape=shape, chains=rated.chains)
+    manners = skilled.manners
+    skilled = replace(skilled, manners=replace(manners, shoves=manners.shoves * character.uniform(*NERVE)))
     waves = ((dice.uniform(*LONG), dice.random()), (dice.uniform(*SHORT), dice.random()))
-    driver = Driver(line_of(track, skilled.shape, kart), skilled, load_karts().of(kart), dice)
+    driver = Driver(line_of(track, skilled.shape, kart), skilled, load_karts().of(kart), dice, load_ice())
     return Race(driver, go, waves)
+
+
+def icy(game: Mapping[str, Any], go: int) -> bool:
+    """Whether the day's ice lies on the roads at any time through the race the game lets go at
+    tick ``go``."""
+    scenery = game.get("scenery")
+    return isinstance(scenery, Mapping) and any(
+        load_ice().at(scenery, go + t * TICK_RATE) for t in range(0, ICY_SECONDS, 10)
+    )
 
 
 class Racer:
@@ -141,7 +152,9 @@ class Racer:
             self.races += 1
             rating = state.rating(RATINGS, UNRATED)
             self._race = asyncio.create_task(
-                asyncio.to_thread(race_of, self._seed, race["track"], race["go"], kart.kart, rating, icy(state.game))
+                asyncio.to_thread(
+                    race_of, self._seed, race["track"], race["go"], kart.kart, rating, icy(state.game, race["go"])
+                )
             )
         late = max(0, min(MOST_LATE, sent - me.last_seq))
         if state.tick + late < race["go"]:
@@ -151,8 +164,10 @@ class Racer:
         if not self._race.done():
             return Keys()
         mine = self._race.result()
-        others = tuple(other.pos for other in state.karts.values() if other is not kart)
-        return mine.driver.keys(kart, late, mine.mood(state.tick), others)
+        others = tuple(other for other in state.karts.values() if other is not kart)
+        scenery = state.game.get("scenery")
+        ice = load_ice().at(scenery, state.tick + late) if isinstance(scenery, Mapping) else None
+        return mine.driver.keys(kart, late, mine.mood(state.tick), others, ice)
 
 
 async def run_racer_bot(
