@@ -63,6 +63,7 @@ import {
   BOT_LOOKS,
   lookName,
   BOT_WAIT,
+  DEFAULT_PLAYERS,
   defaultBotsFor,
   RACE,
   isRacing,
@@ -266,6 +267,13 @@ function told(l: { inbox: ServerMessage[] }): GameState {
   return last.game;
 }
 
+// A game's room as its master finds it brings bots of its own; most tests are about the people alone,
+// the master first on the first team where a game has teams.
+function withoutBots(room: Room, master: string, l: { inbox: ServerMessage[] }): void {
+  while (told(l).bots.length > 0) room.receive(master, { t: 'settings', change: { bots: 'fewer' } });
+  room.receive(master, { t: 'settings', change: { move: master, to: 0 } });
+}
+
 test("a room has a master: whoever made it, told to everyone, whose leaving ends the room, and in freeplay whose to set the room's theme; a room nobody made has none", () => {
   const ends: string[] = [];
   const room = new Room('derby', { seed: 1, mode: 'racing', onEnd: (why) => ends.push(why) });
@@ -415,6 +423,7 @@ test("a game's flow: its master starts it from the lobby, counted down, on a wor
   const room = new Room('flow', { seed: 2, mode: 'shootout', structures: new Structures([]), pickupAreas: [] });
   const [a, b] = [link(), link()];
   const ida = room.join('alice', a, { made: true })!;
+  withoutBots(room, ida, a);
   const idb = room.join('bob', b)!;
   let botClosed = '';
   const idc = room.join('circle-bot', { ...link(), close: (why: string) => (botClosed = why) }, { bot: true })!;
@@ -509,6 +518,7 @@ test('a ghost: who joins a game being played comes in beside someone in it, and 
   const room = new Room('ghost', { seed: 6, mode: 'shootout', structures: new Structures([]), pickupAreas: [] });
   const [a, c] = [link(), link()];
   const ida = room.join('alice', a, { made: true })!;
+  withoutBots(room, ida, a);
   const idb = room.join('bob', link())!;
   const player = (id: string) => room.players.find((p) => p.id === id)!;
   room.receive(ida, { t: 'game', do: 'start' });
@@ -560,6 +570,7 @@ test("shootout's lobby: everyone goes on the team with the fewest, its master mo
   const room = new Room('teams', { seed: 7, mode: 'shootout', structures: new Structures([]), pickupAreas: [] });
   const a = link();
   const ida = room.join('alice', a, { made: true })!;
+  withoutBots(room, ida, a);
   const [idb, idc] = ['bob', 'carol'].map((name) => room.join(name, link())!);
   const game = () => {
     const told_ = told(a);
@@ -597,6 +608,7 @@ test("a shootout: the teams start apart indoors in their colours; a kill of the 
   const room = new Room('shootout', { seed: 8, mode: 'shootout', pickupAreas: [] });
   const a = link();
   const ida = room.join('alice', a, { made: true })!;
+  withoutBots(room, ida, a);
   const [idb, idc, idd] = ['bob', 'carol', 'dave'].map((name) => room.join(name, link())!);
   const player = (id: string) => room.players.find((p) => p.id === id)!;
   const game = () => {
@@ -702,6 +714,7 @@ test("a race: racers start held on the grid in karts there's no getting out of; 
   const room = new Room('race', { seed: 9, mode: 'racing', pickupAreas: [] });
   const a = link();
   const ida = room.join('alice', a, { made: true })!;
+  withoutBots(room, ida, a);
   const [idb, idc] = ['bob', 'carol'].map((name) => room.join(name, link())!);
   const player = (id: string) => room.players.find((p) => p.id === id)!;
   const kart = (id: string) => room.garage.list.find((k) => k.driver === id)!;
@@ -802,6 +815,8 @@ test("a game's bots: each added at the last one's level in a look of its own and
     return told_;
   };
   const set = (change: unknown) => room.receive(ida, { t: 'settings', change });
+  assert.equal(game().bots.length + 1, DEFAULT_PLAYERS, 'a new room has bots enough to make a field with its master');
+  withoutBots(room, ida, a);
   room.receive(ida, { t: 'game', do: 'start' });
   assert.equal(game().phase, 'lobby', 'one racer is no race');
   set({ bots: 'more' });
@@ -917,6 +932,12 @@ test("a shootout's bots: each goes on the team with the fewest as it's added and
     return told_;
   };
   const set = (change: unknown) => room.receive(ida, { t: 'settings', change });
+  assert.deepEqual(
+    game().teams.map((team) => team.length),
+    [DEFAULT_PLAYERS / 2, DEFAULT_PLAYERS / 2],
+    'a new room has even teams, its master and its bots on them',
+  );
+  withoutBots(room, ida, a);
   for (let i = 0; i < 3; i++) set({ bots: 'more' });
   const [k1, k2, k3] = game().bots.map((bot) => bot.key);
   assert.deepEqual(

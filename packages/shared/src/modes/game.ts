@@ -10,6 +10,7 @@ import type { PlayerState } from '../sim/types';
 import {
   BOT_LEVELS,
   BOT_WAIT,
+  DEFAULT_PLAYERS,
   MOST_BOTS,
   botLooks,
   botName,
@@ -106,7 +107,7 @@ export abstract class Game extends GameMode {
   }
 
   // A bot the game asked for has come: into the game, if that's begun without it. The room's maker
-  // is its master, and with them in it the first lobby begins.
+  // is its master, and with them in it the first lobby begins, with its bots set to `DEFAULT_PLAYERS`.
   override joined(player: PlayerState, made: boolean): void {
     const bot = player.bot ? this.awaited.get(player.name) : undefined;
     if (bot) {
@@ -116,7 +117,14 @@ export abstract class Game extends GameMode {
       this.room.publish();
       return;
     }
+    const maker = made && this.master === null && !player.bot;
     super.joined(player, made);
+    if (maker) this.fill();
+  }
+
+  // Bots added, as its master would, until the people in the room and the bots make `DEFAULT_PLAYERS`.
+  private fill(): void {
+    while (this.bots.length + this.room.people().length < DEFAULT_PLAYERS && this.setBots({ bots: 'more' }));
   }
 
   // A bot of the game's that goes is still one of its bots: let back in for as long as the game
