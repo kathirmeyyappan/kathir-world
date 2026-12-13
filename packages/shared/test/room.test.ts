@@ -815,7 +815,12 @@ test("a game's bots: each added at the last one's level in a look of its own and
     return told_;
   };
   const set = (change: unknown) => room.receive(ida, { t: 'settings', change });
-  assert.equal(game().bots.length, DEFAULT_BOTS, 'a new room has bots to make a field with its master');
+  assert.deepEqual(
+    game().bots.map((bot) => bot.level),
+    [1, 2, 3, 4, 5],
+    'a new room has a bot at each level, to make a field with its master',
+  );
+  assert.equal(game().bots.length, DEFAULT_BOTS);
   withoutBots(room, ida, a);
   room.receive(ida, { t: 'game', do: 'start' });
   assert.equal(game().phase, 'lobby', 'one racer is no race');
