@@ -244,38 +244,46 @@
   background: var(--accent-soft);
   border-color: var(--accent-soft);
 }
-/* What it's drawn as, night or a day, in the corner under your x, y, z. */
-#menu .preview .map .sceneries {
+/* Along its foot: your x, y, z, and under them what it's drawn as, night or a day, in as many
+   rows as they take. A drag between them is the map's. */
+#menu .preview .map .foot {
   position: absolute;
   left: 6px;
+  right: 6px;
   bottom: 6px;
   display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  pointer-events: none;
+}
+#menu .preview .map .sceneries {
+  display: flex;
+  flex-wrap: wrap;
   gap: 4px;
 }
 #menu .preview .map .sceneries button {
   text-transform: uppercase;
+  pointer-events: auto;
 }
 #menu .preview .map .coords {
-  position: absolute;
-  left: 6px;
-  bottom: 32px;
   padding: 1px 5px;
   font: 14px var(--mono);
   color: rgba(255, 255, 255, 0.85);
   background: rgba(5, 7, 12, 0.7);
   white-space: nowrap;
 }
-/* ELEVATION, in the corner under the views' toggle (the other view's square has the top left),
-   and over it while it's on the scale the heights are coloured by. */
+/* ELEVATION, under the views' toggle, and under it while it's on the scale the heights are
+   coloured by. */
 #menu .preview .map .elevation {
   position: absolute;
   right: 6px;
-  bottom: 6px;
+  top: 32px;
 }
 #menu .preview .map .elevation-scale {
   position: absolute;
   right: 6px;
-  bottom: 32px;
+  top: 58px;
   display: none;
   align-items: center;
   gap: 6px;
@@ -294,10 +302,9 @@
   height: 6px;
 }
 #menu .preview .map.small .toggle,
-#menu .preview .map.small .sceneries,
+#menu .preview .map.small .foot,
 #menu .preview .map.small .elevation,
-#menu .preview .map.small .elevation-scale,
-#menu .preview .map.small .coords {
+#menu .preview .map.small .elevation-scale {
   display: none;
 }
 #menu .preview .map.big canvas {
@@ -919,9 +926,6 @@
     padding: 8px 8px 7px;
     color: #fff;
     border-color: rgba(100, 181, 246, 0.6);
-  }
-  #menu .preview .map .coords {
-    bottom: 40px;
   }
 }
 /* A phone on its side: a tab's three sections side by side, so the card fits without scrolling. In
