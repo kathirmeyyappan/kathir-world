@@ -36,8 +36,19 @@
   background: rgba(100, 181, 246, 0.2);
   border: 1px solid rgba(100, 181, 246, 0.5);
 }
-.corner-button kbd + kbd {
-  margin-left: 0; /* the menu's M and Esc side by side */
+/* The menu's M and Esc side by side, an OR between them while both are shown: either opens it. */
+.corner-button .or {
+  margin: 0 -4px;
+  font-size: 8px;
+  letter-spacing: 1px;
+  color: rgba(255, 255, 255, 0.5);
+}
+.corner-button .or + kbd {
+  margin-left: 0;
+}
+.corner-button kbd[hidden] + .or,
+.corner-button .or:has(+ kbd[hidden]) {
+  display: none;
 }
 
 #menu {

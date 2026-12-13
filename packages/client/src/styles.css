@@ -453,6 +453,10 @@ body {
   font-size: 17px;
   color: rgba(255, 255, 255, 0.5);
 }
+/* SETTINGS, between the game mode and what its room is set up with. */
+.home-tab-panel .divider.home-create {
+  margin: 0 0 16px;
+}
 /* What a create picks, over the code it's created under. */
 .home-tab-panel .home-create {
   margin-bottom: 18px;
@@ -476,6 +480,10 @@ body {
 #home-rooms-note {
   font: 17px var(--mono);
   color: rgba(255, 255, 255, 0.6);
+}
+#home-rooms-note b {
+  font-weight: normal;
+  color: #fff;
 }
 #home-rooms-row[data-state='some'] #home-rooms-note,
 #home-rooms-row[data-state='loading'] #home-rooms-note > [data-state='none'],
