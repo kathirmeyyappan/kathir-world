@@ -117,8 +117,6 @@ const SHOTS: Record<string, Shot> = {
   'world-home-desert': { day: 'desert', camera: AIR },
   'world-roads': { camera: ROADS_WEST },
   'world-roads-night': { hour: 'night', camera: ROADS_WEST },
-  'world-roads-tundra': { day: 'tundra', camera: ROADS_WEST },
-  'world-roads-desert': { day: 'desert', camera: ROADS_WEST },
 
   'pineapple-far': {
     camera: { from: { x: 12, y: 2.2, z: 42 }, at: { x: P.x, y: 21, z: P.z }, fov: 58, sight: 380 },

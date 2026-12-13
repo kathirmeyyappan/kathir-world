@@ -198,7 +198,7 @@ export interface Photo {
   video?: boolean; // a clip, `<file>.mp4` (scripts/gallery.py), with its `.jpg` the still it opens on
 }
 
-// The gallery tab's photos (public/assets/guide/gallery/, on the `gallery` release), which the README shows too.
+// The gallery tab's photos (public/assets/guide/gallery/, on the `gallery` release, as all the guide's photos are), which the README shows too.
 export const GALLERY: Photo[] = [
   { file: 'sky-bridge-mario', caption: 'Mario and Luigi’s duel on the sky bridge' },
   { file: 'race-oncoming', caption: 'The pack coming down the straight' },
@@ -215,47 +215,12 @@ export const GALLERY: Photo[] = [
   { file: 'war-puff-flame', caption: 'War: Mrs. Puff, and Mario’s flamethrower', video: true },
   { file: 'war-jets-pound', caption: 'War: a jetpack duel and Wario’s ground pound', video: true },
   { file: 'war-end', caption: 'War: the standoff and Tung’s shot', video: true },
-  { file: 'tour-night-air', caption: 'The buildings by night' },
-  { file: 'tour-desert-pineapple-dusk', caption: 'SpongeBob’s house at dusk on a desert day' },
-  { file: 'tour-tundra-air', caption: 'The buildings on a tundra day' },
-  { file: 'tour-night-tower-orbit', caption: 'Round Tung Tung Tower by night', video: true },
-  { file: 'tour-desert-dusk', caption: 'Dusk on a desert day, into night', video: true },
-  { file: 'tour-tundra-dawn', caption: 'Dawn on a tundra day', video: true },
-  { file: 'sky-bridge-night', caption: 'The duel on the sky bridge by night' },
-  { file: 'sky-bridge-tundra', caption: 'The duel over a tundra day' },
-  { file: 'sky-bridge-desert', caption: 'The duel over a desert day' },
-  { file: 'race-clip-night', caption: 'The race by night', video: true },
-  { file: 'race-clip-tundra', caption: 'The race on a tundra day', video: true },
-  { file: 'race-clip-desert', caption: 'The race on a desert day', video: true },
-  { file: 'race-night', caption: 'The pack by night' },
-  { file: 'race-tundra', caption: 'The pack on a tundra day' },
-  { file: 'race-desert', caption: 'In the pack on a desert day' },
+  { file: 'pineapple-desert-dusk', caption: 'SpongeBob’s house at dusk on a desert day' },
+  { file: 'home-night', caption: 'The buildings by night' },
+  { file: 'home-tundra', caption: 'The buildings on a tundra day' },
+  { file: 'sunrise', caption: 'Sunrise over the buildings' },
   { file: 'gang-night', caption: 'The whole cast in karts by night' },
-  { file: 'gang-tundra', caption: 'The whole cast in karts on a tundra day' },
-  { file: 'gang-desert', caption: 'The whole cast in karts on a desert day' },
-  { file: 'sahur-spree-tundra', caption: 'Tung Tung Tung Sahur’s spree on a tundra day', video: true },
-  { file: 'sahur-spree-desert', caption: 'Tung Tung Tung Sahur’s spree on a desert day', video: true },
-  { file: 'krusty-krab-tundra', caption: 'The Krusty Krab’s lunch rush on a tundra day' },
-  { file: 'tour-night-pineapple', caption: 'SpongeBob’s house by night' },
-  { file: 'tour-night-tower', caption: 'Tung Tung Tower by night' },
-  { file: 'tour-night-grid', caption: 'The Krusty Krab between two keeps by night' },
-  { file: 'tour-night-road', caption: 'A road under the decks by night' },
-  { file: 'tour-night-west', caption: 'The west island by night' },
-  { file: 'tour-night-road-glide', caption: 'Down a road by night', video: true },
-  { file: 'tour-tundra-krab', caption: 'The Krusty Krab on a tundra day' },
-  { file: 'tour-tundra-keep', caption: 'A keep on a tundra day' },
-  { file: 'tour-tundra-island', caption: 'Ice on the roads of a tundra day' },
-  { file: 'tour-tundra-dusk', caption: 'Dusk on a tundra day' },
-  { file: 'tour-tundra-krab-orbit', caption: 'Round the Krusty Krab on a tundra day', video: true },
-  { file: 'tour-tundra-island-glide', caption: 'Over an island on a tundra day', video: true },
-  { file: 'tour-desert-krab', caption: 'The Krusty Krab on a desert day' },
-  { file: 'tour-desert-air', caption: 'The buildings on a desert day' },
-  { file: 'tour-desert-pans', caption: 'Cracked pans on a desert day' },
-  { file: 'tour-desert-pineapple-orbit', caption: 'Round SpongeBob’s house on a desert day', video: true },
-  { file: 'tour-desert-road-glide', caption: 'Down a road on a desert day', video: true },
-  { file: 'tour-grassland-dawn', caption: 'Dawn at Tung Tung Tower', video: true },
-  { file: 'tour-grassland-sunrise', caption: 'Sunrise over the buildings' },
-  { file: 'tour-grassland-golden', caption: 'Tung Tung Tower in the morning' },
+  { file: 'desert-dusk', caption: 'Dusk on a desert day, into night', video: true },
 ];
 
 export interface Place extends Entry {
@@ -275,8 +240,6 @@ export const WORLD_PHOTOS: Photo[] = [
   { file: 'world-home-desert', caption: 'The same on a desert day' },
   { file: 'world-roads', caption: 'The roads west of the crossroads' },
   { file: 'world-roads-night', caption: 'The same roads by night' },
-  { file: 'world-roads-tundra', caption: 'The same roads on a tundra day' },
-  { file: 'world-roads-desert', caption: 'The same roads on a desert day' },
 ];
 
 export const PLACES: Place[] = [
