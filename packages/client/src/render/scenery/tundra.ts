@@ -210,7 +210,7 @@ export const TUNDRA: Day = {
   air: {
     colour: [0.72, 0.8, 0.93],
     wind: [1.1, -0.5],
-    falling: { flecks: 500, speed: 1.3, size: 0.045 },
+    falling: { flecks: 2400, speed: 1.3, size: 0.055, spells: { every: 6, lasts: 3 } },
     whisks: { every: [6, 14], seconds: [1.2, 2.2], speed: 7 },
   },
   map: {

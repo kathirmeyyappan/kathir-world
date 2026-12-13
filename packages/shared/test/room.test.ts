@@ -28,6 +28,8 @@ import {
   HOURS,
   daylightAt,
   hourAt,
+  spellAt,
+  type Scenery,
   iceAt,
   ICICLE,
   iced,
@@ -404,6 +406,20 @@ test("an icy day lays ice while it's light, along a road's sides far more than d
   assert.equal(structures.footing(side[0], 9, 0.5).surface, 'hard');
   structures.ice = ice;
   assert.equal(structures.footing(side[0], 9, 0.5).surface, 'ice');
+});
+
+test("weather's spells: one of its length somewhere in every stretch of the clock's hours, by the scenery's seed", () => {
+  const scenery = { day: 'tundra', time: 'day', seed: 7 } as const;
+  const stretch = 6 * (HOURS.dawn / 2); // seconds in six of the clock's hours
+  const seconds = (from: number, of: Scenery) =>
+    Array.from({ length: stretch }, (_, s) => spellAt({ every: 6, lasts: 3 }, of, (from + s) * TICK_RATE));
+  for (const from of [0, stretch, 5 * stretch]) {
+    const spell = seconds(from, scenery).filter((s) => s !== null);
+    assert.equal(spell.length, stretch / 2);
+    assert.ok(spell[0].run < 1 && spell[spell.length - 1].left <= 1, 'run from its start to its end');
+  }
+  const starts = [1, 2, 3, 4].map((seed) => seconds(0, { ...scenery, seed }).findIndex((s) => s !== null));
+  assert.ok(new Set(starts).size > 1, 'begun somewhere else by another seed');
 });
 
 test("a room's clock: night from 7pm, the light coming up through dawn and down through dusk, the sun and the moon half a turn apart and both up at twilight", () => {

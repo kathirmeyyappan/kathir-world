@@ -4,7 +4,7 @@
 // (night.ts), the world's own look. Everything else that's drawn knows nothing of this: whatever fades into
 // the distance reads the scene's own fog colour, and what's lit is lit by the scene's lights.
 import { Color3, Vector3 } from '@babylonjs/core';
-import type { DayId, Footfall, SceneryKind } from '@world/shared';
+import type { DayId, Footfall, SceneryKind, Spells } from '@world/shared';
 import { GRASSLAND } from './grassland';
 import { NIGHT } from './night';
 import { TUNDRA } from './tundra';
@@ -51,11 +51,13 @@ export interface Cover {
 }
 
 // What a day's air carries (Air.ts: tundra's snow), which is only drawn, each client's own: flecks
-// of it falling all round, and whisks of it blown along the ground now and then.
+// of it falling all round, in the spells the room's scenery has them in, and whisks of it blown
+// along the ground now and then.
 export interface Air {
   colour: Rgb; // a fleck's, lit as the ground is
   wind: readonly [x: number, z: number]; // m/s it's carried across the world
-  falling?: { flecks: number; speed: number; size: number }; // how many round the camera, m/s down, metres across
+  // How many round the camera, m/s down, metres across, and when: always, or in spells.
+  falling?: { flecks: number; speed: number; size: number; spells?: Spells };
   whisks: {
     every: readonly [least: number, most: number]; // seconds from one to the next
     seconds: readonly [least: number, most: number]; // that one blows
