@@ -16,6 +16,7 @@ that way is still the quicker way round.
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from .map.karts import Driven
@@ -107,7 +108,7 @@ def racing_line(middle: Middle, shape: Shape, kart: Driven) -> Line:
     if shape.cut > 0:
         for i in range(1, len(px) - 1):
             turn = abs(
-                _wrap(
+                wrap(
                     math.atan2(px[i + 1] - px[i], pz[i + 1] - pz[i]) - math.atan2(px[i] - px[i - 1], pz[i] - pz[i - 1])
                 )
             )
@@ -177,7 +178,7 @@ def racing_line(middle: Middle, shape: Shape, kart: Driven) -> Line:
         s.append(s[-1] + math.hypot(x[i] - x[i - 1], z[i] - z[i - 1]))
     k = [0.0] * n
     for i in range(1, n - 1):
-        turned = _wrap(math.atan2(x[i + 1] - x[i], z[i + 1] - z[i]) - math.atan2(x[i] - x[i - 1], z[i] - z[i - 1]))
+        turned = wrap(math.atan2(x[i + 1] - x[i], z[i + 1] - z[i]) - math.atan2(x[i] - x[i - 1], z[i] - z[i - 1]))
         k[i] = turned / ((s[i + 1] - s[i - 1]) / 2)
     # The map's points within reach of each point of the line: where the road's slope changes.
     reach = [(_at(mi, max(0.0, h - 0.6)), _at(mi, min(m - 1.0, h + 0.6))) for h in home]
@@ -229,7 +230,7 @@ def _room(mx: list[float], mz: list[float], shape: Shape) -> list[float]:
     room = [shape.width] * m
     for j in range(1, m - 1):
         turn = abs(
-            _wrap(math.atan2(mx[j + 1] - mx[j], mz[j + 1] - mz[j]) - math.atan2(mx[j] - mx[j - 1], mz[j] - mz[j - 1]))
+            wrap(math.atan2(mx[j + 1] - mx[j], mz[j + 1] - mz[j]) - math.atan2(mx[j] - mx[j - 1], mz[j] - mz[j - 1]))
         )
         if turn < CORNER:
             continue
@@ -282,5 +283,13 @@ def _bend(ax: float, az: float, bx: float, bz: float, cx: float, cz: float) -> f
     return 0.0 if sides < 1e-9 else 2 * cross / sides
 
 
-def _wrap(angle: float) -> float:
+def wrap(angle: float) -> float:
+    """``angle`` within half a turn either way."""
     return math.atan2(math.sin(angle), math.cos(angle))
+
+
+def along(s: Sequence[float], values: Sequence[float], i: int, at: float) -> float:
+    """A value kept per point of a line, ``at`` metres along it, looked for from point ``i`` on."""
+    while i + 2 < len(s) and s[i + 1] < at:
+        i += 1
+    return values[i] + (values[i + 1] - values[i]) * max(0.0, min(1.0, (at - s[i]) / ((s[i + 1] - s[i]) or 1.0)))

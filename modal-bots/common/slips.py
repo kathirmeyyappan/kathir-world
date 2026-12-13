@@ -95,6 +95,12 @@ class Slips:
             bends = length = 0.0
         return min(most, _most(bends, length, start, grip, braking))
 
+    def grip(self, a: int, side: float) -> float:
+        """What the ground holds a kart's tires to, m/s², at point ``a`` of the line and ``side``
+        metres to its right (and a metre either way): what the ice holds where it's read, and
+        anything more where it isn't."""
+        return self.icing.grip if self._ice is not None and self._iced(a, side) else math.inf
+
     def _over(self, p: _Ahead) -> float:
         """The slide a point of iced line leaves: what it asks of the tires over what ice holds, for
         as long as it takes to cross."""

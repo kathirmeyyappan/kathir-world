@@ -160,7 +160,7 @@ export const TRACTION = 40;
 const REVERSE = 0.35; // of its speed: flat out backing up
 const BRAKING = 2.5; // times its acceleration: braking while still rolling forward
 const COAST = 1.5; // times its acceleration: slowing with no key held, so it stops soon after the gas is let go
-const WHEEL_RATE = 8; // per second: how fast the wheel follows the keys, full over in an eighth of a second
+export const WHEEL_RATE = 8; // per second: how fast the wheel follows the keys, full over in an eighth of a second
 // Metres: a kerb or a ramp's lip a kart at its model's size rolls up onto rather than running into.
 // One built bigger rolls up as much more (`kerbOf`): its circles reach as much further up a slope.
 export const STEP = 0.4;
@@ -178,7 +178,7 @@ export const DRIFT_TURN = { wide: 0.2, neutral: 0.6, tight: 1.25 };
 // with, eased, so a hop's slight turn doesn't snap into the drift's as it lands: `turn` with the
 // wheel let be or held out of the drift's way, and up to `tight` with it held full into it, so the
 // tightest turn there is comes on the most gently.
-const DRIFT_EASE = { turn: 0.45, tight: 0.7 };
+export const DRIFT_EASE = { turn: 0.45, tight: 0.7 };
 export const AIR_STEER = 0.3; // of its turn, in the air
 const BOUNCE = 0.3; // of the speed it ran into a wall at, back off it
 // Run into at `from` m/s or more, square to what it hit, a kart reels for `seconds`: its tires do

@@ -579,8 +579,9 @@ level asks (`RATINGS` in the bot, of all a driver can be:
 from 0, the middle of the road short of flat out, to 1, all of the road and every drift and trick
 there is; the best of them cut the corner where two of a track's roads meet, across the floor of
 the island they meet on, off the track for about a second of the two a race gives before Lakitu
-comes, slowed there as anyone is and still the quicker way round, and chain drifts down its
-straights, one after another, each let go at its first spark for the boost). The bot (`modal-bots/bots/racer_bot.py`) reads its level off the game's state, the track off
+comes, slowed there as anyone is and still the quicker way round, and drift whenever they're
+free to, down the straights as into the bends, one drift after another, each held past a spark
+only while the boost it's on lasts to the next, so they're on a boost all but all the way round). The bot (`modal-bots/bots/racer_bot.py`) reads its level off the game's state, the track off
 the bots' roads map, and drives (`common/driving.py`, along a `common/racing_line.py`). No two of
 a level race alike: each has a talent of its own for the lobby it's in, so one of them is the one
 to beat, a day it's having, a mood that warms and cools through a race, and its own line and

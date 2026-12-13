@@ -73,6 +73,12 @@ class Drift:
 
 
 @dataclass(frozen=True, slots=True)
+class Boost:
+    hold: float  # seconds it holds at its full, once it has come up to it (map.karts' ``rise``)
+    t: float  # seconds since it began
+
+
+@dataclass(frozen=True, slots=True)
 class Kart:
     """A kart as the room last told of it (KartState in packages/shared/src/sim/vehicles/kart.ts)."""
 
@@ -84,11 +90,16 @@ class Kart:
     yaw: float  # the way its nose points
     grounded: bool
     hopping: bool  # in the hop a press of the drift key gives, which a drift begins with
+    landed: bool  # just down from a flight with no trick in it, where a press is that trick, late
     drift: Drift | None
-    boosted: bool  # on a boost: a mini-turbo's, a trick's or a boost pad's
+    boost: Boost | None  # the boost it's on: a mini-turbo's, a trick's or a boost pad's
     reel: float  # seconds left of reeling from what it ran into, its tires doing nothing
     rescued: bool  # in Lakitu's hands, being set back on the road: nothing drives it meanwhile
     wrenches: float
+
+    @property
+    def boosted(self) -> bool:
+        return self.boost is not None
 
 
 @dataclass(frozen=True, slots=True)
@@ -233,7 +244,7 @@ def _paired(mounted: Mapping[str, Any] | None) -> str | None:
 
 
 def kart(data: Mapping[str, Any]) -> Kart:
-    drift = data["drift"]
+    drift, turbo = data["drift"], data["turbo"]
     return Kart(
         id=data["id"],
         kart=data["kart"],
@@ -243,8 +254,9 @@ def kart(data: Mapping[str, Any]) -> Kart:
         yaw=data["yaw"],
         grounded=data["grounded"],
         hopping=data["hop"] is not None,
+        landed=data["down"] is not None,
         drift=None if drift is None else Drift(way=drift["way"], t=drift["t"]),
-        boosted=data["turbo"] is not None,
+        boost=None if turbo is None else Boost(hold=turbo["hold"], t=turbo["t"]),
         reel=data["reel"],
         rescued=data.get("rescue") is not None,
         wrenches=data["wrenches"],

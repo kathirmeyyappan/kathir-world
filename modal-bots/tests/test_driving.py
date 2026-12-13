@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import copy
+import dataclasses
 import itertools
 import math
 import random
@@ -19,7 +20,7 @@ ROAD = 10  # metres from a road's middle to its edge (ROAD_WIDTH in packages/sha
 
 def _kart(pos: Vec3, yaw: float, speed: float, rescued: bool = False, drift: Drift | None = None) -> Kart:
     vel = Vec3(math.sin(yaw) * speed, 0, math.cos(yaw) * speed)
-    return Kart("k1", "standard", "p1", pos, vel, yaw, True, False, drift, False, 0, rescued, 5)
+    return Kart("k1", "standard", "p1", pos, vel, yaw, True, False, False, drift, None, 0, rescued, 5)
 
 
 def test_a_line_keeps_to_its_road_and_a_driver_follows_it() -> None:
@@ -44,11 +45,12 @@ def test_a_line_keeps_to_its_road_and_a_driver_follows_it() -> None:
         assert longest <= (1.5 * car.speed if skilled.shape.cut else 0)
         assert line.s[-1] < sum(math.dist((a.x, a.z), (b.x, b.z)) for a, b in itertools.pairwise(middle.points))
 
-        # On its line and along it: the gas, and the wheel all but straight.
+        # On its line and along it: the gas, and the wheel all but straight (for a driver that
+        # doesn't chain drifts down a straight, which would hop at once).
         at = len(line.x) // 3
         yaw = math.atan2(line.x[at + 1] - line.x[at], line.z[at + 1] - line.z[at])
         on = Vec3(line.x[at], line.y[at], line.z[at])
-        driver = Driver(line, skilled, car, random.Random(1))
+        driver = Driver(line, dataclasses.replace(skilled, chains=0.0), car, random.Random(1))
         keys = driver.keys(_kart(on, yaw, 15), 0)
         assert keys.gas == 1 and abs(keys.steer) < 0.5
         # Off to its right, it steers left for it; and in Lakitu's hands it holds nothing.
@@ -98,19 +100,13 @@ def test_the_best_chain_drifts_down_a_straight() -> None:
     best = Driver(line, skill(1), car, random.Random(1))
     assert not best.keys(_kart(at, 0, 15), 0, 0, (_kart(Vec3(1, 0, 70), 0, 15),)).drift
     best = Driver(line, skill(1), car, random.Random(1))
-    # It turns its nose out of a drift's way first, and hops into the drift once that's done.
-    yaw, keys = 0.0, best.keys(_kart(at, 0, 15), 0, 0, (_kart(Vec3(1, 0, 50), 0, 15),))
-    turned = keys.steer
-    assert not keys.drift and turned != 0
-    for _ in range(30):
-        if keys.drift:
-            break
-        yaw += keys.steer * 15 / car.turn * TICK_SECONDS
-        keys = best.keys(_kart(at, yaw, 15), 0)
-    way = -1 if turned > 0 else 1
-    assert keys.drift and keys.steer == way and yaw * way < 0
-    # In the drift it holds the wheel out of it, and lets go at the first spark, or of a drift
-    # that turns out to be the other way.
+    # It hops at once, the press giving the hop its way, and holds the wheel against that way
+    # through the hop, so the drift it lands in brings it back onto its line.
+    keys = [best.keys(_kart(at, 0, 15), 0) for _ in range(3)]
+    way = int(keys[0].steer)
+    assert all(k.drift for k in keys) and abs(way) == 1 and keys[-1].steer * way < 0
+    best = Driver(line, skill(1), car, random.Random(1))
+    best.keys(_kart(at, 0, 15), 0)
     assert best.keys(_kart(at, 0, 15, drift=Drift(way, 0.5)), 0) == Keys(gas=1, steer=-way, drift=True)
     assert not copy.deepcopy(best).keys(_kart(at, 0, 15, drift=Drift(-way, 0.6)), 0).drift
     assert not best.keys(_kart(at, 0, 15, drift=Drift(way, car.sparks[0] + 0.1)), 0).drift
@@ -143,7 +139,7 @@ def test_the_better_hop_off_a_drop_and_trick() -> None:
     assert not Driver(line, skill(0.3), car, random.Random(1)).keys(_kart(at, 0, 20), 0).drift
     best = Driver(line, skill(1), car, random.Random(1))
     keys = [best.keys(_kart(at, 0, 20), 0)]
-    up = Kart("k1", "standard", "p1", at, Vec3(0, 4, 20), 0, False, True, None, False, 0, False, 5)
+    up = Kart("k1", "standard", "p1", at, Vec3(0, 4, 20), 0, False, True, False, None, None, 0, False, 5)
     keys += [best.keys(up, 0) for _ in range(30)]
     presses = [i for i, k in enumerate(keys) if k.drift and (i == 0 or not keys[i - 1].drift)]
     assert len(presses) == 2 and presses[1] * TICK_SECONDS > car.hop - car.trick_early

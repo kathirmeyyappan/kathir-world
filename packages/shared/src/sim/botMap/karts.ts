@@ -2,7 +2,20 @@
 // karts.py), from the karts' rows (sim/vehicles/karts.ts) and what every kart drives by
 // (sim/vehicles/kart.ts). Built at once.
 import { GRAVITY, TICK_RATE } from '../constants';
-import { AIR_STEER, DRIFT_FROM, DRIFT_TURN, HOP, LIFT, SPARKS, STEP, TRACTION, TRICK, TURBO } from '../vehicles/kart';
+import {
+  AIR_STEER,
+  DRIFT_EASE,
+  DRIFT_FROM,
+  DRIFT_TURN,
+  HOP,
+  LIFT,
+  SPARKS,
+  STEP,
+  TRACTION,
+  TRICK,
+  TURBO,
+  WHEEL_RATE,
+} from '../vehicles/kart';
 import { KART_IDS, KARTS, type KartId } from '../vehicles/karts';
 import { stamped } from './stage';
 
@@ -10,8 +23,11 @@ import { stamped } from './stage';
 export interface Driven {
   speed: number; // m/s flat out on the gas
   boosted: number; // and at the full of a boost
+  // A boost: seconds to come up to its full and to fall from it once it has held there.
+  boost: { rise: number; fall: number };
   turn: number; // metres: the radius of its turn with the wheel full over, at any speed
   airTurn: number; // of that turn, what it has in the air
+  wheel: number; // per second: how fast the wheel follows the keys, a share of full over
   grip: number; // m/s² its tires hold across it: a turn that asks more slides wide
   // What leaves the ground (kart.ts `settle`), in m/s: over a crest it comes up to or onto level,
   // going `lift` faster upward than the ground past it carries it; and on its way down, the ground
@@ -27,9 +43,17 @@ export interface Driven {
   width: number;
   length: number;
   // A drift: m/s, the least it begins or carries on at; the share of its full turn it turns at
-  // with the wheel held out of its way, let be, and held into it; and the seconds of it on the
-  // ground to each spark.
-  drift: { from: number; wide: number; neutral: number; tight: number; sparks: number[] };
+  // with the wheel held out of its way, let be, and held into it; the seconds of it on the ground
+  // it takes to come round to that turn from the one it began with, with the wheel let be or out
+  // of its way and held full into it; and the seconds of it on the ground to each spark.
+  drift: {
+    from: number;
+    wide: number;
+    neutral: number;
+    tight: number;
+    ease: { turn: number; tight: number };
+    sparks: number[];
+  };
 }
 
 export interface KartsMap {
@@ -42,8 +66,10 @@ function drivenOf(id: KartId): Driven {
   return {
     speed,
     boosted: speed * TURBO.boost,
+    boost: { rise: TURBO.rise, fall: TURBO.fall },
     turn: handling / 2,
     airTurn: AIR_STEER,
+    wheel: WHEEL_RATE,
     grip: TRACTION,
     lift: Math.min(LIFT, (STEP / 4) * TICK_RATE),
     falls: (STEP / 8) * TICK_RATE,
@@ -52,7 +78,12 @@ function drivenOf(id: KartId): Driven {
     trick: { clear: TRICK.clear, early: TRICK.early },
     width: body.width,
     length: body.length,
-    drift: { from: DRIFT_FROM * speed, ...DRIFT_TURN, sparks: SPARKS.map((spark) => spark.after * miniTurboTime) },
+    drift: {
+      from: DRIFT_FROM * speed,
+      ...DRIFT_TURN,
+      ease: DRIFT_EASE,
+      sparks: SPARKS.map((spark) => spark.after * miniTurboTime),
+    },
   };
 }
 
