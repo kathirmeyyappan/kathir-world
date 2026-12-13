@@ -1992,7 +1992,9 @@ standing to S), `handling` (metres across the circle it turns at S with the whee
 smaller better) and `wrenches` (its health), with the box it drives as. Traction isn't a stat:
 it's one constant for every kart, and only an icy footing's grip is less, along the kart as across
 it: on ice it slides wide of a turn, and its gas, its brake, a boost and its roll to a stop all
-come on no faster than the ice grips. A kart is built to seat
+come on no faster than the ice grips. Off the course the room's game holds karts to
+(`Structures.course`, a race's track; see Game modes) it goes no faster than `OFF_COURSE` (0.6)
+of its speed unless a boost is carrying it. A kart is built to seat
 its driver (`sizeFor`, `KartState.size`, set as it's dropped and every tick it's driven): at its
 model's size for one no bigger than `SEATS` (as tall as Luigi, as wide as the standard body), and
 for a bigger one grown as many times as they're bigger, by up to `GROWTH` (a fifth), too little to
@@ -2679,7 +2681,8 @@ Bots must use the modules under `modal-bots/common/`:
   drifts, no tricks, a kart ahead seen only once it's all but on it and braked behind) to 1 (the
   whole road, every drift held to its last spark, every trick, from 0.45 up a hop off wherever the
   road falls away fast enough for a flight to trick in, from 0.6 up a line that cuts the corner
-  where two roads meet, off the track for up to a second and a bit of the two a race allows, from
+  where two roads meet, off the track for up to a second and a bit of the two a race allows,
+  slowed there as anyone is and still the quicker way round, from
   0.75 up drifts chained down the straights, each let go at its first spark for the boost,
   wherever no other kart is abreast of it or close ahead, and a kart ahead seen two seconds off
   and gone round), its `Manners` among the others, and how it

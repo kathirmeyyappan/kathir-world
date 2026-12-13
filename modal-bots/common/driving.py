@@ -72,7 +72,8 @@ MOOD_SHARE = 0.25  # and of the drifts and tricks it could do
 LAPSE = (0.3, 0.9)  # seconds a lapse lasts, the least and the most: off the gas
 # The better cut corners: from this rating up a line may leave the road where two roads meet, for
 # from the first of these metres to the second at the most, the best, about a second and a half
-# off the track of the two a race allows before Lakitu comes.
+# off the track of the two a race allows before Lakitu comes, slowed there (``OFF_COURSE`` in
+# kart.ts) as any kart is and still the quicker way round.
 CUTS = 0.6
 CUT = (16.0, 24.0)
 # From this rating up a driver hops off where the road falls away, for a flight to trick in.

@@ -9,7 +9,8 @@ has room either side to come down in; over a boost pad, to the pad; and round a 
 for a kart within its reach (two roads meeting on an island), it has what room the turn takes.
 
 A line that cuts leaves the road at such a corner, across the floor of the place the two roads
-meet on: no race stops a kart that's off its track for a moment, so the corner is there to cut.
+meet on: no race stops a kart that's off its track for a moment, only slows it, and a corner cut
+that way is still the quicker way round.
 """
 
 from __future__ import annotations

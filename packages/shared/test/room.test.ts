@@ -85,6 +85,7 @@ import {
   YOSHI_PARTY_RADIUS,
   BLAST,
   KARTS,
+  OFF_COURSE,
   RESCUE,
   SEATED,
   MUSIC,
@@ -2610,16 +2611,23 @@ test('a kart driven off the world is fished back onto the middle of the road it 
   assert.deepEqual([k.wrenches, me.hearts], [wrenches, hearts], 'neither the worse for it');
 });
 
-test("a kart held to a course (a race's track) that leaves it is fished back onto its middle, nose along it", () => {
+test("a kart held to a course (a race's track) is slowed off it but for a boost, and fished back onto its middle", () => {
   const track = layTrack(routes()[0]);
   // On the island the track starts from, 10 m along it and 15 m off its middle: floor, and off it.
   const s = spotAt(track, 10);
   const { room, ids } = kartRoom({ x: s.x, y: 0, z: s.z });
-  room.garage.course = courseOf(track);
+  room.structures.course = courseOf(track);
   getIn(room, ids[0]);
   const k = room.garage.list[0];
   Object.assign(k.pos, { x: s.x + Math.cos(s.yaw) * 15, z: s.z - Math.sin(s.yaw) * 15 });
   k.yaw = s.yaw + 1;
+  const speed = () => Math.hypot(k.vel.x, k.vel.z);
+  for (let i = 0; i < 1.6 * TICK_RATE; i++) driving(room, ids[0], 1);
+  const slowed = OFF_COURSE * KARTS[k.kart].speed;
+  assert.ok(Math.abs(speed() - slowed) < 0.1, `held to ${slowed} m/s off it: ${speed()}`);
+  k.turbo = { hold: 1, t: 0, spark: null };
+  for (let i = 0; i < 0.2 * TICK_RATE; i++) driving(room, ids[0], 1);
+  assert.ok(speed() > slowed + 5, `carried on past it by a boost: ${speed()}`);
   for (let i = 0; i < RESCUE.wait * TICK_RATE + 2; i++) driving(room, ids[0], 0);
   assert.ok(k.rescue, 'Lakitu has it, though it never left the floor');
   for (let i = 0; i < 10 * TICK_RATE && k.rescue; i++) driving(room, ids[0], 0);

@@ -998,6 +998,7 @@ export class Game {
     const track = rulesOf(game).track(game);
     if (track !== this.track) {
       this.track = track;
+      WORLD_STRUCTURES.course = track && courseOf(track);
       this.environment.setTrack(track);
       this.finishLine.set(track);
     }
@@ -1621,13 +1622,13 @@ export class Game {
     this.kartGauge.set(driving ? this.prediction.kartPace() : null);
     // Driving a kart that's down past the world's edge, there's nothing to do but wait for Lakitu
     // (sim/vehicles/rescue.ts). On foot there, the Room bleeds hearts.
-    const track = this.track;
+    const course = WORLD_STRUCTURES.course;
     const lost =
       !this.dead &&
       !!self.riding &&
       !!this.prediction.kart &&
       (stranded(this.prediction.kart) ||
-        (!!track && this.prediction.kart.grounded && courseOf(track).left(this.prediction.kart.pos)));
+        (!!course && this.prediction.kart.grounded && course.left(this.prediction.kart.pos)));
     const outside =
       !this.dead && !self.ghost && !self.riding && cls === 'walker' && onOutsideGround(self.pos.y - EYE_HEIGHT);
     // A pickup touched at full health is left where it is (sim/pickups.ts), as a ghost leaves any.
@@ -1686,7 +1687,7 @@ export class Game {
       me: { x: p.x, y: p.y, z: p.z, yaw: this.input.yaw },
       players: shown,
       cubes: sampled.cubes,
-      track,
+      track: this.track,
       scenery: this.lighting.kind,
     };
     this.minimap.update(map);

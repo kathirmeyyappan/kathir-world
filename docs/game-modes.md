@@ -366,9 +366,10 @@ A series of races, each on a track of its own, in karts, for points.
   beep, and all three turn green as the grid is let go. The kart is the look's they have going
   in, and stays so through the race whatever look they change to.
 - Driving is driving. Nobody gets out (E does nothing), and the only commands are looks on foot.
-- Off the track is out of bounds: the red box says so, and after two seconds Lakitu sets the kart
-  back on the track where it left, as he does at the world's edge. The floor off the track is drawn
-  grey, and where the track crosses open floor (an island, the buildings' floor at its end) its
+- Off the track is out of bounds: the red box says so, a kart there goes no faster than
+  `OFF_COURSE` (0.6) of its speed unless a boost is carrying it, and after two seconds Lakitu sets
+  the kart back on the track where it left, as he does at the world's edge. The floor off the
+  track is drawn grey, and where the track crosses open floor (an island, the buildings' floor at its end) its
   sides get the bold green border the floor's edge has, since what's beyond them is grey. The maps
   dull everything but the track and mark the other racers boldly.
 - The HUD's top right says, hugely, what place the racer is in.
@@ -507,12 +508,14 @@ every track as the roads it takes, so a bot reads the middle of the track a race
 (`roads.track`, `modal-bots/common/map/roads.py`).
 
 **The floor in play.** A mode narrows it with a track (`Rules.track`): its road, and all of the
-disc it ends on (`inPlay`). The Room hands the garage
-the track as the course its karts are held to (`Course`, `sim/vehicles/rescue.ts`; `courseOf`),
-and a driven kart's watch counts it stranded off the course as it does on the ground past the
-world's edge: two seconds on, Lakitu sets it down on the track's middle where it left, nose along
-it. The client asks the same of the kart it predicts, for the red box, and draws the track
-wherever the floor is drawn, whichever mode narrowed it: the ground's shader reads a picture of
+disc it ends on (`inPlay`). The Room and the client each hand their structures the track as
+the course karts are held to (`Structures.course`, a `Course`, `sim/vehicles/rescue.ts`;
+`courseOf`), as each sets the day's ice there, so the Room's karts and the ones a client predicts
+drive alike: off it a kart's step holds it to `OFF_COURSE` of its speed unless a boost carries it
+(`kart.ts`), and a driven kart's watch counts it stranded off the course as it does on the ground
+past the world's edge: two seconds on, Lakitu sets it down on the track's middle where it left,
+nose along it. The client asks the same of the kart it predicts, for the red box, and draws the
+track wherever the floor is drawn, whichever mode narrowed it: the ground's shader reads a picture of
 the track from above (`render/RoadMasks.ts`, made as the track is set, `Environment.setTrack`: a
 texel to four metres saying how far across the track each spot is at the height it runs at, for
 both levels where a deck goes over a road) and draws what's off it grey, as the ground past the
@@ -560,7 +563,7 @@ be played.
 **4. Racing**
 
 - [x] The roads' graph in the sim, and tracks found through it.
-- [x] The floor in play: a kart off the track rescued onto it, the red box.
+- [x] The floor in play: a kart off the track slowed, and rescued onto it, the red box.
 - [x] A race: the grid, the countdown, no getting out, places, the line, the 45 seconds,
       elimination, points, the leaderboard, the series; its settings and its HUD.
 - [x] Its look: the track on the maps, the grey floor, the checkered line.
@@ -576,8 +579,8 @@ level asks (`RATINGS` in the bot, of all a driver can be:
 from 0, the middle of the road short of flat out, to 1, all of the road and every drift and trick
 there is; the best of them cut the corner where two of a track's roads meet, across the floor of
 the island they meet on, off the track for about a second of the two a race gives before Lakitu
-comes, and chain drifts down its straights, one after another, each let go at its first spark for
-the boost). The bot (`modal-bots/bots/racer_bot.py`) reads its level off the game's state, the track off
+comes, slowed there as anyone is and still the quicker way round, and chain drifts down its
+straights, one after another, each let go at its first spark for the boost). The bot (`modal-bots/bots/racer_bot.py`) reads its level off the game's state, the track off
 the bots' roads map, and drives (`common/driving.py`, along a `common/racing_line.py`). No two of
 a level race alike: each has a talent of its own for the lobby it's in, so one of them is the one
 to beat, a day it's having, a mood that warms and cools through a race, and its own line and

@@ -117,6 +117,9 @@ const FLIGHT_LANDING = Math.sqrt(2 * GRAVITY * TRICK.clear);
 // which drives it on as the gas would whatever its pedal, and for `hold` seconds after it leaves,
 // unless the boost it came with has longer than that left.
 export const PAD = { hold: 1.2 };
+// Of its speed: the most it goes on the gas off the course it's held to (`Structures.course`, a
+// race's track), unless a boost is carrying it.
+export const OFF_COURSE = 0.6;
 
 // What a knock costs, by how fast the two close on each other square to where they touch, m/s:
 // nothing under `least`, then `at20` at 20 m/s and on in step, to the nearest quarter (of a heart,
@@ -440,7 +443,8 @@ function drive(k: KartState, spec: KartSpec, gas: number, dt: number, structures
   }
   k.pad = pad;
   const accel = spec.speed / spec.acceleration;
-  const top = spec.speed * turboShare(k.turbo);
+  const off = !k.turbo && !!structures.course?.left(k.pos);
+  const top = spec.speed * (off ? OFF_COURSE : turboShare(k.turbo));
   // A boost pushes it up to its boosted speed over its rise and lets it down from there over its
   // fall, whatever its acceleration, so the boost is over when it says.
   const boosted = (TURBO.boost - 1) * spec.speed;

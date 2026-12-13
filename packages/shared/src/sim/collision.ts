@@ -4,7 +4,8 @@
 // does: the floor's height inside the outline and the ground's past it, no ceiling, nothing in the
 // way but the slab under the floor (ground.ts). A door's pieces (doors.ts) stand or not as the
 // door is swung, frost (frost.ts) lies on faces or not as it's sprayed and melted, the day's ice
-// (ice.ts) comes and goes with its light, and the cubes (cubes.ts) are where they've wandered to:
+// (ice.ts) comes and goes with its light, a race's track narrows the floor karts are held to
+// (vehicles/rescue.ts), and the cubes (cubes.ts) are where they've wandered to:
 // those are what changes after building, so a Room keeps its own.
 import { CUBE_SIZE, LADDER_GAP, LADDER_REACH, PLAYER_RADIUS, STEP_UP } from './constants';
 
@@ -13,6 +14,7 @@ const STEP_OFF = 0.25;
 import { FLOOR, Frost, cellOf, faceCoords, type Face } from './frost';
 import type { Ground } from './ground';
 import { icedAt, type Ice } from './ice';
+import type { Course } from './vehicles/rescue';
 import { WORLD_GROUND } from './outline';
 import { ladderRun, surfaceOf, validateStructure, type Ladder, type Structure } from './structures';
 import { surfaceOfStructure, type SurfaceId } from './surfaces';
@@ -104,6 +106,9 @@ export class Structures {
   readonly ladders: number[]; // the pieces that are ladders (structures.ts), by index
   readonly frost = new Frost(); // what's frosted over, by face and cell
   ice: Ice | null = null; // the ice the day has laid over the floor and the roads (ice.ts), as of now
+  // The floor karts are held to where the room's game narrows the world's (a race's track,
+  // vehicles/rescue.ts), as of now; null: the whole world's.
+  course: Course | null = null;
   private readonly placed: Placed[];
   private readonly grid = new Map<string, number[]>();
   private readonly doors = new Map<string, number[]>(); // each door's pieces

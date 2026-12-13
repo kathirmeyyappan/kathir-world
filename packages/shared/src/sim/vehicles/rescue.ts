@@ -96,11 +96,12 @@ export function watchFrom(feet: Vec3, yaw: number, structures: Structures): Watc
 }
 
 // One tick of the watch over driven kart `k`: where it stands is kept while it's on the world, and
-// on the `course` it's held to where there's one, and once it has been off either RESCUE.wait in
+// on the course it's held to where there's one (`Structures.course`), and once it has been off either RESCUE.wait in
 // all since (a hop off the ground past the edge is no way off it) its rescue begins, whatever it
 // was doing stopped: back onto the course, or with none, onto the road it left.
-export function watch(w: Watch, k: KartState, dt: number, structures: Structures, course: Course | null = null): void {
+export function watch(w: Watch, k: KartState, dt: number, structures: Structures): void {
   if (k.rescue || !k.grounded) return;
+  const course = structures.course;
   if (!stranded(k) && !course?.left(k.pos)) {
     w.stranded = 0;
     w.safe.x = k.pos.x;
