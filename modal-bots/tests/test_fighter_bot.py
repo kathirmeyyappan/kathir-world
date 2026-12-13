@@ -82,34 +82,48 @@ def test_a_game_gives_it_its_side() -> None:
     assert sides_of({**lobby, "phase": "playing"}) == {"p1": 0, "p2": 1, "p3": 1}
 
 
-def test_through_a_life_it_goes_from_plan_to_plan_and_one_of_a_side_lurks() -> None:
+def test_it_changes_its_mind_as_things_happen_to_it_and_one_of_a_side_lurks() -> None:
     maps = (load_ground(), load_solids(), load_bodies(), load_roads(), load_karts())
-    me = player({**player_json("p5"), "bot": True})
+    # By a keep, where there's somewhere out of the sight of whoever it's against.
+    me = player({**player_json("p5"), "bot": True, "pos": {"x": -60, "y": 1.7, "z": 50}})
     mate = player({**player_json("p2"), "bot": True})
     rifled = player({**player_json("p3"), "item": {"id": "sniper", "locked": False, "fuel": None}})
     foe = player({**player_json("p9"), "pos": {"x": 60, "y": 1.7, "z": 0}})
 
-    def plans(seed: str, allies: list[Player]) -> list[str]:
-        """The plans of a fighter's spells, one after another, all through one life."""
-        fighter, drawn, tick = Fighter(*maps, seed, level=5), list[str](), 0
-        for _ in range(40):
-            fighter._replan(me, allies, [foe], tick)
+    def plans(seed: str, allies: list[Player], fear: float = 0.0, why: str = "a new life") -> list[str]:
+        """What a fighter takes up, each of many times it's given pause, feeling so afraid."""
+        fighter, drawn = Fighter(*maps, seed, level=3), list[str]()
+        for tick in range(0, 40 * 600, 600):
+            fighter.fear, fighter.boredom = fear, 0.0
+            fighter._choose(me, allies, [foe], why, tick)
             drawn.append(fighter.plan)
-            tick = fighter._plan_until
         return drawn
 
-    # Every fighter does more than one thing in a life, and a marksman lurks some of the time,
-    # but never while one of its own has a rifle out, and nobody bands with no side to band with.
     for n in range(8):
-        alone, sided, covered = (
-            plans(f"room/bot {n}", []),
-            plans(f"room/bot {n}", [mate]),
-            plans(f"room/bot {n}", [rifled]),
-        )
+        seed = f"room/bot {n}"
+        sided, alone, covered = plans(seed, [mate]), plans(seed, []), plans(seed, [rifled])
+        # It takes up more than one thing, bands only with a side to band with, and never lurks
+        # while one of its own has a rifle out.
         assert len(set(sided)) >= 3
         assert "band" not in alone and "band" in sided
         assert "lurk" not in covered
+        # Frightened, it hunts less and goes to its own side or out of sight more.
+        scared = plans(seed, [mate], fear=1.5)
+        assert scared.count("hunt") < sided.count("hunt")
+        assert scared.count("band") + scared.count("skulk") > sided.count("band") + sided.count("skulk")
     assert any("lurk" in plans(f"room/bot {n}", [mate]) for n in range(8))
+
+    # It keeps to what it's about until something gives it pause, and nothing short of a fright
+    # does while it's only just taken it up.
+    fighter = Fighter(*maps, "room/bot 0", level=3)
+    fighter._choose(me, [mate], [foe], "a new life", 0)
+    plan = fighter.plan
+    fighter._fought = True
+    fighter._reconsider(me, [mate], [foe], None, 30)  # a fight over, a second in
+    assert fighter.plan == plan and fighter._plan_since == 0
+    fighter.fear = 5.0
+    fighter._reconsider(me, [mate], [foe], None, 60)
+    assert fighter.why == "a fright"
 
 
 def test_a_long_way_along_the_roads_is_one_to_drive() -> None:

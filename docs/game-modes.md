@@ -612,15 +612,21 @@ scope, moves about with the scope down between stands as far as its skill has it
 bold one comes on between them, puts the rifle away once it's near enough to close in, and gives
 it up for a while when a couple of stands running get it no shot. On its
 way across open floor with someone it's against in its sight, or just hurt from out of reach, it
-weaves to one side of its way and the other, with a jump now and then. Through a life it goes from
-one plan to another (`SPELLS`), each for a spell of its own length, drawn by its nerve and by
-what's going on, so nobody does one thing all game: a **hunt** (15 to 35 s), going for whoever it's
-against as boldly as the boldest; a **band** (15 to 35 s), with its own side, a person on it before
-a bot, keeping within 18 m of them and going for whoever is nearest them, likelier while one of its
-own is in a fight; a **skulk** (4 to 9 s), at a spot near by out of the sight of the nearest of
-those it's against, letting them come to it, likelier just after it's hurt; and a **lurk** (25 to
-55 s), for a fighter that would use a rifle, the likelier the shyer it is, never while someone
-else on its side has a rifle out (so a side has one sniper at a time) and less often after a lurk
+weaves to one side of its way and the other, with a jump now and then. It's about one plan at a time and keeps to it until
+something gives it pause (`_moment` in `fighter_bot.py`): a fright, a fight it was in being over,
+its having done what it set out to, a call to a fight its own are in, boredom, or a plan that
+can't go on. Nothing short of a fright or a call gives it pause in its first 12 s of a plan, and
+boredom waits until it's got where it was going. Then it weighs what to take up by its nerve and
+by how it feels: fear from every hurt (2.5 for a whole life lost) and each of its own going down
+near it, halving every 8 s; heat from its kills, halving every 25 s; and boredom, a whole one in
+35 to 70 s with nobody to fight. Heat and boredom draw it out to hunt, fear to its own side or
+out of sight, and after a fight it's likelier to carry on as it was. Its plans: a **hunt**,
+going for whoever it's against as boldly as the boldest; a **band**, with its own side, a person
+on it before a bot, keeping within 18 m of them and going for whoever is nearest them, likelier
+while one of its own is in a fight or it's outnumbered; a **skulk**, at a spot near by out of the
+sight of the nearest of those it's against for 3 to 8 s, letting them come to it; and a **lurk**,
+for a fighter that would use a rifle, the likelier the shyer it is, never while someone else on
+its side has a rifle out (so a side has one sniper at a time) and less often after a lurk
 that got it nobody. On a lurk it has little nerve, holds its rifle, and
 takes a perch: of the lookouts and the floors indoors within 90 m of it and 30 m clear of whoever
 it's against, the nearest that sees one of them (`vantage`, `common/fighting.py`, which the sniper
