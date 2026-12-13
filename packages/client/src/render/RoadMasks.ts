@@ -136,6 +136,9 @@ function mask(stretches: readonly Stretch[], end: { disc: Disc; y: number } | nu
         }
     }
   // The disc it ends on, on the level it comes in at: the edge's reading at its rim, less inside.
+  // A level whose road is near enough the disc's floor to share it keeps the road's height, which
+  // the road's own surface is read against: a road still climbing onto the disc is on the track
+  // where it crosses the rim, as the floor beside it is.
   if (end) {
     const { disc, y: floor } = end;
     const round = disc.r + REACH - TRACK_HALF;
@@ -148,8 +151,8 @@ function mask(stretches: readonly Stretch[], end: { disc: Disc; y: number } | nu
         );
         const level = [0, 1].find((l) => off[l][texel] === Infinity || Math.abs(height[l][texel] - floor) <= LEVELS);
         if (level === undefined || d > REACH || d >= off[level][texel]) continue;
+        if (off[level][texel] === Infinity) height[level][texel] = floor;
         off[level][texel] = d;
-        height[level][texel] = floor;
       }
   }
   const data = new Uint8Array(width * depth * 4);
