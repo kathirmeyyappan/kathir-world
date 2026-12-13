@@ -623,7 +623,9 @@ near it, halving every 8 s; heat from its kills, halving every 25 s; and boredom
 out of sight, and after a fight it's likelier to carry on as it was. Its plans: a **hunt**,
 going for whoever it's against as boldly as the boldest; a **band**, with its own side, a person
 on it before a bot, keeping within 18 m of them and going for whoever is nearest them, likelier
-while one of its own is in a fight or it's outnumbered; a **skulk**, at a spot near by out of the
+while one of its own is in a fight or it's outnumbered; a **flank**, while one of its own is in a
+fight near by, round to 20 m off one side of whoever they're fighting, square to the way its own
+face them, and at them from there; a **skulk**, at a spot near by out of the
 sight of the nearest of those it's against for 3 to 8 s, letting them come to it; and a **lurk**,
 for a fighter that would use a rifle, the likelier the shyer it is, never while someone else on
 its side has a rifle out (so a side has one sniper at a time) and less often after a lurk
@@ -633,7 +635,11 @@ it's against, the nearest that sees one of them (`vantage`, `common/fighting.py`
 bot picks its spots by too). It stands right on it for each shot, steps off to one side between
 shots and back on, and moves to another once this one has got it hurt or shown it nobody for
 about ten seconds; with no perch that sees anyone it closes in, as the shy do, until they're in
-its sight. In a game with sides it
+its sight. A **roost** is a lurk far out, for a fighter with the wits to drive there and within
+80 m of where a road out begins: its perch is a spot on the roads off the walked floor, 150 m or
+more from it and 150 to 450 m from whoever it's against, the nearest that sees one of them (40 m
+further for each more it sees), and it drives there by kart (`common/trip.py`) and keeps the kart
+by for the way back; boredom draws it to one. In a game with sides it
 leaves its own side alone, holds its fire while one of them is in the way, comes to a fight one of
 them is in (someone it's against within 25 m of them, from up to 90 m off) on a hunt or a band
 with nobody in its own sight, and fresh to a fight goes for whoever one of its own is already

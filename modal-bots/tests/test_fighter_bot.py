@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 import random
 from dataclasses import astuple
 
@@ -90,28 +91,44 @@ def test_it_changes_its_mind_as_things_happen_to_it_and_one_of_a_side_lurks() ->
     rifled = player({**player_json("p3"), "item": {"id": "sniper", "locked": False, "fuel": None}})
     foe = player({**player_json("p9"), "pos": {"x": 60, "y": 1.7, "z": 0}})
 
-    def plans(seed: str, allies: list[Player], fear: float = 0.0, why: str = "a new life") -> list[str]:
+    def plans(seed: str, allies: list[Player], fear: float = 0.0, against: Player = foe) -> list[str]:
         """What a fighter takes up, each of many times it's given pause, feeling so afraid."""
         fighter, drawn = Fighter(*maps, seed, level=3), list[str]()
         for tick in range(0, 40 * 600, 600):
             fighter.fear, fighter.boredom = fear, 0.0
-            fighter._choose(me, allies, [foe], why, tick)
+            fighter._choose(me, allies, [against], "a new life", tick)
             drawn.append(fighter.plan)
         return drawn
 
     for n in range(8):
         seed = f"room/bot {n}"
         sided, alone, covered = plans(seed, [mate]), plans(seed, []), plans(seed, [rifled])
-        # It takes up more than one thing, bands only with a side to band with, and never lurks
-        # while one of its own has a rifle out.
+        # It takes up more than one thing, bands only with a side to band with, flanks only while
+        # they're in a fight, and never lurks or roosts while one of its own has a rifle out.
         assert len(set(sided)) >= 3
         assert "band" not in alone and "band" in sided
-        assert "lurk" not in covered
+        assert "flank" not in sided
+        assert "lurk" not in covered and "roost" not in covered
         # Frightened, it hunts less and goes to its own side or out of sight more.
         scared = plans(seed, [mate], fear=1.5)
         assert scared.count("hunt") < sided.count("hunt")
         assert scared.count("band") + scared.count("skulk") > sided.count("band") + sided.count("skulk")
     assert any("lurk" in plans(f"room/bot {n}", [mate]) for n in range(8))
+    fighting = player({**player_json("p2"), "bot": True, "pos": {"x": -20, "y": 1.7, "z": 30}})
+    held = player({**player_json("p9"), "pos": {"x": -10, "y": 1.7, "z": 20}})
+    assert any("flank" in plans(f"room/bot {n}", [fighting], against=held) for n in range(8))
+
+    # A roost is out on the roads, a drive from where it stands near a road out, and sees them;
+    # from the middle of the floor, a long walk from any road out, there's none.
+    fighter, them = (
+        Fighter(*maps, "room/bot 0", level=5),
+        player({**player_json("p9"), "pos": {"x": 20, "y": 1.7, "z": -10}}),
+    )
+    roost = fighter._roost_for(me, [them])
+    assert roost is not None and maps[0].node_at(roost) is None
+    assert math.hypot(roost.x - me.pos.x, roost.z - me.pos.z) >= trip.FAR
+    assert maps[1].clear(Vec3(roost.x, roost.y + 1.7, roost.z), Vec3(20, 1.2, -10))
+    assert fighter._roost_for(player({**player_json("p5"), "pos": {"x": 0, "y": 1.7, "z": 0}}), [them]) is None
 
     # It keeps to what it's about until something gives it pause, and nothing short of a fright
     # does while it's only just taken it up.
