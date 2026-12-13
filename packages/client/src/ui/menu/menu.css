@@ -751,6 +751,17 @@
     flex: 1;
   }
 }
+/* What a player with nothing set holds the room of, so the rows of a board line up: nothing where the
+   name has the row to itself, and a line the height of the display where it's wrapped. */
+#menu .board .player .reading.blank {
+  display: none;
+}
+@container (max-width: 269px) {
+  #menu .board .player .reading.blank {
+    display: flex;
+    visibility: hidden;
+  }
+}
 #menu .board .column.open .player {
   cursor: grab;
 }

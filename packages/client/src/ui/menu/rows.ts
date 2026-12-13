@@ -224,7 +224,10 @@ function board(row: Board): Drawn {
   el.append(columns, hint);
   let picked: string | null = null; // the player tapped, to go where the next tap lands
   let shown = '';
-  const fill = (cols: Column[], can: boolean) =>
+  const fill = (cols: Column[], can: boolean) => {
+    // On a board where anyone has something set, those without it hold the room it takes, so every
+    // row is as tall as another however a narrow column wraps it.
+    const aligned = cols.some((col) => col.players.some((p) => p.set));
     columns.replaceChildren(
       ...cols.map((col, to) => {
         const column = element('div', can ? 'column open' : 'column');
@@ -251,6 +254,10 @@ function board(row: Board): Drawn {
               box.show(value, goes);
               player.append(box.el);
             } else player.append(element('span', 'reading', value));
+          } else if (aligned) {
+            const spacer = element('span', 'reading blank');
+            spacer.setAttribute('aria-hidden', 'true');
+            player.append(spacer);
           }
           if (can) {
             player.draggable = true;
@@ -280,6 +287,7 @@ function board(row: Board): Drawn {
         return column;
       }),
     );
+  };
   const refresh = () => {
     const cols = row.columns();
     const can = row.can();
