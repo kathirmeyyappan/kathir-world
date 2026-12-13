@@ -256,9 +256,9 @@ export function showHome(): Promise<HomeResult> {
     });
     globalBtn.addEventListener('click', () => attempt(GLOBAL_ROOM, 'join'));
     // The public rooms running, each a button that joins it: looked up as the form shows, then every
-    // ROOMS_EVERY_MS while it's up. Until the lobby has answered (it may be waking) and while the form
-    // is away it's checked every ROOMS_RETRY_MS, so neither a cold start nor a join that fell back
-    // to the form leaves its list empty for a whole period.
+    // ROOMS_EVERY_MS while it's up. Until the lobby has answered (it may be waking) the row says it's
+    // loading, and it and the form while it's away are checked every ROOMS_RETRY_MS, so neither a cold
+    // start nor a join that fell back to the form leaves its list empty for a whole period.
     const roomsRow = document.getElementById('home-rooms-row')!;
     const listRooms = async () => {
       let next = ROOMS_RETRY_MS;
@@ -266,7 +266,7 @@ export function showHome(): Promise<HomeResult> {
         const running = await publicRooms();
         if (running) {
           next = ROOMS_EVERY_MS;
-          roomsRow.classList.toggle('empty', running.length === 0);
+          roomsRow.dataset.state = running.length === 0 ? 'none' : 'some';
           document.getElementById('home-rooms')!.replaceChildren(
             ...running.map(({ room, game, people, bots }) => {
               const button = document.createElement('button');

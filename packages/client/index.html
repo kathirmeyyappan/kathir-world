@@ -228,8 +228,12 @@
                 </div>
               </div>
               <p id="home-mode-hint"></p>
-              <div id="home-rooms-row" class="field empty">
+              <div id="home-rooms-row" class="field" data-state="loading">
                 <span>PUBLIC ROOMS</span>
+                <div id="home-rooms-note">
+                  <span data-state="loading">loading rooms...</span>
+                  <span data-state="none">no live custom rooms</span>
+                </div>
                 <div id="home-rooms"></div>
               </div>
             </div>

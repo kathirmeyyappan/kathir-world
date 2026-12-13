@@ -465,13 +465,25 @@ body {
   background: #ff6b6b;
   border-color: #ff6b6b;
 }
-/* The public rooms running, on the JOIN tab: a button each. */
-#home-rooms-row.empty,
+/* The public rooms running, on the JOIN tab: a button each, or while the lobby has yet to say, or when
+   it says none, a line saying so. */
 .home-create:not(.hidden) ~ #home-rooms-row {
   display: none;
 }
 #home-rooms-row {
   margin-top: 18px;
+}
+#home-rooms-note {
+  font: 17px var(--mono);
+  color: rgba(255, 255, 255, 0.6);
+}
+#home-rooms-row[data-state='some'] #home-rooms-note,
+#home-rooms-row[data-state='loading'] #home-rooms-note > [data-state='none'],
+#home-rooms-row[data-state='none'] #home-rooms-note > [data-state='loading'] {
+  display: none;
+}
+#home-rooms-row:not([data-state='some']) #home-rooms {
+  display: none;
 }
 #home-rooms {
   display: grid;
