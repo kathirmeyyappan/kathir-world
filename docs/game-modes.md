@@ -152,9 +152,11 @@ a walker and a kart in a lobby, in every mode's game and over its results alike.
 it and none scores it: nobody is hurt or placed by it, it's kept nowhere (a spot's ice is worked
 out from the scenery and the tick), so a game's start and end and a player leaving change
 nothing of it, and a race on an icy day is a race on ice along the road's sides, which its
-racers keep in from. The height a day heaps on the grounds (tundra's mounds of snow) and the
-prints left in it are only drawn, each client's own: the floor is flat under them in every mode,
-a ghost leaves no print, and a bot knows nothing of either.
+racers keep in from. The height a day heaps on the grounds (tundra's mounds of snow, the
+desert's dunes), the prints left in it and what a day's wind carries (snow falling, sand blown
+along the ground, the desert's dust bunnies rolling over it) are only drawn, each client's own:
+the floor is flat under them in every mode, nothing meets them, a ghost leaves no print, and a
+bot knows nothing of any of it.
 
 ### Refused commands
 

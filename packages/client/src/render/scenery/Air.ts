@@ -2,9 +2,10 @@
 // own: nothing of it is the sim's, kept or sent, and no two players see the same fleck. Flecks
 // fall all round the camera, one mesh whose vertex shader wraps them into a box that goes where
 // the camera does, so nothing of them is moved from here, in spells everyone in the room sees
-// begin and end together; and now and then a whisk of it is blown
-// along the ground somewhere near, sometimes past the camera, a burst of one particle system.
-// Neither is drawn while the camera is under a roof.
+// begin and end together; now and then a whisk of it is blown along the ground somewhere near,
+// sometimes past the camera, each a burst of a particle system of its own; and balls of it are
+// rolled along the ground (Tumblers.ts). Flecks and whisks aren't drawn while the camera is under a
+// roof.
 import {
   Color3,
   DynamicTexture,
@@ -19,6 +20,7 @@ import {
 } from '@babylonjs/core';
 import { spellAt, type Scenery, type Structures } from '@world/shared';
 import type { Air } from './days';
+import { TumblerField } from './Tumblers';
 
 // The box round the camera the flecks fall in, in metres: the camera is in its middle.
 const BOX = { across: 36, high: 24 };
@@ -26,24 +28,22 @@ const SWAY = 0.35; // metres a fleck wanders either side of its fall
 const NEAR = { none: 0.6, whole: 2 }; // metres from the camera a fleck fades in over
 const FAINT = 0.5; // how solid a fleck at the box's edge is, of one up close
 const WRAP = 3600; // seconds the flecks' clock runs before it starts again
-const SKY = 25; // metres up a roof shelters what's under it: one higher lets it blow in
+export const SKY = 25; // metres up a roof shelters what's under it: one higher lets it blow in
 const LOOK_EVERY = 0.25; // seconds between looks up for a roof
 const EASE = 2; // a second, of the way in or out from under a roof
 const SPELL_EASE = 12; // seconds a spell of it takes to come on, and to clear
 
-// A whisk: how far from the camera one starts, how far upwind one blown past the camera does and
+// A whisk: the nearest to the camera one starts, how far upwind one blown past the camera does and
 // how often one is, how much room over the ground it needs, and its flecks.
 const WHISK = {
-  from: [6, 22],
+  nearest: 6,
   upwind: 11,
   past: 0.25,
   room: 6,
   rate: 110, // flecks a second while it blows
   life: [0.5, 1.2], // seconds a fleck lasts
-  size: [0.06, 0.14], // metres across
   across: 0.3, // metres either side of its middle they start
   curl: 0.5, // radians a second its heading may turn
-  alpha: 0.85,
 } as const;
 
 Effect.ShadersStore['worldAirVertexShader'] = `
@@ -94,18 +94,14 @@ export function fallingAt(air: Air, scenery: Scenery, tick: number): number {
 
 export class AirField {
   private readonly flecks: { mesh: Mesh; material: ShaderMaterial } | null = null;
-  private readonly whisk: ParticleSystem;
-  private readonly at = new Vector3(); // where the whisk is blowing from
+  private readonly whisks: Whisk[];
+  private readonly tumblers: TumblerField | null;
   private readonly drift = new Vector3();
   private readonly lit = new Color3();
   private time = 0;
   private open = 1; // 0 under a roof to 1 under the sky
   private sky = true;
   private looked = 0; // seconds since the last look up
-  private wait: number; // seconds until the next whisk
-  private blowing = 0; // seconds the one blowing has left
-  private heading = 0;
-  private curl = 0;
 
   constructor(
     name: string,
@@ -113,7 +109,7 @@ export class AirField {
     private readonly scene: Scene,
     private readonly structures: Structures,
   ) {
-    const { falling } = air;
+    const { falling, whisks, tumblers } = air;
     if (falling) {
       const material = fleckMaterial(name, falling.size, scene);
       const mesh = fleckMesh(name, falling.flecks, scene);
@@ -121,8 +117,11 @@ export class AirField {
       this.flecks = { mesh, material };
       this.drift.set(air.wind[0], -falling.speed, air.wind[1]);
     }
-    this.whisk = whiskSystem(name, scene);
-    this.wait = between(air.whisks.every);
+    this.whisks = Array.from(
+      { length: whisks.count },
+      (_, i) => new Whisk(`${name}-whisk-${i}`, air, scene, structures),
+    );
+    this.tumblers = tumblers ? new TumblerField(`${name}-tumblers`, tumblers, air.wind, scene, structures) : null;
   }
 
   // Once a frame: `shown` of it is drawn (0: none, its day isn't the one drawn), in `light`,
@@ -155,44 +154,74 @@ export class AirField {
       material.setFloat('amount', fall);
       material.setColor3('colour', this.lit);
     }
+    for (const whisk of this.whisks) whisk.update(dt, amount >= 1, eye, this.lit, light);
+    this.tumblers?.update(dt, shown, eye, light);
+  }
+}
 
+// One whisk of a day's air: a burst of flecks blown along the ground from somewhere near the
+// camera, then nothing until its next.
+class Whisk {
+  private readonly flecks: ParticleSystem;
+  private readonly at = new Vector3(); // where it's blowing from
+  private readonly pale = new Color3();
+  private wait: number; // seconds until it next blows
+  private blowing = 0; // seconds it has left
+  private heading = 0;
+  private curl = 0;
+
+  constructor(
+    name: string,
+    private readonly air: Air,
+    scene: Scene,
+    private readonly structures: Structures,
+  ) {
+    this.flecks = whiskSystem(name, air.whisks.size, scene);
+    this.wait = Math.random() * air.whisks.every[1];
+  }
+
+  // Once a frame: one may start only while `free`, lit `lit` in the air's colour and `light` bare.
+  update(dt: number, free: boolean, eye: Vector3, lit: Color3, light: Color3): void {
     const { whisks, wind } = this.air;
     if (this.blowing > 0) {
       this.blowing -= dt;
       this.heading += this.curl * dt;
       this.at.x += Math.cos(this.heading) * whisks.speed * dt;
       this.at.z += Math.sin(this.heading) * whisks.speed * dt;
-      if (this.blowing <= 0) this.whisk.stop();
-    } else if (amount >= 1 && (this.wait -= dt) <= 0) {
-      this.wait = between(whisks.every);
-      const downwind = Math.atan2(wind[1], wind[0]);
-      const past = Math.random() < WHISK.past;
-      const bearing = past ? downwind + Math.PI + (Math.random() - 0.5) * 0.4 : Math.random() * 2 * Math.PI;
-      const far = past ? WHISK.upwind : between(WHISK.from);
-      const [x, z] = [eye.x + Math.cos(bearing) * far, eye.z + Math.sin(bearing) * far];
-      const y = this.structures.groundAt(x, z, eye.y);
-      const clear = this.structures.clear({ x, y: y + 0.3, z }, { x, y: y + SKY, z });
-      if (eye.y - y > WHISK.room || !clear) return;
-      this.at.set(x, y + 0.1, z);
-      this.heading = downwind + (Math.random() - 0.5) * 0.5;
-      this.curl = (Math.random() - 0.5) * 2 * WHISK.curl;
-      this.blowing = between(whisks.seconds);
-      const [dx, dz] = [Math.cos(this.heading), Math.sin(this.heading)];
-      this.whisk.direction1.set(dx - dz * 0.25, 0.02, dz + dx * 0.25);
-      this.whisk.direction2.set(dx + dz * 0.25, 0.3, dz - dx * 0.25);
-      // Slower than the whisk itself, so they trail out behind it.
-      this.whisk.minEmitPower = whisks.speed * 0.15;
-      this.whisk.maxEmitPower = whisks.speed * 0.6;
-      // Each fleck somewhere between the air's colour and the light's own, so the whisk glints.
-      // A particle's colour is taken as the eye sees it, a shader's own as light.
-      const [shade, bright] = [this.lit.toGammaSpace(), light.toGammaSpace()];
-      this.whisk.color1.set(shade.r, shade.g, shade.b, WHISK.alpha);
-      this.whisk.color2.set(bright.r, bright.g, bright.b, WHISK.alpha);
-      this.whisk.colorDead.set(shade.r, shade.g, shade.b, 0);
-      this.whisk.emitter = this.at;
-      this.whisk.emitRate = WHISK.rate;
-      this.whisk.start();
+      if (this.blowing <= 0) this.flecks.stop();
+      return;
     }
+    if (!free || (this.wait -= dt) > 0) return;
+    this.wait = between(whisks.every);
+    const downwind = Math.atan2(wind[1], wind[0]);
+    const past = Math.random() < WHISK.past;
+    const bearing = past ? downwind + Math.PI + (Math.random() - 0.5) * 0.4 : Math.random() * 2 * Math.PI;
+    const far = past ? WHISK.upwind : between([WHISK.nearest, whisks.reach]);
+    const [x, z] = [eye.x + Math.cos(bearing) * far, eye.z + Math.sin(bearing) * far];
+    const y = this.structures.groundAt(x, z, eye.y);
+    const clear = this.structures.clear({ x, y: y + 0.3, z }, { x, y: y + SKY, z });
+    if (eye.y - y > WHISK.room || !clear) return;
+    this.at.set(x, y + 0.1, z);
+    this.heading = downwind + (Math.random() - 0.5) * 0.5;
+    this.curl = (Math.random() - 0.5) * 2 * WHISK.curl;
+    this.blowing = between(whisks.seconds);
+    const [dx, dz] = [Math.cos(this.heading), Math.sin(this.heading)];
+    this.flecks.direction1.set(dx - dz * 0.25, 0.02, dz + dx * 0.25);
+    this.flecks.direction2.set(dx + dz * 0.25, 0.3, dz - dx * 0.25);
+    // Slower than the whisk itself, so they trail out behind it.
+    this.flecks.minEmitPower = whisks.speed * 0.15;
+    this.flecks.maxEmitPower = whisks.speed * 0.6;
+    // Each fleck somewhere between the air's colour and the whisk's palest, so it glints.
+    // A particle's colour is taken as the eye sees it, a shader's own as light.
+    const [r, g, b] = whisks.pale;
+    const shade = lit.toGammaSpace();
+    const bright = this.pale.set(r * light.r, g * light.g, b * light.b).toGammaSpace();
+    this.flecks.color1.set(shade.r, shade.g, shade.b, whisks.solid);
+    this.flecks.color2.set(bright.r, bright.g, bright.b, whisks.solid);
+    this.flecks.colorDead.set(shade.r, shade.g, shade.b, 0);
+    this.flecks.emitter = this.at;
+    this.flecks.emitRate = WHISK.rate;
+    this.flecks.start();
   }
 }
 
@@ -242,9 +271,9 @@ function fleckMesh(name: string, count: number, scene: Scene): Mesh {
   return mesh;
 }
 
-// A whisk's flecks: square, blown the way the whisk is set to as it starts (AirField.update).
-function whiskSystem(name: string, scene: Scene): ParticleSystem {
-  const ps = new ParticleSystem(`${name}-whisk`, 200, scene);
+// A whisk's flecks: square, `size` metres across, blown the way the whisk is set to as it starts.
+function whiskSystem(name: string, size: readonly [number, number], scene: Scene): ParticleSystem {
+  const ps = new ParticleSystem(name, 200, scene);
   const fleck = new DynamicTexture(`${name}-fleck`, 2, scene, false, Texture.NEAREST_SAMPLINGMODE);
   const ctx = fleck.getContext();
   ctx.fillStyle = '#fff';
@@ -256,7 +285,7 @@ function whiskSystem(name: string, scene: Scene): ParticleSystem {
   ps.minEmitBox.set(-WHISK.across, 0, -WHISK.across);
   ps.maxEmitBox.set(WHISK.across, 0.2, WHISK.across);
   [ps.minLifeTime, ps.maxLifeTime] = WHISK.life;
-  [ps.minSize, ps.maxSize] = WHISK.size;
+  [ps.minSize, ps.maxSize] = size;
   ps.gravity.set(0, -0.5, 0);
   ps.emitRate = 0;
   return ps;

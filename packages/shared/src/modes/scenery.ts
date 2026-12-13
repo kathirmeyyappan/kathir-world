@@ -7,11 +7,11 @@
 import { TICK_RATE } from '../sim/constants';
 import { createRng } from '../sim/rng';
 
-export const DAY_IDS = ['grassland', 'tundra'] as const;
+export const DAY_IDS = ['grassland', 'tundra', 'desert'] as const;
 export type DayId = (typeof DAY_IDS)[number];
 
 // The days that lay ice over the ground while they're light (sim/ice.ts).
-export const ICY: Record<DayId, boolean> = { grassland: false, tundra: true };
+export const ICY: Record<DayId, boolean> = { grassland: false, tundra: true, desert: false };
 
 // The clock's day is 24 hours, a turn of ten minutes, and night begins it at seven in the evening.
 const HOUR = 25; // seconds
@@ -53,6 +53,7 @@ export const SCENERIES: Record<SceneryPick, { name: string; blurb: string }> = {
   night: { name: 'Night', blurb: '' },
   grassland: { name: 'Grassland', blurb: '' },
   tundra: { name: 'Tundra', blurb: '' },
+  desert: { name: 'Desert', blurb: '' },
 };
 
 export function isSceneryPick(v: unknown): v is SceneryPick {

@@ -1013,8 +1013,8 @@ the sky is all but black over a dim violet horizon: stars in three sizes, each t
 twinkling on a beat of its own (points a texel each, fewer a little bigger, and a few bright ones,
 a soft glow with a glint out to four sides that now and then flares, the glint reaching out
 further, and is still again), a drift of far-off dust and now and then a shooting star. Every kind
-of day (`DAY_IDS`, the shared package's `modes/scenery.ts`: grassland and tundra, desert to
-come) is the same world painted as a place. One gives way to the other in a moment
+of day (`DAY_IDS`, the shared package's `modes/scenery.ts`: grassland, tundra and desert) is the
+same world painted as a place. One gives way to the other in a moment
 halfway through dusk and dawn, never one over the other: as the light goes the day's ground dims
 with the sky, then goes dark, and only then do night's lights come on (`dark` and
 `lamps` in the ground's shader, a few seconds between them of the fifty a dusk takes), the sky
@@ -1069,7 +1069,8 @@ wall), how far across a road it is, whether it's on a dash of the line down the 
 line along the side, and the bold lines of the world's border: the kerb's rims, a road's
 sides, the track's in play) and asks the scenery's own function for its colour: night's
 (`nightGround(Surface s, float lamps)`, GLSL in `scenery/night.ts`), the day's
-(`<id>Ground(Surface s)`, GLSL in the day's file, `scenery/grassland.ts`, `scenery/tundra.ts`), or through the moment
+(`<id>Ground(Surface s)`, GLSL in the day's file, `scenery/grassland.ts`, `scenery/tundra.ts`,
+`scenery/desert.ts`), or through the moment
 of the swap both, crossed by the light, so at night nothing of a day costs or shows and by day
 nothing of night. The sky's shader is the same: its gradient, then night's sky
 (`nightSky`, GLSL in `night.ts`) by how much of it is there (`Lighting.stars`), then the day's sun
@@ -1082,7 +1083,13 @@ which side of it a texel is; 45 ms and 0.9 MB), read as the track in play's is. 
 painted in 0.2 m texels (`TEXEL`, `scenery/colours.ts`) from hashes of where it is (`hash21`,
 `vnoise`, `fbm`), so it's the same for everyone, every visit, with nothing fetched. What days
 share is said once: a road's asphalt and the line along its sides (`scenery/asphalt.ts`), which
-grassland's and tundra's roads both are, tundra's under patches of snow that are only drawn.
+every day's roads are, tundra's under patches of snow and the desert's under drifts of sand that
+are only drawn; and the shading of whatever lies on a day's ground in low banks
+(`scenery/banks.ts`, `banked`: lit up the slope that faces the light, in shade down the other,
+with a shadow past its foot), which tundra's snow and the desert's sand both are. The desert's
+ground is sand rippled across its wind, pans of pale dry ground cracked into plates where the
+sand lies thin (`desertPlates`, the cells of a scatter of points, nine hashes a texel), and past
+the edge the same cracks dark and wide.
 
 **Ice.** An icy day (`ICY`, `modes/scenery.ts`: tundra) lays ice over the ground while it's light
 (`sim/ice.ts`): real ice, the surface a frosted top is (see Surfaces and frost), to a walker and
@@ -1112,18 +1119,22 @@ frost is apart and lies over it as over any floor. The ground's shader draws it 
 rule in GLSL (`scenery/ice.ts`, `icedOver`, its numbers read from `ICE`; the uniform `ice`,
 `Environment.ice`): a streaked sheet with a rime at its edge, what it lies on showing through,
 drawn only while the day drawn is the day the room is in. A day to come with something of its
-own on the ground (a desert's sand, say) is a rule beside this one, read in `footing` alike.
+own underfoot (mud, say) is a rule beside this one, read in `footing` alike.
 
 **Cover.** A day can lay something over the grounds with height of its own (its `cover`,
 `days.ts`: tundra's snow, heaped in mounds up to 10 cm deep over about three fifths of the
-grounds, `MOUNDS` in `tundra.ts`). It's only drawn: the sim's floor is flat under it, nothing is
+grounds, `MOUNDS` in `tundra.ts`; the desert's sand, in dunes up to 12 cm deep, long across its
+wind, over about two fifths of them, `DUNES` in `desert.ts`, lying flat over a quarter more and
+leaving the rest bare as pans). It's only drawn: the sim's floor is flat under it, nothing is
 kept or sent, and whoever stands on a mound stands in it, their feet sunk. A cover is its
 `height`, `lies(x, z)` (how much of that at a spot, in lattice noise, which the day's ground
 paints its slopes from in GLSL, so the shading is on a real slope) and `covers(x, z)` (whether it
-lies there at all, heaped or flat) and its `footfall`, what a step in it sounds like in the
+lies there at all, heaped or flat), its `print`, the colour of a print left in it, and its
+`footfall`, what a step in it sounds like in the
 place of the floor's own (`Footsteps`' `lying`; snow's is `snow`, four steps cut from a recording
 of a walk through deep snow, each as long as a step on the floor and level with them, `lazy` and
-sent for as the room's day is one with a cover, `Footsteps.expect`). `scenery/Cover.ts` draws it (`CoverField`, made the first
+sent for as the room's day is one with a cover, `Footsteps.expect`; the desert's is `crunch`,
+sand's own). `scenery/Cover.ts` draws it (`CoverField`, made the first
 time its day is drawn and shown only while `Lighting.kind` is that day): the floor bulged, a mesh
 to each `CHUNK` with a vertex every 2 m, positions alone, through the loader within `COVER_REACH`
 (220 m), in the ground's own shader as the floor (a vertex shader of its own, `worldCover`),
@@ -1138,7 +1149,7 @@ a body's shadow is laid that high (`placeShadow`), and so is a print. Prints
 `treads`, so never a ghost's nor a gait that's a loop; `Environment.tread`, wherever a foot
 comes down in the cover, `trodden`: on the bare floor where it lies, off the roads and off ice
 and frost, which is where a step sounds as its `footfall` too): a boot's print sized to the body,
-fading out over its last 8 of 25 s, the newest 384 kept in one mesh, each client's own. Known
+in the cover's `print`, fading out over its last 8 of 25 s, the newest 384 kept in one mesh, each client's own. Known
 and accepted: a mound's top hides the lower third of Plankton from others (he's 28 cm), and with
 no depth written a far slope can be drawn over a near crest, which at this height is under a
 pixel or two.
@@ -1166,8 +1177,8 @@ normals may point in. A lit material's colour is taken as the eye sees it and th
 as light, so the cap's colour is handed over turned to match (`toGammaSpace`). Nothing inside a
 building is caked, nor the floor, a road or the top of anything under 2.5 m.
 
-**Air.** A day can have something in its air (its `air`, `days.ts`: tundra's snow), each
-client's own, never kept, sent or the same on two screens, and nothing to the sim
+**Air.** A day can have something in its air (its `air`, `days.ts`: tundra's snow, the
+desert's sand), each client's own, never kept, sent or the same on two screens, and nothing to the sim
 (`scenery/Air.ts`, an `AirField` made the first time its day's ground shows): flecks `falling`
 round the camera, one mesh whose vertex shader wraps them in a box 36 m across and 24 m high
 that goes where the camera does, each carried by the `wind` and never under a pixel, always or
@@ -1175,14 +1186,21 @@ in `spells` (`Spells`, `spellAt` in the shared package's `modes/scenery.ts`: of 
 the clock's hours since the room began, one spell of `lasts`, begun wherever in them the
 scenery's seed has it, so two can run back to back and everyone in the room sees it come on and
 clear together, over 12 s; tundra's snow falls 3 hours in every 6, and the air is clear
-between); and
-`whisks`, a gust of flecks blown low across the ground now and then (every 6 to 14 s on
-tundra, a second or two long, within 22 m, one in four from upwind so it blows past), one
-particle system that's stopped between them. Both are lit as the ground is, and neither is
+between); `whisks`, a gust of flecks blown low across the ground now and then, each a particle
+system of its own that's stopped between its gusts, one in four from upwind so it blows past the
+camera (tundra's one at a time, every 6 to 14 s, a second or two long, within 22 m; the
+desert's up to three at once, every 2.5 to 6 s each, 2.5 to 5 s long, of flecks up to half a
+metre across in a paler sand, out to 55 m, so sand is seen blowing in the distance); and
+`tumblers` (`scenery/Tumblers.ts`: the desert's dust bunnies, four round the camera), big airy
+balls of tangled strands, most of each a gap to see through, tumbled downwind in gusts over
+whatever ground is under them, bouncing as they go, off a ledge and down it, and stopped by
+whatever stands in their way, where one dwindles to nothing and another starts somewhere else
+within 60 m: thin instances of one mesh, 80 triangles each, alpha tested, which meet nothing and
+that nothing meets. All are lit as the ground is. Flecks and whisks aren't
 drawn under a roof: the camera with anything within `SKY` (25 m) over it sees none, eased in
-and out, and a whisk starts only over ground with the sky clear over it. Known and accepted:
-from indoors none is seen falling outside, and from outside flecks show through a building
-the camera can see into.
+and out, and a whisk or a tumbler starts only over ground with the sky clear over it. Known and
+accepted: from indoors none is seen falling outside, from outside flecks show through a building
+the camera can see into, and a tumbler rolls through a body or a kart as if it weren't there.
 
 **Props.** A day can stand things of its own in the world with a place and a hitbox (its
 props, `sim/props.ts`: tundra's icicles, the first), which are never structures: nothing stands
@@ -1243,7 +1261,9 @@ out only where it could show, and anything added to a ground or a sky says where
   readings of noise more on a side it drifts down. What's open is worked out as a region is
   built, five rays up a tall box and one up beside each side of a wall (about 220 ms over the
   whole world, across the loader's frames). Its air is 2,400 flecks, 4,800 triangles in one draw, each a
-  pixel or two, drawn only through a spell of it, and a particle system of 200 at most. Of the
+  pixel or two, drawn only through a spell of it, and a particle system of 200 at most to each
+  whisk; the desert's is three of those and one draw of four tumblers, each of which asks the
+  world for the ground under it and casts one short ray a frame. Of the
   frames below, neither is measurable on a tundra day (within the 3 ms a frame's time varies
   by; timed at 500 flecks).
 - A day's props are one draw of thin instances (tundra's icicles: about 5,000, 5 triangles
@@ -1267,7 +1287,11 @@ turns on a uniform (night or day), so its numbers are the cost with every other 
 counting for nothing, which a graphics card does better than. Of a frame down a road
 the roads' paint is about 5 ms (the floor under it is drawn too), and of one straight down on
 roads night's grid 3, its bands 2 and its tiles under 1; of one of
-the sky, the dust 3 and the stars 4. Time a change to a ground or a sky the
+the sky, the dust 3 and the stars 4. The days against each other, timed so on a slower machine
+(grassland, tundra, desert): 132, 156 and 159 ms from the main disc, 163, 191 and 186 down a
+road, 150, 185 and 179 over an island, 175, 227 and 246 straight down on one, 173, 195 and 173
+from the air, and 148, 174 and 191 at the world's edge; the desert's cracked plates are nine
+hashes a texel, on its grounds and past the edge. Time a change to a ground or a sky the
 same way, each part switched off in turn, and cut what's paid with the gates flattened before
 trusting a gate to save it.
 
@@ -1280,7 +1304,7 @@ world next turns, and the guide's night until its own buttons pick a day.
 
 A new kind of day is its id in `DAY_IDS`, its name in `SCENERIES`, whether it's icy (`ICY`), its
 file (two palettes, its ground, its map's colours and, where it has them, what's heaped on its
-grounds, its `cover`, what cakes its roofs, its `caps`, and what's in its air, its `air`; what stands in it with a hitbox is a prop, laid from `growthAt`) and its
+grounds, its `cover`, what cakes its roofs, its `caps`, and what its wind carries, its `air`; what stands in it with a hitbox is a prop, laid from `growthAt`) and its
 row in `DAYS`; nothing else knows the kinds apart.
 
 The sky's objects (`render/SkyObject.ts`, `content/sky.ts`) are pictures set in the dome, each a

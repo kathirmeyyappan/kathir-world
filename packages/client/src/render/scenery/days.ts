@@ -5,6 +5,7 @@
 // the distance reads the scene's own fog colour, and what's lit is lit by the scene's lights.
 import { Color3, Vector3 } from '@babylonjs/core';
 import type { DayId, Footfall, SceneryKind, Spells } from '@world/shared';
+import { DESERT } from './desert';
 import { GRASSLAND } from './grassland';
 import { NIGHT } from './night';
 import { TUNDRA } from './tundra';
@@ -40,7 +41,7 @@ export interface MapLook {
   lit: string; // and what the track's own floor is lit with
 }
 
-// What a day lays over the grounds (tundra's snow), heaped here and there with height of its own,
+// What a day lays over the grounds (tundra's snow, the desert's sand), heaped here and there with height of its own,
 // which is only drawn (Cover.ts): the floor under it is flat to the sim, and whoever stands there
 // stands in it, and leaves prints in it (Prints.ts).
 export interface Cover {
@@ -48,21 +49,36 @@ export interface Cover {
   lies: (x: number, z: number) => number; // how much of that there is at a spot, 0 to 1
   covers: (x: number, z: number) => boolean; // whether it lies at a spot at all, heaped or flat
   footfall: Footfall; // what a step in it sounds like
+  print: Rgb; // the colour of a print left in it
 }
 
-// What a day's air carries (Air.ts: tundra's snow), which is only drawn, each client's own: flecks
-// of it falling all round, in the spells the room's scenery has them in, and whisks of it blown
-// along the ground now and then.
+// What a day's wind carries (Air.ts: tundra's snow, the desert's sand), which is only drawn, each
+// client's own: flecks of it falling all round, in the spells the room's scenery has them in,
+// whisks of it blown along the ground now and then, and tumblers, balls of it rolled along the
+// ground (Tumblers.ts: the desert's dust bunnies).
 export interface Air {
   colour: Rgb; // a fleck's, lit as the ground is
   wind: readonly [x: number, z: number]; // m/s it's carried across the world
   // How many round the camera, m/s down, metres across, and when: always, or in spells.
   falling?: { flecks: number; speed: number; size: number; spells?: Spells };
   whisks: {
-    every: readonly [least: number, most: number]; // seconds from one to the next
+    count: number; // blowing at once, at the most
+    every: readonly [least: number, most: number]; // seconds from one of those to its next
     seconds: readonly [least: number, most: number]; // that one blows
     speed: number; // m/s along the ground
+    reach: number; // metres from the camera one starts within
+    size: readonly [least: number, most: number]; // metres across a fleck of one
+    solid: number; // how solid a fleck is, 0 to 1
+    pale: Rgb; // the palest a fleck of one is, from the air's own colour
   };
+  tumblers?: Tumblers;
+}
+
+export interface Tumblers {
+  count: number; // round the camera at once
+  radius: readonly [least: number, most: number]; // metres
+  speed: readonly [least: number, most: number]; // m/s one is rolled at in a gust
+  strands: readonly [Rgb, Rgb, Rgb]; // what one is a tangle of, light to dark
 }
 
 export interface Day {
@@ -78,6 +94,7 @@ export interface Day {
 export const DAYS: Record<DayId, Day> = {
   grassland: GRASSLAND,
   tundra: TUNDRA,
+  desert: DESERT,
 };
 
 export function mapLook(kind: SceneryKind): MapLook {

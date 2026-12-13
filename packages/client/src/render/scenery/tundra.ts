@@ -5,6 +5,7 @@
 // sim's (the shared package's sim/ice.ts), drawn over any icy day's ground by ice.ts.
 import { latticeNoise } from '@world/shared';
 import { ROAD } from './asphalt';
+import { SUNWARD } from './banks';
 import { TEXEL, css, glsl, glslOf } from './colours';
 import type { Day } from './days';
 
@@ -59,17 +60,7 @@ function snowy(x: number, z: number): boolean {
   return heaped(x, z) > 0 || latticeNoise(x / apart, z / apart, shift) < bare - ragged;
 }
 
-const SUNWARD = 'vec2(0.24, -0.32)'; // a step toward the light the snow is shaded by, in metres
-
 const GROUND = `
-// Snow lying a depth (0 none, 1 a bank's flat top, which is drawn as top) on something, and by rise
-// deeper a step toward the light: a low bank by its shading, lit up the slope that faces the
-// light, blue down the one that doesn't, with a shadow on what's under it past its foot.
-vec3 tundraBank(vec3 under, vec3 top, float depth, float rise) {
-  if (depth > 0.0) return rise < -0.1 ? ${c.snowLight} : rise > 0.1 ? ${c.driftDark} : top;
-  return rise > 0.0 ? under * 0.55 : under;
-}
-
 float tundraHeaped(vec2 q) {
   vec2 cell = vec2(q.x / ${f(MOUNDS.along)} + q.y / ${f(MOUNDS.lean[0])}, q.y / ${f(MOUNDS.across)} - q.x / ${f(MOUNDS.lean[1])});
   return smoothstep(${f(MOUNDS.foot)}, ${f(MOUNDS.top)}, latticeNoise(cell, vec2(${f(MOUNDS.shift[0])}, ${f(MOUNDS.shift[1])})).x);
@@ -101,7 +92,7 @@ vec3 tundraSnow(vec2 p, float detail) {
   vec3 moss = mottle > 0.5 ? ${c.moss} : ${c.mossDark};
   if (speck > 0.9) moss = speck > 0.95 ? ${c.stone} : ${c.stoneDark};
   float rise = tundraCover(q + ${SUNWARD}, mottle, sunward) - depth;
-  return mix(far, tundraBank(moss, snow, depth, rise), detail);
+  return mix(far, banked(moss, snow, ${c.snowLight}, ${c.driftDark}, depth, rise), detail);
 }
 
 // The ground nothing is kept on: deep drifts in shadow, and dark scree the wind keeps clear.
@@ -138,7 +129,7 @@ vec3 tundraRoad(Surface s) {
   vec2 q = (floor(s.at.xz / ${TEXEL}) + 0.5) * ${TEXEL};
   float depth = tundraDrift(q, s.across);
   float rise = tundraDrift(q + ${SUNWARD}, s.across) - depth;
-  col = mix(depth > 0.0 ? ${c.snow} : col, tundraBank(col, ${c.snow}, depth, rise), s.detail);
+  col = mix(depth > 0.0 ? ${c.snow} : col, banked(col, ${c.snow}, ${c.snowLight}, ${c.driftDark}, depth, rise), s.detail);
   return roadSides(col, s, ${c.line});
 }
 
@@ -205,13 +196,22 @@ export const TUNDRA: Day = {
     cloudShade: [0.36, 0.36, 0.52],
   },
   ground: GROUND,
-  cover: { height: MOUNDS.height, lies: heaped, covers: snowy, footfall: 'snow' },
+  cover: { height: MOUNDS.height, lies: heaped, covers: snowy, footfall: 'snow', print: [0.85, 0.9, 1] },
   caps: C.snowLight,
   air: {
     colour: [0.72, 0.8, 0.93],
     wind: [1.1, -0.5],
     falling: { flecks: 2400, speed: 1.3, size: 0.055, spells: { every: 6, lasts: 3 } },
-    whisks: { every: [6, 14], seconds: [1.2, 2.2], speed: 7 },
+    whisks: {
+      count: 1,
+      every: [6, 14],
+      seconds: [1.2, 2.2],
+      speed: 7,
+      reach: 22,
+      size: [0.06, 0.14],
+      solid: 0.85,
+      pale: [1, 1, 1],
+    },
   },
   map: {
     outside: css(C.driftDark),

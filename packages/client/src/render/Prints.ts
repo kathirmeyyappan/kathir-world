@@ -1,5 +1,6 @@
-// Prints left in what the day has laid on the floor (a foot's in snow, Environment.tread): flat
-// marks a hair over it, each fading out as it ages, the newest PRINTS of them kept, all one mesh.
+// Prints left in what the day has laid on the floor (a foot's in snow or sand, Environment.tread):
+// flat marks a hair over it in its cover's colour, each fading out as it ages, the newest PRINTS of
+// them kept, all one mesh.
 // They're only drawn, each client's own: nothing of them is kept by the Room or sent.
 import {
   DynamicTexture,
@@ -12,6 +13,7 @@ import {
 } from '@babylonjs/core';
 import { AVATARS, EYE_HEIGHT, type AvatarId, type Vec3 } from '@world/shared';
 import type { Engine } from './Engine';
+import type { Rgb } from './scenery/colours';
 
 const PRINTS = 384;
 const SECONDS = 25; // a print lasts
@@ -36,7 +38,7 @@ const SOLE = [
   '#oooo#',
   '.####.',
 ];
-const INK = { '#': 'rgb(216, 230, 255)', o: 'rgb(180, 200, 241)' } as const;
+const INK = { '#': '#fff', o: '#d6d6d6' } as const; // shares of its cover's colour
 
 // The print a body leaves as a foot comes down, its eyes at `at` and going the way `heading` goes:
 // where the foot is and how long its print.
@@ -116,13 +118,14 @@ export class Prints {
     this.next = (this.next + 1) % PRINTS;
   }
 
-  // Once a frame: ages the prints, lit by `light` as the ground is, drawn while `shown`.
-  update(dt: number, shown: boolean, light: Color3): void {
+  // Once a frame: ages the prints, in `colour` (none: there's nothing to be trodden, and none is
+  // drawn) lit by `light` as the ground is.
+  update(dt: number, colour: Rgb | undefined, light: Color3): void {
     this.clock += dt;
-    const live = shown && this.clock - this.last < SECONDS;
+    const live = colour !== undefined && this.clock - this.last < SECONDS;
     this.mesh.setEnabled(live);
     if (!live) return;
-    this.material.emissiveColor.copyFrom(light);
+    this.material.emissiveColor.set(colour[0] * light.r, colour[1] * light.g, colour[2] * light.b);
     for (let k = 0; k < PRINTS; k++) {
       const left = SECONDS - (this.clock - this.born[k]);
       const alpha = Math.min(1, Math.max(0, left / FADE));
