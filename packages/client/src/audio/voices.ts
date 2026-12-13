@@ -2,7 +2,7 @@
 // expected to have (none, until its recording is added); the rest only some have: a jump, a long
 // jump, a hit, a kill, a kart's boost, dying, and a theme of its own. Each line but the jump is a
 // list of takes, one picked each time. Anything a row leaves out is the sound every body makes there.
-import { poundOf, saddleOf, strikeOf, tongueOf, type AvatarId, type MusicId } from '@world/shared';
+import { poundOf, saddleOf, strikeOf, tongueOf, type AvatarId, type MusicId, type PropKind } from '@world/shared';
 import { THEME, type Playing } from './music';
 import type { SoundId } from './Sfx';
 
@@ -229,6 +229,9 @@ export const TONGUE_SOUNDS = {
   struggle: 'egg-struggle',
   hatch: 'egg-break',
 } as const satisfies Record<string, SoundId>;
+
+// What a prop of the day's breaking off sounds like (sim/props.ts): an icicle as a shell does.
+export const PROP_SOUNDS: Record<PropKind, SoundId> = { icicle: 'egg-break' };
 
 // A tongue's sounds, for a look with one.
 export function tongueSounds(avatar: AvatarId): typeof TONGUE_SOUNDS | null {

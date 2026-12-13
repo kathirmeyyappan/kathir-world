@@ -16,6 +16,8 @@ import {
   EYE_HEIGHT,
   ROADS,
   ROAD_WIDTH,
+  roadEnds,
+  type Disc,
   spotAt,
   stripEnds,
   type Track,
@@ -126,6 +128,7 @@ export class MapCanvas {
   private readonly houseLayer = layer();
   private readonly dullLayer = layer();
   private readonly parts: Map<WorldPart, Path2D>; // each part's path, made once
+  private readonly roadEnds: { disc: Disc; path: Path2D }[]; // the round end of every road (sim/tracks.ts)
   private readonly bounds;
   private width = 0; // CSS pixels, as last drawn
   private height = 0;
@@ -133,6 +136,7 @@ export class MapCanvas {
   constructor(readonly canvas: HTMLCanvasElement) {
     this.ctx = canvas.getContext('2d')!;
     this.parts = new Map(WORLD_GROUND.parts.map((part) => [part, partPath(part)]));
+    this.roadEnds = ROADS.flatMap(roadEnds).map((disc) => ({ disc, path: partPath(disc) }));
     this.bounds = WORLD_GROUND.bounds;
   }
 
@@ -413,7 +417,6 @@ export class MapCanvas {
     const wooden = (l: Footprint) => l.kind === 'bridge' && !!l.wood;
     place(this.landmarkLayer);
     cover(this.landmarkLayer, marks.filter((l) => !wooden(l)).map(partPath));
-    tint(this.landmarkLayer, LANDMARK);
     place(this.woodLayer);
     cover(this.woodLayer, marks.filter(wooden).map(partPath));
     tint(this.woodLayer, WOOD);
@@ -432,7 +435,17 @@ export class MapCanvas {
     place(this.floorLayer);
     cover(this.floorLayer, parts);
     const under = [this.houseLayer, this.landmarkLayer, this.woodLayer];
-    const roads = inView.filter((part) => ROAD_PARTS.has(part)).map((part) => this.parts.get(part)!);
+    // Whatever stands on the floor stands on its roads too: none of a road shows through it.
+    const standing = under.filter((l) => l !== this.houseLayer || housed);
+    const clear = (layer: CanvasRenderingContext2D) => {
+      layer.setTransform(1, 0, 0, 1, 0, 0);
+      layer.globalCompositeOperation = 'destination-out';
+      for (const s of standing) layer.drawImage(s.canvas, 0, 0);
+    };
+    const roads = [
+      ...inView.filter((part) => ROAD_PARTS.has(part)).map((part) => this.parts.get(part)!),
+      ...this.roadEnds.filter((end) => overlaps(landmarkBox(end.disc), view)).map((end) => end.path),
+    ];
     if (look.roadSide && roads.length) {
       // Every road's outline in one stroke with the roads rubbed out again, as the world's edge is,
       // so where roads meet the line goes round them all, and kept only on the floor: over the drop
@@ -449,11 +462,13 @@ export class MapCanvas {
       side.setTransform(1, 0, 0, 1, 0, 0);
       side.globalCompositeOperation = 'destination-in';
       side.drawImage(this.floorLayer.canvas, 0, 0);
+      clear(side);
       under.push(side);
     }
     if (look.road) {
       place(this.roadLayer);
       cover(this.roadLayer, roads);
+      clear(this.roadLayer);
       tint(this.roadLayer, look.road);
     }
     if (look.grid) {
@@ -488,6 +503,7 @@ export class MapCanvas {
       under.push(grid);
     }
     if (look.road) under.push(this.roadLayer);
+    tint(this.landmarkLayer, LANDMARK);
     tint(this.floorLayer, look.floor);
     under.push(this.floorLayer);
 

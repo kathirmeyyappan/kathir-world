@@ -20,3 +20,4 @@ date,type,content,prs,issues
 2026-12-11,tweak,"player collision and crowding, vehicle prediction, and object collision",829 830,
 2026-12-11,feature,grassland scenery + time of day features,837 838 844,
 2026-12-12,tweak,UI tweaks,845 849,
+2026-12-12,feature,added tundra environment,848,

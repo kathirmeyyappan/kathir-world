@@ -5,7 +5,8 @@
 // as hard as the fall was fast. Worked out from each player's walk, position and whether they're
 // grounded, frame to frame, so it's the same for everyone. Each avatar's gait
 // (render/avatars/gaits.ts) sets its stride, what its steps are and how heavy it sounds, and paces
-// its limbs too (phase); a gait of thuds takes them from whatever is underfoot (sim/surfaces.ts).
+// its limbs too (phase); a gait of thuds takes them from whatever is underfoot (sim/surfaces.ts),
+// or from what the day has laid over it (a day's cover: snow has recordings of its own).
 import {
   chainOf,
   EYE_HEIGHT,
@@ -25,11 +26,13 @@ import { shimmerOf, take, VOICES } from './voices';
 const FOOTFALLS: Record<Footfall, SoundId[]> = {
   thud: ['step-1', 'step-2', 'step-3', 'step-4'],
   crunch: ['crunch-1', 'crunch-2', 'crunch-3', 'crunch-4'],
+  snow: ['snow-1', 'snow-2', 'snow-3', 'snow-4'],
 };
 // A hand coming down at a crawl: a scuff, quieter and lower than a step.
 const SHUFFLES: SoundId[] = ['crunch-1', 'crunch-2', 'crunch-3', 'crunch-4'];
 const SHUFFLE_LEVEL = 0.5;
 const SHUFFLE_RATE = 0.75;
+const TURNED = 0.01; // metres moved in one frame that say which way a body is going
 const JUMPED = 3; // metres moved in one frame that can only be a respawn or a correction
 // Your own movement plays at this share of its volume, under other people's, so theirs stand out.
 const SELF = 0.6;
@@ -49,8 +52,18 @@ const SHIMMER_FROM = 3;
 // stops that cry and no other line of theirs.
 const fluttering = (id: string) => `${id}:flutter`;
 
+// A footfall: whose, where their eyes were, the way they were going and which foot came down.
+export interface Tread {
+  id: string;
+  avatar: AvatarId;
+  at: Vec3;
+  heading: number;
+  foot: 0 | 1;
+}
+
 interface Walker {
   at: Vec3;
+  heading: number; // the way they last moved across the ground
   grounded: boolean;
   stride: number; // metres between their steps, for the body they wear
   walked: number; // metres since the last step
@@ -67,10 +80,18 @@ interface Walker {
 export class Footsteps {
   private readonly walkers = new Map<string, Walker>();
 
+  // `lying` is what a step sounds like in whatever lies on the floor where feet come down (a day's
+  // cover, Environment.trodden), null where nothing does.
   constructor(
     private readonly sfx: Sfx,
     private readonly structures: Structures,
+    private readonly lying: (feet: Vec3) => Footfall | null = () => null,
   ) {}
+
+  // Sends for `footfall`'s recordings, ahead of the first step that sounds as it.
+  expect(footfall: Footfall): void {
+    for (const id of FOOTFALLS[footfall]) this.sfx.want(id);
+  }
 
   // Where a player is in their stride: 0 at a footfall of one foot, 1 at the other's, and back to
   // 0 at the first's again, so it runs 0 to 2 over a full swing of the legs.
@@ -84,7 +105,8 @@ export class Footsteps {
   // they're falling if that's known
   // (the local player's own sim), and `self` for the local player, whose sounds play flat. Without
   // a speed, a landing is judged by the drop from their highest point, which takes no account of a
-  // jetpack braking the fall. Returns the step loops wanted this frame, for the Sfx's loops.
+  // jetpack braking the fall. Returns the step loops wanted this frame, for the Sfx's loops, and the
+  // footfalls of feet that came down in it.
   update(
     players: {
       id: string;
@@ -103,9 +125,10 @@ export class Footsteps {
       self: boolean;
     }[],
     dt: number,
-  ): { key: string; id: SoundId; at: Vec3 | null; elapsed?: number }[] {
+  ): { loops: { key: string; id: SoundId; at: Vec3 | null; elapsed?: number }[]; treads: Tread[] } {
     const seen = new Set<string>();
     const loops: { key: string; id: SoundId; at: Vec3 | null; elapsed?: number }[] = [];
+    const treads: Tread[] = [];
     for (const p of players) {
       seen.add(p.id);
       const gait = GAITS[p.avatar];
@@ -114,6 +137,7 @@ export class Footsteps {
       if (!w) {
         this.walkers.set(p.id, {
           at: { ...p.pos },
+          heading: 0,
           grounded: p.grounded,
           stride: gait.stride,
           walked: 0,
@@ -138,6 +162,7 @@ export class Footsteps {
       w.walked *= stride / w.stride;
       w.stride = stride;
       const across = Math.hypot(p.pos.x - w.at.x, p.pos.z - w.at.z);
+      if (across > TURNED) w.heading = Math.atan2(p.pos.x - w.at.x, p.pos.z - w.at.z);
       const down = w.at.y - p.pos.y;
       const wasGrounded = w.grounded;
       const wasClimbing = w.climbing;
@@ -203,9 +228,14 @@ export class Footsteps {
       w.walked -= falls * w.stride;
       w.footfalls += falls;
       if (loop) continue;
+      if (!crawl)
+        treads.push({ id: p.id, avatar: p.avatar, at: p.pos, heading: w.heading, foot: w.footfalls % 2 ? 1 : 0 });
       const bar = typeof steps === 'object' && 'bar' in steps ? steps.bar : null;
+      const feet = { x: p.pos.x, y: p.pos.y - EYE_HEIGHT, z: p.pos.z };
       const thuds =
-        FOOTFALLS[SURFACES[this.structures.footing(p.pos.x, p.pos.z, p.pos.y - EYE_HEIGHT + STEP_UP).surface].footfall];
+        FOOTFALLS[
+          this.lying(feet) ?? SURFACES[this.structures.footing(feet.x, feet.z, feet.y + STEP_UP).surface].footfall
+        ];
       const falling = crawl ? SHUFFLES : thuds;
       w.step =
         bar && !crawl
@@ -215,6 +245,6 @@ export class Footsteps {
       else this.sfx.play(bar ? bar[w.step] : thuds[w.step], at, { level, rate });
     }
     for (const id of this.walkers.keys()) if (!seen.has(id)) this.walkers.delete(id);
-    return loops;
+    return { loops, treads };
   }
 }

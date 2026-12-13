@@ -40,6 +40,7 @@ import {
   type Structure,
 } from '../sim/structures';
 import { doorPieces, type DoorSpec } from '../sim/doors';
+import type { Eave } from '../sim/eaves';
 import { roofOpening, wallOpening, type InteriorBuilding } from '../sim/interiors';
 import { BUILDING_GROUNDS } from '../sim/outline';
 import type { Region } from '../sim/regions';
@@ -619,6 +620,15 @@ const hatchLadder = ladder(placed(0.5, 6.83), DUNE_HEIGHT + LIBRARY_FLOOR, DUNE_
 const CHIMNEY_Z = 4.52;
 const CHIMNEY_PIPE = { from: -17.0, to: -21.3, bottom: 35.2, top: 37.1, width: 1.4 }; // x where it leaves the shell and meets the elbow
 const CHIMNEY_ELBOW = { from: -21.0, to: -24.9, width: 2.8 }; // as tall as the pipe, its top level with it
+// The eaves of the house that the model alone has (sim/eaves.ts): under its pipe and elbow.
+export const PINEAPPLE_EAVES: Eave[] = [
+  {
+    a: placed(CHIMNEY_PIPE.from, CHIMNEY_Z),
+    b: placed(CHIMNEY_ELBOW.to, CHIMNEY_Z),
+    y: DUNE_HEIGHT + CHIMNEY_PIPE.bottom,
+    out: { x: 0, z: 0 },
+  },
+];
 const CHIMNEY_NECK = { x: -23.4, r: 1.25 }; // from the elbow's top to the funnel's foot
 // The funnel's wall from its foot up: [height, axis x, inside radius, outside radius]; it leans
 // toward the house as it widens.

@@ -22,6 +22,9 @@ import {
   DOOR_REACH,
   lookVector,
   movesHelp,
+  EAVED,
+  PROPS,
+  Props,
   WORLD_STRUCTURES,
   TOYS,
   middleOf,
@@ -35,6 +38,8 @@ import {
   classOf,
   lifeOf,
   createRng,
+  clockAt,
+  dayAt,
   hashSeed,
   isGrounded,
   poundOf,
@@ -53,7 +58,9 @@ import {
   type AvatarId,
   type Eaten,
   type FrostCell,
+  type PropKind,
   type GameState,
+  type DayId,
   type Scenery,
   type ItemAction,
   type ItemId,
@@ -81,6 +88,9 @@ import {
   SCOPED_SIGHT,
   SIGHT,
   hourAt,
+  growthAt,
+  iceAt,
+  iceShift,
 } from '@world/shared';
 import { Footsteps } from '../audio/Footsteps';
 import { Conductor } from './Conductor';
@@ -101,7 +111,17 @@ import {
   voiceOf,
   type SoundId,
 } from '../audio/Sfx';
-import { BOOST_CRY, mountSound, swingOf, take, tongueSounds, TONGUE_SOUNDS, twirlOf, VOICES } from '../audio/voices';
+import {
+  BOOST_CRY,
+  mountSound,
+  PROP_SOUNDS,
+  swingOf,
+  take,
+  tongueSounds,
+  TONGUE_SOUNDS,
+  twirlOf,
+  VOICES,
+} from '../audio/voices';
 import { device, isKey, nameControls, nameOf } from '../input/controls';
 import { InputManager } from '../input/InputManager';
 import { NAV, PadCursor } from '../ui/padCursor';
@@ -121,7 +141,7 @@ import { CubeMesh } from '../render/CubeMesh';
 import { Engine } from '../render/Engine';
 import { Environment } from '../render/Environment';
 import { Daytime } from '../render/scenery/Daytime';
-import { Lighting, moonRoad } from '../render/scenery/days';
+import { DAYS, Lighting, moonRoad } from '../render/scenery/days';
 import { FinishLine } from '../render/FinishLine';
 import { Interiors } from '../render/Interiors';
 import { FrostLayer } from '../render/Frost';
@@ -133,7 +153,9 @@ import { buildStructures } from '../render/Structures';
 import { Pickups } from '../render/Pickups';
 import { blast } from '../render/Blast';
 import { poof } from '../render/Poof';
+import { PropsView } from '../render/Props';
 import { poundRing } from '../render/PoundRing';
+import { footprintOf } from '../render/Prints';
 import { WallFrames, type HungFrame } from '../render/WallFrames';
 import { Viewmodel } from '../render/Weapons';
 import { MOON_ACROSS, placeSkyObjects, SkyObject } from '../render/SkyObject';
@@ -264,6 +286,8 @@ export class Game {
   private filmed = false; // whether this frame is the film's camera's
   private readonly models: Models;
   private readonly frost: FrostLayer; // the ice sprayed over the world's surfaces (sim/frost.ts)
+  private readonly props = new Props(WORLD_STRUCTURES, EAVED); // the day's props as the room has them (sim/props.ts)
+  private readonly propsView: PropsView;
   // What a click uses, under the crosshair within reach: a door (sim/doors.ts).
   private hoveredUse: string | null = null;
   private introduced = false; // the look the player came into this body as has said its intro
@@ -320,7 +344,7 @@ export class Game {
     standardBots: false,
     soundtrack: null,
     theme: { pick: 'shuffle', on: null, paused: false },
-    scenery: { pick: 'night', day: 'grassland', time: 'night' },
+    scenery: { pick: 'night', day: 'grassland', time: 'night', seed: 0 },
   };
   private tick = 0;
   // The time of day the world is drawn at (render/scenery), following the room's scenery from its
@@ -387,7 +411,11 @@ export class Game {
   private hoveredFrame: HungFrame | null = null;
   private readonly sfx = new Sfx();
   readonly conductor = new Conductor(this.sfx, boomLength);
-  private readonly footsteps = new Footsteps(this.sfx, WORLD_STRUCTURES);
+  private readonly footsteps = new Footsteps(
+    this.sfx,
+    WORLD_STRUCTURES,
+    (feet) => this.environment.trodden(feet)?.footfall ?? null,
+  );
   // Other players' tap shots this tick, heard before the tick's snapshot says where they stood and
   // looked; `hitMe` once a hit on the local player from them comes in.
   private pendingShots: { shooter: string; hitMe: boolean }[] = [];
@@ -409,12 +437,13 @@ export class Game {
   ) {
     const canvas = canvasEl;
     this.engine = new Engine(canvas, true);
-    this.environment = new Environment(this.engine, WORLD_GROUND, this.loader, ROADS);
+    this.environment = new Environment(this.engine, WORLD_GROUND, WORLD_STRUCTURES, this.loader, ROADS);
     this.finishLine = new FinishLine(this.engine.scene);
-    buildStructures(this.engine, WORLD_STRUCTURES.list, this.loader);
+    buildStructures(this.engine, WORLD_STRUCTURES, this.loader);
     buildBoostPads(this.engine, ROAD_PADS, this.loader);
     buildSkyline(this.engine, WORLD_OUTLINE, ROAD_RAISED.flat(), WORLD_STRUCTURES.list, this.loader);
     this.frost = new FrostLayer(this.engine, WORLD_STRUCTURES.list);
+    this.propsView = new PropsView(this.engine, this.props);
     this.interiors = new Interiors(INTERIOR_BUILDINGS, (door) => this.models.ajar(door));
     this.models = new Models(this.engine, this.loader, this.interiors);
     this.driving = new Driving(this.engine);
@@ -807,6 +836,8 @@ export class Game {
           this.models.setDoor(door.id, door.open, false);
         }
         this.setFrost(m.frost, true);
+        this.props.follow(growthAt(m.game.scenery, m.tick), m.tick);
+        for (const [prop, at] of m.broken) this.props.shatter([prop], at);
         for (const p of m.players) if (p.id !== m.id) this.addAvatar(p);
         this.hud.system(
           IS_TOUCH
@@ -896,6 +927,9 @@ export class Game {
         blast(this.engine, new Vector3(m.at.x, m.at.y, m.at.z));
         this.sfx.play(KART_SOUNDS.boom, m.at);
         return;
+      case 'broke':
+        this.breakProps(m.props, m.tick);
+        return;
       case 'frost':
         this.setFrost(m.on, true);
         this.setFrost(m.off, false);
@@ -930,6 +964,11 @@ export class Game {
         this.hud.announceOutOfBounds(m.victim);
         this.hud.setDead(m.victim);
         if (m.victim === this.myId) this.die('you went out of bounds');
+        return;
+      case 'spiked':
+        this.hud.announceSpiked(m.victim, m.on);
+        this.hud.setDead(m.victim);
+        if (m.victim === this.myId) this.die(`you ran into ${PROP_NAMES[m.on]}`);
         return;
       case 'crashed':
         this.hud.announceCrash(m.victim);
@@ -1024,6 +1063,15 @@ export class Game {
     this.sfx.soon(TOY_PLAYS[toy.id].sound, at);
     if (Vector3.Distance(this.camera.position, new Vector3(at.x, at.y, at.z)) < TOY_SHOWN)
       TOY_PLAYS[toy.id].show(this.engine);
+  }
+
+  // The day's props `ids` broke off at `tick` (sim/props.ts): each goes in splinters, and is heard.
+  private breakProps(ids: readonly number[], tick: number): void {
+    for (const id of ids) {
+      const at = this.propsView.burst(id);
+      if (at) this.sfx.play(PROP_SOUNDS[this.props.list[id].kind], at);
+    }
+    this.props.shatter(ids, tick);
   }
 
   private setFrost(cells: FrostCell[], on: boolean): void {
@@ -1516,6 +1564,17 @@ export class Game {
       this.environment.light(
         this.lighting.set(this.daytime.day, this.daytime.light, this.daytime.sun, this.daytime.moon),
       );
+      // Ice is underfoot as the room has it, and drawn once the ground is the day it lies on.
+      WORLD_STRUCTURES.ice = iceAt(this.game.scenery, this.tick);
+      const day = dayAt(scenery, this.tick);
+      const drawn = this.daytime.day === day;
+      const cover = DAYS[day].cover;
+      if (cover) this.footsteps.expect(cover.footfall);
+      this.environment.ice(drawn ? iceAt(scenery, this.tick) : null, drawn ? iceShift(scenery, this.tick) : null);
+      const growth = growthAt(scenery, this.tick);
+      if (growth) for (const kind of Object.keys(PROPS) as PropKind[]) this.sfx.want(PROP_SOUNDS[kind]);
+      this.props.follow(growth, this.tick);
+      this.propsView.update(this.tick, dt, drawn);
       this.time = { hour: hourAt(scenery, this.tick), day: this.lighting.kind !== 'night' };
       this.clock.set(this.time);
     }
@@ -1645,7 +1704,7 @@ export class Game {
 
     // Everyone else there is to hear: a ghost is seen and makes no sound but to itself.
     const heard = sampled.players.filter((rp) => !rp.ghost);
-    const stepLoops = this.footsteps.update(
+    const { loops: stepLoops, treads } = this.footsteps.update(
       [
         {
           id: this.myId,
@@ -1681,6 +1740,11 @@ export class Game {
       ],
       dt,
     );
+    for (const { id, avatar, at, heading, foot } of treads) {
+      if (id === this.myId && self.ghost) continue;
+      const print = footprintOf(avatar, at, heading, foot);
+      this.environment.tread(print.feet, heading, print.length);
+    }
     this.pounding(
       this.myId,
       self.avatar,
@@ -1959,13 +2023,15 @@ export class Game {
     this.hud.setCrosshairHot(!!nextCube || !!nextSky || !!nextFrame || !!toy);
   }
 
-  // Hands the camera to a film (film/Director.ts), or back to the player with null. While it's
-  // filmed, the player's own body and hands aren't drawn, and the world streams in round the camera.
-  // Holds the world in `scenery` whatever the room says, or with null gives it back to the room.
-  stage(scenery: Scenery | null): void {
-    this.staged = scenery;
+  // Holds the world in a `day` at an hour whatever the room says: night, full day, or `at` seconds
+  // into the clock's turn, from where it runs on.
+  stage(day: DayId, at: 'night' | 'day' | number): void {
+    this.staged = { day, time: typeof at === 'number' ? clockAt(at, this.tick) : at, seed: 0 };
+    this.daytime = new Daytime(this.staged, this.tick);
   }
 
+  // Hands the camera to a film (film/Director.ts), or back to the player with null. While it's
+  // filmed, the player's own body and hands aren't drawn, and the world streams in round the camera.
   direct(direction: Direction | null): void {
     this.direction = direction;
   }
@@ -2057,6 +2123,8 @@ const WRENCHES: LifeSpec = { hearts: KARTS.standard.wrenches, row: 5, sprite: 'w
 
 // How the death screen says a kill was done, where it isn't a shot.
 const KILLED_BY: Partial<Record<KillItem, string>> = { kart: 'run over', explosion: 'blown up' };
+// What a prop is called, as the death screen says what its player ran into.
+const PROP_NAMES: Record<PropKind, string> = { icicle: 'an icicle' };
 
 // Takes up a reconcile's move of something drawn eased, `by`, into its correction `c`, which dies
 // away: a move further than `snap` is a jump, drawn at once.

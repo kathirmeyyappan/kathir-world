@@ -14,21 +14,43 @@ import {
   Texture,
   Vector2,
   Vector3,
+  Vector4,
   type Scene,
 } from '@babylonjs/core';
-import { CHUNK, DAY_IDS, OUTSIDE_HEIGHT, type Ground, type Raised, type Road, type Track } from '@world/shared';
+import {
+  CHUNK,
+  DAY_IDS,
+  ICE,
+  OUTSIDE_HEIGHT,
+  STEP_UP,
+  offRoad,
+  type DayId,
+  type Ground,
+  type Ice,
+  type Raised,
+  type Road,
+  type Shift,
+  type Structures,
+  type Track,
+  type Vec3,
+} from '@world/shared';
 import { BASE_FOG_DENSITY, Engine } from './Engine';
-import { GROUND_FRAGMENT, GROUND_VERTEX, SKY_FRAGMENT, SKY_VERTEX } from './shaders';
+import { COVER_VERTEX, GROUND_FRAGMENT, GROUND_VERTEX, SKY_FRAGMENT, SKY_VERTEX } from './shaders';
 import { floorChunk } from './Floor';
 import { around, type Loader } from './Loader';
 import { Quads } from './Quads';
 import { RISEN_SIDE, over, raisedGround } from './RaisedGround';
+import { Prints } from './Prints';
 import { nudge, roadPaint } from './RoadPaint';
 import { roadsMask, trackMask, type RoadMask } from './RoadMasks';
-import { Lighting } from './scenery/days';
+import { AirField } from './scenery/Air';
+import { cake } from './scenery/Caps';
+import { CoverField } from './scenery/Cover';
+import { DAYS, Lighting, type Cover } from './scenery/days';
 
 // The ground shader's `side` for the slab's meshes, which carry each vertex's own (Floor.ts).
 const SIDE_PER_VERTEX = -1;
+const BARE_FLOOR = 0.001; // metres from the floor's own height a footing is the floor within
 const FOG_HALF_LIFE = 0.12; // seconds, for the scope's fog change
 
 const ENVIRONMENTS = new WeakMap<Scene, Environment>();
@@ -47,6 +69,14 @@ export class Environment {
   private readonly span: number;
   private readonly outside: Mesh;
   time = 0; // seconds the sky and the ground have run: their shaders' clock
+  private readonly iced = new Vector4(); // the ground's `ice`
+  private readonly ponds = new Vector3(); // and a cover's `ponds`
+  private lies: Shift | null = null; // where an icy day's ice may lie
+  // What each day with a cover has heaped on the grounds round the player.
+  private readonly covers = new Map<DayId, CoverField>();
+  private readonly airs = new Map<DayId, AirField>();
+  private readonly capsColour = new Color3();
+  private prints: Prints | null = null; // what's been trodden in the cover, from the first footfall in one
   // The track in play as the ground's shader reads it (RoadMasks.ts), and where its corner is; with
   // no track, a picture of nowhere, for the shader to have one bound.
   private track: { picture: RawTexture; corner: Vector2 } | null = null;
@@ -60,7 +90,8 @@ export class Environment {
   constructor(
     private readonly engine: Engine,
     private readonly ground: Ground,
-    loader: Loader,
+    private readonly structures: Structures,
+    private readonly loader: Loader,
     roads: readonly Road[] = [],
   ) {
     ENVIRONMENTS.set(engine.scene, this);
@@ -68,6 +99,7 @@ export class Environment {
     this.span = Math.max(this.bounds.maxX - this.bounds.minX, this.bounds.maxZ - this.bounds.minZ);
     Effect.ShadersStore['worldGroundVertexShader'] = GROUND_VERTEX;
     Effect.ShadersStore['worldGroundFragmentShader'] = GROUND_FRAGMENT;
+    Effect.ShadersStore['worldCoverVertexShader'] = COVER_VERTEX;
     Effect.ShadersStore['worldSkyVertexShader'] = SKY_VERTEX;
     Effect.ShadersStore['worldSkyFragmentShader'] = SKY_FRAGMENT;
     this.noTrack = RawTexture.CreateRGBATexture(
@@ -207,6 +239,63 @@ export class Environment {
     });
   }
 
+  // Shows the cover of the day the world reads as (scenery/Cover.ts), made the first time its day
+  // is drawn, and hides every other: each drawn after everything solid, which it's hidden by and
+  // hides, and writing no depth.
+  private showCover(): void {
+    const kind = this.lighting.kind;
+    const cover = this.cover;
+    if (kind !== 'night' && cover && !this.covers.has(kind)) {
+      const material = this.groundMaterial(`cover-${kind}`, 0, true, 'worldCover');
+      material.disableDepthWrite = true;
+      const { engine, loader, ground, structures } = this;
+      this.covers.set(kind, new CoverField(`cover-${kind}`, cover, material, engine.scene, loader, ground, structures));
+    }
+    for (const [day, field] of this.covers) field.show(day === kind);
+  }
+
+  // The air of the day drawn (scenery/Air.ts), made the first time its day's ground shows, as much
+  // of it as that ground shows; any other day's is put away.
+  private blow(dt: number): void {
+    const { day, shown, ground } = this.lighting;
+    const air = DAYS[day].air;
+    if (air && shown > 0 && !this.airs.has(day)) {
+      this.airs.set(day, new AirField(`air-${day}`, air, this.engine.scene, this.structures));
+    }
+    for (const [of, field] of this.airs) field.update(dt, of === day ? shown : 0, ground);
+  }
+
+  // The cover of the day the world reads as, if it has one.
+  private get cover(): Cover | undefined {
+    return this.lighting.kind === 'night' ? undefined : DAYS[this.lighting.kind].cover;
+  }
+
+  // The cover a foot at `feet` comes down in: the day's, wherever it lies on the bare floor, off
+  // the roads and the ice.
+  trodden(feet: Vec3): Cover | null {
+    const { x, z } = feet;
+    const cover = this.cover;
+    if (!cover?.covers(x, z) || offRoad(x, 0, z) < Infinity) return null;
+    const footing = this.structures.footing(x, z, feet.y + STEP_UP);
+    const bare = footing.piece === null && Math.abs(footing.y) < BARE_FLOOR && footing.surface === 'hard';
+    return bare ? cover : null;
+  }
+
+  // A footfall, `feet` where the foot comes down and `heading` the way its body is going: leaves a
+  // print `length` long in whatever cover it comes down in.
+  tread(feet: Vec3, heading: number, length: number): void {
+    if (!this.trodden(feet)) return;
+    this.prints ??= new Prints(this.engine);
+    this.prints.stamp(feet.x, this.heaped(feet.x, feet.z), feet.z, heading, length);
+  }
+
+  // Metres the day's cover is drawn over the floor at (x, z): what stands on the floor there (a
+  // shadow, a footprint) is drawn that high.
+  heaped(x: number, z: number): number {
+    const kind = this.lighting.kind;
+    return kind === 'night' ? 0 : (this.covers.get(kind)?.at(x, z, this.lies) ?? 0);
+  }
+
   // The track in play, which the floor is drawn against: off it the floor and the roads are grey,
   // and its sides are a bold line of the grid. Null: none, and all the floor is in play.
   setTrack(track: Track | null): void {
@@ -235,6 +324,12 @@ export class Environment {
     scene.fogColor.copyFrom(look.fog);
     this.engine.light(look.key, look.fill, look.bounce);
     for (const mat of this.grounds) this.paint(mat);
+    this.showCover();
+    const caps = DAYS[look.day].caps;
+    // A lit material's colour is taken as the eye sees it, the ground's own as light.
+    if (caps)
+      this.capsColour.set(caps[0], caps[1], caps[2]).multiplyInPlace(look.ground).toGammaSpaceToRef(this.capsColour);
+    cake(scene, caps ? this.capsColour : null, look.shown);
     this.sky.setColor3('fogColor', look.haze);
     this.sky.setColor3('zenithColor', look.zenith);
     this.sky.setColor3('horizonColor', look.horizon);
@@ -246,6 +341,21 @@ export class Environment {
     this.sky.setColor3('cloudShade', look.cloudShade);
   }
 
+  // The ice the day has laid over the ground (the shared package's sim/ice.ts), drawn from now on,
+  // and where an icy day's ice lies whether or not any has formed (`iceShift`), which a cover keeps
+  // clear of.
+  ice(ice: Ice | null, lies: Shift | null): void {
+    if (ice) this.iced.set(ice.cover, ice.time / ICE.breath, ice.shift[0], ice.shift[1]);
+    else this.iced.set(0, 0, 0, 0);
+    this.lies = lies;
+    if (lies) this.ponds.set(1, lies[0], lies[1]);
+    else this.ponds.set(0, 0, 0);
+    for (const mat of this.grounds) {
+      mat.setVector4('ice', this.iced);
+      mat.setVector3('ponds', this.ponds);
+    }
+  }
+
   private paint(mat: ShaderMaterial): void {
     mat.setColor3('fogColor', this.lighting.fog);
     mat.setColor3('hazeColor', this.lighting.haze);
@@ -255,9 +365,10 @@ export class Environment {
   }
 
   // A material in the ground's shader, drawing its meshes as `side`; `last`, after everything
-  // solid has been drawn.
-  private groundMaterial(name: string, side: number, last = false): ShaderMaterial {
-    const mat = new ShaderMaterial(`${name}Mat`, this.engine.scene, 'worldGround', {
+  // solid has been drawn; its vertices placed by `vertex`, the ground's own unless given.
+  private groundMaterial(name: string, side: number, last = false, vertex = 'worldGround'): ShaderMaterial {
+    const shaders = { vertex, fragment: 'worldGround' };
+    const mat = new ShaderMaterial(`${name}Mat`, this.engine.scene, shaders, {
       needAlphaTesting: last, // the queue drawn between what's solid and what's seen through
       attributes: ['position', 'normal', 'uv'],
       uniforms: [
@@ -282,6 +393,8 @@ export class Environment {
         'daylight',
         'dayKind',
         'dayLight',
+        'ice',
+        'ponds',
         'roadCorner',
         'roadSize',
       ],
@@ -295,6 +408,8 @@ export class Environment {
     mat.setVector2('roadCorner', this.roads.corner);
     const { width, height } = this.roads.picture.getSize();
     mat.setVector2('roadSize', new Vector2(width, height));
+    mat.setVector4('ice', this.iced);
+    mat.setVector3('ponds', this.ponds);
     this.paint(mat);
     this.showTrack(mat);
     mat.backFaceCulling = false;
@@ -378,6 +493,8 @@ export class Environment {
     this.time += dt;
     this.outside.position.x = cameraPos.x;
     this.outside.position.z = cameraPos.z;
+    this.prints?.update(dt, this.cover !== undefined, this.lighting.ground);
+    this.blow(dt);
     if (this.fogScale !== this.fogTarget) {
       const k = 1 - Math.pow(0.5, dt / FOG_HALF_LIFE);
       this.fogScale += (this.fogTarget - this.fogScale) * k;

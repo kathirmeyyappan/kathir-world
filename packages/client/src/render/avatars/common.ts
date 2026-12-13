@@ -14,6 +14,7 @@ import {
 import { WORLD_STRUCTURES, type AvatarId, type ItemAction } from '@world/shared';
 import type { RemotePlayer } from '../../net/Interpolation';
 import type { Engine } from '../Engine';
+import { environmentOf } from '../Environment';
 import { perScene } from '../perScene';
 import type { Seat } from '../vehicles/Seat';
 import type { Saddle } from './Saddle';
@@ -37,6 +38,7 @@ export interface Avatar {
   act?(action: ItemAction): void; // did one of its class's own actions (a dragon's roar)
 }
 
+const BARE_FLOOR = 0.05; // metres up, under which a surface is the world's floor
 const GAIT_EASE = 0.1; // seconds the stride takes to follow a change of speed
 const GHOST_VISIBILITY = 0.35; // how much of a ghost is there to see (sim/types.ts `ghost`)
 
@@ -137,10 +139,12 @@ export function createShadowBlob(engine: Engine, name: string, diameter: number)
 }
 
 // Lays a child shadow blob on whatever is under the avatar whose feet are at `feetY`: at the feet
-// while standing, else on the highest surface below them, fading smaller the higher they are.
+// while standing, else on the highest surface below them, fading smaller the higher they are; and
+// on top of whatever the day has heaped on the bare floor there.
 export function placeShadow(shadow: Mesh, p: RemotePlayer, feetY: number): void {
   const height = p.grounded ? 0 : feetY - WORLD_STRUCTURES.groundAt(p.x, p.z, feetY);
-  shadow.position.y = 0.02 - height;
+  const heaped = feetY - height < BARE_FLOOR ? (environmentOf(shadow.getScene())?.heaped(p.x, p.z) ?? 0) : 0;
+  shadow.position.y = 0.02 - height + heaped;
   shadow.scaling.setAll(Math.max(0.5, 1 - height * 0.15));
 }
 

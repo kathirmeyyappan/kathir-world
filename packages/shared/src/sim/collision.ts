@@ -3,15 +3,16 @@
 // prediction get identical answers. With no structures every query answers as the bare ground
 // does: the floor's height inside the outline and the ground's past it, no ceiling, nothing in the
 // way but the slab under the floor (ground.ts). A door's pieces (doors.ts) stand or not as the
-// door is swung, frost (frost.ts) lies on faces or not as it's sprayed and melted, and the cubes
-// (cubes.ts) are where they've wandered to: those are what changes after building, so a Room keeps
-// its own.
+// door is swung, frost (frost.ts) lies on faces or not as it's sprayed and melted, the day's ice
+// (ice.ts) comes and goes with its light, and the cubes (cubes.ts) are where they've wandered to:
+// those are what changes after building, so a Room keeps its own.
 import { CUBE_SIZE, LADDER_GAP, LADDER_REACH, PLAYER_RADIUS, STEP_UP } from './constants';
 
 // Metres between the spots `stepOff` tries.
 const STEP_OFF = 0.25;
 import { FLOOR, Frost, cellOf, faceCoords, type Face } from './frost';
 import type { Ground } from './ground';
+import { icedAt, type Ice } from './ice';
 import { WORLD_GROUND } from './outline';
 import { ladderRun, surfaceOf, validateStructure, type Ladder, type Structure } from './structures';
 import { surfaceOfStructure, type SurfaceId } from './surfaces';
@@ -102,6 +103,7 @@ export class Structures {
   readonly doorIds: string[];
   readonly ladders: number[]; // the pieces that are ladders (structures.ts), by index
   readonly frost = new Frost(); // what's frosted over, by face and cell
+  ice: Ice | null = null; // the ice the day has laid over the floor and the roads (ice.ts), as of now
   private readonly placed: Placed[];
   private readonly grid = new Map<string, number[]>();
   private readonly doors = new Map<string, number[]>(); // each door's pieces
@@ -193,17 +195,20 @@ export class Structures {
   // What's underfoot at (x, z) for feet that reach up to `reach`: the ground there (groundAt), the
   // piece it is, its surface and its slope. It's ice wherever the top is frosted (the floor's
   // included) under the spot or, with `radius`, under any of a body that wide round it: a foot on
-  // ice slips, so a hole in the frost smaller than a body doesn't catch.
+  // ice slips, so a hole in the frost smaller than a body doesn't catch. And it's ice where the day
+  // has iced the floor or a road under the spot.
   footing(x: number, z: number, reach: number, radius = 0): Footing {
     const { y, piece, lx, lz } = this.under(x, z, reach);
     const probes = radius > 0 ? PROBES.length : 1;
     let frosted = false;
     for (let k = 0; k < probes && !frosted; k++)
       frosted = this.frostedAt(x + PROBES[k][0] * radius, z + PROBES[k][1] * radius, y);
-    if (piece === null) return { y, piece, surface: frosted ? 'ice' : 'hard', slope: { x: 0, z: 0 } };
+    const on = piece === null ? null : this.list[piece];
+    const bare = on === null ? 'hard' : surfaceOfStructure(on);
+    const iced = frosted || (this.ice !== null && bare === 'hard' && icedAt(this.ice, x, y, z, on));
+    const surface = iced ? 'ice' : bare;
+    if (piece === null) return { y, piece, surface, slope: { x: 0, z: 0 } };
     const p = this.placed[piece];
-    const s = this.list[piece];
-    const surface = frosted ? 'ice' : surfaceOfStructure(s);
     // The top's rise per metre in the piece's own axes, then in the world's.
     const [wx, wz] = world(p, rise(p, lx, lz, 1, 0), rise(p, lx, lz, 0, 1));
     return { y, piece, surface, slope: { x: wx, z: wz } };

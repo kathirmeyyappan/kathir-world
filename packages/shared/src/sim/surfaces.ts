@@ -10,7 +10,7 @@ import type { Structure, StructureMaterial } from './structures';
 export type SurfaceId = 'hard' | 'sand' | 'ice' | 'boost';
 
 // What a step on it sounds like, for avatars whose steps are the ground's (the thuds).
-export type Footfall = 'thud' | 'crunch';
+export type Footfall = 'thud' | 'crunch' | 'snow';
 
 export interface SurfaceSpec {
   id: SurfaceId;

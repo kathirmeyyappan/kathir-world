@@ -41,6 +41,7 @@ VOICE = re.compile(r"[a-z]+-(jump|leap|hurt|kill|enter|death)(-\d+)?$")  # a cha
 SETS = {  # a set's name, and the sounds in it
     "footstep": re.compile(r"step-\d$"),
     "sand step": re.compile(r"crunch-\d$"),
+    "snow step": re.compile(r"snow-\d$"),
     "near miss": re.compile(r"whiz-\d$"),
 }
 

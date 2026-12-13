@@ -1,9 +1,13 @@
 // GLSL for the environment. Kept in one place so the ground and sky share helpers.
-import { DAY_IDS, LEVELS, OUTSIDE_HEIGHT } from '@world/shared';
+import { DAY_IDS, ICE, LEVELS, OUTSIDE_HEIGHT } from '@world/shared';
 import { BASE_FOG_DENSITY } from './Engine';
-import { KERB_HEIGHT, KERB_WIDTH } from './Floor';
+import { FLOOR_SIDE, KERB_HEIGHT, KERB_WIDTH } from './Floor';
 import { CELL, DASHES, EDGE_STEP, HEIGHT_STEP, TRACK_HALF } from './RoadMasks';
+import { ASPHALT } from './scenery/asphalt';
+import { COVER_PONDS, COVER_SUNK, COVER_UNDER_EYE } from './scenery/Cover';
 import { DAYS } from './scenery/days';
+import { ICE_GROUND } from './scenery/ice';
+import { LATTICE_NOISE } from './scenery/lattice';
 import { NIGHT } from './scenery/night';
 
 // The floor's fog: 1 - exp(-d² × GROUND_FOG × fogScale) at d metres from the camera, the scene's
@@ -186,6 +190,37 @@ void main() {
 }
 `;
 
+// A day's cover (scenery/Cover.ts): the ground's own vertices, each as high as the cover lies there
+// (its y), sunk a hair so its foot is under the floor, flat wherever an icy day's ice may come to
+// lie (`ponds`), and never as high as the camera.
+export const COVER_VERTEX = `
+precision highp float;
+attribute vec3 position;
+uniform mat4 worldViewProjection;
+uniform mat4 world;
+uniform vec3 cameraPos;
+uniform vec3 ponds; // 1 on an icy day, and where in the noise its ice lies
+varying vec3 vWorld;
+varying vec3 vNormal;
+varying float vRim;
+varying float vSide;
+${LATTICE_NOISE}
+void main() {
+  float dry = 1.0;
+  if (ponds.x > 0.5) {
+    float off = ${COVER_PONDS.reach.toFixed(3)} - latticeNoise(position.xz / ${ICE.land.scale.toFixed(1)}, ponds.yz).x;
+    dry = smoothstep(${COVER_PONDS.shore[0].toFixed(3)}, ${COVER_PONDS.shore[1].toFixed(3)}, off);
+  }
+  float height = min(position.y * dry, max(cameraPos.y - ${COVER_UNDER_EYE.toFixed(3)}, 0.0));
+  vec4 local = vec4(position.x, height - ${COVER_SUNK.toFixed(3)}, position.z, 1.0);
+  vWorld = (world * local).xyz;
+  vNormal = vec3(0.0, 1.0, 0.0);
+  vRim = 0.0;
+  vSide = ${FLOOR_SIDE.toFixed(1)};
+  gl_Position = worldViewProjection * local;
+}
+`;
+
 // Two-scale grid, anti-aliased with screen-space derivatives, fading with distance: the floor
 // itself, with its kerb and its risen roads, to the fog's colour, as all that stands on it does,
 // and the ground past the edge to a grey haze of its own (hazeColor), a little lighter, which the
@@ -238,6 +273,7 @@ uniform float dayKind; // its place in DAY_IDS
 uniform vec3 dayLight;
 ${maskReading('road', true)}
 ${NOISE}
+${LATTICE_NOISE}
 ${SURFACE}
 float gridLine1(float v, float spacing, float width) {
   float g = abs(fract(v / spacing - 0.5) - 0.5) * spacing;
@@ -269,7 +305,9 @@ float surfaceGridLine(vec3 w, vec3 normal, float spacing, float width) {
 ${RELIEF_SHADE}
 
 ${NIGHT.ground}
+${ASPHALT}
 ${DAY_IDS.map((id) => DAYS[id].ground).join('\n')}
+${ICE_GROUND}
 
 vec3 dayGround(Surface s) {
 ${DAY_IDS.slice(1)
@@ -333,18 +371,23 @@ void main() {
   s.bold = lit;
   s.rim = rim;
   s.detail = 1.0 - smoothstep(0.6, 2.0, length(fwidth(vWorld)) / 0.2);
-  if (past || offTrack > 0.5) {
-    s.part = ${PART.wild}.0;
-  } else if (top || (side < 0.5 && relief > 0.5)) {
-    // A patch of floor that ripples is drawn over the roads' paint, so is road where the picture has one.
-    vec4 road = roadReading();
-    s.part = top || road.x < ${TRACK_HALF.toFixed(1)} ? ${PART.road}.0 : ${PART.grounds}.0;
-    s.road = float(s.part > 0.5);
+  // A road: its top, or where the picture has one under a patch of floor that ripples, which is
+  // drawn over the roads' paint. Off the track in play nothing is drawn from the picture but ice.
+  bool road = false;
+  if ((top || (side < 0.5 && relief > 0.5)) && (offTrack < 0.5 || ice.x > 0.0)) {
+    vec4 reading = roadReading();
+    road = top || reading.x < ${TRACK_HALF.toFixed(1)};
     s.edge = lit;
     // Sides that cross with the reading still high are two roads' texels, not one's middle.
-    s.across = road.x < ${MIDDLE.toFixed(1)} ? abs(road.w) : road.x;
-    float turn = length(road.yz);
-    s.dash = step(0.5, turn) * step(${Math.cos(Math.PI * DASHES.share).toFixed(3)} * turn, road.y);
+    s.across = reading.x < ${MIDDLE.toFixed(1)} ? abs(reading.w) : reading.x;
+    float turn = length(reading.yz);
+    s.dash = step(0.5, turn) * step(${Math.cos(Math.PI * DASHES.share).toFixed(3)} * turn, reading.y);
+  }
+  if (past || offTrack > 0.5) {
+    s.part = ${PART.wild}.0;
+  } else if (road) {
+    s.part = ${PART.road}.0;
+    s.road = 1.0;
   } else {
     s.part = side < 0.5 ? ${PART.grounds}.0 : risen ? ${PART.wall}.0 : kerbTop || rim > 0.5 ? ${PART.kerb}.0 : ${PART.face}.0;
     // The kerb and the drop along a road's floor are the road's, out to the kerb's toe.
@@ -356,7 +399,12 @@ void main() {
   float dark = 1.0 - smoothstep(0.48, 0.58, daylight);
   float lamps = 1.0 - smoothstep(0.42, 0.52, daylight);
   vec3 col = vec3(0.0);
-  if (dark < 1.0) col = dayGround(s) * dayLight;
+  if (dark < 1.0) {
+    col = dayGround(s);
+    // The day's ice lies on the floor and the roads' tops, on the track in play and off it.
+    if (ice.x > 0.0 && (side < 0.5 || top)) col = icedOver(col, s, road);
+    col *= dayLight;
+  }
   if (dark > 0.0) col = mix(col, nightGround(s, lamps), dark);
   if (relief > 0.5) {
     vec3 n = normalize(vNormal);
