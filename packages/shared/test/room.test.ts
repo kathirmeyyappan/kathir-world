@@ -408,16 +408,20 @@ test("an icy day lays ice while it's light, along a road's sides far more than d
   assert.equal(structures.footing(side[0], 9, 0.5).surface, 'ice');
 });
 
-test("weather's spells: one of its length somewhere in every stretch of the clock's hours, by the scenery's seed", () => {
+test("weather's spells: one of its length somewhere in every stretch of the clock's hours, by the scenery's seed, a share of them hard", () => {
   const scenery = { day: 'tundra', time: 'day', seed: 7 } as const;
   const stretch = 6 * (HOURS.dawn / 2); // seconds in six of the clock's hours
   const seconds = (from: number, of: Scenery) =>
-    Array.from({ length: stretch }, (_, s) => spellAt({ every: 6, lasts: 3 }, of, (from + s) * TICK_RATE));
+    Array.from({ length: stretch }, (_, s) => spellAt({ every: 6, lasts: 3, hard: 0.25 }, of, (from + s) * TICK_RATE));
   for (const from of [0, stretch, 5 * stretch]) {
     const spell = seconds(from, scenery).filter((s) => s !== null);
     assert.equal(spell.length, stretch / 2);
     assert.ok(spell[0].run < 1 && spell[spell.length - 1].left <= 1, 'run from its start to its end');
+    assert.ok(new Set(spell.map((s) => s.hard)).size === 1, 'hard or not all through');
   }
+  const hard = Array.from({ length: 400 }, (_, i) => seconds(i * stretch, scenery).find((s) => s !== null)?.hard);
+  const share = hard.filter(Boolean).length / hard.length;
+  assert.ok(share > 0.18 && share < 0.32, `a quarter of them hard, not ${share}`);
   const starts = [1, 2, 3, 4].map((seed) => seconds(0, { ...scenery, seed }).findIndex((s) => s !== null));
   assert.ok(new Set(starts).size > 1, 'begun somewhere else by another seed');
 });

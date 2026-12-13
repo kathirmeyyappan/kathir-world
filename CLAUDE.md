@@ -1185,8 +1185,10 @@ that goes where the camera does, each carried by the `wind` and never under a pi
 in `spells` (`Spells`, `spellAt` in the shared package's `modes/scenery.ts`: of every `every` of
 the clock's hours since the room began, one spell of `lasts`, begun wherever in them the
 scenery's seed has it, so two can run back to back and everyone in the room sees it come on and
-clear together, over 12 s; tundra's snow falls 3 hours in every 4, and the air is clear
-between); `whisks`, a gust of flecks blown low across the ground now and then, each a particle
+clear together, over 12 s; the share `hard` of them, by the same seed, come down hard, with the
+count, the speed and the wind of the day's `falling.hard`; tundra's snow falls 3 hours in every
+4, one spell in four of them four times as thick, over twice as fast and blown well aslant, and
+the air is clear between); `whisks`, a gust of flecks blown low across the ground now and then, each a particle
 system of its own that's stopped between its gusts, one in four from upwind so it blows past the
 camera (tundra's one at a time, every 6 to 14 s, a second or two long, within 22 m; the
 desert's up to three at once, every 2.5 to 6 s each, 2.5 to 5 s long, of flecks up to half a
@@ -1261,7 +1263,8 @@ out only where it could show, and anything added to a ground or a sky says where
   readings of noise more on a side it drifts down. What's open is worked out as a region is
   built, five rays up a tall box and one up beside each side of a wall (about 220 ms over the
   whole world, across the loader's frames). Its air is 2,400 flecks, 4,800 triangles in one draw, each a
-  pixel or two, drawn only through a spell of it, and a particle system of 200 at most to each
+  pixel or two, drawn only through a spell of it (9,600 through a hard one, out of one mesh of
+  that many whose vertex shader drops the rest), and a particle system of 200 at most to each
   whisk; the desert's is three of those and one draw of four tumblers, each of which asks the
   world for the ground under it and casts one short ray a frame. Of the
   frames below, neither is measurable on a tundra day (within the 3 ms a frame's time varies

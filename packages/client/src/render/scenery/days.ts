@@ -59,8 +59,15 @@ export interface Cover {
 export interface Air {
   colour: Rgb; // a fleck's, lit as the ground is
   wind: readonly [x: number, z: number]; // m/s it's carried across the world
-  // How many round the camera, m/s down, metres across, and when: always, or in spells.
-  falling?: { flecks: number; speed: number; size: number; spells?: Spells };
+  // How many round the camera, m/s down, metres across, and when: always, or in spells, a hard
+  // one with its own count and speed and the wind `gale` times as strong.
+  falling?: {
+    flecks: number;
+    speed: number;
+    size: number;
+    spells?: Spells;
+    hard?: { flecks: number; speed: number; gale: number };
+  };
   whisks: {
     count: number; // blowing at once, at the most
     every: readonly [least: number, most: number]; // seconds from one of those to its next

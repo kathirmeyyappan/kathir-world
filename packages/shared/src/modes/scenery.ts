@@ -126,22 +126,27 @@ export function hourAt({ time }: Scenery, tick: number): number {
 
 // Weather that comes and goes by the clock's hours, the same for everyone in a room and never
 // kept: of every `every` hours since the room began, one spell of `lasts`, begun wherever in them
-// the scenery's seed has it, so one can run on into the next.
+// the scenery's seed has it, so one can run on into the next, and the share `hard` of them
+// coming down hard.
 export interface Spells {
   every: number;
   lasts: number;
+  hard: number;
 }
 
-// The spell `tick` is in, as the seconds it has run and has left, or null between two.
+// The spell `tick` is in, as the seconds it has run and has left and whether it's a hard one, or
+// null between two.
 export function spellAt(
-  { every, lasts }: Spells,
+  { every, lasts, hard }: Spells,
   { seed }: Scenery,
   tick: number,
-): { run: number; left: number } | null {
+): { run: number; left: number; hard: boolean } | null {
   const hours = tick / TICK_RATE / HOUR;
   const span = Math.floor(hours / every);
-  const into = hours - (span + createRng(seed + span)() * (1 - lasts / every)) * every;
-  return into >= 0 && into < lasts ? { run: into * HOUR, left: (lasts - into) * HOUR } : null;
+  const dice = createRng(seed + span);
+  const into = hours - (span + dice() * (1 - lasts / every)) * every;
+  if (into < 0 || into >= lasts) return null;
+  return { run: into * HOUR, left: (lasts - into) * HOUR, hard: dice() < hard };
 }
 
 // Seconds into its turn a clock begun at tick `from` is.

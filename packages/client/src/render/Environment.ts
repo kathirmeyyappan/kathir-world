@@ -44,7 +44,7 @@ import { RISEN_SIDE, over, raisedGround } from './RaisedGround';
 import { Prints } from './Prints';
 import { nudge, roadPaint } from './RoadPaint';
 import { roadsMask, trackMask, type RoadMask } from './RoadMasks';
-import { AirField, fallingAt } from './scenery/Air';
+import { AirField, STILL, fallingAt } from './scenery/Air';
 import { cake } from './scenery/Caps';
 import { CoverField } from './scenery/Cover';
 import { DAYS, Lighting, type Cover } from './scenery/days';
@@ -76,7 +76,7 @@ export class Environment {
   // What each day with a cover has heaped on the grounds round the player.
   private readonly covers = new Map<DayId, CoverField>();
   private readonly airs = new Map<DayId, AirField>();
-  private falling = 0; // how much of the day's air is falling, 0 to 1
+  private falling = STILL; // how the day's air is falling
   private readonly capsColour = new Color3();
   private prints: Prints | null = null; // what's been trodden in the cover, from the first footfall in one
   // The track in play as the ground's shader reads it (RoadMasks.ts), and where its corner is; with
@@ -267,10 +267,10 @@ export class Environment {
     for (const [of, field] of this.airs) field.update(dt, of === day ? shown : 0, ground, this.falling);
   }
 
-  // What the room's scenery has the day's air doing at `tick`: how much of it is falling.
+  // What the room's scenery has the day's air doing at `tick`: how it's falling.
   weather(scenery: Scenery, tick: number): void {
     const air = DAYS[this.lighting.day].air;
-    this.falling = air ? fallingAt(air, scenery, tick) : 0;
+    this.falling = air ? fallingAt(air, scenery, tick) : STILL;
   }
 
   // The cover of the day the world reads as, if it has one.

@@ -59,8 +59,14 @@ uniform float time;
 uniform float size; // metres across
 uniform float pixel; // metres a pixel covers a metre off
 uniform float amount;
+uniform float share; // of the flecks, how many are in the air
 varying float solid;
 void main() {
+  solid = 0.0;
+  if (fract(position.y * 61.0 + position.z * 17.0) >= share) {
+    gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
+    return;
+  }
   float own = fract(position.x * 37.0 + position.z * 91.0);
   vec3 p = position * box + drift * time * (0.75 + 0.5 * own);
   p.x += ${SWAY.toFixed(2)} * sin(time * (0.6 + own) + position.y * 40.0);
@@ -83,17 +89,25 @@ void main() {
   gl_FragColor = vec4(colour, solid);
 }`;
 
-// How much of a day's air is falling at `tick`, 0 to 1: all of it, or what the spell it's in has
-// come to.
-export function fallingAt(air: Air, scenery: Scenery, tick: number): number {
+// How a day's air is falling: how much of it, 0 to 1, and whether hard.
+export interface Falling {
+  amount: number;
+  hard: boolean;
+}
+
+export const STILL: Falling = { amount: 0, hard: false };
+
+// How a day's air is falling at `tick`: all of it, or what the spell it's in has come to.
+export function fallingAt(air: Air, scenery: Scenery, tick: number): Falling {
   const spells = air.falling?.spells;
-  if (!spells) return 1;
+  if (!spells) return { amount: 1, hard: false };
   const spell = spellAt(spells, scenery, tick);
-  return spell ? Math.min(1, spell.run / SPELL_EASE, spell.left / SPELL_EASE) : 0;
+  if (!spell) return STILL;
+  return { amount: Math.min(1, spell.run / SPELL_EASE, spell.left / SPELL_EASE), hard: spell.hard };
 }
 
 export class AirField {
-  private readonly flecks: { mesh: Mesh; material: ShaderMaterial } | null = null;
+  private readonly flecks: { mesh: Mesh; material: ShaderMaterial; count: number } | null = null;
   private readonly whisks: Whisk[];
   private readonly tumblers: TumblerField | null;
   private readonly drift = new Vector3();
@@ -112,10 +126,10 @@ export class AirField {
     const { falling, whisks, tumblers } = air;
     if (falling) {
       const material = fleckMaterial(name, falling.size, scene);
-      const mesh = fleckMesh(name, falling.flecks, scene);
+      const count = Math.max(falling.flecks, falling.hard?.flecks ?? 0);
+      const mesh = fleckMesh(name, count, scene);
       mesh.material = material;
-      this.flecks = { mesh, material };
-      this.drift.set(air.wind[0], -falling.speed, air.wind[1]);
+      this.flecks = { mesh, material, count };
     }
     this.whisks = Array.from(
       { length: whisks.count },
@@ -125,8 +139,8 @@ export class AirField {
   }
 
   // Once a frame: `shown` of it is drawn (0: none, its day isn't the one drawn), in `light`,
-  // `falling` of its flecks coming down.
-  update(dt: number, shown: number, light: Color3, falling: number): void {
+  // its flecks `falling`.
+  update(dt: number, shown: number, light: Color3, falling: Falling): void {
     const camera = this.scene.activeCamera;
     if (!camera) return;
     const eye = camera.globalPosition;
@@ -140,10 +154,16 @@ export class AirField {
     const [r, g, b] = this.air.colour;
     this.lit.set(r * light.r, g * light.g, b * light.b);
 
-    const fall = amount * falling;
+    const fall = amount * falling.amount;
     this.flecks?.mesh.setEnabled(fall > 0);
-    if (this.flecks && fall > 0) {
-      const { mesh, material } = this.flecks;
+    const spec = this.air.falling;
+    if (this.flecks && spec && fall > 0) {
+      const { mesh, material, count } = this.flecks;
+      const hard = falling.hard ? spec.hard : undefined;
+      const { flecks, speed } = hard ?? spec;
+      const gale = hard?.gale ?? 1;
+      this.drift.set(this.air.wind[0] * gale, -speed, this.air.wind[1] * gale);
+      material.setFloat('share', flecks / count);
       this.time = (this.time + dt) % WRAP;
       // At the camera, so of everything seen through it's sorted as the nearest and drawn last.
       mesh.position.copyFrom(eye);
@@ -232,7 +252,7 @@ function between([least, most]: readonly [number, number]): number {
 function fleckMaterial(name: string, size: number, scene: Scene): ShaderMaterial {
   const material = new ShaderMaterial(`${name}-flecks`, scene, 'worldAir', {
     attributes: ['position', 'uv'],
-    uniforms: ['view', 'projection', 'eye', 'box', 'drift', 'time', 'size', 'pixel', 'amount', 'colour'],
+    uniforms: ['view', 'projection', 'eye', 'box', 'drift', 'time', 'size', 'pixel', 'amount', 'share', 'colour'],
     needAlphaBlending: true,
   });
   material.backFaceCulling = false;
