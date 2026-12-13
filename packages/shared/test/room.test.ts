@@ -63,7 +63,7 @@ import {
   BOT_LOOKS,
   lookName,
   BOT_WAIT,
-  DEFAULT_PLAYERS,
+  DEFAULT_BOTS,
   defaultBotsFor,
   RACE,
   isRacing,
@@ -815,7 +815,7 @@ test("a game's bots: each added at the last one's level in a look of its own and
     return told_;
   };
   const set = (change: unknown) => room.receive(ida, { t: 'settings', change });
-  assert.equal(game().bots.length + 1, DEFAULT_PLAYERS, 'a new room has bots enough to make a field with its master');
+  assert.equal(game().bots.length, DEFAULT_BOTS, 'a new room has bots to make a field with its master');
   withoutBots(room, ida, a);
   room.receive(ida, { t: 'game', do: 'start' });
   assert.equal(game().phase, 'lobby', 'one racer is no race');
@@ -934,7 +934,7 @@ test("a shootout's bots: each goes on the team with the fewest as it's added and
   const set = (change: unknown) => room.receive(ida, { t: 'settings', change });
   assert.deepEqual(
     game().teams.map((team) => team.length),
-    [DEFAULT_PLAYERS / 2, DEFAULT_PLAYERS / 2],
+    [(DEFAULT_BOTS + 1) / 2, (DEFAULT_BOTS + 1) / 2],
     'a new room has even teams, its master and its bots on them',
   );
   withoutBots(room, ida, a);

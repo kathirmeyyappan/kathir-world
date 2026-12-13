@@ -12,9 +12,9 @@ export const BOT_LEVELS = { least: 1, most: 5, first: 3, called: { least: 3, mos
 // How many bots a game can be set to bring: with the lobby's own still lying dead as they come, inside the
 // bots a room seats (MAX_BOTS).
 export const MOST_BOTS = 16;
-// How many players a new game's room has before its master changes anything: its master and enough
-// bots to make this many, so a shootout's two teams are even and a race has a field.
-export const DEFAULT_PLAYERS = 6;
+// How many bots a new game's room brings before its master changes anything: with its master they
+// make six, so a shootout's two teams are even and a race has a field.
+export const DEFAULT_BOTS = 5;
 // The looks a game's bots play in, one drawn for each as it's added: every look on foot a person
 // can take but the standard body, which is nobody's; or, where its master sets the game's bots to
 // standard skins, the standard body in each of the named colours.
