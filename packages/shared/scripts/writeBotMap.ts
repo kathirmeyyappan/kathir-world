@@ -15,6 +15,7 @@ import {
   type GroundMap,
   type MovesMap,
 } from '../src/sim/botMap/ground';
+import { buildIceMap } from '../src/sim/botMap/ice';
 import { buildKartsMap } from '../src/sim/botMap/karts';
 import { buildRoadsMap } from '../src/sim/botMap/roads';
 import { buildSolidsMap } from '../src/sim/botMap/solids';
@@ -77,4 +78,5 @@ if (process.argv.includes('--keys')) {
   );
   instant('bodies', buildBodiesMap, (m) => `${Object.keys(m.hitboxes).length} avatars`);
   instant('karts', buildKartsMap, (m) => `${Object.keys(m.karts).length} karts`);
+  instant('ice', buildIceMap, (m) => `${m.times.length} times and ${m.spots.length} spots to check`);
 }

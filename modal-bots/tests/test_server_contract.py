@@ -443,14 +443,17 @@ def test_a_race_calls_its_bot_seats_it_and_it_drives_the_track(
     room_server, asked = calling_server
 
     async def scenario() -> None:
-        # The room's master, as the browser makes a racing room: one racer, and a bot to race.
+        # The room's master, as the browser makes a racing room: filled with bots to race, the
+        # first of which is run here, set to the best there is.
         async with websockets.connect(f"{room_server}?room=py-race&name=master&game=racing&mode=create") as master:
-            for change in ({"bots": "more"}, {"bot": 0, "level": 5}):
-                await master.send(json.dumps({"t": "settings", "change": change}))
+            await master.send(json.dumps({"t": "settings", "change": {"bot": 0, "level": 5}}))
             await master.send(json.dumps({"t": "game", "do": "start"}))
-            while (call := await asyncio.to_thread(asked.get, timeout=RECEIVE_TIMEOUT))["bot"] != "racer":
-                pass  # the room's own starting bots, which nothing here starts
-            assert (call["room"], call["name"]) == ("py-race", "bot 1")
+            # The racers are called all at once, in any order; the others, and the room's own
+            # starting bots, nothing here starts.
+            call: dict[str, Any] = {}
+            while (call.get("bot"), call.get("name")) != ("racer", "bot 1"):
+                call = await asyncio.to_thread(asked.get, timeout=RECEIVE_TIMEOUT)
+            assert call["room"] == "py-race"
             bot = asyncio.create_task(
                 run_racer_bot(call["room"], call["name"], 120, direct_ws_url=room_server, avatar=call["avatar"])
             )

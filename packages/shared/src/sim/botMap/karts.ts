@@ -2,7 +2,7 @@
 // karts.py), from the karts' rows (sim/vehicles/karts.ts) and what every kart drives by
 // (sim/vehicles/kart.ts). Built at once.
 import { GRAVITY, TICK_RATE } from '../constants';
-import { AIR_STEER, DRIFT_FROM, DRIFT_TURN, HOP, LIFT, SPARKS, STEP, TRACTION, TURBO } from '../vehicles/kart';
+import { AIR_STEER, DRIFT_FROM, DRIFT_TURN, HOP, LIFT, SPARKS, STEP, TRACTION, TRICK, TURBO } from '../vehicles/kart';
 import { KART_IDS, KARTS, type KartId } from '../vehicles/karts';
 import { stamped } from './stage';
 
@@ -20,6 +20,12 @@ export interface Driven {
   falls: number;
   gravity: number; // m/s² it falls at in the air
   hop: number; // seconds the hop a drift begins with is in the air
+  // A trick: metres over the ground under it a kart has to be for a press to trick it, and the
+  // seconds before it gets there that a press is still that trick.
+  trick: { clear: number; early: number };
+  // Metres: its box on the ground, at its model's size.
+  width: number;
+  length: number;
   // A drift: m/s, the least it begins or carries on at; the share of its full turn it turns at
   // with the wheel held out of its way, let be, and held into it; and the seconds of it on the
   // ground to each spark.
@@ -32,7 +38,7 @@ export interface KartsMap {
 }
 
 function drivenOf(id: KartId): Driven {
-  const { speed, handling, miniTurboTime } = KARTS[id];
+  const { speed, handling, miniTurboTime, body } = KARTS[id];
   return {
     speed,
     boosted: speed * TURBO.boost,
@@ -43,6 +49,9 @@ function drivenOf(id: KartId): Driven {
     falls: (STEP / 8) * TICK_RATE,
     gravity: GRAVITY,
     hop: (2 * HOP) / GRAVITY,
+    trick: { clear: TRICK.clear, early: TRICK.early },
+    width: body.width,
+    length: body.length,
     drift: { from: DRIFT_FROM * speed, ...DRIFT_TURN, sparks: SPARKS.map((spark) => spark.after * miniTurboTime) },
   };
 }

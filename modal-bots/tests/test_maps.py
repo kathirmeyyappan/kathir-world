@@ -6,6 +6,7 @@ import math
 import pytest
 from common import Vec3
 from common.map.ground import load_ground
+from common.map.ice import load_ice
 from common.map.roads import load_roads
 from common.map.solids import OUTSIDE_HEIGHT, load_solids
 
@@ -19,6 +20,20 @@ def test_the_solids_answer_as_the_sim_does() -> None:
         assert solids.clear(Vec3(ax, ay, az), Vec3(bx, by, bz)) == bool(clear), (ax, ay, az, bx, by, bz)
     for x, z, reach, ground in solids.ground_checks:
         assert solids.ground_at(x, z, reach) == pytest.approx(ground, abs=1e-9), (x, z, reach)
+
+
+def test_the_ice_lies_where_the_sim_lays_it() -> None:
+    icing = load_ice()
+    assert any(ice is None for _, _, ice in icing.times) and any(ice is not None for _, _, ice in icing.times)
+    for scenery, tick, ice in icing.times:
+        read = icing.at(scenery, tick)
+        assert (read is None) == (ice is None), (scenery, tick)
+        if read is not None and ice is not None:
+            assert read.cover == pytest.approx(ice.cover, abs=1e-9) and read.shift == ice.shift, (scenery, tick)
+            assert read.time == pytest.approx(ice.time, abs=1e-6), (scenery, tick)
+    assert any(iced for *_, iced in icing.spots) and not all(iced for *_, iced in icing.spots)
+    for ice, x, z, off, iced in icing.spots:
+        assert icing.iced(ice, x, z, off) == iced, (ice, x, z, off)
 
 
 def test_a_walk_from_the_main_disc_climbs_to_every_balcony() -> None:

@@ -965,6 +965,10 @@ built from, so a change rebuilds only the maps it touches:
 - **The karts** (`karts.ts`, `karts.py`): how each kart drives, as much of it as a driver plans
   by (its speed, plain and boosted, its turn, what its tires hold, what lifts it off a crest, a
   drift's turns and the seconds to its sparks), from its row and `kart.ts`. Built at once.
+- **The ice** (`ice.ts`, `ice.py`): the numbers an icy day's ice is worked out from (the clock's
+  hours, the days and which are icy, `ICE`, the lattice, the road's width and what a kart's tires
+  hold on ice), so Python lays the ice by the sim's own rule (`sim/ice.ts`), with a few hundred of
+  the sim's answers that a test holds it to. Built at once.
 
 Nearly all of the time is each spot's walks and jumps, worked out apart from every other spot's,
 so the ground's and the moves' are cut into shares (`Share` in `botMap/ground.ts`, which stays
@@ -2500,12 +2504,15 @@ still to do. Where each bot's knowledge of the game is kept:
   which a test fails on until they're rebuilt. A hazard that isn't a structure (something that
   moves, burns or falls) is in no map: a bot has to be told of it, from the snapshot or the
   content.
-- **How a kart is driven** (`common/driving.py`, `common/racing_line.py` and the karts map):
-  drifts, tricks, boost pads, gaps, what Lakitu does. Something new on a road, a new kart or a new
+- **How a kart is driven** (`common/driving.py`, `common/racing_line.py`, `common/traffic.py` and
+  the karts map): drifts, tricks, boost pads, gaps, what Lakitu does, the other karts. Something new on a road, a new kart or a new
   way to go faster is weighed for the racers there, and a driver that uses it is run against the
-  real `stepKart` in a scratch script, over the tracks, before it's trusted. On an icy day
-  (`ICY_DAYS` in `bots/racer_bot.py`, mirroring `ICY`) a racer keeps its line within a few
-  metres of the road's middle, where there's all but no ice; it doesn't know where the ice is.
+  real `stepKart` in a scratch script, over the tracks, before it's trusted. Through a race the
+  day's ice lies on, a racer's line keeps a few metres in from the road's sides (`ICY` in
+  `bots/racer_bot.py`), where most of the ice is, and the better read the ice ahead
+  (`common/slips.py`, from the ice map): they take the side of their line, among the karts round
+  them, that a patch in a bend slides least, and come onto one they can't miss slowly enough to
+  hold it.
 - **How a body fights and gets about on foot** (`bots/fighter_bot.py`, with
   `common/fighting.py`, whose `ARMS` is the weapons as it knows them, `common/navigation.py`,
   and for its long ways `common/trip.py` and `common/flight.py`, which reckons by the jetpack's
@@ -2642,6 +2649,9 @@ Bots must use the modules under `modal-bots/common/`:
     they're driven, and which of its stretches are a gap or have a boost pad), and
     `roads.way(nodes)` the middle of any way along them, a `path`'s.
   - `load_karts()`: `karts.of(kart.kart)` is how a kart drives (`Driven`).
+  - `load_ice()`: `icing.at(scenery, tick)` is the day's ice at a tick (an `Ice`, or None with
+    none), for the room's scenery as the game sends it, and `icing.iced(ice, x, z, off)` whether
+    a spot that far from a road's middle has ice, as the sim lays it.
 - A fight is fought with `common/fighting.py`, as `bots/fighter_bot.py` fights one. How well is a
   `Skill`, `skill(rating)` anywhere from 0 (slow to notice anyone and to bring its aim round, never
   on the mark for long, stood still while it shoots) to 1 (quick, steady, hard to hit, with the
@@ -2663,16 +2673,26 @@ Bots must use the modules under `modal-bots/common/`:
   `racing_line(middle, shape, kart)` of a way along the roads (`common/racing_line.py`):
   `driver.keys(kart, late, mood, others)` is the gas, the wheel and the drift key to hold next,
   for a kart seen `late` ticks before they'll be taken (`controls.seq - me.last_seq`), with the
-  other karts at `others`. How well it drives is
+  other karts (each a `Kart`, as the snapshot has it) at `others`. Among them it keeps to its line
+  where nobody is in the way and moves off it as little as does (`common/traffic.py`): out of the
+  wake of a kart it's catching and round it, a kart's width or more from one abreast, giving way
+  on a straight and holding its line turning in, and lifting behind one it can't go by. How well
+  it drives is
   its `Skill`, `skill(rating)` anywhere from 0 (the middle of the road, short of flat out, no
-  drifts, no tricks) to 1 (the whole road, every drift held to its last spark, every trick, and
-  from 0.7 up a line that cuts the corner where two roads meet, off the track for about a second
-  of the two a race allows, and from 0.75 up drifts chained down the straights, each let go at
-  its first spark for the boost, wherever no other kart is abreast of it or close ahead), and how
-  it differs from another
-  of its skill is its `dice` (which bends it drifts, which flights it tricks in, when its
-  attention lapses) and the `mood` it's told each tick (-1 cold to 1 hot). It allows for its
-  lateness itself and keeps count of what it has pressed, so give it every snapshot's kart, in
+  drifts, no tricks, a kart ahead seen only once it's all but on it and braked behind) to 1 (the
+  whole road, every drift held to its last spark, every trick, from 0.45 up a hop off wherever the
+  road falls away fast enough for a flight to trick in, from 0.6 up a line that cuts the corner
+  where two roads meet, off the track for up to a second and a bit of the two a race allows, from
+  0.75 up drifts chained down the straights, each let go at its first spark for the boost,
+  wherever no other kart is abreast of it or close ahead, and a kart ahead seen two seconds off
+  and gone round), its `Manners` among the others, and how it
+  differs from another
+  of its skill is its `dice` (which bends it drifts, which flights and drops it tricks in, when
+  its attention lapses, when it leans on a kart beside it) and the `mood` it's told each tick (-1
+  cold to 1 hot). Given the ice (`Driver(..., icing)` and `keys(..., ice)`, the day's at the tick
+  its keys take hold), a driver from 0.25 up reads it ahead (`common/slips.py`), further the
+  better it is, and keeps off it in the bends where it can and slows for it where it can't. It
+  allows for its lateness itself and keeps count of what it has pressed, so give it every snapshot's kart, in
   order. A line takes about a quarter of a second to work out: do it off the event loop
   (`asyncio.to_thread`), once for every bot that wants it, as `racer_bot.py` does.
 - A long way is taken by kart with `common/trip.py`, as the fighter takes one: `trip.plan(roads,
