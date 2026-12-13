@@ -117,6 +117,9 @@ const FLIGHT_LANDING = Math.sqrt(2 * GRAVITY * TRICK.clear);
 // which drives it on as the gas would whatever its pedal, and for `hold` seconds after it leaves,
 // unless the boost it came with has longer than that left.
 export const PAD = { hold: 1.2 };
+// Of its speed: the most it goes on the gas off the course it's held to (`Structures.course`, a
+// race's track), unless a boost is carrying it.
+export const OFF_COURSE = 0.6;
 
 // What a knock costs, by how fast the two close on each other square to where they touch, m/s:
 // nothing under `least`, then `at20` at 20 m/s and on in step, to the nearest quarter (of a heart,
@@ -157,7 +160,7 @@ export const TRACTION = 40;
 const REVERSE = 0.35; // of its speed: flat out backing up
 const BRAKING = 2.5; // times its acceleration: braking while still rolling forward
 const COAST = 1.5; // times its acceleration: slowing with no key held, so it stops soon after the gas is let go
-const WHEEL_RATE = 8; // per second: how fast the wheel follows the keys, full over in an eighth of a second
+export const WHEEL_RATE = 8; // per second: how fast the wheel follows the keys, full over in an eighth of a second
 // Metres: a kerb or a ramp's lip a kart at its model's size rolls up onto rather than running into.
 // One built bigger rolls up as much more (`kerbOf`): its circles reach as much further up a slope.
 export const STEP = 0.4;
@@ -175,7 +178,7 @@ export const DRIFT_TURN = { wide: 0.2, neutral: 0.6, tight: 1.25 };
 // with, eased, so a hop's slight turn doesn't snap into the drift's as it lands: `turn` with the
 // wheel let be or held out of the drift's way, and up to `tight` with it held full into it, so the
 // tightest turn there is comes on the most gently.
-const DRIFT_EASE = { turn: 0.45, tight: 0.7 };
+export const DRIFT_EASE = { turn: 0.45, tight: 0.7 };
 export const AIR_STEER = 0.3; // of its turn, in the air
 const BOUNCE = 0.3; // of the speed it ran into a wall at, back off it
 // Run into at `from` m/s or more, square to what it hit, a kart reels for `seconds`: its tires do
@@ -440,7 +443,8 @@ function drive(k: KartState, spec: KartSpec, gas: number, dt: number, structures
   }
   k.pad = pad;
   const accel = spec.speed / spec.acceleration;
-  const top = spec.speed * turboShare(k.turbo);
+  const off = !k.turbo && !!structures.course?.left(k.pos);
+  const top = spec.speed * (off ? OFF_COURSE : turboShare(k.turbo));
   // A boost pushes it up to its boosted speed over its rise and lets it down from there over its
   // fall, whatever its acceleration, so the boost is over when it says.
   const boosted = (TURBO.boost - 1) * spec.speed;

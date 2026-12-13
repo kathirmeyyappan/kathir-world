@@ -1995,7 +1995,9 @@ standing to S), `handling` (metres across the circle it turns at S with the whee
 smaller better) and `wrenches` (its health), with the box it drives as. Traction isn't a stat:
 it's one constant for every kart, and only an icy footing's grip is less, along the kart as across
 it: on ice it slides wide of a turn, and its gas, its brake, a boost and its roll to a stop all
-come on no faster than the ice grips. A kart is built to seat
+come on no faster than the ice grips. Off the course the room's game holds karts to
+(`Structures.course`, a race's track; see Game modes) it goes no faster than `OFF_COURSE` (0.6)
+of its speed unless a boost is carrying it. A kart is built to seat
 its driver (`sizeFor`, `KartState.size`, set as it's dropped and every tick it's driven): at its
 model's size for one no bigger than `SEATS` (as tall as Luigi, as wide as the standard body), and
 for a bigger one grown as many times as they're bigger, by up to `GROWTH` (a fifth), too little to
@@ -2504,7 +2506,7 @@ still to do. Where each bot's knowledge of the game is kept:
   which a test fails on until they're rebuilt. A hazard that isn't a structure (something that
   moves, burns or falls) is in no map: a bot has to be told of it, from the snapshot or the
   content.
-- **How a kart is driven** (`common/driving.py`, `common/racing_line.py`, `common/traffic.py` and
+- **How a kart is driven** (`common/driving.py`, `common/racing_line.py`, `common/drifts.py`, `common/traffic.py` and
   the karts map): drifts, tricks, boost pads, gaps, what Lakitu does, the other karts. Something new on a road, a new kart or a new
   way to go faster is weighed for the racers there, and a driver that uses it is run against the
   real `stepKart` in a scratch script, over the tracks, before it's trusted. Through a race the
@@ -2682,16 +2684,19 @@ Bots must use the modules under `modal-bots/common/`:
   drifts, no tricks, a kart ahead seen only once it's all but on it and braked behind) to 1 (the
   whole road, every drift held to its last spark, every trick, from 0.45 up a hop off wherever the
   road falls away fast enough for a flight to trick in, from 0.6 up a line that cuts the corner
-  where two roads meet, off the track for up to a second and a bit of the two a race allows, from
-  0.75 up drifts chained down the straights, each let go at its first spark for the boost,
-  wherever no other kart is abreast of it or close ahead, and a kart ahead seen two seconds off
-  and gone round), its `Manners` among the others, and how it
+  where two roads meet, off the track for up to a second and a bit of the two a race allows,
+  slowed there as anyone is and still the quicker way round, from
+  0.7 up, more of them the better it is, a drift begun whenever it's free to, down a straight as
+  into a bend, wherever no other kart is abreast of it or close ahead, and held past a spark only
+  while the boost it's on lasts to the next, so it's on a boost all but all the way round, and a
+  kart ahead seen two seconds off and gone round), its `Manners` among the others, and how it
   differs from another
   of its skill is its `dice` (which bends it drifts, which flights and drops it tricks in, when
   its attention lapses, when it leans on a kart beside it) and the `mood` it's told each tick (-1
   cold to 1 hot). Given the ice (`Driver(..., icing)` and `keys(..., ice)`, the day's at the tick
   its keys take hold), a driver from 0.25 up reads it ahead (`common/slips.py`), further the
-  better it is, and keeps off it in the bends where it can and slows for it where it can't. It
+  better it is, keeps off it in the bends where it can and slows for it where it can't, and tries
+  no drift that the ice it reads would slide it off the road in. It
   allows for its lateness itself and keeps count of what it has pressed, so give it every snapshot's kart, in
   order. A line takes about a quarter of a second to work out: do it off the event loop
   (`asyncio.to_thread`), once for every bot that wants it, as `racer_bot.py` does.

@@ -441,15 +441,15 @@ export class Room {
       dropPickup(this.pickups, this.corpseDrop, at, this.rng, from);
   }
 
-  // Karts are held to the track in play, where the room's game has one: the garage is handed it as
-  // a course whenever it changes.
+  // Karts are held to the track in play, where the room's game has one: the world's structures are
+  // handed it as their course whenever it changes.
   private track: Track | null = null;
   private holdToTrack(): void {
     const game = this.mode.state;
     const track = rulesOf(game).track(game);
     if (track === this.track) return;
     this.track = track;
-    this.garage.course = track && courseOf(track);
+    this.structures.course = track && courseOf(track);
   }
 
   // What no hearts means for a person as the room's game stands.

@@ -22,4 +22,5 @@ date,type,content,prs,issues
 2026-12-12,tweak,UI tweaks,845 849,
 2026-12-12,feature,added tundra environment,848,
 2026-12-13,feature,added desert environment,859,
-2026-12-13,tweak,made racer bots much smarter,864,846
+2026-12-13,tweak,made racer bots much smarter,864 865,846
+2026-12-13,tweak,race mode off-road,865,846

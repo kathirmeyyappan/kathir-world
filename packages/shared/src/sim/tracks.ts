@@ -289,12 +289,54 @@ export function gridOf(track: Track, count: number): (Vec3 & { yaw: number })[] 
 }
 
 // Whether `pos` is on the floor a track has in play: its road, or anywhere on the disc it ends on,
-// where a kart that's over the line has all the room there is to stop in.
+// where a kart that's over the line has all the room there is to stop in. Every kart driving asks
+// it every tick, so it looks only at the stretches of the middle near enough to be the road there.
 export function inPlay(track: Track, pos: Vec3): boolean {
   const { end } = track.route;
   const floor = track.spots[track.spots.length - 1].y;
-  const onEnd = Math.abs(pos.y - floor) <= LEVELS && Math.hypot(pos.x - end.x, pos.z - end.z) <= end.r;
-  return onEnd || withinTrack(onTrack(track, pos));
+  if (Math.abs(pos.y - floor) <= LEVELS && Math.hypot(pos.x - end.x, pos.z - end.z) <= end.r) return true;
+  const spots = track.spots;
+  for (const i of nearOf(track).get(cellKey(pos.x, pos.z)) ?? []) {
+    const [a, b] = [spots[i], spots[i + 1]];
+    const k = shareNearest(a, b, pos.x, pos.z);
+    const off = Math.hypot(pos.x - (a.x + (b.x - a.x) * k), pos.z - (a.z + (b.z - a.z) * k));
+    if (Math.abs(pos.y - (a.y + (b.y - a.y) * k)) <= LEVELS && withinTrack({ at: 0, off })) return true;
+  }
+  return false;
+}
+
+const CELL = 16; // metres to a side of a square of a track's index
+const cellKey = (x: number, z: number) => `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`;
+const indexes = new WeakMap<Track, Map<string, number[]>>();
+
+// A track's index: for each CELL square, the stretches of its middle (by their first spot) that
+// come within the road's half width of it, made the first time it's asked for.
+function nearOf(track: Track): Map<string, number[]> {
+  let index = indexes.get(track);
+  if (index) return index;
+  indexes.set(track, (index = new Map()));
+  const reach = ROAD_WIDTH / 2;
+  const { spots } = track;
+  for (let i = 0; i + 1 < spots.length; i++) {
+    if (!follows(track, i)) continue;
+    const [a, b] = [spots[i], spots[i + 1]];
+    for (
+      let cx = Math.floor((Math.min(a.x, b.x) - reach) / CELL);
+      cx <= Math.floor((Math.max(a.x, b.x) + reach) / CELL);
+      cx++
+    )
+      for (
+        let cz = Math.floor((Math.min(a.z, b.z) - reach) / CELL);
+        cz <= Math.floor((Math.max(a.z, b.z) + reach) / CELL);
+        cz++
+      ) {
+        const key = `${cx},${cz}`;
+        const list = index.get(key);
+        if (list) list.push(i);
+        else index.set(key, [i]);
+      }
+  }
+  return index;
 }
 
 // A track as the course its karts are held to (vehicles/rescue.ts): left by one off the floor it
