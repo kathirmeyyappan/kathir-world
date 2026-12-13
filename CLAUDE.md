@@ -1189,13 +1189,14 @@ and `Props` (the Room's, `room.props`, and the client's `Game.props`) lays them 
 (`follow`), so nothing of where they are is kept or sent. Icicles hang from the world's eaves
 (`sim/eaves.ts`, `findEaves`: each edge of a box's underside 4 m or more up with 2.5 m of air
 under it and the sky clear beside it, found piece by piece, 2 ms a call, about 290 ms over the
-world, 3,250 of them, 6 km; a `hidden` piece only where the content says its shape is what's
-drawn, `EAVED.shaped` in `content/eaves.ts`: the roads' banks and decks and the Krusty Krab, and
-an eave only a model has listed there, `EAVED.more`: the pineapple's pipe): a fifth of the eaves
-bare, the rest hung every 0.3 to 1.3 m with one 0.6 to 2.4 m long (`ICICLE`), about 5,400 a
+world, 3,030 of them, 5.5 km; a `hidden` piece only where the content says its shape is what's
+drawn, `EAVED.shaped` in `content/eaves.ts`: the roads' banks and decks and the Krusty Krab, an
+eave only a model has listed there, `EAVED.more`: the pineapple's pipe, and none out over the air
+inside a building, `EAVED.indoors`, where the sky shows only through a hole in its roof): a fifth
+of the eaves bare, the rest hung every 0.3 to 1.3 m with one 0.6 to 2.4 m long (`ICICLE`), about 5,000 a
 day. What's kept is which are broken and since when: the Room's one call a tick (`touchProps`,
 on its `bodies`, so never a ghost) breaks every one a living body's hit shape touches
-(`Props.touch`, a body in a mouth or an egg aside), tells the room (`broke`, and
+(`Props.touch`, with nothing standing between the two, so never through the wall or the floor it hangs under; a body in a mouth or an egg aside), tells the room (`broke`, and
 `welcome.broken` to whoever joins) and takes the kind's `hurts` (`PROPS`, a heart) off a walker
 through the Room's `damage`, once a tick however many they touch, a death by it a `spiked`; a kart's driver and a dragon break them
 unhurt. One broken is gone `ICICLE.gone` (45 s) and grows back over `regrows` (20 s); a new day
@@ -1239,7 +1240,7 @@ out only where it could show, and anything added to a ground or a sky says where
   whole world, across the loader's frames). Its air is 500 flecks, 1,000 triangles in one draw, each a
   pixel or two, and a particle system of 200 at most. Of the frames below, neither is
   measurable on a tundra day (within the 3 ms a frame's time varies by).
-- A day's props are one draw of thin instances (tundra's icicles: about 5,400, 5 triangles
+- A day's props are one draw of thin instances (tundra's icicles: about 5,000, 5 triangles
   each), shown only while any stands; the Room's touch is a few bodies against the props in
   their 4 m cell, a few µs a tick.
 - A tile's glow only on the grounds, and only where a tile is more than a pixel or so across, its

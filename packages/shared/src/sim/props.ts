@@ -6,16 +6,16 @@
 // room's scenery (`growthAt`) and the eaves, alike by the Room and every client, each prop
 // known by its place in that list. All that's kept, and sent, is which are broken and since when.
 import { dayAt, daylightAt, ICY, turnAt, type Scenery } from '../modes/scenery';
-import { classOf } from './classes';
+import { classOf, type HitShape } from './classes';
 import type { Structures } from './collision';
 import { touches } from './combat';
 import { TICK_RATE } from './constants';
 import { captive } from './eating';
-import { findEaves, type Eave } from './eaves';
+import { findEaves, type Eave, type Eaved } from './eaves';
+import { capsuleFeetY } from './health';
 import { ICE } from './ice';
 import { createRng } from './rng';
-import type { Structure } from './structures';
-import type { PlayerState } from './types';
+import type { PlayerState, Vec3 } from './types';
 
 export type PropKind = 'icicle';
 
@@ -46,6 +46,17 @@ export const ICICLE = {
 // An icicle's radius where it hangs, `length` metres long full grown.
 export function girthOf(length: number): number {
   return ICICLE.girth.least + ICICLE.girth.more * length;
+}
+
+// The middle of the part of `shape` nearest `c`, where a touch of `c` is judged from: a capsule's
+// axis at that height, or the nearest sphere's middle.
+function coreOf(shape: HitShape, c: Vec3): Vec3 {
+  if (shape.kind === 'capsule') {
+    const feet = capsuleFeetY(shape.eye.y);
+    return { x: shape.eye.x, y: Math.max(feet, Math.min(feet + shape.box.top, c.y)), z: shape.eye.z };
+  }
+  const off = (s: Vec3 & { r: number }) => Math.hypot(s.x - c.x, s.y - c.y, s.z - c.z) - s.r;
+  return shape.spheres.reduce((near, s) => (off(s) < off(near) ? s : near));
 }
 
 // The props a room's day has: which set of them (one seed, one set), and how far grown, 0 to 1.
@@ -84,10 +95,10 @@ export class Props {
   private readonly broke = new Map<number, number>(); // the tick each broken one broke at
 
   constructor(
-    structures: Structures,
-    private readonly eaved: { shaped: ReadonlySet<Structure>; more: readonly Eave[] },
+    private readonly structures: Structures,
+    private readonly eaved: Eaved,
   ) {
-    this.finding = findEaves(structures, eaved.shaped);
+    this.finding = findEaves(structures, eaved);
   }
 
   // The day's props, each known by its place here; none until the eaves are found.
@@ -130,7 +141,7 @@ export class Props {
   }
 
   // Breaks off every prop one of `bodies` touches at `tick`, and says who touched which: anyone
-  // alive and out in the world, by any of their hit shape.
+  // alive and out in the world, by any of their hit shape with nothing standing between.
   touch(bodies: Iterable<PlayerState>, tick: number): { body: PlayerState; prop: number }[] {
     const touched: { body: PlayerState; prop: number }[] = [];
     if (this.grown <= 0 || !this.laid) return touched;
@@ -151,7 +162,9 @@ export class Props {
         const steps = Math.ceil(reach / STEP);
         for (let k = 0; k <= steps; k++) {
           const down = k / steps;
-          if (!touches(shape, { x: prop.x, y: prop.y - reach * down, z: prop.z }, girth * (1 - down))) continue;
+          const at = { x: prop.x, y: prop.y - reach * down, z: prop.z };
+          if (!touches(shape, at, girth * (1 - down))) continue;
+          if (!this.structures.clear(coreOf(shape, at), at)) continue;
           this.broke.set(id, tick);
           touched.push({ body, prop: id });
           break;

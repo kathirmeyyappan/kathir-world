@@ -4,6 +4,7 @@
 // with no door's pieces among them, so the Room and every client find the same ones in the same
 // order.
 import type { Structures } from './collision';
+import type { InteriorBuilding } from './interiors';
 import type { Structure } from './structures';
 
 // A stretch of an edge, from a to b at the underside's height, `out` the way it faces.
@@ -27,10 +28,19 @@ const SIDES = [
   [0, -1],
 ] as const;
 
-// Finds them a piece at a time, yielding between, so nothing has to wait on the whole world's. A
-// piece that's drawn as it stands has them, and of the hidden ones only those `shaped` as what's
-// drawn in their place.
-export function* findEaves(structures: Structures, shaped: ReadonlySet<Structure>): Generator<void, Eave[]> {
+// Where to look for them: on every piece drawn as it stands, on the hidden ones `shaped` as what's
+// drawn in their place, with `more` that only a model has, and never out over the air `indoors`,
+// inside a building, where the sky shows only through a hole in its roof.
+export interface Eaved {
+  shaped: ReadonlySet<Structure>;
+  more: readonly Eave[];
+  indoors: readonly InteriorBuilding[];
+}
+
+// Finds a world's own a piece at a time, yielding between, so nothing has to wait on them all.
+export function* findEaves(structures: Structures, { shaped, indoors }: Eaved): Generator<void, Eave[]> {
+  const inside = (x: number, z: number, y: number) =>
+    indoors.some((b) => y >= b.bottom && y <= b.top && Math.hypot(x - b.x, z - b.z) < b.r);
   const eaves: Eave[] = [];
   for (const s of structures.list) {
     yield;
@@ -50,6 +60,7 @@ export function* findEaves(structures: Structures, shaped: ReadonlySet<Structure
           const beside = at(reach + BESIDE, (from + to) / 2);
           const under = at(reach - Math.min(INSET, reach), (from + to) / 2);
           const y = base - 0.05;
+          if (inside(beside.x, beside.z, y)) continue;
           if (!structures.clear({ ...under, y }, { ...under, y: y - DROP })) continue;
           if (!structures.clear({ ...beside, y }, { ...beside, y: base + s.h + SKY })) continue;
           const out = world(u, v);
