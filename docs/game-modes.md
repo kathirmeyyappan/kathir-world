@@ -612,25 +612,34 @@ scope, moves about with the scope down between stands as far as its skill has it
 bold one comes on between them, puts the rifle away once it's near enough to close in, and gives
 it up for a while when a couple of stands running get it no shot. On its
 way across open floor with someone it's against in its sight, or just hurt from out of reach, it
-weaves to one side of its way and the other, with a jump now and then. Each life it's given has a
-stance, drawn as the life begins: for a fighter that would use a rifle, an elusive one the
-likelier the shyer it is (7 lives in 10 for the shyest, 3 in 20 for the boldest) and the more
-lives it has just ended with nobody killed. Through one it has little nerve, holds its rifle, and
+weaves to one side of its way and the other, with a jump now and then. Through a life it goes from
+one plan to another (`SPELLS`), each for a spell of its own length, drawn by its nerve and by
+what's going on, so nobody does one thing all game: a **hunt** (15 to 35 s), going for whoever it's
+against as boldly as the boldest; a **band** (15 to 35 s), with its own side, a person on it before
+a bot, keeping within 18 m of them and going for whoever is nearest them, likelier while one of its
+own is in a fight; a **skulk** (4 to 9 s), at a spot near by out of the sight of the nearest of
+those it's against, letting them come to it, likelier just after it's hurt; and a **lurk** (25 to
+55 s), for a fighter that would use a rifle, the likelier the shyer it is, never while someone
+else on its side has a rifle out (so a side has one sniper at a time) and less often after a lurk
+that got it nobody. On a lurk it has little nerve, holds its rifle, and
 takes a perch: of the lookouts and the floors indoors within 90 m of it and 30 m clear of whoever
 it's against, the nearest that sees one of them (`vantage`, `common/fighting.py`, which the sniper
 bot picks its spots by too). It stands right on it for each shot, steps off to one side between
 shots and back on, and moves to another once this one has got it hurt or shown it nobody for
 about ten seconds; with no perch that sees anyone it closes in, as the shy do, until they're in
 its sight. In a game with sides it
-leaves its own side alone, holds its fire while one of them is in the way, keeps with them
-when there's nobody near to fight, and with the wits goes for whoever in reach is nearest dead.
+leaves its own side alone, holds its fire while one of them is in the way, comes to a fight one of
+them is in (someone it's against within 25 m of them, from up to 90 m off) on a hunt or a band
+with nobody in its own sight, and fresh to a fight goes for whoever one of its own is already
+fighting, two on one, or with the wits whoever in reach is nearest dead. After a kill, with
+nobody else in its sight, it may jump for joy, the bolder the likelier.
 With nobody to go for it wanders, the shy from lookout to lookout and the bold anywhere. Whoever
 it's going for a long way off along the roads (150 m and more, out past the floor the buildings
 stand on), it takes a kart (`common/trip.py`): it walks to where a road leaves the buildings,
 gets into an empty one standing there with its nose down the road, anyone's, or asks for one,
 drives it as a racer of its level drives a track, gets out at the far end, and with
 nobody to fight stands clear of it and shoots it until it blows up, so the room's karts aren't
-used up. And through a life it hunts, it sometimes runs someone down (`common/charge.py`): one of
+used up. And off a lurk, it sometimes runs someone down (`common/charge.py`): one of
 the nearest three it's against, on foot 35 to 130 m off across level floor with nothing standing
 on it and room past them to stop, the bolder and sharper it is the oftener and whoever has just
 hurt it from out of reach always. It gets into a kart where it stands (`trip.Boarding`, as a trip
@@ -639,7 +648,9 @@ gives out, and gets out to fight on. It sees no further than anyone does through
 one with the wits takes a hop by jetpack (`common/flight.py`) where it has no way over the ground
 to whoever it's after, or only one two and a half times as long as the hop (up onto a keep's roof
 from its foot, down off the terrace): straight up, across and down where nothing is in the way,
-no more often than every 25 seconds, and never to fight from the air. Falling far, it straps one
+only from under the open sky to under the open sky (never inside a building, where the way up is
+a stair), coming straight down wherever it's held up on the way, no more often than every 25
+seconds, and never to fight from the air. Falling far, it straps one
 on to brake with.
 
 ## To settle

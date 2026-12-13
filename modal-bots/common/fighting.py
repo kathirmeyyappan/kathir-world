@@ -80,7 +80,7 @@ class Skill:
 
 
 # The least skilled a fighter can be, and the most.
-WORST = Skill(reaction=0.9, lag=0.3, lead=0.0, swing=2.5, slack=0.1, idle=1.2, dodge=0.0, wits=0.0, wary=0.0)
+WORST = Skill(reaction=0.9, lag=0.3, lead=0.0, swing=2.5, slack=0.1, idle=1.2, dodge=0.35, wits=0.0, wary=0.0)
 BEST = Skill(reaction=0.2, lag=0.1, lead=0.9, swing=9.0, slack=0.015, idle=0.3, dodge=0.9, wits=1.0, wary=1.0)
 
 

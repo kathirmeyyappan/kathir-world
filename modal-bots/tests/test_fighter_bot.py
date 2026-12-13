@@ -3,9 +3,22 @@ from __future__ import annotations
 import random
 from dataclasses import astuple
 
-from bots.fighter_bot import sides_of
-from common import Vec3, driving, flight, load_ground, load_karts, load_roads, load_solids, trip
+from bots.fighter_bot import Fighter, sides_of
+from common import (
+    Vec3,
+    driving,
+    flight,
+    load_bodies,
+    load_ground,
+    load_karts,
+    load_roads,
+    load_solids,
+    trip,
+)
 from common.fighting import ARMS, BEST, WORST, Aim, believed, skill, temper, vantage
+from common.protocol import Player, player
+
+from tests.helpers import player as player_json
 
 
 def test_a_fighter_is_as_good_as_its_rating_and_its_own_kind_every_time() -> None:
@@ -69,6 +82,36 @@ def test_a_game_gives_it_its_side() -> None:
     assert sides_of({**lobby, "phase": "playing"}) == {"p1": 0, "p2": 1, "p3": 1}
 
 
+def test_through_a_life_it_goes_from_plan_to_plan_and_one_of_a_side_lurks() -> None:
+    maps = (load_ground(), load_solids(), load_bodies(), load_roads(), load_karts())
+    me = player({**player_json("p5"), "bot": True})
+    mate = player({**player_json("p2"), "bot": True})
+    rifled = player({**player_json("p3"), "item": {"id": "sniper", "locked": False, "fuel": None}})
+    foe = player({**player_json("p9"), "pos": {"x": 60, "y": 1.7, "z": 0}})
+
+    def plans(seed: str, allies: list[Player]) -> list[str]:
+        """The plans of a fighter's spells, one after another, all through one life."""
+        fighter, drawn, tick = Fighter(*maps, seed, level=5), list[str](), 0
+        for _ in range(40):
+            fighter._replan(me, allies, [foe], tick)
+            drawn.append(fighter.plan)
+            tick = fighter._plan_until
+        return drawn
+
+    # Every fighter does more than one thing in a life, and a marksman lurks some of the time,
+    # but never while one of its own has a rifle out, and nobody bands with no side to band with.
+    for n in range(8):
+        alone, sided, covered = (
+            plans(f"room/bot {n}", []),
+            plans(f"room/bot {n}", [mate]),
+            plans(f"room/bot {n}", [rifled]),
+        )
+        assert len(set(sided)) >= 3
+        assert "band" not in alone and "band" in sided
+        assert "lurk" not in covered
+    assert any("lurk" in plans(f"room/bot {n}", [mate]) for n in range(8))
+
+
 def test_a_long_way_along_the_roads_is_one_to_drive() -> None:
     maps, driver = (load_roads(), load_ground(), load_karts()), driving.skill(0.5)
     middle, keep, west, crossroads = Vec3(0, 0, 0), Vec3(-57, 0, -70), Vec3(-700, 0, 5), Vec3(-372, 0, 10)
@@ -93,8 +136,9 @@ def test_a_hop_goes_up_over_and_down_where_nothing_is_in_its_way() -> None:
     hop = flight.plan(solids, Vec3(-79, 0, 66), roof)
     assert hop is not None and 22 < hop.top < 30
     assert hop.goal.y == roof.y and abs(hop.goal.x - roof.x) + abs(hop.goal.z - roof.z) <= flight.BESIDE
-    # From under the roof there's none, nor to anywhere a tank won't reach.
+    # From under the roof there's none, nor into a building, nor to anywhere a tank won't reach.
     assert flight.plan(solids, Vec3(-52, 0, 76), roof) is None
+    assert flight.plan(solids, Vec3(-79, 0, 66), Vec3(-52, 0, 76)) is None
     assert flight.plan(solids, Vec3(40, 0, 0), roof) is None
 
 
