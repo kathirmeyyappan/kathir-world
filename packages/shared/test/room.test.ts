@@ -348,8 +348,8 @@ test("a room has a master: whoever made it, told to everyone, whose leaving ends
   assert.equal(told(f).scenery.time, 'night', 'in the scenery it was made in');
 });
 
-test('an icy day hangs icicles under an eave: touching one breaks it off for everyone and costs a heart, and it grows back', () => {
-  const deck: Structure = { kind: 'box', x: 0, z: 0, y: 6, w: 10, d: 10, h: 0.5 };
+test('an icy day hangs icicles under an eave: touching one, with nothing between, breaks it off for everyone and costs a heart, and it grows back', () => {
+  const deck: Structure = { kind: 'box', x: 0, z: 0, y: 6, w: 10, d: 10, h: 0.3 };
   const room = new Room('icicles', { seed: 1, scenery: 'tundra', structures: new Structures([deck]) });
   const a = link();
   const ida = room.join('alice', a)!;
@@ -360,6 +360,11 @@ test('an icy day hangs icicles under an eave: touching one breaks it off for eve
   const icicle = room.props.list[id];
   assert.ok(Math.max(Math.abs(icicle.x), Math.abs(icicle.z)) < 5, "inside the deck's edge");
   assert.ok(room.props.reach(id, room.tick) > 0, 'grown, by day');
+
+  alice.pos = { x: icicle.x, y: 6.3 + EYE_HEIGHT, z: icicle.z };
+  tick(room);
+  assert.ok(room.props.reach(id, room.tick) > 0, 'stood on the deck over it, the deck is between');
+  assert.equal(alice.hearts, MAX_HEARTS);
 
   alice.pos = { x: icicle.x, y: icicle.y - 0.3, z: icicle.z };
   const heard = a.inbox.length;
