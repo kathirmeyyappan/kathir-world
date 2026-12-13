@@ -205,15 +205,15 @@ export function warmLobby(): void {
 }
 
 // The public rooms running now: the lobby's list, or in dev the room server's own. None where
-// neither answers.
-export async function publicRooms(): Promise<RoomListing[]> {
+// there's nothing to ask; null where it was asked and couldn't say (a lobby still starting).
+export async function publicRooms(): Promise<RoomListing[] | null> {
   const from = DIRECT_WS_URL ? '' : lobbyUrl();
   if (from === null) return [];
   try {
     const res = await fetch(`${from}/rooms`, { cache: 'no-store' });
-    return res.ok ? ((await res.json()) as RoomListing[]) : [];
+    return res.ok ? ((await res.json()) as RoomListing[]) : null;
   } catch {
-    return [];
+    return null;
   }
 }
 

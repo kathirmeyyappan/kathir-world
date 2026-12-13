@@ -62,6 +62,7 @@ const ROLLED = Object.keys(NAMED_COLORS)[Math.floor(Math.random() * Object.keys(
 const UNPAINTED = '#ffffff'; // what the stage paints a skin of its own, which takes no paint
 const SEATS_IN: KartId = 'standard'; // the kart the stage's body is shown sat in, in its own paint
 const ROOMS_EVERY_MS = 15_000; // between looks at which public rooms are running
+const ROOMS_RETRY_MS = 2_000; // between looks while none has been answered yet (a lobby still waking)
 const TAG_PX = 16; // the least the name over the stage's body is drawn at: the view is small and close
 
 // What each tab's button says, and the line under its code, if any.
@@ -193,9 +194,12 @@ export function showHome(): Promise<HomeResult> {
   window.addEventListener('pageshow', restore);
 
   return new Promise((finish) => {
+    let listing = 0; // the timer of the next look at the rooms running
+    let joined = false; // the page is done: no more looks
     const resolve = (result: HomeResult) => {
       window.removeEventListener('pageshow', restore);
-      window.clearInterval(listing);
+      joined = true;
+      window.clearTimeout(listing);
       stage.dispose();
       finish(result);
     };
@@ -251,26 +255,34 @@ export function showHome(): Promise<HomeResult> {
       if (e.code === 'Enter') roomInput.value ? joinTyped() : roomInput.focus();
     });
     globalBtn.addEventListener('click', () => attempt(GLOBAL_ROOM, 'join'));
-    // The public rooms running, each a button that joins it, looked up again while the form is up.
+    // The public rooms running, each a button that joins it: looked up as the form shows, then every
+    // ROOMS_EVERY_MS while it's up. Until the lobby has answered (it may be waking) and while the form
+    // is away it's checked every ROOMS_RETRY_MS, so neither a cold start nor a join that fell back
+    // to the form leaves its list empty for a whole period.
     const roomsRow = document.getElementById('home-rooms-row')!;
     const listRooms = async () => {
-      if (root.classList.contains('hidden')) return;
-      const running = await publicRooms();
-      roomsRow.classList.toggle('empty', running.length === 0);
-      document.getElementById('home-rooms')!.replaceChildren(
-        ...running.map(({ room, game, people, bots }) => {
-          const button = document.createElement('button');
-          const span = (className: string, textContent: string) =>
-            Object.assign(document.createElement('span'), { className, textContent });
-          const mode = span('mode', GAME_MODES[game].name);
-          mode.dataset.game = game;
-          button.append(span('code', room), mode, span('count', `${people} online · ${bots} bots`));
-          button.addEventListener('click', () => attempt(room, 'join'));
-          return button;
-        }),
-      );
+      let next = ROOMS_RETRY_MS;
+      if (!root.classList.contains('hidden')) {
+        const running = await publicRooms();
+        if (running) {
+          next = ROOMS_EVERY_MS;
+          roomsRow.classList.toggle('empty', running.length === 0);
+          document.getElementById('home-rooms')!.replaceChildren(
+            ...running.map(({ room, game, people, bots }) => {
+              const button = document.createElement('button');
+              const span = (className: string, textContent: string) =>
+                Object.assign(document.createElement('span'), { className, textContent });
+              const mode = span('mode', GAME_MODES[game].name);
+              mode.dataset.game = game;
+              button.append(span('code', room), mode, span('count', `${people} online · ${bots} bots`));
+              button.addEventListener('click', () => attempt(room, 'join'));
+              return button;
+            }),
+          );
+        }
+      }
+      if (!joined) listing = window.setTimeout(listRooms, next);
     };
-    const listing = window.setInterval(listRooms, ROOMS_EVERY_MS);
     offlineBtn.addEventListener('click', () => {
       const you = joiner();
       keep(you);
