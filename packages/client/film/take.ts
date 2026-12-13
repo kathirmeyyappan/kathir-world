@@ -107,6 +107,7 @@ export class Take {
     await this.page.goto(this.url);
     await this.page.addStyleTag({ content: this.style });
     while (!(await this.page.evaluate(() => !!window.__film))) await this.step(1000 / 30);
+    if (this.held) await this.scenery(...this.held);
   }
 
   // Seats an actor in `look`, its feet at `at`, facing `facing` (radians, or toward a spot).
@@ -129,9 +130,13 @@ export class Take {
     await this.page.evaluate((camera) => window.__film!.camera(camera), camera);
   }
 
+  // The scenery last asked for, which a world opened afresh is put back in.
+  private held: [DayId, 'night' | 'day' | number] | null = null;
+
   // Holds the world in a `day` at an hour (night, full day, or seconds into the clock's turn, night
-  // first: HOURS in the shared package), from the next frame.
+  // first: HOURS in the shared package), from the next frame, and in every world opened after.
   async scenery(day: DayId, at: 'night' | 'day' | number): Promise<void> {
+    this.held = [day, at];
     await this.page.evaluate(([day, at]) => window.__film!.scenery(day, at), [day, at] as const);
   }
 

@@ -40,7 +40,7 @@ export default async function race(take: Take): Promise<void> {
   }
 
   const turn = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
-  for (let t = 0; t < 30 * 1.6; t++) {
+  for (let t = 0; t < 30 * 1.9; t++) {
     for (const [i, racer] of racers.entries()) {
       const kart = (await racer.kart())!;
       const to = middle[Math.min(middle.length - 1, nearest(kart.pos) + 14)];

@@ -10,3 +10,5 @@ __pycache__/
 packages/client/public/music/
 packages/client/public/assets/guide/gallery/
 packages/client/film/out/
+packages/client/public/assets/guide/places/
+packages/client/public/assets/guide/modes/

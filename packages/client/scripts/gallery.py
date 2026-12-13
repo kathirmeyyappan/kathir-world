@@ -1,8 +1,9 @@
-"""The guide's gallery: its photos and videos, cut from films, and kept on the repo's `gallery`
-release rather than in git, since every version of a file committed is in every clone for good.
+"""The guide's photos and videos (its gallery's, its places' and its game modes', a folder each in
+public/assets/guide/), filmed from the game and kept on the repo's `gallery` release rather than in
+git, since every version of a file committed is in every clone for good.
 
     python packages/client/scripts/gallery.py clip <id> <film.mp4> --still S [--from S --to S]
-    python packages/client/scripts/gallery.py upload [gallery.zip]   (npm run gallery:upload [-- gallery.zip])
+    python packages/client/scripts/gallery.py upload [photos.zip]   (npm run gallery:upload [-- photos.zip])
     python packages/client/scripts/gallery.py pull
 
 `clip` writes a video into the gallery folder (<id>.mp4, 1600 x 900) with its three stills: <id>.jpg,
@@ -11,15 +12,18 @@ the frame at `--still` seconds that the lightbox opens on; <id>-thumb.jpg, the g
 <id>.jpg at 1600 x 900 and its 480 x 270 <id>-thumb.jpg. The id then goes in GALLERY
 (guide/content.ts), with `video: true` for a video, and in the README, linked where Pages serves it.
 
-`upload` puts every file in the folder that the release doesn't have, or has another size of, on it,
-making it if it isn't there (gh, logged in with push access), unpacking a zip into the folder first
-if it's given one (what a cloud session hands over), and `pull` fetches whatever of the release
-isn't here yet or differs: `npm run dev` runs it first, and the deploy before it builds the site.
+`upload` puts every file in the folders that the release doesn't have, or has another size of, on
+it, making it if it isn't there (gh, logged in with push access), unpacking a zip over them first if
+it's given one (what a cloud session hands over: a folder of the guide's to each of its top
+folders), and `pull` fetches whatever of the release isn't here yet or differs: `npm run dev` runs
+it first, and the deploy before it builds the site. A release is one flat list, so a file is on it
+as `<folder>.<file>`.
 """
 
 import argparse
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -29,7 +33,9 @@ from pathlib import Path
 
 REPO = "kathirmeyyappan/kathir-world"
 RELEASE = "gallery"
-GALLERY = Path(__file__).resolve().parent.parent / "public/assets/guide/gallery"
+GUIDE = Path(__file__).resolve().parent.parent / "public/assets/guide"
+FOLDERS = ("gallery", "places", "modes")
+GALLERY = GUIDE / "gallery"
 SIZE = (1600, 900)
 THUMB = (480, 270)
 CRF = 26
@@ -79,7 +85,7 @@ def clip(args: argparse.Namespace) -> None:
 def upload(args: argparse.Namespace) -> None:
     if args.zip:
         with zipfile.ZipFile(args.zip) as files:
-            files.extractall(GALLERY)
+            files.extractall(GUIDE)
     if subprocess.run(["gh", "release", "view", RELEASE, "-R", REPO], capture_output=True, check=False).returncode != 0:
         notes = "The guide's gallery (packages/client/scripts/gallery.py)."
         subprocess.run(
@@ -89,12 +95,16 @@ def upload(args: argparse.Namespace) -> None:
         ["gh", "release", "view", RELEASE, "-R", REPO, "--json", "assets"], capture_output=True, text=True, check=True
     )
     there = {a["name"]: a["size"] for a in json.loads(listed.stdout)["assets"]}
-    files = [p for p in sorted(GALLERY.iterdir()) if p.suffix in KINDS and there.get(p.name) != p.stat().st_size]
+    here = {f"{folder}.{p.name}": p for folder in FOLDERS for p in sorted((GUIDE / folder).glob("*"))}
+    files = {name: p for name, p in here.items() if p.suffix in KINDS and there.get(name) != p.stat().st_size}
     if not files:
         print("gallery: the release has every file here")
         return
-    subprocess.run(["gh", "release", "upload", RELEASE, "-R", REPO, "--clobber", *map(str, files)], check=True)
-    print(f"gallery: uploaded {', '.join(p.name for p in files)}")
+    # gh names an asset after its file, so each goes up from a copy under the name it has there.
+    with tempfile.TemporaryDirectory() as tmp:
+        named = [shutil.copy(p, Path(tmp) / name) for name, p in files.items()]
+        subprocess.run(["gh", "release", "upload", RELEASE, "-R", REPO, "--clobber", *map(str, named)], check=True)
+    print(f"gallery: uploaded {', '.join(files)}")
 
 
 def pull(_: argparse.Namespace) -> None:
@@ -102,12 +112,15 @@ def pull(_: argparse.Namespace) -> None:
     if token := os.environ.get("GITHUB_TOKEN"):
         headers["Authorization"] = f"Bearer {token}"
     url = f"https://api.github.com/repos/{REPO}/releases/tags/{RELEASE}"
-    GALLERY.mkdir(parents=True, exist_ok=True)
     try:
         with urllib.request.urlopen(urllib.request.Request(url, headers=headers)) as response:
             assets = json.load(response)["assets"]
         for asset in assets:
-            path = GALLERY / asset["name"]
+            folder, _, name = asset["name"].partition(".")
+            if folder not in FOLDERS:
+                continue
+            path = GUIDE / folder / name
+            path.parent.mkdir(parents=True, exist_ok=True)
             if path.exists() and path.stat().st_size == asset["size"]:
                 continue
             urllib.request.urlretrieve(asset["browser_download_url"], path)
@@ -129,7 +142,7 @@ def main() -> None:
     c.add_argument("--to", dest="end", type=float, help="seconds into the source the clip ends")
     c.set_defaults(run=clip)
     u = sub.add_parser("upload")
-    u.add_argument("zip", nargs="?", help="a zip of gallery files to unpack into the gallery folder first")
+    u.add_argument("zip", nargs="?", help="a zip of the guide's photo folders to unpack over them first")
     u.set_defaults(run=upload)
     sub.add_parser("pull").set_defaults(run=pull)
     args = parser.parse_args()
