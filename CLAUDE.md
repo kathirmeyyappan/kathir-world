@@ -1185,7 +1185,7 @@ that goes where the camera does, each carried by the `wind` and never under a pi
 in `spells` (`Spells`, `spellAt` in the shared package's `modes/scenery.ts`: of every `every` of
 the clock's hours since the room began, one spell of `lasts`, begun wherever in them the
 scenery's seed has it, so two can run back to back and everyone in the room sees it come on and
-clear together, over 12 s; tundra's snow falls 3 hours in every 6, and the air is clear
+clear together, over 12 s; tundra's snow falls 3 hours in every 4, and the air is clear
 between); `whisks`, a gust of flecks blown low across the ground now and then, each a particle
 system of its own that's stopped between its gusts, one in four from upwind so it blows past the
 camera (tundra's one at a time, every 6 to 14 s, a second or two long, within 22 m; the
