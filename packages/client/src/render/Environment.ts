@@ -501,7 +501,7 @@ export class Environment {
     this.time += dt;
     this.outside.position.x = cameraPos.x;
     this.outside.position.z = cameraPos.z;
-    this.prints?.update(dt, this.cover !== undefined, this.lighting.ground);
+    this.prints?.update(dt, this.cover?.print, this.lighting.ground);
     this.blow(dt);
     if (this.fogScale !== this.fogTarget) {
       const k = 1 - Math.pow(0.5, dt / FOG_HALF_LIFE);

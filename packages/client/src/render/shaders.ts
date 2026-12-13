@@ -4,6 +4,7 @@ import { BASE_FOG_DENSITY } from './Engine';
 import { FLOOR_SIDE, KERB_HEIGHT, KERB_WIDTH } from './Floor';
 import { CELL, DASHES, EDGE_STEP, HEIGHT_STEP, TRACK_HALF } from './RoadMasks';
 import { ASPHALT } from './scenery/asphalt';
+import { BANKS } from './scenery/banks';
 import { COVER_PONDS, COVER_SUNK, COVER_UNDER_EYE } from './scenery/Cover';
 import { DAYS } from './scenery/days';
 import { ICE_GROUND } from './scenery/ice';
@@ -306,6 +307,7 @@ ${RELIEF_SHADE}
 
 ${NIGHT.ground}
 ${ASPHALT}
+${BANKS}
 ${DAY_IDS.map((id) => DAYS[id].ground).join('\n')}
 ${ICE_GROUND}
 

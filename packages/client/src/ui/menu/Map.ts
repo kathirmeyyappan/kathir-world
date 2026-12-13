@@ -75,7 +75,9 @@ export class MenuMap {
     this.coords.className = 'coords';
     this.elevation.className = 'elevation';
     this.elevation.addEventListener('click', () => this.show(!this.showsHeights));
-    this.el.append(this.canvas, views, this.coords, sceneries);
+    const foot = Object.assign(document.createElement('div'), { className: 'foot' });
+    foot.append(this.coords, sceneries);
+    this.el.append(this.canvas, views, foot);
     if (!IS_TOUCH) this.el.append(this.elevation);
   }
 
