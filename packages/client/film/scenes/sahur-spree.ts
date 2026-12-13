@@ -288,7 +288,8 @@ export default async function sahurSpree(take: Take): Promise<void> {
     clips: ['drive', 'steal', 'getaway', 'scope', 'flame'].map((roll) => ({
       roll,
       to: roll === 'getaway' ? (left ?? 4.6) + 1.3 : undefined,
-      quiet: true,
     })),
+    // Tung Tung Tower's own theme under all of it.
+    music: [{ music: 'tower-theme', at: 0, until: 3.6 + 2.8 + (left ?? 4.6) + 1.3 + 4.3 + 7, fade: 2 }],
   });
 }
