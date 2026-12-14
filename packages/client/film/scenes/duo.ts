@@ -154,6 +154,12 @@ async function karts(
   const drivers = [driver(roads[0], waluigi, lanes[0], reverse), driver(roads[1], krabs, lanes[1], reverse)];
   const drive = async (opts: Parameters<(typeof drivers)[0]['drive']>[0] = {}) => {
     const [a, b] = [await drivers[0].drive(opts), await drivers[1].drive(opts)];
+    // Side by side on one road they stay as far apart as they began: whoever gets ahead eases off.
+    if (roads[0] === roads[1]) {
+      const lead = (roads[0].nearest(a.pos) - roads[0].nearest(b.pos)) * (reverse ? -1 : 1) - gap;
+      if (lead > 0.8) await waluigi.hold({ my: 0.35 });
+      if (lead < -0.8) await krabs.hold({ my: 0.35 });
+    }
     return [a, b];
   };
   // Driven `seconds` before the camera rolls, so they're at speed.
@@ -401,7 +407,7 @@ const SCENES: Record<string, Shot> = {
     let facing = 0;
     await roll(take, 'drift', 5.2, async (t) => {
       const [a, b] = await race.drive(t);
-      if (every('gap', t, 0.5)) console.log('drift', t.toFixed(1), road.nearest(a.pos), road.nearest(b.pos));
+      if (every('gap', t, 1)) console.log('drift', t.toFixed(1), road.nearest(a.pos), road.nearest(b.pos));
       const down = road.middle[road.nearest(a.pos)].yaw;
       facing = t ? facing + turn(down - facing) * 0.08 : down;
       const s = at();
@@ -445,7 +451,6 @@ const SCENES: Record<string, Shot> = {
       else {
         await waluigi.hold({ ...aim(a, lift(ahead(feet(b), 0, 0, 2.2), 2.6)), mx: 0, my: 0 });
         if (every('w', t, 0.3)) await waluigi.tap({ actions: ['shoot'] });
-        if (every('wj', t, 0.9)) await waluigi.tap({ jump: true });
         await luigi.hold({ ...aim(b, lift(ahead(feet(a), 0, 0, -2.2), 2.6)), mx: 0, my: 0 });
         if (every('l', t, 0.36)) await luigi.tap({ actions: ['shoot'] });
       }
@@ -454,7 +459,7 @@ const SCENES: Record<string, Shot> = {
     let scoped = false;
     // Behind Waluigi's shoulder, down the ridge at Luigi.
     const shoulder = (s: number) => ({
-      from: lift(on(-101.4 + s * 0.5, near + 3.2), 2.3),
+      from: lift(on(-102.3 + s * 0.5, near + 5), 2.1),
       at: lift(ridge(far + 2), 1.5),
       fov: 50,
       sight,
@@ -482,11 +487,19 @@ const SCENES: Record<string, Shot> = {
     // Krabs, far off on the ground with the rifle up: from under his aim, coming in on his eyes.
     const eye = eyeOf(await krabs.where());
     const toRoof = yawTo(nest, ridge(far));
+    console.log(
+      'snipe: to the roof',
+      toRoof,
+      'krabs faces',
+      (await krabs.where()).facing,
+      'looks',
+      (await krabs.where()).yaw,
+    );
     await part('snipe-krabs', 1.2, async (s) => {
       const u = ease(s / 1.2);
       await take.camera({
-        from: lift(ahead(eye, toRoof + 0.5 - u * 0.2, 7 - 4.2 * u), -0.9 + u * 0.5),
-        at: lift(eye, -0.35),
+        from: lift(ahead(eye, toRoof + 0.35 - u * 0.2, 7.5 - 4.3 * u), -0.3),
+        at: lift(eye, -0.5),
         fov: 42 - 8 * u,
         sight,
       });
@@ -507,7 +520,7 @@ const SCENES: Record<string, Shot> = {
       1.5,
       async (s) => {
         await take.camera({
-          from: lift(on(-101.2 + s * 0.3, near + 2.6 - s * 0.35), 2.2),
+          from: lift(on(-102.1 + s * 0.3, near + 4.4 - s * 0.35), 2.1),
           at: lift(ridge(far + 3), 1.3),
           fov: 50,
           sight,
@@ -671,19 +684,22 @@ const SCENES: Record<string, Shot> = {
     await take.camera({ from: low(4.2), at: lift(ahead(spot, yaw, 8), 7), fov: 72, sight: 1200 });
     await take.settle();
     await wyrm.say('/colgera');
-    // Up out of the ground, then over toward them until it's all but on top of them, its head down.
+    // Up out of the ground, over and down out of its climb, and in low at them until it's all but
+    // on top of them, where it stops with its head turned on them.
+    const perch = lift(ahead(spot, yaw, 6), 7);
     let there = false;
     const act = async (t: number) => {
       const dragon = await wyrm.where();
-      there ||= t > 7.5 && Math.hypot(dragon.pos.x - spot.x, dragon.pos.z - spot.z) < 9;
+      const off = Math.hypot(dragon.pos.x - spot.x, dragon.pos.z - spot.z);
+      there ||= t > 7.5 && off < 11 && dragon.pos.y - spot.y < 14;
       const coming = t > 7.5 && !there;
-      await wyrm.hold({ ...aim(dragon, coming ? lift(spot, 14) : lift(spot, 1.5)), my: coming ? 0.5 : 0 });
+      await wyrm.hold({ ...aim(dragon, coming ? perch : lift(spot, 1.5)), my: coming ? 0.6 : 0 });
       for (const a of [waluigi, krabs]) await a.hold(aim(await a.where(), dragon.pos));
       return dragon;
     };
     let dragon = await act(0);
     let t = 0;
-    for (; t < 14 && !there; t += 1 / 30) {
+    for (; t < 30 && !there; t += 1 / 30) {
       dragon = await act(t);
       await take.step(1000 / 30);
     }
