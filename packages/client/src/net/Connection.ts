@@ -116,8 +116,8 @@ export class LocalConnection implements Connection {
 
   // Seats someone else in the page's room, as a bot (so `placement` is honoured), played by whoever
   // holds the seat: the film's actors (film/Director.ts). Null if the room turned them away.
-  seat(name: string, placement: BotPlacement, hear: (msg: ServerMessage) => void): Seat | null {
-    const id = this.room.join(name, { send: hear }, { ...placement, bot: true });
+  seat(name: string, placement: BotPlacement, hear: (msg: ServerMessage) => void, bot = true): Seat | null {
+    const id = this.room.join(name, { send: hear }, { ...placement, bot });
     if (id === null) return null;
     const body = () => this.room.players.find((p) => p.id === id) ?? null;
     return { id, send: (msg) => this.room.receive(id, msg), leave: () => this.room.leave(id), body };

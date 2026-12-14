@@ -61,6 +61,8 @@ table behind them, and Mr. Krabs talking with SpongeBob in the corner.
   metre) the way it's to face, or it says it couldn't turn. `face`, `walk`, `stop`, `walkTo`, `jump`, `tap` (one
   tick of an action: `pound`, `tongue`, `strike`...), `hold` (keys and actions held: `run`,
   `crouch`, `shoot`), `say` (a chat line, or a command: `/flamethrower`, `/kart`), `where`.
+  `take.castPerson(name, command, eyes, yaw)` seats one as a person, its eyes at `eyes`, in the
+  look its command gives: the way to a dragon, which a bot can't be, rising where it's put.
 - **Camera.** `{ from, at }` (each a spot or `{ actor, up }`, an actor's eyes) or
   `{ follow, back, up, right, at }` (behind an actor as it faces), each with `fov` in degrees
   (the game's own is about 65; 35 to 45 is a portrait lens, 50 to 60 a wide one) and `sight`, the
@@ -79,7 +81,9 @@ table behind them, and Mr. Krabs talking with SpongeBob in the corner.
 - **Video.** `take.roll(name, seconds, frame)` steps the world a frame at a time, calling `frame`
   with the seconds in before each (to drive the actors and move the camera, so a cut is a change of
   camera between two frames), and joins the frames into `<name>.mp4` with ffmpeg at 30 fps. Film
-  it at 1x (`--size 1920x1080 --scale 1`); `race-clip` is one. What the room said happened
+  it at 1x (`--size 1920x1080 --scale 1`, or `1080x1920` for a vertical one); `race-clip` is one.
+  With `{ rate }` it takes that many frames to each second of the world, for a roll an edit slows
+  down (`{ rate: 120 }` is four frames to each of the cut's at quarter speed). What the room said happened
   meanwhile (shots, hits, kills, a pound, a spray starting and stopping, a corpse's poof, each with
   where its players were and where the camera stood) goes in `<name>.json`. `take.scope(true)` draws a sniper's
   scope over the view until `take.scope(false)`, for a shot down one, and `take.black(true)` cuts

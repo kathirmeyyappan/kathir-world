@@ -111,7 +111,12 @@ export class Take {
   }
 
   // Seats an actor in `look`, its feet at `at`, facing `facing` (radians, or toward a spot).
-  async cast(name: string, look: { avatar?: AvatarId; color?: string }, at: Vec3, facing: number | Vec3 = 0) {
+  async cast(
+    name: string,
+    look: { avatar?: AvatarId; color?: string },
+    at: Vec3,
+    facing: number | Vec3 = 0,
+  ): Promise<Actor> {
     const yaw = typeof facing === 'number' ? facing : yawTo(at, facing);
     // Put in a tick's walk back, to step forward into its place: a body turns only the way it walks.
     const spawn = ahead(at, yaw, -walkSpeedOf(look.avatar ?? 'standard') / TICK_RATE);
@@ -123,6 +128,22 @@ export class Take {
     const actor = new Actor(this, id);
     await this.wait(0.5);
     await actor.face(yaw);
+    return actor;
+  }
+
+  // Seats an actor as a person, its eyes at `eyes`, in the look its `command` gives: any a person
+  // can take, so a dragon, which rises where it's put.
+  async castPerson(name: string, command: string, eyes: Vec3, yaw = 0): Promise<Actor> {
+    const id = await this.page.evaluate(([name, yaw]) => window.__film!.cast(name, {}, yaw, true), [
+      name,
+      yaw,
+    ] as const);
+    const actor = new Actor(this, id);
+    await this.wait(0.2);
+    await this.page.evaluate(([id, eyes]) => window.__film!.place(id, eyes), [id, eyes] as const);
+    await actor.hold({ yaw });
+    await this.wait(0.1);
+    await actor.say(`/${command}`);
     return actor;
   }
 
@@ -199,20 +220,21 @@ export class Take {
     return path;
   }
 
-  // A video, written to `<name>.mp4`: `seconds` of the world, a frame every STEP, with `frame`
-  // called before each (given the seconds in) to move the actors and the camera. What was heard
-  // meanwhile goes in `<name>.json`, each at its seconds in, for the edit's sound.
-  async roll(name: string, seconds: number, frame: (t: number) => Promise<void>): Promise<string> {
+  // A video, written to `<name>.mp4`: `seconds` of the world, `rate` frames to each second of it
+  // (30 unless given; more, for a roll an edit slows down), with `frame` called before each (given
+  // the seconds in) to move the actors and the camera. What was heard meanwhile goes in
+  // `<name>.json`, each at its seconds in, for the edit's sound.
+  async roll(name: string, seconds: number, frame: (t: number) => Promise<void>, { rate = 30 } = {}): Promise<string> {
     const dir = join(this.out, `${name}-frames`);
     mkdirSync(dir, { recursive: true });
     const start = await this.heard();
-    for (let i = 0; i < Math.round((seconds * 1000) / STEP); i++) {
-      await frame((i * STEP) / 1000);
-      await this.step(STEP);
+    for (let i = 0; i < Math.round(seconds * rate); i++) {
+      await frame(i / rate);
+      await this.step(1000 / rate);
       writeFileSync(join(dir, `${String(i).padStart(5, '0')}.png`), await this.page.screenshot());
     }
     const path = join(this.out, `${name}.mp4`);
-    const input = ['-framerate', String(1000 / STEP), '-i', join(dir, '%05d.png')];
+    const input = ['-framerate', String(rate), '-i', join(dir, '%05d.png')];
     const output = ['-c:v', 'libx264', '-preset', 'slow', '-crf', '16', '-pix_fmt', 'yuv420p', path];
     execFileSync('ffmpeg', ['-y', '-loglevel', 'error', ...input, ...output], { stdio: 'inherit' });
     rmSync(dir, { recursive: true });

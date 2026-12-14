@@ -94,9 +94,11 @@ export class Director {
     setInterval(() => this.act(), 1000 / TICK_RATE);
   }
 
-  // Seats an actor, standing at `placement.spawn` (feet) in its look, and gives its id.
-  cast(name: string, placement: BotPlacement, yaw = 0): string {
-    const seat = this.room.seat(name, placement, (msg) => {
+  // Seats an actor, standing at `placement.spawn` (feet) in its look, and gives its id. One seated
+  // as a `person` comes in wherever the room puts people, to be put with `place`, and can take
+  // any look a person can by its command: a dragon's.
+  cast(name: string, placement: BotPlacement, yaw = 0, person = false): string {
+    const hear = (msg: ServerMessage) => {
       if (HEARD.has(msg.t) && !this.logged.has(msg)) {
         this.logged.add(msg);
         this.log(msg as Event);
@@ -110,7 +112,8 @@ export class Director {
       this.tick = msg.tick;
       this.players = new Map(msg.players.map((p) => [p.id, p]));
       this.karts = msg.karts;
-    });
+    };
+    const seat = this.room.seat(name, placement, hear, !person);
     if (!seat) throw new Error(`${name} wasn't let in`);
     this.actors.set(seat.id, { seat, keys: { mx: 0, my: 0, yaw, pitch: 0, actions: [] }, tap: {}, seq: 0 });
     return seat.id;
@@ -140,6 +143,12 @@ export class Director {
   hearts(id: string, hearts: number): void {
     const body = this.actor(id).seat.body();
     if (body) body.hearts = hearts;
+  }
+
+  // Puts the actor's body with its eyes at `eyes`, wherever it was.
+  place(id: string, eyes: Vec3): void {
+    const body = this.actor(id).seat.body();
+    if (body) body.pos = { ...eyes };
   }
 
   // What's been heard since this was last asked.
