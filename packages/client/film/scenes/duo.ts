@@ -406,8 +406,7 @@ const SCENES: Record<string, Shot> = {
     const at = reel();
     let facing = 0;
     await roll(take, 'drift', 5.2, async (t) => {
-      const [a, b] = await race.drive(t);
-      if (every('gap', t, 1)) console.log('drift', t.toFixed(1), road.nearest(a.pos), road.nearest(b.pos));
+      const [a] = await race.drive(t);
       const down = road.middle[road.nearest(a.pos)].yaw;
       facing = t ? facing + turn(down - facing) * 0.08 : down;
       const s = at();
@@ -487,14 +486,6 @@ const SCENES: Record<string, Shot> = {
     // Krabs, far off on the ground with the rifle up: from under his aim, coming in on his eyes.
     const eye = eyeOf(await krabs.where());
     const toRoof = yawTo(nest, ridge(far));
-    console.log(
-      'snipe: to the roof',
-      toRoof,
-      'krabs faces',
-      (await krabs.where()).facing,
-      'looks',
-      (await krabs.where()).yaw,
-    );
     await part('snipe-krabs', 1.2, async (s) => {
       const u = ease(s / 1.2);
       await take.camera({
@@ -707,7 +698,6 @@ const SCENES: Record<string, Shot> = {
       dragon = await act(t);
       await take.step(1000 / 30);
     }
-    console.log('standoff: its head', dragon.pos, 'after', t, 'the two at', spot);
     await dusk(take, 'tundra');
     const at = reel();
     await roll(
