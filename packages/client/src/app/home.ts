@@ -69,7 +69,7 @@ const TAG_PX = 16; // the least the name over the stage's body is drawn at: the 
 const TABS: Record<JoinMode, { action: string; hint: string }> = {
   create: {
     action: 'CREATE',
-    hint: 'by creating this room, you become the room master and have control over game settings',
+    hint: 'by creating this room, you become the room master and have control over game settings in-game',
   },
   join: { action: 'JOIN', hint: '' },
 };

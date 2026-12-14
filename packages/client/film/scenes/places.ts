@@ -1,5 +1,6 @@
 // The guide's World tab: every place's photos (public/assets/guide/places/), each named for its
-// file, with nobody in them but the tower's stalkers, who live there. `PLACES_ONLY` (names of
+// file, with nobody in them but the tower's stalkers, who live there, each place in a kind of day of
+// its own (`DAY_OF`, by the start of a shot's name). `PLACES_ONLY` (names of
 // shots, or the start of them, comma separated) films only those.
 import {
   ANNEX,
@@ -7,6 +8,7 @@ import {
   KRUSTY_KRAB_PLACEMENT,
   PINEAPPLE_PLACEMENT,
   SCOPED_SIGHT,
+  type DayId,
   type Vec3,
 } from '@world/shared';
 import type { Camera } from '../../src/film/Director';
@@ -16,7 +18,18 @@ type Hour = 'day' | 'night';
 interface Shot {
   camera: Camera;
   hour?: Hour; // day unless given
+  day?: DayId; // its place's unless given
 }
+
+// The kind of day each place is filmed in, by the start of its shots' names; grassland otherwise.
+const DAY_OF: Record<string, DayId> = {
+  pineapple: 'desert',
+  anime: 'tundra',
+  'building-4': 'desert',
+  tower: 'tundra',
+};
+const dayOf = (name: string, shot: Shot): DayId =>
+  shot.day ?? Object.entries(DAY_OF).find(([place]) => name.startsWith(place))?.[1] ?? 'grassland';
 
 const STOREY = 20;
 const FOG_SECONDS = 3; // the fog comes round to a camera's sight over a second or two
@@ -84,6 +97,12 @@ const krab = (forward: number, right: number, up: number): Vec3 => ({
 });
 
 const AIR: Camera = { from: { x: -260, y: 170, z: -260 }, at: { x: 0, y: 0, z: 0 }, fov: 55, sight: SCOPED_SIGHT };
+const ROADS_WEST: Camera = {
+  from: { x: -300, y: 34, z: 90 },
+  at: { x: -440, y: 8, z: -20 },
+  fov: 55,
+  sight: SCOPED_SIGHT,
+};
 const TOWER_FRONT: Camera = {
   from: { x: 26, y: 1.8, z: -22 },
   at: { x: TOWER.x, y: 47, z: 0 },
@@ -94,13 +113,10 @@ const TOWER_FRONT: Camera = {
 const SHOTS: Record<string, Shot> = {
   'world-home': { camera: AIR },
   'world-home-night': { hour: 'night', camera: AIR },
-  'world-roads': {
-    camera: { from: { x: -300, y: 34, z: 90 }, at: { x: -440, y: 8, z: -20 }, fov: 55, sight: SCOPED_SIGHT },
-  },
-  'world-roads-night': {
-    hour: 'night',
-    camera: { from: { x: -300, y: 34, z: 90 }, at: { x: -440, y: 8, z: -20 }, fov: 55, sight: SCOPED_SIGHT },
-  },
+  'world-home-tundra': { day: 'tundra', camera: AIR },
+  'world-home-desert': { day: 'desert', camera: AIR },
+  'world-roads': { camera: ROADS_WEST },
+  'world-roads-night': { hour: 'night', camera: ROADS_WEST },
 
   'pineapple-far': {
     camera: { from: { x: 12, y: 2.2, z: 42 }, at: { x: P.x, y: 21, z: P.z }, fov: 58, sight: 380 },
@@ -177,12 +193,14 @@ export default async function places(take: Take): Promise<void> {
     await take.cast(`stalker-${floor}`, { avatar: 'sahur' }, feet, round(TOWER, floor === 0 ? 45 : 250, 16, 0));
   }
 
-  for (const hour of ['day', 'night'] as const) {
-    const shots = Object.entries(SHOTS).filter(([name, shot]) => (shot.hour ?? 'day') === hour && wanted(name));
-    if (!shots.length) continue;
-    await take.scenery('grassland', hour);
-    for (const [name, { camera }] of shots) {
-      await take.camera(camera);
+  const shots = Object.entries(SHOTS).filter(([name]) => wanted(name));
+  const sceneries = new Set(shots.map(([name, shot]) => `${dayOf(name, shot)} ${shot.hour ?? 'day'}`));
+  for (const scenery of sceneries) {
+    const [day, hour] = scenery.split(' ') as [DayId, Hour];
+    await take.scenery(day, hour);
+    for (const [name, shot] of shots) {
+      if (dayOf(name, shot) !== day || (shot.hour ?? 'day') !== hour) continue;
+      await take.camera(shot.camera);
       await take.wait(FOG_SECONDS);
       await take.settle({ still: true });
       await take.shoot(name, { now: true });

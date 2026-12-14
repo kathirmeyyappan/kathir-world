@@ -198,7 +198,7 @@ export interface Photo {
   video?: boolean; // a clip, `<file>.mp4` (scripts/gallery.py), with its `.jpg` the still it opens on
 }
 
-// The gallery tab's photos (public/assets/guide/gallery/, on the `gallery` release), which the README shows too.
+// The gallery tab's photos (public/assets/guide/gallery/, on the `gallery` release, as all the guide's photos are), which the README shows too.
 export const GALLERY: Photo[] = [
   { file: 'sky-bridge-mario', caption: 'Mario and Luigi’s duel on the sky bridge' },
   { file: 'race-oncoming', caption: 'The pack coming down the straight' },
@@ -215,6 +215,12 @@ export const GALLERY: Photo[] = [
   { file: 'war-puff-flame', caption: 'War: Mrs. Puff, and Mario’s flamethrower', video: true },
   { file: 'war-jets-pound', caption: 'War: a jetpack duel and Wario’s ground pound', video: true },
   { file: 'war-end', caption: 'War: the standoff and Tung’s shot', video: true },
+  { file: 'pineapple-desert-dusk', caption: 'SpongeBob’s house at dusk on a desert day' },
+  { file: 'home-night', caption: 'The buildings by night' },
+  { file: 'home-tundra', caption: 'The buildings on a tundra day' },
+  { file: 'sunrise', caption: 'Sunrise over the buildings' },
+  { file: 'gang-night', caption: 'The whole cast in karts by night' },
+  { file: 'desert-dusk', caption: 'Dusk on a desert day, into night', video: true },
 ];
 
 export interface Place extends Entry {
@@ -230,6 +236,8 @@ export const MUSIC_TEXT = 'These are the selected soundtracks used as music in t
 export const WORLD_PHOTOS: Photo[] = [
   { file: 'world-home', caption: 'The buildings and the roads round them, by day' },
   { file: 'world-home-night', caption: 'The same by night' },
+  { file: 'world-home-tundra', caption: 'The same on a tundra day' },
+  { file: 'world-home-desert', caption: 'The same on a desert day' },
   { file: 'world-roads', caption: 'The roads west of the crossroads' },
   { file: 'world-roads-night', caption: 'The same roads by night' },
 ];
