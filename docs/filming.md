@@ -83,7 +83,13 @@ table behind them, and Mr. Krabs talking with SpongeBob in the corner.
   meanwhile (shots, hits, kills, a pound, a spray starting and stopping, a corpse's poof, each with
   where its players were and where the camera stood) goes in `<name>.json`. `take.scope(true)` draws a sniper's
   scope over the view until `take.scope(false)`, for a shot down one, and `take.black(true)` cuts
-  to black.
+  to black. With `{ speed }` (a number, or a function of the world's seconds in) each frame is that
+  share of a frame of the world, so 0.3 is slow motion filmed slow, with a frame for every thirtieth
+  of a second of the video; each event in the json carries the `frame` it fell in, for cutting to.
+  `take.size(width, height)` changes the picture's shape between rolls (a strip across a face, say),
+  and `alongRoad(road, lengths)` (`film/road.ts`) follows a road through the lengths of its middle
+  named, which is how one strand of a split is driven. `duo` is one: every shot a roll of its own,
+  upright (`--size 1080x1920 --scale 1`), for cutting together outside the harness.
 - **Edits, with sound.** `take.edit(name, { clips, music, cues })` cuts rolls together into
   `<name>.mp4` (`film/mix.py`, numpy and ffmpeg) and mixes its sound: each clip's game sounds where
   they happened, as loud as the game plays them from the camera (`near` brings them closer), the
