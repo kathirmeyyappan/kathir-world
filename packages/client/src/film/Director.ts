@@ -19,14 +19,15 @@ import type { LocalConnection, Seat } from '../net/Connection';
 import type { RemotePlayer } from '../net/Interpolation';
 import type { Direction, Shot } from './shot';
 
-// A spot, or an actor's eyes (its look's own) with `up` metres more.
-export type Mark = Vec3 | { actor: string; up?: number };
+// A spot, an actor's eyes (its look's own) with `up` metres more, or halfway `between` two actors'.
+export type Mark = Vec3 | { actor: string; up?: number } | { between: [string, string]; up?: number };
 
 // Where the camera stands: at `from` looking at `at`, or `follow`ing an actor, `back` metres behind
-// the way it faces, `up` over its eyes and `right` of it, looking at `at` (its eyes unless given).
+// the way it faces (or the yaw `facing`, for a camera that keeps its side of an actor however the
+// actor turns), `up` over its eyes and `right` of it, looking at `at` (its eyes unless given).
 // `fov` is the vertical field of view in degrees, and `sight` how far it sees (SIGHT unless given).
 export type Camera = (
-  { from: Mark; at: Mark } | { follow: string; back: number; up: number; right?: number; at?: Mark }
+  { from: Mark; at: Mark } | { follow: string; back: number; up: number; right?: number; facing?: number; at?: Mark }
 ) & { fov?: number; sight?: number };
 
 // What an actor holds down: the walk keys (`mx` right, `my` forward, each -1 to 1), its look in
@@ -225,6 +226,10 @@ export class Director {
 // The shot, or null while an actor it's on hasn't been drawn yet.
 function shotOf(camera: Camera, players: readonly RemotePlayer[]): Shot | null {
   const at = (mark: Mark): Vec3 | null => {
+    if ('between' in mark) {
+      const [a, b] = mark.between.map((id) => players.find((rp) => rp.id === id));
+      return a && b ? lift(halfway(eyesOf(a), eyesOf(b)), mark.up ?? 0) : null;
+    }
     if (!('actor' in mark)) return mark;
     const p = players.find((rp) => rp.id === mark.actor);
     return p ? lift(eyesOf(p), mark.up ?? 0) : null;
@@ -240,7 +245,8 @@ function shotOf(camera: Camera, players: readonly RemotePlayer[]): Shot | null {
   if (!p || !to) return null;
   const eyes = eyesOf(p);
   const right = camera.right ?? 0;
-  const [sin, cos] = [Math.sin(p.facing), Math.cos(p.facing)];
+  const facing = camera.facing ?? p.facing;
+  const [sin, cos] = [Math.sin(facing), Math.cos(facing)];
   const from = {
     x: eyes.x - sin * camera.back + cos * right,
     y: eyes.y + camera.up,
@@ -251,6 +257,10 @@ function shotOf(camera: Camera, players: readonly RemotePlayer[]): Shot | null {
 
 function eyesOf(p: RemotePlayer): Vec3 {
   return eyeOf({ pos: { x: p.x, y: p.y, z: p.z }, avatar: p.avatar });
+}
+
+function halfway(a: Vec3, b: Vec3): Vec3 {
+  return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: (a.z + b.z) / 2 };
 }
 
 function lift(spot: Vec3, up: number): Vec3 {

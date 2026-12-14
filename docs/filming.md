@@ -61,8 +61,10 @@ table behind them, and Mr. Krabs talking with SpongeBob in the corner.
   metre) the way it's to face, or it says it couldn't turn. `face`, `walk`, `stop`, `walkTo`, `jump`, `tap` (one
   tick of an action: `pound`, `tongue`, `strike`...), `hold` (keys and actions held: `run`,
   `crouch`, `shoot`), `say` (a chat line, or a command: `/flamethrower`, `/kart`), `where`.
-- **Camera.** `{ from, at }` (each a spot or `{ actor, up }`, an actor's eyes) or
-  `{ follow, back, up, right, at }` (behind an actor as it faces), each with `fov` in degrees
+- **Camera.** `{ from, at }` (each a spot, `{ actor, up }`, an actor's eyes, or `{ between, up }`,
+  halfway between two actors') or `{ follow, back, up, right, at }` (behind an actor as it faces,
+  or with `facing` behind it along that yaw, so the camera keeps its side of an actor that
+  turns), each with `fov` in degrees
   (the game's own is about 65; 35 to 45 is a portrait lens, 50 to 60 a wide one) and `sight`, the
   metres it sees as far as the eye sees `SIGHT` (as far as a scope, `SCOPED_SIGHT`, for a landmark
   across the world). `null` hands it back to the player.

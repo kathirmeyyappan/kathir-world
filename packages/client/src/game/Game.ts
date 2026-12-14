@@ -2033,9 +2033,11 @@ export class Game {
   }
 
   // Hands the camera to a film (film/Director.ts), or back to the player with null. While it's
-  // filmed, the player's own body and hands aren't drawn, and the world streams in round the camera.
+  // filmed, the player's own body and hands aren't drawn, the world streams in round the camera, and
+  // every tick of the film's clock is a frame drawn.
   direct(direction: Direction | null): void {
     this.direction = direction;
+    this.engine.everyTick = !!direction;
   }
 
   private film(shot: Shot): void {
