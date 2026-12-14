@@ -310,9 +310,9 @@ on it.
   lobby.
 - Everyone has their name over their head, a pin and a mark on the maps, in their team's colour.
   A teammate's mark on the maps is a big pointer like the player's own.
-- A kill of an opponent is two points to the killer's team. Any death is a point off the dead
-  player's team, however it came (a fall, out of bounds, a crash, a teammate), and a team's points
-  never go below nothing. A teammate can be killed, which scores nothing for the kill, and the chat
+- A kill of an opponent is three points to the killer's team. A death is a point off the dead
+  player's team (a teammate's kill too), and a suicide, a death with nobody else to it (a fall, out
+  of bounds, their own blast or crash), two; a team's points never go below nothing. A teammate can be killed, which scores nothing for the kill, and the chat
   says "x killed y with friendly fire". Names in the kill lines are in their teams' colours.
 - Death is freeplay's: ten seconds, the RESPAWN button, back in `RESPAWN_AREAS`.
 - Allowed: weapons, gear, `/speedy`, `/unequip`, looks on foot and karts. Refused: dragons,

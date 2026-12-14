@@ -16,9 +16,10 @@ export const TEAMS: readonly Side[] = [
   { name: 'YELLOW TEAM', colour: NAMED_COLORS.yellow },
 ];
 export const MIN_TEAMS = 2;
-// What a kill of someone on another team is worth to the killer's, and what any death costs the
-// dead player's own, which never has less than nothing.
-export const POINTS = { kill: 2, death: 1 };
+// What a kill of someone on another team is worth to the killer's, and what a death costs the dead
+// player's own, which never has less than nothing: one at another's hands, a teammate's too, or
+// a suicide, one with nobody else to it (a fall, out of bounds, their own blast or crash).
+export const POINTS = { kill: 3, death: 1, suicide: 2 };
 // How long a game runs, in seconds: what it's set to at first, how far a step moves it, and how short
 // and how long it can be set.
 export const CLOCK = { seconds: 300, step: 30, min: 30, max: 1200 };

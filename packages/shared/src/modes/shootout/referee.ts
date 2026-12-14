@@ -123,13 +123,13 @@ export class Shootout extends Game {
     return this.seconds;
   }
 
-  // A death costs the dead player's team, and a kill of someone on another team is the killer's
-  // team's gain: a teammate's kill is worth nothing.
+  // A death costs the dead player's team, a suicide more, and a kill of someone on another team is
+  // the killer's team's gain: a teammate's kill is worth nothing.
   override died(victim: PlayerState, killer: PlayerState | null): void {
     if (!this.playing) return;
     const [lost, won] = [this.teamOf(victim.id), killer ? this.teamOf(killer.id) : -1];
     if (lost < 0) return;
-    this.points[lost] = Math.max(0, this.points[lost] - POINTS.death);
+    this.points[lost] = Math.max(0, this.points[lost] - (killer ? POINTS.death : POINTS.suicide));
     if (won >= 0 && won !== lost) this.points[won] += POINTS.kill;
     this.room.publish();
   }

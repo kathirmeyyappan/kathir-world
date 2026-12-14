@@ -636,7 +636,7 @@ test("shootout's lobby: everyone goes on the team with the fewest, its master mo
   assert.equal(game().teams.length, 2, 'and set up in the lobby alone');
 });
 
-test("a shootout: the teams start apart indoors in their colours; a kill of the other side is two points, any death one off its team's, never below nothing, and a teammate's kill worth none; the clock out, the results stand, and the lobby is back in everyone's own colour", () => {
+test("a shootout: the teams start apart indoors in their colours; a kill of the other side is three points, a death one off its team's and a suicide two, never below nothing, and a teammate's kill worth none; the clock out, the results stand, and the lobby is back in everyone's own colour", () => {
   const room = new Room('shootout', { seed: 8, mode: 'shootout', pickupAreas: [] });
   const a = link();
   const ida = room.join('alice', a, { made: true })!;
@@ -708,21 +708,21 @@ test("a shootout: the teams start apart indoors in their colours; a kill of the 
     assert.ok(player(victim).dead);
   };
   snipe(ida, idb);
-  assert.deepEqual(game().points, [2, 0], 'two for the kill, and nothing to take off a team with none');
+  assert.deepEqual(game().points, [3, 0], 'three for the kill, and nothing to take off a team with none');
   snipe(idb, ida);
-  assert.deepEqual(game().points, [1, 2]);
+  assert.deepEqual(game().points, [2, 3]);
   snipe(idc, ida);
-  assert.deepEqual(game().points, [0, 2], "a teammate's kill: the death alone");
+  assert.deepEqual(game().points, [1, 3], "a teammate's kill: the death alone");
   player(idd).pos.y += 300;
   while (!player(idd).dead) room.step();
-  assert.deepEqual(game().points, [0, 1], 'a fall costs its team as any death does');
+  assert.deepEqual(game().points, [1, 1], 'a fall is a suicide');
   assert.deepEqual(
     rulesOf(game())
       .standings(game())
       .map((s) => [s.side.name, s.points, s.won]),
     [
+      [teamAt(game(), 0).name, 1, true],
       [teamAt(game(), 1).name, 1, true],
-      [teamAt(game(), 0).name, 0, false],
     ],
   );
 
@@ -731,7 +731,7 @@ test("a shootout: the teams start apart indoors in their colours; a kill of the 
   room.step();
   assert.equal(game().phase, 'results');
   snipe(idb, ida);
-  assert.deepEqual(game().points, [0, 1], 'nothing scores once it is over');
+  assert.deepEqual(game().points, [1, 1], 'nothing scores once it is over');
   while (game().phase === 'results') room.step();
   assert.equal(game().phase, 'lobby');
   assert.deepEqual(
@@ -1026,7 +1026,7 @@ test("a shootout's bots: each goes on the team with the fewest as it's added and
   for (let i = 0; i < ITEMS.sniper.cooldownTicks; i++) room.step();
   press(room, ida, 0, true);
   assert.ok(player(bot1).dead);
-  assert.deepEqual(game().points, [2, 0]);
+  assert.deepEqual(game().points, [3, 0]);
   const body = player(bot1).body;
   room.receive(bot1, { t: 'respawn' });
   assert.ok(!player(bot1).dead && player(bot1).body === body + 1, 'back from the dead');
