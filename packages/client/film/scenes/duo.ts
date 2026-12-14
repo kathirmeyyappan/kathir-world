@@ -624,129 +624,128 @@ const SCENES: Record<string, Shot> = {
     );
   },
 
-  // Tundra at dusk, the roof of Tung Tung Tower, eighty metres up: Colgera comes up off the bridge
-  // below, climbs the tower's whole height in front of the two of them and hangs over the roof.
-  // The camera starts at their shoulders and goes out and round to a long lens far off to the
-  // side, where the frame is the tower's top, the two of them on it and all of the wyrm.
-  async goliath(take) {
-    await dusk(take, 'tundra');
-    const tower = { x: 112, y: 0, z: 0 };
-    // On the bridge's floor, clear of the tower's wall and out from under the sky bridge, which
-    // would stop its climb.
-    const lair = on(79, -6.5, 0, 10);
-    const yaw = yawTo(tower, lair); // the way the two look, out over it
-    const edge = on(tower.x + Math.sin(yaw) * 12, tower.z + Math.cos(yaw) * 12);
-    const waluigi = await cast(take, 'waluigi', ahead(edge, yaw, 0, -1.1), yaw);
-    const krabs = await cast(take, 'krabs', ahead(edge, yaw, 0, 1.1), yaw);
-    // Cast in no look of its own: a look an actor is cast in is its for good.
-    const wyrm = await take.cast('colgera', { color: '#9fd8ff' }, lair, yaw + Math.PI);
-    const up = { yaw: yaw + Math.PI, pitch: -1.5 };
-    await wyrm.hold({ ...up, my: 0 });
-    const faces = (t: number) => ({
-      from: lift(ahead(edge, yaw, 5.5 - t * 0.5, 2.4 - t), 2.6),
-      at: lift(edge, 1.7),
-      fov: 44,
-      sight: 900,
-    });
-    await take.camera(faces(0));
-    await take.settle();
-    await wyrm.say('/colgera');
-    let over = false; // its head over the roof, where it stops climbing and turns on them
-    let roared = false;
-    const act = async () => {
-      const dragon = await wyrm.where();
-      for (const a of [waluigi, krabs]) await a.hold(aim(await a.where(), dragon.pos));
-      over ||= dragon.pos.y > edge.y + 17;
-      if (!over) await wyrm.hold({ ...up, my: 1 });
-      else {
-        await wyrm.hold({ ...aim(dragon, lift(edge, 1)), my: 0.1 });
-        if (!roared) await wyrm.tap({ actions: ['roar-1'] });
-        roared = true;
-      }
-      return dragon;
-    };
-    // Up the tower's side, unseen, until its head is a few seconds under the roof.
-    for (let t = 0; t < 40 && (await act()).pos.y < edge.y - 24; t += 1 / 30) await take.step(1000 / 30);
-    await dusk(take, 'tundra');
-    await roll(take, 'goliath-faces', 1.3, async (t) => {
-      await take.camera(faces(t));
-      await act();
-    });
-    let head: Vec3 | null = null;
-    const between = lift(mix(edge, { ...lair, y: edge.y }, 0.4), 8);
-    const far = lift(ahead(between, yaw + Math.PI / 2, 118), -3); // off to the side, level with the roof
-    await roll(
-      take,
-      'goliath',
-      6.5,
-      async (t) => {
-        const dragon = await act();
-        head = head ? mix(head, dragon.pos, 0.2) : dragon.pos;
-        const k = ease((t - 1.9) / 3.6);
-        const near = lift(ahead(edge, yaw, -3.4, 2.4), 2.3);
-        const from = mix(near, far, k);
-        // Close, it follows the head up; far, the frame is hung between the roof and the head.
-        const at = mix(lift(head, -1), between, k);
-        await take.camera({ from: lift(from, Math.sin(k * Math.PI) * 14), at, fov: 68 - k * 38, sight: 900 });
-      },
-      (t) => (t < 1.9 ? 0.75 : 0.6),
-    );
-  },
-
-  // Tundra at dusk, out on the west island: Colgera comes up out of the ice in front of the two of
-  // them, and roars.
-  async colgera(take) {
-    await dusk(take, 'tundra');
-    const yaw = -Math.PI / 2; // they look west
-    const spot = floor(-725, -45);
-    const lair = ahead(spot, yaw, 27);
-    const waluigi = await cast(take, 'waluigi', ahead(spot, yaw, 0, -1), yaw);
-    const krabs = await cast(take, 'krabs', ahead(spot, yaw, 0, 1), yaw);
-    // Cast in no look of its own: a look an actor is cast in is its for good.
-    const wyrm = await take.cast('colgera', { color: '#9fd8ff' }, lair, yaw + Math.PI);
-    await wyrm.hold({ yaw: yaw + Math.PI, pitch: -1.2, my: 0 });
-    // From behind them, falling back and down as its view opens: the two dwindle and the wyrm
-    // doesn't.
-    const behind = (t: number) => {
-      const k = ease((t - 1.4) / 4.6);
+  // Grassland, the Krusty Krab's road, the drop either side of it: the two at a run down it through a
+  // line of them, Krabs burning, Waluigi shooting out of a chain of jumps, the camera coming down
+  // from high ahead of them, round one side at their knees and out behind.
+  async run(take) {
+    await take.scenery('grassland', 'day');
+    const { at: from, yaw } = roadSpot(alongRoad(ROADS[6]), 70);
+    const waluigi = await cast(take, 'waluigi', ahead(from, yaw, 0, -1.6), yaw);
+    const krabs = await cast(take, 'krabs', ahead(from, yaw, 0, 1.6), yaw);
+    await waluigi.say('/gun');
+    await krabs.say('/flamethrower');
+    const opps: Actor[] = [];
+    for (let k = 0; k < 8; k++) {
+      const o = await castAs(take, CROWD[k], ahead(from, yaw, 15 + k * 3.6, k % 2 ? 3.4 : -3.4), from);
+      await o.hearts(1);
+      if (k % 2) await o.say('/gun');
+      opps.push(o);
+    }
+    let ref: Vec3 | null = null;
+    let up = 0;
+    const cam = (t: number) => {
+      const k = ease(t / 3.3);
+      const round = k * Math.PI * 0.94;
+      const out = 17 - 11 * Math.sin(k * Math.PI);
+      const high = 10 * (1 - k) ** 2 + 0.45 + 2.6 * k ** 3;
       return {
-        from: lift(ahead(spot, yaw, -5.5 - k * 14, 0.9 - k * 0.9), 1.6 - k * 1.3),
-        at: lift(ahead(spot, yaw, 27), 3 + k * 15),
-        fov: 48 + k * 48,
+        from: lift(ahead(ref ?? from, yaw + round, out), high),
+        at: lift(ref ?? from, 1.2 + up * 0.5),
+        fov: 68,
         ...sky,
       };
     };
-    // Their faces as the ice comes: from in front, looking up past the camera.
-    const front = (t: number) => ({
-      from: lift(ahead(spot, yaw, 9 - t * 1.2, 4.8), 0.5),
-      at: lift(spot, 1.9),
-      fov: 52,
-      ...sky,
-    });
-    const act = async (t: number) => {
-      if (hits(t, 0.4)) await wyrm.say('/colgera');
-      const dragon = await wyrm.where();
-      const head = t < 0.4 ? lift(lair, 2) : dragon.pos;
-      for (const a of [waluigi, krabs]) await a.hold(aim(await a.where(), head));
-      if (t > 2.6) await wyrm.hold({ ...aim(dragon, lift(spot, 1)), my: t > 3.6 ? 0.2 : 0 });
-      if (hits(t, 2.8)) await wyrm.tap({ actions: ['roar-1'] });
-    };
-    await take.camera(front(0));
+    await take.camera(cam(0));
     await take.settle();
-    await dusk(take, 'tundra');
-    await roll(take, 'colgera-faces', 1.4, async (t) => {
-      await take.camera(front(t));
-      await act(t);
-    });
     await roll(
       take,
-      'colgera',
-      5.5,
+      'run',
+      3.6,
       async (t) => {
-        await take.camera(behind(t + 1.4));
-        await act(t + 1.4);
+        const [w, k] = [await waluigi.where(), await krabs.where()];
+        ref = ref ? mix(ref, middleOf(feet(w), feet(k)), 0.5) : middleOf(feet(w), feet(k));
+        ref = { ...ref, y: from.y };
+        up = feet(w).y - from.y;
+        await take.camera(cam(t));
+        let mark: PlayerState | null = null;
+        for (const o of opps) {
+          const s = await o.where();
+          if (s.dead) continue;
+          await o.hold(aim(s, lift(feet(w), 1.5)));
+          mark ??= s;
+        }
+        // They look at whoever is next and the keys keep them running down the deck.
+        const keys = (look: number) => ({ my: Math.cos(turn(yaw - look)), mx: Math.sin(turn(yaw - look)) });
+        const at = mark ? lift(feet(mark), 1.3) : null;
+        const [wl, kl] = [at ? aim(w, at) : { yaw, pitch: 0 }, at ? aim(k, at) : { yaw, pitch: 0 }];
+        await waluigi.hold({ ...wl, ...keys(wl.yaw), actions: ['run'] });
+        await krabs.hold({ ...kl, ...keys(kl.yaw), actions: ['run', 'shoot'] });
+        if (t > 0.25 && up < 0.03) await waluigi.tap({ jump: true });
+        if (every('gun', t, 0.28)) await waluigi.tap({ actions: ['shoot'] });
       },
-      0.7,
+      (t) => (t > 1.6 && t < 2.5 ? 0.35 : 1),
+    );
+  },
+
+  // Tundra at dusk, the island at the world's end, nothing on it or past it: Colgera comes up out
+  // of the ice in front of the two of them. The camera, on the ground behind them, falls back
+  // down the road as its lens closes, so they stay as small as they were at the foot of the
+  // frame and the wyrm grows over them until it fills it; then from the ground between them,
+  // as wide as a lens goes, straight up at it as it roars.
+  async goliath(take) {
+    await dusk(take, 'tundra');
+    const yaw = -Math.PI / 2; // they look west, off the end of the world
+    const spot = floor(-872, 0);
+    const lair = ahead(spot, yaw, 24);
+    const waluigi = await cast(take, 'waluigi', ahead(spot, yaw, 0, -1.3), yaw);
+    const krabs = await cast(take, 'krabs', ahead(spot, yaw, 0, 1.3), yaw);
+    // Cast in no look of its own: a look an actor is cast in is its for good.
+    const wyrm = await take.cast('colgera', { color: '#9fd8ff' }, lair, yaw + Math.PI);
+    await wyrm.hold({ yaw: yaw + Math.PI, pitch: -1.5, my: 0 });
+    const ACROSS = 24; // metres of the world the frame is tall where the two stand, however far back
+    const behind = (t: number) => {
+      const k = ease((t - 0.5) / 3.4);
+      const back = 9 + k * 66;
+      const fov = (2 * Math.atan(ACROSS / 2 / back) * 180) / Math.PI;
+      // Looking over their heads, so they stand at the foot of the frame.
+      return { from: lift(ahead(spot, yaw, -back, 0), 0.5), at: lift(spot, ACROSS * 0.4), fov, sight: 1200 };
+    };
+    const under = (t: number) => ({
+      from: lift(ahead(spot, yaw, -4 + t * 0.4), 0.2),
+      at: lift(ahead(spot, yaw, 16), 24),
+      fov: 104,
+      sight: 1200,
+    });
+    const act = async (t: number) => {
+      if (hits(t, 0.3)) await wyrm.say('/colgera');
+      const dragon = await wyrm.where();
+      const head = t < 0.5 ? lift(lair, 2) : dragon.pos;
+      for (const a of [waluigi, krabs]) await a.hold(aim(await a.where(), head));
+      if (t > 3.7) await wyrm.hold({ ...aim(dragon, lift(spot, 1)), my: 0 });
+      if (hits(t, 3.9)) await wyrm.tap({ actions: ['roar-1'] });
+    };
+    await take.camera(behind(0));
+    await take.settle();
+    await dusk(take, 'tundra');
+    await roll(
+      take,
+      'goliath',
+      4.4,
+      async (t) => {
+        await take.camera(behind(t));
+        await act(t);
+      },
+      (t) => (t > 3.7 ? 0.45 : 0.8),
+    );
+    await roll(
+      take,
+      'goliath-up',
+      1.6,
+      async (t) => {
+        await take.camera(under(t));
+        await act(t + 4.4);
+      },
+      0.4,
     );
   },
 };
