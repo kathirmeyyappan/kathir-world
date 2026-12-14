@@ -751,11 +751,16 @@ for (const [n, [day, at, x, z]] of PLACES.entries()) {
     const krabs = await cast(take, 'krabs', ahead(spot, 0, 0, 0.9), -0.25);
     await waluigi.hold({ yaw: 0.25, pitch: 0 });
     await krabs.hold({ yaw: -0.25, pitch: 0 });
-    const cam = (t: number) => ({ ...round(spot, (t / 3) * 2 * Math.PI * 1.2, 5.4, 0.5, 1.5, 52), sight: 900 });
+    // Each place has its own stretch of the round, a little over what the next begins at.
+    const from = n * 0.586;
+    const cam = (t: number) => ({
+      ...round(spot, ((from + t) / 3) * 2 * Math.PI * 1.2, 5.4, 0.5, 1.5, 52),
+      sight: 900,
+    });
     await take.camera(cam(0));
     await take.settle();
     await light();
-    await roll(take, `orbit-${n + 1}`, 3, async (t) => take.camera(cam(t)), 120);
+    await roll(take, `orbit-${n + 1}`, 0.8, async (t) => take.camera(cam(t)), 120);
   };
 }
 
