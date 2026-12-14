@@ -77,6 +77,7 @@ import {
   spotAt,
   INDOOR_ROOMS,
   TEAMS,
+  teamAt,
   isShootout,
   rulesOf,
   AVATARS,
@@ -605,6 +606,11 @@ test("shootout's lobby: everyone goes on the team with the fewest, its master mo
   };
   const set = (id: string, change: unknown) => room.receive(id, { t: 'settings', change });
   assert.deepEqual(game().teams, [[ida, idc], [idb]]);
+  assert.deepEqual(
+    [...game().colours].sort(),
+    TEAMS.map((_, i) => i),
+    "the room's teams are every colour once",
+  );
   room.receive(ida, { t: 'game', do: 'start' });
   assert.equal(game().phase, 'lobby', 'not on uneven teams');
   assert.equal(rulesOf(game()).starts(game()), 'every team needs the same number of players');
@@ -657,11 +663,11 @@ test("a shootout: the teams start apart indoors in their colours; a kill of the 
 
   assert.deepEqual(
     [ida, idb, idc, idd].map((id) => player(id).color),
-    [TEAMS[0].colour, TEAMS[1].colour, TEAMS[0].colour, pink],
+    [teamAt(game(), 0).colour, teamAt(game(), 1).colour, teamAt(game(), 0).colour, pink],
     "a look worn in a colour of its own keeps it, whatever the team's",
   );
   room.receive(idd, { t: 'chat', text: '/standard' });
-  assert.equal(player(idd).color, TEAMS[1].colour, "and out of it, its player is in their team's");
+  assert.equal(player(idd).color, teamAt(game(), 1).colour, "and out of it, its player is in their team's");
   const roomOf = (id: string) =>
     INDOOR_ROOMS.findIndex((r) => {
       const { x, y, z } = player(id).pos;
@@ -680,7 +686,7 @@ test("a shootout: the teams start apart indoors in their colours; a kill of the 
     ![rooms[0], rooms[2]].some((r) => r === rooms[1] || r === rooms[3]),
     `no room shared by the teams: ${rooms}`,
   );
-  assert.deepEqual(rulesOf(game()).side(game(), idb), TEAMS[1]);
+  assert.deepEqual(rulesOf(game()).side(game(), idb), teamAt(game(), 1));
   const sees = (other: string) => rulesOf(game()).sees(game(), { id: ida, ghost: false }, other);
   assert.deepEqual(
     [sees(idc), sees(idb)],
@@ -715,8 +721,8 @@ test("a shootout: the teams start apart indoors in their colours; a kill of the 
       .standings(game())
       .map((s) => [s.side.name, s.points, s.won]),
     [
-      ['TEAM B', 1, true],
-      ['TEAM A', 0, false],
+      [teamAt(game(), 1).name, 1, true],
+      [teamAt(game(), 0).name, 0, false],
     ],
   );
 
@@ -1002,8 +1008,8 @@ test("a shootout's bots: each goes on the team with the fewest as it's added and
   assert.deepEqual(
     [bot1, bot2].map((id) => [rulesOf(game()).side(game(), id), player(id).color, player(id).dead]),
     [
-      [TEAMS[1], TEAMS[1].colour, false],
-      [TEAMS[0], TEAMS[0].colour, false],
+      [teamAt(game(), 1), teamAt(game(), 1).colour, false],
+      [teamAt(game(), 0), teamAt(game(), 0).colour, false],
     ],
     "each on its team, in its team's colour",
   );

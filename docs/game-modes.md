@@ -273,7 +273,9 @@ Teams, a clock, and the most points when it runs out.
 **Settings.**
 
 - The clock: 5:00, moved 30 seconds at a time with + and -.
-- Teams: two to four, named A, B, C and D and coloured green, blue, red and yellow. + adds an
+- Teams: two to four, each a colour (green, blue, red or yellow) and named for it (GREEN TEAM), so
+  a player knows theirs by sight. A room deals the four in an order of its own as it's made, so its
+  first two aren't the same two every time, and teams are added in that order. + adds an
   empty team. - takes the last one away and deals its players round the others in turn. Someone who
   joins the lobby goes on the team with the fewest. The master drags players from team to team.
 - Bots (A game's bots, above): + adds one to the team with the fewest, and - takes away the last
@@ -282,8 +284,9 @@ Teams, a clock, and the most points when it runs out.
 - START once every team has the same number of players, bots counted, and at least one.
 
 Its settings are its own part of the game's state (`ShootoutState`, `modes/shootout/state.ts`: the
-clock's `seconds` and each team's members, a person by their id and one of its bots by its key,
-`memberOf`), changed by the master's `ShootoutChange`s (the clock, how
+clock's `seconds`, each team's members, a person by their id and one of its bots by its key,
+`memberOf`, and which of `TEAMS` each team is, `colours`, dealt by the room's `stagingRandom` and
+read through `teamAt`), changed by the master's `ShootoutChange`s (the clock, how
 many teams, a member to a team; `Shootout.set`, `modes/shootout/referee.ts`). The referee keeps
 everyone on a team: whoever comes into the lobby or the countdown, and whoever watched the last
 game as a ghost once the lobby is back, goes on the one with the fewest, and whoever leaves is off
@@ -310,7 +313,8 @@ on it.
 - Death is freeplay's: ten seconds, the RESPAWN button, back in `RESPAWN_AREAS`.
 - Allowed: weapons, gear, `/speedy`, `/unequip`, looks on foot and karts. Refused: dragons,
   teleporting, colours and bot commands.
-- The HUD's top right has every team's points and the clock.
+- The HUD's top right has every team's points and the clock, the player's own team boxed in its
+  colour and marked YOU.
 - When the clock runs out the team with the most points wins, and a tie is a tie.
 - A player who leaves is gone from their team, whose points stand.
 

@@ -3,14 +3,16 @@
 import { NAMED_COLORS } from '../../sim/constants';
 import type { GameBot, Plays } from '../bots';
 import type { GameState } from '../index';
+import type { Side } from '../rules';
 
-// The teams there can be, in the order they're added: each one's name and the colour its players go
-// by in a game.
-export const TEAMS = [
-  { name: 'TEAM A', colour: NAMED_COLORS.green },
-  { name: 'TEAM B', colour: NAMED_COLORS.blue },
-  { name: 'TEAM C', colour: NAMED_COLORS.red },
-  { name: 'TEAM D', colour: NAMED_COLORS.yellow },
+// The teams there can be: each one's colour, which its players go by in a game, and its name, which
+// is the colour's, so a player knows theirs by sight. A room deals them in an order of its own
+// (`ShootoutState.colours`), so its first two aren't the same two every time.
+export const TEAMS: readonly Side[] = [
+  { name: 'GREEN TEAM', colour: NAMED_COLORS.green },
+  { name: 'BLUE TEAM', colour: NAMED_COLORS.blue },
+  { name: 'RED TEAM', colour: NAMED_COLORS.red },
+  { name: 'YELLOW TEAM', colour: NAMED_COLORS.yellow },
 ];
 export const MIN_TEAMS = 2;
 // What a kill of someone on another team is worth to the killer's, and what any death costs the
@@ -31,10 +33,18 @@ export interface ShootoutState extends GameState {
   // key (`GameBot.key`), here or still to come. Everyone in the game is on one.
   teams: string[][];
   points: number[]; // each team's points in the game being played, or last played
+  // Which of TEAMS each team is, by its place there, in the order teams are added: dealt as the
+  // room is made, every one of them once.
+  colours: number[];
 }
 
 export function isShootout(game: GameState): game is ShootoutState {
   return game.mode === 'shootout';
+}
+
+// The team at that place among a game's teams, as it's named and coloured.
+export function teamAt(game: Pick<ShootoutState, 'colours'>, team: number): Side {
+  return TEAMS[game.colours[team]];
 }
 
 // What a player goes by on a team: one of the game's bots its key, anyone else their id.

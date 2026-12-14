@@ -1,7 +1,7 @@
 // Shootout's rules (docs/game-modes.md), which the Room enforces and the client shows.
 import { gameRules } from '../game';
 import { FREEPLAY_DYING, type Rules } from '../rules';
-import { TEAMS, isShootout, memberOf, type ShootoutState } from './state';
+import { isShootout, memberOf, teamAt, type ShootoutState } from './state';
 
 export const SHOOTOUT_RULES: Rules = {
   // A fight on foot and in karts between teams in their own colours: nothing that flies over it or
@@ -38,7 +38,7 @@ export const SHOOTOUT_RULES: Rules = {
     if (!isShootout(game) || !fought(game)) return null;
     const member = memberOf(game.bots, player);
     const team = game.teams.findIndex((members) => members.includes(member));
-    return team < 0 ? null : TEAMS[team];
+    return team < 0 ? null : teamAt(game, team);
   },
 
   // The teams by their points, the most first: every team level on the most has won.
@@ -46,7 +46,7 @@ export const SHOOTOUT_RULES: Rules = {
     if (!isShootout(game) || !fought(game)) return [];
     const most = Math.max(...game.points);
     return game.teams
-      .map((_, team) => ({ side: TEAMS[team], points: game.points[team], won: game.points[team] === most }))
+      .map((_, team) => ({ side: teamAt(game, team), points: game.points[team], won: game.points[team] === most }))
       .sort((a, b) => b.points - a.points);
   },
 

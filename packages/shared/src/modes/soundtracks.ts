@@ -3,6 +3,7 @@
 // can be set wherever a choice is offered; what each is fit for (content/music.ts) is what's dealt
 // when it's left to chance.
 import { isMusicId, MUSIC_IDS, MUSIC, type Stage, type MusicId } from '../content/music';
+import { shuffled } from '../sim/rng';
 
 // What its room master sets a game's soundtrack to: dealt from its mode's, nothing, or one by name.
 export type SoundtrackPick = 'random' | 'none' | MusicId;
@@ -42,13 +43,11 @@ export function isMusicChange(v: unknown): v is MusicChange {
 }
 
 // The lobby's pieces in an order dealt by `random`.
-export function shuffled(random: () => number): MusicId[] {
-  const order = MUSIC_IDS.filter((id) => MUSIC[id].fit.includes('lobby'));
-  for (let i = order.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1));
-    [order[i], order[j]] = [order[j], order[i]];
-  }
-  return order;
+export function lobbyShuffle(random: () => number): MusicId[] {
+  return shuffled(
+    MUSIC_IDS.filter((id) => MUSIC[id].fit.includes('lobby')),
+    random,
+  );
 }
 
 // The track `pick` comes to next, by `random` (0 up to 1): left to chance, one fit for `stage`

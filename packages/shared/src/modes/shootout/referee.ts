@@ -3,6 +3,7 @@
 // out.
 import { INDOOR_ROOMS } from '../../content/regions';
 import type { Region } from '../../sim/regions';
+import { shuffled } from '../../sim/rng';
 import type { PlayerState } from '../../sim/types';
 import type { GameBot } from '../bots';
 import { Game } from '../game';
@@ -15,6 +16,11 @@ export class Shootout extends Game {
   // Each team's members (state.ts): a person by their id, one of its bots by its key.
   private teams: string[][] = Array.from({ length: MIN_TEAMS }, () => []);
   private points: number[] = [];
+  // Which of TEAMS each team is (state.ts), dealt apart from the room's own dice.
+  private readonly colours = shuffled(
+    TEAMS.map((_, i) => i),
+    () => this.room.stagingRandom(),
+  );
   private sites: Region[][] = []; // the rooms each team starts in, no two teams sharing one
   private readonly own = new Map<string, string>(); // everyone's own colour, by id, while they wear their team's
 
@@ -25,6 +31,7 @@ export class Shootout extends Game {
       seconds: this.seconds,
       teams: this.teams.map((team) => [...team]),
       points: [...this.points],
+      colours: [...this.colours],
     };
   }
 
@@ -79,11 +86,7 @@ export class Shootout extends Game {
   // The fight begins: the rooms indoors are dealt round the teams, everyone starts in one of their
   // team's, spread over them, and every team has no points.
   protected override begin(): void {
-    const rooms = [...INDOOR_ROOMS];
-    for (let i = rooms.length - 1; i > 0; i--) {
-      const j = Math.floor(this.room.random() * (i + 1));
-      [rooms[i], rooms[j]] = [rooms[j], rooms[i]];
-    }
+    const rooms = shuffled(INDOOR_ROOMS, () => this.room.random());
     this.sites = this.teams.map((_, team) => rooms.filter((_, i) => i % this.teams.length === team));
     this.points = this.teams.map(() => 0);
     super.begin();
@@ -93,7 +96,7 @@ export class Shootout extends Game {
   protected override enter(player: PlayerState): PlayerState {
     const body = super.enter(player);
     const team = this.teamOf(body.id);
-    if (team >= 0) this.own.set(body.id, this.room.recolour(body, TEAMS[team].colour));
+    if (team >= 0) this.own.set(body.id, this.room.recolour(body, TEAMS[this.colours[team]].colour));
     return body;
   }
 
