@@ -11,11 +11,13 @@ A cut runs from its `at` (seconds of song) to the next cut's. Times in a cut's k
   sync     [world_t, song_t]: the roll's world time at a song time (else `in`, world seconds at the cut's start;
            or carry: true to run on from where the last cut's world time got to)
   flash    white at the cut's start (0..1.5);  black: a dip to black at its start
-  hits     [t...] punch + flash + shake again;   impact [t...] two frames of inked black and white
+  hits     [t...] punch + flash + shake again;   impact [t...] frames of inked black and white
+  impactFrames  how many frames an impact treatment holds (2.5 by default)
   punch, shake, split (chromatic, px), zblur (zoom blur at hits)
   zoom     [[t, z], ...]   fisheye [[t, k], ...] (k 0 none, 1 strong, 3 a peephole)   tilt [[t, deg], ...]
   bars     [[t, share of height], ...]   dim [[t, 0..1], ...]   bw 0..1   strobe [t0, t1] (every other frame black)
   whipIn / whipOut  'l' 'r' 'u' 'd': the picture smeared in / out that way over 5 frames
+  sharp    true: take the nearest source frame, with no temporal blend (for crisp camera moves)
 Each cut's source frames (pre-fx, at its retimed speed) are also written to cuts/NN-name.mp4.
 """
 import json, os, subprocess, sys
@@ -205,7 +207,7 @@ def grade(img, vig, glow):
 
 
 def panel(cut, g, rolls, w, h, dense):
-    """Slanted bands of pictures, each in at its own time."""
+    """Slanted bands or full-height manga columns, each in at its own time."""
     canvas = np.zeros((h, w, 3), np.uint8)
     slant = round(70 * w / 1080)
     for part in cut['panel']:
@@ -215,24 +217,40 @@ def panel(cut, g, rolls, w, h, dense):
         d = dense.get(part['roll'], 60)
         p = (part.get('in', 0) + tt * part.get('speed', 1)) * d
         img = r.span(p, p + part.get('speed', 1) * d / FPS * SHUTTER)
-        y0, y1 = [round(v * h) for v in part['band']]
-        ph = y1 - y0 + 2 * slant
-        img = fit(img, w, ph)
         z = 1 + 0.10 * decay(tt, 0.12) + 0.03 * tt
-        img = affine(img, z, part.get('slide', 0) * decay(tt, 0.07) * w, 0)
+        if 'column' in part:
+            img = fit(img, w, h)
+            dx = (part.get('offset', 0) + part.get('slide', 0) * decay(tt, 0.11)) * w
+            img = affine(img, z, dx, 0)
+        else:
+            y0, y1 = [round(v * h) for v in part['band']]
+            ph = y1 - y0 + 2 * slant
+            img = fit(img, w, ph)
+            img = affine(img, z, part.get('slide', 0) * decay(tt, 0.07) * w, 0)
         if part.get('bw'):
             gr = cv2.convertScaleAbs(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY), alpha=1.5, beta=-50)
             img = cv2.addWeighted(img, 1 - part['bw'], cv2.cvtColor(gr, cv2.COLOR_GRAY2BGR), part['bw'], 0)
         img = cv2.addWeighted(img, 1, np.full_like(img, 255), decay(tt, 0.06), 0)
-        mask = np.zeros((h, w), np.uint8)
-        s0, s1 = [round(v * w / 1080) for v in part.get('slants', [70, 70])]
         gut = round(9 * w / 1080)
-        pts = np.array([[0, y0 + s0 / 2 + gut], [w, y0 - s0 / 2 + gut], [w, y1 - s1 / 2 - gut], [0, y1 + s1 / 2 - gut]], np.int32)
+        mask = np.zeros((h, w), np.uint8)
+        if 'column' in part:
+            x0, x1 = [round(v * w) for v in part['column']]
+            lean = round(part.get('lean', 0.12) * w)
+            if x0 == 0:
+                pts = np.array([[0, 0], [x1 + lean // 2 - gut, 0], [x1 - lean // 2 - gut, h], [0, h]], np.int32)
+            else:
+                pts = np.array([[x0 + lean // 2 + gut, 0], [w, 0], [w, h], [x0 - lean // 2 + gut, h]], np.int32)
+        else:
+            s0, s1 = [round(v * w / 1080) for v in part.get('slants', [70, 70])]
+            pts = np.array([[0, y0 + s0 / 2 + gut], [w, y0 - s0 / 2 + gut], [w, y1 - s1 / 2 - gut], [0, y1 + s1 / 2 - gut]], np.int32)
         cv2.fillPoly(mask, [pts], 255, lineType=cv2.LINE_AA)
-        full = np.zeros((h, w, 3), np.uint8)
-        ys = y0 - slant
-        a, b = max(0, ys), min(h, ys + ph)
-        full[a:b] = img[a - ys:b - ys]
+        if 'column' in part:
+            full = img
+        else:
+            full = np.zeros((h, w, 3), np.uint8)
+            ys = y0 - slant
+            a, b = max(0, ys), min(h, ys + ph)
+            full[a:b] = img[a - ys:b - ys]
         m = (mask.astype(np.float32) / 255)[..., None]
         canvas = (canvas * (1 - m) + full * m).astype(np.uint8)
     return canvas
@@ -286,7 +304,7 @@ def main():
             if wt is None: img = panel(cut, g, rolls, w, h, dense)
             else:
                 a = wt[i] * d
-                src = rl.span(a, a + (wt[i + 1] - wt[i]) * d * SHUTTER)
+                src = rl.get(round(a)) if cut.get('sharp') else rl.span(a, a + (wt[i + 1] - wt[i]) * d * SHUTTER)
                 if raw: raw.stdin.write(src.tobytes())
                 img = fit(src, w, h)
             last = max(x for x in marks if x <= g + 1e-6)
@@ -304,8 +322,11 @@ def main():
             if cut.get('whipIn') and frame < 5: img = smear(img, cut['whipIn'], (5 - frame) / 5 * 0.5 * w)
             if cut.get('whipOut') and left < 5: img = smear(img, cut['whipOut'], (5 - left) / 5 * 0.5 * w)
             img = chroma(img, cut.get('split', 0) * (0.25 + decay(since, 0.1)) * (w / 1080), w)
-            ink = [x for x in cut.get('impact', []) if 0 <= g - x < 2.5 / FPS]
-            if ink: img = inked(img, round((g - ink[0]) * FPS) % 2 == 0)
+            impact_frames = cut.get('impactFrames', 2.5)
+            ink = [x for x in cut.get('impact', []) if 0 <= g - x < impact_frames / FPS]
+            if ink:
+                age = round((g - ink[0]) * FPS)
+                img = inked(img, age == 0 or age == round(impact_frames) - 1)
             x = grade(img, vig, 0 if ink else cut.get('glow', 0.5))
             if cut.get('bw'):
                 gr = x.mean(2, keepdims=True); x = gr + (x - gr) * (1 - cut['bw'])
