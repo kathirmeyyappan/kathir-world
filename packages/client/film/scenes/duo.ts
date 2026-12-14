@@ -521,13 +521,15 @@ const SCENES: Record<string, Shot> = {
     await luigi.hearts(1);
     const sight = 700;
     let scoped = false;
+    // Where Luigi's eyes last were alive: Waluigi's gun stays on him as he goes down.
+    let mark: Vec3 | undefined;
     const pose = async () => {
       const [a, b, c] = [await waluigi.where(), await luigi.where(), await krabs.where()];
-      if (b.dead) await waluigi.hold({ ...aim(a, eyeOf(c)), mx: 0, my: 0 });
-      else {
-        await waluigi.hold({ ...aim(a, eyeOf(b)), mx: 0, my: 0 });
+      if (!b.dead) {
+        mark = eyeOf(b);
         await luigi.hold({ ...aim(b, eyeOf(a)), mx: 0, my: 0 });
       }
+      await waluigi.hold({ ...aim(a, mark ?? eyeOf(b)), mx: 0, my: 0 });
       await krabs.hold({ ...aim(c, lift(feet(b), 1.75)), actions: scoped ? ['scope'] : [] });
     };
     // Round the two from the side away from the roof, low, so the roof is behind them as it begins.
