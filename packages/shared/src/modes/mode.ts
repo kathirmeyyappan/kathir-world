@@ -104,7 +104,7 @@ export class GameMode {
       phase: null,
       until: null,
       bots: [],
-      standardBots: false,
+      botSkins: 'all',
       soundtrack: null,
       theme: { ...this.theme },
       scenery: { ...this.scenery },

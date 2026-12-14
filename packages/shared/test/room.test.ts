@@ -313,7 +313,7 @@ test("a room has a master: whoever made it, told to everyone, whose leaving ends
       phase: null,
       until: null,
       bots: [],
-      standardBots: false,
+      botSkins: 'all',
       soundtrack: null,
       theme: { pick: 'shuffle', on: null, paused: false },
     },
@@ -873,19 +873,24 @@ test("a game's bots: each added at the last one's level in a look of its own and
   );
   set({ bots: 'fewer' });
   const named = () => game().bots.map(({ look }) => lookName(look.avatar, look.colour));
-  const anyLooks = BOT_LOOKS.map(({ avatar, colour }) => lookName(avatar, colour));
+  const anyLooks = BOT_LOOKS.map(({ look }) => lookName(look.avatar, look.colour));
   assert.ok(named().every((look) => anyLooks.includes(look)) && named()[0] !== named()[1], 'no two alike');
-  set({ standard: true });
+  set({ skins: 'standard' });
   const standard = named();
   assert.ok(
-    game().standardBots && standard.every((look) => /^[a-z]+-standard$/.test(look)) && standard[0] !== standard[1],
+    game().botSkins === 'standard' &&
+      standard.every((look) => /^[a-z]+-standard$/.test(look)) &&
+      standard[0] !== standard[1],
     'standard skins alone, in a colour each',
   );
   set({ bot: 1, look: 'another' });
   assert.ok(named()[1] !== standard[1] && named()[1] !== standard[0], 'drawn again, as none of them was');
-  set({ standard: false });
+  set({ skins: 'custom' });
   const looks = named();
-  assert.ok(looks.every((look) => anyLooks.includes(look)) && looks[0] !== looks[1], 'any skin again');
+  assert.ok(
+    looks.every((look) => anyLooks.includes(look) && !look.endsWith('standard')) && looks[0] !== looks[1],
+    'every skin but the standard body',
+  );
   set({ bot: 0, level: 5 });
   assert.deepEqual(
     game().bots.map(({ level, look, id }) => [level, lookName(look.avatar, look.colour), id]),

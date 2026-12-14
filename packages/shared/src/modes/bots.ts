@@ -2,7 +2,7 @@
 // in a look the room draws for it as it's added, asked of the host as the game starts, playing in
 // it as anyone does, and gone with it. Every game keeps and changes its bots the one way
 // (game.ts), so every game's settings do too.
-import { AVATARS, AVATAR_IDS, type Worn } from '../sim/avatars';
+import { AVATARS, AVATAR_IDS, type AvatarId, type Worn } from '../sim/avatars';
 import type { BotWorker } from '../sim/bots';
 import { NAMED_COLORS } from '../sim/constants';
 
@@ -15,19 +15,53 @@ export const MOST_BOTS = 16;
 // The bots a new game's room brings before its master changes anything: one at each level, so with
 // its master there are six, a shootout's two teams are even and a race has a field of every skill.
 export const DEFAULT_BOTS = BOT_LEVELS.most - BOT_LEVELS.least + 1;
-// The looks a game's bots play in, one drawn for each as it's added: every look on foot a person
-// can take but the standard body, which is nobody's; or, where its master sets the game's bots to
-// standard skins, the standard body in each of the named colours.
-export const BOT_LOOKS: readonly Worn[] = AVATAR_IDS.filter(
-  (id) => id !== 'standard' && AVATARS[id].class === 'walker' && AVATARS[id].command !== null && !AVATARS[id].hidden,
-).map((avatar) => ({ avatar, colour: null }));
-export const STANDARD_BOT_LOOKS: readonly Worn[] = Object.keys(NAMED_COLORS).map((colour) => ({
-  avatar: 'standard',
-  colour,
-}));
+// What a game's bots are drawn from, as its master sets it: every skin, the standard body alone,
+// or every skin but the standard body. Every skin to start with.
+export const BOT_SKINS = ['all', 'standard', 'custom'] as const;
+export type BotSkins = (typeof BOT_SKINS)[number];
 
-export function botLooks(standard: boolean): readonly Worn[] {
-  return standard ? STANDARD_BOT_LOOKS : BOT_LOOKS;
+export function isBotSkins(v: unknown): v is BotSkins {
+  return BOT_SKINS.some((skins) => skins === v);
+}
+
+// A look a game's bot can be drawn in, and how likely it is beside the others.
+export interface BotLook {
+  look: Worn;
+  weight: number;
+}
+
+// How likely each of a look's colours is to be drawn, beside a look that comes in none: a look
+// that comes in colours (Yoshi's nine) is each of them at half that, and the standard body each of
+// the named colours at a third, so every colour is met without either crowding the rest out.
+export const BOT_WEIGHTS = { colour: 1 / 2, standard: 1 / 3 };
+
+// Every look a game's bot can be drawn in: each look on foot a person can take, in each colour it
+// comes in, and the standard body in each named colour.
+export const BOT_LOOKS: readonly BotLook[] = [
+  ...AVATAR_IDS.filter(
+    (id) => id !== 'standard' && AVATARS[id].class === 'walker' && AVATARS[id].command !== null && !AVATARS[id].hidden,
+  ).flatMap((avatar) => {
+    const colours = Object.keys(AVATARS[avatar].colours ?? {});
+    if (colours.length === 0) return [{ look: { avatar, colour: null }, weight: 1 }];
+    // Its own colour is the look by its own command, so asked for with none.
+    return colours.map((colour, i) => ({
+      look: { avatar, colour: i === 0 ? null : colour },
+      weight: BOT_WEIGHTS.colour,
+    }));
+  }),
+  ...Object.keys(NAMED_COLORS).map((colour) => ({
+    look: { avatar: 'standard' as const, colour },
+    weight: BOT_WEIGHTS.standard,
+  })),
+];
+
+// The looks a game's bots are drawn from, with `skins` as set and none of the looks its mode keeps
+// them out of.
+export function botLooks(skins: BotSkins, unfit: readonly AvatarId[]): BotLook[] {
+  return BOT_LOOKS.filter(
+    ({ look }) =>
+      !unfit.includes(look.avatar) && (skins === 'all' || (skins === 'standard') === (look.avatar === 'standard')),
+  );
 }
 
 // Seconds past its countdown that a game's start waits for the bots it asked for, before it begins
@@ -55,17 +89,14 @@ export interface GameBot {
 }
 
 // A change its room master makes to a game's bots: one more, one fewer, one of them, by its place
-// among them, to a level or to another look, or all of them to standard skins or to any.
+// among them, to a level or to another look, or the skins all of them are drawn from.
 export type BotsChange =
-  | { bots: 'more' | 'fewer' }
-  | { bot: number; level: number }
-  | { bot: number; look: 'another' }
-  | { standard: boolean };
+  { bots: 'more' | 'fewer' } | { bot: number; level: number } | { bot: number; look: 'another' } | { skins: BotSkins };
 
 export function isBotsChange(v: unknown): v is BotsChange {
   if (typeof v !== 'object' || v === null) return false;
   if ('bots' in v) return v.bots === 'more' || v.bots === 'fewer';
-  if ('standard' in v) return typeof v.standard === 'boolean';
+  if ('skins' in v) return isBotSkins(v.skins);
   if (!('bot' in v) || !Number.isInteger(v.bot)) return false;
   if ('look' in v) return v.look === 'another';
   if (!('level' in v) || !Number.isInteger(v.level)) return false;

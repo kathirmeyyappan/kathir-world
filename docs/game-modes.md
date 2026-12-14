@@ -236,13 +236,16 @@ of them, one at each level, added as the room's maker joins, so with its master 
 are even and a race has a field. The master takes them away as they would any. Each is a `GameBot`
 in the game's state (`GameState.bots`, the first of them bot 1): its `key`, which its mode lists it by among its
 players, its level, the `look` the room drew for it as it was added (one nobody there wears, while
-there's one: of `BOT_LOOKS`, every look on foot but the standard body, or with STANDARD SKIN BOTS
-ONLY on, `GameState.standardBots`, of `STANDARD_BOT_LOOKS`, the standard body in each named
-colour, which it's asked of the host in as `red-standard`), and once it has come the `id` of the
-player it is. The toggle, off in a new room, draws every bot a look again from the other set, and
+there's one, each as likely as its weight: of `BOT_LOOKS`, every look on foot a person can take,
+each at 1, a look that comes in colours in every one of them at half that, Yoshi's nine, and the
+standard body in each named colour at a third, `BOT_WEIGHTS`, asked of the host in as `red-yoshi`
+or `red-standard`; BOT SKINS, `GameState.botSkins`, narrows it to the standard body alone or to
+every look but it, and a mode keeps its bots out of any look it names, `Game.unfit`: shootout's
+are never Plankton, too small a mark for a fair fight), and once it has come the `id` of the
+player it is. BOT SKINS, ALL in a new room, draws every bot a look again as it changes, and
 the master's press on a bot's emblem draws that one another, never the one it had. The master's
 changes are `BotsChange`s, the same for every mode, so the rows for them are too (the client's
-`modes/bots.ts`: the BOTS stepper with the toggle under it, and a bot as a board lists it, its
+`modes/bots.ts`: the BOTS stepper with the BOT SKINS dropdown under it, and a bot as a board lists it, its
 level between a - and a + and its emblem to press for another look while it's still to come).
 
 A mode says only which of the bots app's bots plays its game (`Game.plays`: a racer, a fighter),

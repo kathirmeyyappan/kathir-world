@@ -1,5 +1,6 @@
 // Shootout's own part of a game's state (docs/game-modes.md): its settings, which its room master
 // changes in the lobby, everyone's team, and each team's points.
+import type { AvatarId } from '../../sim/avatars';
 import { NAMED_COLORS } from '../../sim/constants';
 import type { GameBot, Plays } from '../bots';
 import type { GameState } from '../index';
@@ -25,6 +26,8 @@ export const CLOCK = { seconds: 300, step: 30, min: 30, max: 1200 };
 // The bot that fights: the bots app's fighter (modal-bots/bots/fighter_bot.py), which reads how
 // good to be off its level among the game's bots, and its side off the teams.
 export const FIGHTER_BOT: Plays = { bot: 'fighter', worker: 'combat' };
+// The looks its bots are never drawn in: Plankton, too small a mark for a fair fight.
+export const UNFIT_LOOKS: readonly AvatarId[] = ['plankton'];
 
 export interface ShootoutState extends GameState {
   mode: 'shootout';

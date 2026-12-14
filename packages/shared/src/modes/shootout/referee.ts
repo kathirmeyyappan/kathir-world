@@ -8,10 +8,21 @@ import type { PlayerState } from '../../sim/types';
 import type { GameBot } from '../bots';
 import { Game } from '../game';
 import { SHOOTOUT_RULES } from './rules';
-import { CLOCK, FIGHTER_BOT, MIN_TEAMS, POINTS, TEAMS, isShootoutChange, memberOf, type ShootoutState } from './state';
+import {
+  CLOCK,
+  FIGHTER_BOT,
+  MIN_TEAMS,
+  POINTS,
+  TEAMS,
+  UNFIT_LOOKS,
+  isShootoutChange,
+  memberOf,
+  type ShootoutState,
+} from './state';
 
 export class Shootout extends Game {
   protected readonly plays = FIGHTER_BOT;
+  protected override readonly unfit = UNFIT_LOOKS;
   private seconds = CLOCK.seconds;
   // Each team's members (state.ts): a person by their id, one of its bots by its key.
   private teams: string[][] = Array.from({ length: MIN_TEAMS }, () => []);

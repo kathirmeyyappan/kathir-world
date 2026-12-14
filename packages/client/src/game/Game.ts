@@ -341,7 +341,7 @@ export class Game {
     phase: null,
     until: null,
     bots: [],
-    standardBots: false,
+    botSkins: 'all',
     soundtrack: null,
     theme: { pick: 'shuffle', on: null, paused: false },
     scenery: { pick: 'night', day: 'grassland', time: 'night', seed: 0 },
