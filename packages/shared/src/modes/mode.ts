@@ -13,7 +13,7 @@ import { TICK_RATE } from '../sim/constants';
 import { iceAt, type Ice } from '../sim/ice';
 import { growthAt, type Growth } from '../sim/props';
 import { dealScenery, isSceneryChange, type RoomScenery, type SceneryPick } from './scenery';
-import { isMusicChange, SHUFFLE_SECONDS, shuffled, type Theme, type ThemeControl } from './soundtracks';
+import { isMusicChange, SHUFFLE_SECONDS, lobbyShuffle, type Theme, type ThemeControl } from './soundtracks';
 
 // What everyone is told as the room closes behind its master.
 export const MASTER_LEFT = 'the room master ended the room';
@@ -22,8 +22,8 @@ export const MASTER_LEFT = 'the room master ended the room';
 export interface ModeRoom {
   tick(): number; // the room's tick as it stands
   random(): number; // the room's own dice, from 0 up to 1: a seeded room plays out the same
-  // Its dice for its music and its scenery, from 0 up to 1, apart from the room's own so that a
-  // deal of either changes nothing else that's thrown for.
+  // Its dice for its music, its scenery and its teams' colours, from 0 up to 1, apart from the
+  // room's own so that a deal of any of them changes nothing else that's thrown for.
   stagingRandom(): number;
   publish(): void; // tells everyone in the room the game's state as it stands
   close(reason: string): void; // ends the room for everyone in it, who are told why
@@ -104,7 +104,7 @@ export class GameMode {
       phase: null,
       until: null,
       bots: [],
-      standardBots: false,
+      botSkins: 'all',
       soundtrack: null,
       theme: { ...this.theme },
       scenery: { ...this.scenery },
@@ -181,7 +181,7 @@ export class GameMode {
 
   // The shuffle moves on to its next piece.
   protected shuffle(): void {
-    if (this.order.length === 0) this.order = shuffled(() => this.room.stagingRandom());
+    if (this.order.length === 0) this.order = lobbyShuffle(() => this.room.stagingRandom());
     this.theme.on = this.order[this.turn++ % this.order.length];
     this.nextTurn = this.room.tick() + SHUFFLE_SECONDS * TICK_RATE;
     this.room.publish();

@@ -8,5 +8,6 @@ export const SHOOTOUT_BRIEFING: Said = {
   rows: [
     ['Kill an opponent: ', gain(`+${points(POINTS.kill)}`)],
     ['Die: ', loss(`-${points(POINTS.death)}`)],
+    ['Suicide: ', loss(`-${points(POINTS.suicide)}`)],
   ],
 };

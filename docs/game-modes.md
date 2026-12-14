@@ -236,13 +236,17 @@ of them, one at each level, added as the room's maker joins, so with its master 
 are even and a race has a field. The master takes them away as they would any. Each is a `GameBot`
 in the game's state (`GameState.bots`, the first of them bot 1): its `key`, which its mode lists it by among its
 players, its level, the `look` the room drew for it as it was added (one nobody there wears, while
-there's one: of `BOT_LOOKS`, every look on foot but the standard body, or with STANDARD SKIN BOTS
-ONLY on, `GameState.standardBots`, of `STANDARD_BOT_LOOKS`, the standard body in each named
-colour, which it's asked of the host in as `red-standard`), and once it has come the `id` of the
-player it is. The toggle, off in a new room, draws every bot a look again from the other set, and
+there's one, each as likely as its weight: of `BOT_LOOKS`, every look on foot a person can take,
+each at 1, a look that comes in colours in every one of them at half that, Yoshi's nine, and the
+standard body in each named colour at a third, Plankton at a tenth and Gary at an eighth,
+`BOT_WEIGHTS`, a bot's chance of each its weight over the sum of them all, asked of the host in as `red-yoshi`
+or `red-standard`; BOT SKINS, `GameState.botSkins`, narrows it to the standard body alone or to
+every look but it, and a mode keeps its bots out of any look it names, `Game.unfit`: shootout's
+are never Plankton, too small a mark for a fair fight), and once it has come the `id` of the
+player it is. BOT SKINS, ALL in a new room, draws every bot a look again as it changes, and
 the master's press on a bot's emblem draws that one another, never the one it had. The master's
 changes are `BotsChange`s, the same for every mode, so the rows for them are too (the client's
-`modes/bots.ts`: the BOTS stepper with the toggle under it, and a bot as a board lists it, its
+`modes/bots.ts`: the BOTS stepper with the BOT SKINS dropdown under it, and a bot as a board lists it, its
 level between a - and a + and its emblem to press for another look while it's still to come).
 
 A mode says only which of the bots app's bots plays its game (`Game.plays`: a racer, a fighter),
@@ -273,7 +277,9 @@ Teams, a clock, and the most points when it runs out.
 **Settings.**
 
 - The clock: 5:00, moved 30 seconds at a time with + and -.
-- Teams: two to four, named A, B, C and D and coloured green, blue, red and yellow. + adds an
+- Teams: two to four, each a colour (green, blue, red or yellow) and named for it (GREEN TEAM), so
+  a player knows theirs by sight. A room deals the four in an order of its own as it's made, so its
+  first two aren't the same two every time, and teams are added in that order. + adds an
   empty team. - takes the last one away and deals its players round the others in turn. Someone who
   joins the lobby goes on the team with the fewest. The master drags players from team to team.
 - Bots (A game's bots, above): + adds one to the team with the fewest, and - takes away the last
@@ -282,8 +288,9 @@ Teams, a clock, and the most points when it runs out.
 - START once every team has the same number of players, bots counted, and at least one.
 
 Its settings are its own part of the game's state (`ShootoutState`, `modes/shootout/state.ts`: the
-clock's `seconds` and each team's members, a person by their id and one of its bots by its key,
-`memberOf`), changed by the master's `ShootoutChange`s (the clock, how
+clock's `seconds`, each team's members, a person by their id and one of its bots by its key,
+`memberOf`, and which of `TEAMS` each team is, `colours`, dealt by the room's `stagingRandom` and
+read through `teamAt`), changed by the master's `ShootoutChange`s (the clock, how
 many teams, a member to a team; `Shootout.set`, `modes/shootout/referee.ts`). The referee keeps
 everyone on a team: whoever comes into the lobby or the countdown, and whoever watched the last
 game as a ghost once the lobby is back, goes on the one with the fewest, and whoever leaves is off
@@ -303,14 +310,15 @@ on it.
   lobby.
 - Everyone has their name over their head, a pin and a mark on the maps, in their team's colour.
   A teammate's mark on the maps is a big pointer like the player's own.
-- A kill of an opponent is two points to the killer's team. Any death is a point off the dead
-  player's team, however it came (a fall, out of bounds, a crash, a teammate), and a team's points
-  never go below nothing. A teammate can be killed, which scores nothing for the kill, and the chat
+- A kill of an opponent is three points to the killer's team. A death is a point off the dead
+  player's team (a teammate's kill too), and a suicide, a death with nobody else to it (a fall, out
+  of bounds, their own blast or crash), two; a team's points never go below nothing. A teammate can be killed, which scores nothing for the kill, and the chat
   says "x killed y with friendly fire". Names in the kill lines are in their teams' colours.
 - Death is freeplay's: ten seconds, the RESPAWN button, back in `RESPAWN_AREAS`.
 - Allowed: weapons, gear, `/speedy`, `/unequip`, looks on foot and karts. Refused: dragons,
   teleporting, colours and bot commands.
-- The HUD's top right has every team's points and the clock.
+- The HUD's top right has every team's points and the clock, the player's own team boxed in its
+  colour and marked YOU.
 - When the clock runs out the team with the most points wins, and a tie is a tie.
 - A player who leaves is gone from their team, whose points stand.
 

@@ -487,7 +487,9 @@ def test_a_race_calls_its_bot_seats_it_and_it_drives_the_track(
             )
             middle = load_roads().track(race["track"]).points
             assert min(math.dist(at, (p.x, p.z)) for p in middle) < 12, "on its track"
-            assert looks["bot 1"] == call["avatar"] != "standard", "in the look the room drew for it"
+            # Asked for by its look's name, "<colour>-<look>" for one drawn in a colour of the look's.
+            worn = looks["bot 1"]
+            assert call["avatar"] == worn or call["avatar"].endswith(f"-{worn}"), "in the look the room drew for it"
         # The master gone, the room ends, and the bot's run with it.
         assert (await bot)["races"] == 1
 

@@ -1788,7 +1788,14 @@ body {
   gap: 28px;
   text-shadow: 3px 3px 0 #000;
 }
-/* The player's own side: a small YOU under its name. */
+/* The player's own side: boxed in its colour, with a small YOU under its name, so which team they
+   are on is plain at a glance. */
+#scores li.mine {
+  margin: 2px -10px;
+  padding: 0 10px;
+  background: color-mix(in srgb, var(--side) 22%, transparent);
+  border-left: 6px solid var(--side);
+}
 #scores .side .you {
   display: block;
   font-size: 18px;
@@ -1844,6 +1851,11 @@ body {
   #scores li {
     gap: 14px;
     text-shadow: 2px 2px 0 #000;
+  }
+  #scores li.mine {
+    margin: 1px -4px;
+    padding: 0 4px;
+    border-left-width: 3px;
   }
   #scores .points {
     font-size: 15px;

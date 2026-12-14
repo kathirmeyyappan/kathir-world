@@ -1,6 +1,6 @@
 // Shootout's settings in the menu's ROOM tab (docs/game-modes.md): how many teams, how long the
 // game runs, the bots it brings and how good each is, and who's on each team.
-import { CLOCK, MIN_TEAMS, TEAMS, isShootout, type ShootoutState } from '@world/shared';
+import { CLOCK, MIN_TEAMS, TEAMS, isShootout, teamAt, type ShootoutState } from '@world/shared';
 import { IS_TOUCH } from '../../input/touch';
 import { clockFace } from '../../ui/clock';
 import type { Entry, Row } from '../../ui/menu/rows';
@@ -11,7 +11,7 @@ const MOVING = IS_TOUCH
   ? 'Tap a player and then a team to move them.'
   : 'Drag a player onto a team, or click them and then the team.';
 // What stands in before the room's game is known to be one of these: never shown.
-const NONE: Pick<ShootoutState, 'seconds' | 'teams'> = { seconds: CLOCK.seconds, teams: [] };
+const NONE: Pick<ShootoutState, 'seconds' | 'teams' | 'colours'> = { seconds: CLOCK.seconds, teams: [], colours: [] };
 
 export function shootoutSettings(hooks: ModeHooks): Row[] {
   const game = () => {
@@ -44,7 +44,7 @@ export function shootoutSettings(hooks: ModeHooks): Row[] {
     ...botsRows(hooks),
     {
       kind: 'board',
-      columns: () => game().teams.map((team, i) => ({ ...TEAMS[i], players: team.map(member) })),
+      columns: () => game().teams.map((team, i) => ({ ...teamAt(game(), i), players: team.map(member) })),
       can: mine,
       move: (player, to) => hooks.set({ move: player, to }),
       hint: () => (mine() ? [MOVING, restyling(hooks)].filter(Boolean).join(' ') : null),

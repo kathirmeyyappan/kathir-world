@@ -1,7 +1,19 @@
 // What every game's settings have for the bots it brings (the shared package's modes/bots.ts): how
-// many, whether they come in standard skins alone, and each one as a board lists it among its
+// many, the skins they're drawn from, and each one as a board lists it among its
 // players, with its level to step and its emblem to press for another look.
-import { BOT_LEVELS, MOST_BOTS, NAMED_COLORS, botName, colourCalled, type GameBot, type Worn } from '@world/shared';
+import {
+  BOT_LEVELS,
+  BOT_SKINS,
+  MOST_BOTS,
+  NAMED_COLORS,
+  botName,
+  colourCalled,
+  isBotSkins,
+  type BotSkins,
+  type GameBot,
+  type Worn,
+} from '@world/shared';
+import type { Choice } from '../app/Picker';
 import { IS_TOUCH } from '../input/touch';
 import type { Entry, Row } from '../ui/menu/rows';
 import type { ModeHooks } from './index';
@@ -16,11 +28,17 @@ export function settable(hooks: ModeHooks): boolean {
   return hooks.master() && (phase === null || phase === 'lobby');
 }
 
-// How many bots the game brings, one more or one fewer at a press, and under it whether they come
-// in standard skins alone.
+// What each of the skins a game's bots can be drawn from is called.
+const SKINS: Record<BotSkins, Choice> = {
+  all: { value: 'all', label: 'All', note: 'any skin' },
+  standard: { value: 'standard', label: 'Standard only', note: 'the standard body' },
+  custom: { value: 'custom', label: 'Custom only', note: 'only custom skins' },
+};
+
+// How many bots the game brings, one more or one fewer at a press, and under it the skins they're
+// drawn from.
 export function botsRows(hooks: ModeHooks): Row[] {
   const count = () => hooks.game().bots.length;
-  const standard = () => hooks.game().standardBots;
   return [
     {
       kind: 'stepper',
@@ -30,10 +48,13 @@ export function botsRows(hooks: ModeHooks): Row[] {
       can: (by) => settable(hooks) && (by > 0 ? count() < MOST_BOTS : count() > 0),
     },
     {
-      kind: 'toggle',
-      label: 'STANDARD SKIN BOTS ONLY',
-      value: () => (standard() ? 'ON' : 'OFF'),
-      press: () => hooks.set({ standard: !standard() }),
+      kind: 'select',
+      label: 'BOT SKINS',
+      choices: BOT_SKINS.map((skins) => SKINS[skins]),
+      value: () => hooks.game().botSkins,
+      pick: (skins) => {
+        if (isBotSkins(skins)) hooks.set({ skins });
+      },
       can: () => settable(hooks),
     },
   ];

@@ -4,7 +4,7 @@
 // again.
 import type { MusicId } from '../content/music';
 import { RESPAWN_AREAS, SPAWN_AREAS } from '../content/regions';
-import { lookName, wornBy, type Worn } from '../sim/avatars';
+import { lookName, wornBy, type AvatarId, type Worn } from '../sim/avatars';
 import { TICK_RATE } from '../sim/constants';
 import type { PlayerState } from '../sim/types';
 import {
@@ -15,6 +15,7 @@ import {
   botLooks,
   botName,
   isBotsChange,
+  type BotSkins,
   type BotsChange,
   type GameBot,
   type Plays,
@@ -72,15 +73,16 @@ export abstract class Game extends GameMode {
   // The bots it brings (bots.ts), as set: the first is bot 1. And of those its last start asked
   // for, the ones that aren't here, each by the name it's to come as: still to come, or gone since.
   protected bots: GameBot[] = [];
-  private standardBots = false; // whether its bots come in standard skins alone
+  private botSkins: BotSkins = 'all'; // the skins its bots are drawn from
   private readonly awaited = new Map<string, GameBot>();
   private givenUp = 0; // the tick from which the start no longer waits for them
   private keys = 0; // how many bots it has ever had, for the next one's key
   private readonly soundtrack: Soundtrack = { pick: 'random', on: null };
   private readonly heard: MusicId[] = []; // every piece dealt, oldest first
 
-  // The bot that plays its game.
+  // The bot that plays its game, and the looks its bots are never drawn in.
   protected abstract readonly plays: Plays;
+  protected readonly unfit: readonly AvatarId[] = [];
 
   override get state(): GameState {
     return {
@@ -88,7 +90,7 @@ export abstract class Game extends GameMode {
       phase: this.phase,
       until: this.until,
       bots: this.bots.map((bot) => ({ ...bot, look: { ...bot.look } })),
-      standardBots: this.standardBots,
+      botSkins: this.botSkins,
       soundtrack: { ...this.soundtrack },
       // Its lobby's theme is heard until the game is.
       theme: { ...this.theme, on: this.phase === 'lobby' || this.phase === 'starting' ? this.theme.on : null },
@@ -181,11 +183,11 @@ export abstract class Game extends GameMode {
 
   // One of its bots is added, at the level of the last there is and in a look of its own, or
   // taken away, or set to a level or to another look; or every one of them is drawn another look
-  // as their looks are set to standard skins or to any. False: nothing came of it.
+  // as the skins they're drawn from are set. False: nothing came of it.
   private setBots(change: BotsChange): boolean {
-    if ('standard' in change) {
-      if (change.standard === this.standardBots) return false;
-      this.standardBots = change.standard;
+    if ('skins' in change) {
+      if (change.skins === this.botSkins) return false;
+      this.botSkins = change.skins;
       for (const bot of this.bots) bot.look = this.look(bot);
     } else if ('bot' in change) {
       const bot = this.bots.at(change.bot);
@@ -211,16 +213,18 @@ export abstract class Game extends GameMode {
     return true;
   }
 
-  // A look for a bot, by the room's dice, of those its bots come in: one that none of the others
-  // wears and nobody here does, while there's one, and for a bot drawn again never the one it has.
+  // A look for a bot, by the room's dice, of those its bots come in, each as likely as its weight:
+  // one that none of the others wears and nobody here does, while there's one, and for a bot drawn
+  // again never the one it has.
   private look(again?: GameBot): Worn {
     const name = ({ avatar, colour }: Worn) => lookName(avatar, colour);
     const others = this.bots.filter((bot) => bot !== again).map((bot) => bot.look);
     const worn = new Set([...this.room.people().map(wornBy), ...others].map(name));
-    const looks = botLooks(this.standardBots).filter((look) => !again || name(look) !== name(again.look));
-    const free = looks.filter((look) => !worn.has(name(look)));
+    const looks = botLooks(this.botSkins, this.unfit).filter(({ look }) => !again || name(look) !== name(again.look));
+    const free = looks.filter(({ look }) => !worn.has(name(look)));
     const from = free.length > 0 ? free : looks;
-    return from[Math.floor(this.room.random() * from.length)];
+    let left = this.room.random() * from.reduce((sum, { weight }) => sum + weight, 0);
+    return (from.find(({ weight }) => (left -= weight) < 0) ?? from[from.length - 1]).look;
   }
 
   // A bot was added to those the game brings, or taken from them: its mode's to follow, where it

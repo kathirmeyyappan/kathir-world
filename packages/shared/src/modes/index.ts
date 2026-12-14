@@ -1,7 +1,7 @@
 // The game modes a room can be created in (docs/game-modes.md). Freeplay is the game with no
 // rules of its own: what a room is unless it's created as another, and what the room everyone
 // shares always is. The rest are games, each with its own rules over the same world.
-import type { GameBot } from './bots';
+import type { BotSkins, GameBot } from './bots';
 import type { Phase } from './game';
 import { GameMode, type ModeRoom } from './mode';
 import type { Command } from '../commands';
@@ -112,7 +112,7 @@ export interface GameState {
   phase: Phase | null; // where the game is (game.ts); null in freeplay, which has no game to be anywhere in
   until: number | null; // the tick the phase's clock runs out at, where it has one: the start's countdown
   bots: GameBot[]; // the bots its game brings (bots.ts), as set: the first is bot 1. None in freeplay
-  standardBots: boolean; // whether they come in standard skins alone, the standard body in a named colour each
+  botSkins: BotSkins; // the skins they're drawn from (bots.ts)
   soundtrack: Soundtrack | null; // the music its game is played to (soundtracks.ts); null in freeplay
   theme: Theme; // the room's theme (soundtracks.ts), heard among the world's others
   scenery: RoomScenery; // what the world is seen in (scenery.ts)
