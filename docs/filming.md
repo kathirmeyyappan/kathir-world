@@ -91,7 +91,9 @@ table behind them, and Mr. Krabs talking with SpongeBob in the corner.
   `take.size(width, height)` changes the picture's shape between rolls (a strip across a face, say),
   and `alongRoad(road, lengths)` (`film/road.ts`) follows a road through the lengths of its middle
   named, which is how one strand of a split is driven. `duo` is one: every shot a roll of its own,
-  upright (`--size 1080x1920 --scale 1`), for cutting together outside the harness.
+  upright (`--size 1080x1920 --scale 1`), for cutting together outside the harness, its action
+  shots filmed at `DENSE` frames to the second of the world (a `speed` of 30 over it), so a cut
+  can run them slow or fast with a frame of the world for each of its own.
 - **Edits, with sound.** `take.edit(name, { clips, music, cues })` cuts rolls together into
   `<name>.mp4` (`film/mix.py`, numpy and ffmpeg) and mixes its sound: each clip's game sounds where
   they happened, as loud as the game plays them from the camera (`near` brings them closer), the

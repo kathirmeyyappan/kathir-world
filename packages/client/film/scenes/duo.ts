@@ -318,7 +318,7 @@ const SCENES: Record<string, Shot> = {
     let top = 0;
     let up = 0;
     const cam = (t: number) => ({
-      ...round(mid, out - 1.7 + t * 0.75, 20 - 8 * ease(t / 3), 10 - 7.2 * ease(t / 3), 1.3, 62),
+      ...round(mid, out + 1.7 - t * 0.75, 20 - 10.5 * ease(t / 2.6), 10 - 7.6 * ease(t / 2.6), 1.3, 62),
       sight: 600,
     });
     await take.camera(cam(0));
@@ -365,12 +365,13 @@ const SCENES: Record<string, Shot> = {
     await take.scenery('grassland', 'night');
     const { middle, nearest } = alongRoad(ROADS[2]);
     const HEAD = 152; // metres down the road the two start
+    const LEAD = 2.5; // metres Waluigi is ahead of Krabs
     const LANES = [-4.5, 1.5, -1.5, 4.5];
     const down = (metres: number) => middle[Math.max(0, Math.min(middle.length - 1, Math.round(metres)))];
     const racers: { actor: Actor; across: number; drifting: boolean }[] = [];
     for (const [n, look] of ['waluigi', 'krabs', ...PACK].entries()) {
-      const at = n < 2 ? HEAD - n * 1.5 : HEAD - 7 - (n - 2) * 2.1;
-      const across = n < 2 ? (n ? -1.7 : 1.7) : LANES[n % 4] + Math.sin(n * 2.3) * 0.8;
+      const at = n < 2 ? HEAD - n * LEAD : HEAD - 7 - (n - 2) * 2.1;
+      const across = n < 2 ? (n ? -1.4 : 1.4) : LANES[n % 4] + Math.sin(n * 2.3) * 0.8;
       const spot = down(at);
       const actor = await castAs(take, look, ahead(spot, spot.yaw, -7, across), spot.yaw);
       await actor.board();
@@ -393,7 +394,7 @@ const SCENES: Record<string, Shot> = {
         const way = turn(Math.atan2(spot.x - kart.pos.x, spot.z - kart.pos.z) - kart.yaw);
         const bend = Math.abs(turn(down(here + 20).yaw - down(here).yaw));
         racer.drifting = n % 3 !== 2 && bend > (racer.drifting ? 0.12 : 0.3);
-        const ahead2 = n < 2 ? (n ? b - a : a - b) - (n ? -1.5 : 1.5) : here - (pair - 9);
+        const ahead2 = n < 2 ? (n ? b - a : a - b) - (n ? -LEAD : LEAD) : here - (pair - 9);
         const gas = n < 2 ? (ahead2 > 0.8 ? 0.35 : 1) : ahead2 > 0 ? 0 : (t * 1.7 + n * 0.37) % 1 < 0.85 ? 1 : 0;
         await racer.actor.hold({
           my: gas,
@@ -428,17 +429,17 @@ const SCENES: Record<string, Shot> = {
         shot = now;
         const there = (metres: number) => down(pair + metres);
         if (shot === 0) post = lift(ahead(there(26), there(26).yaw, 0, 11), 1.2);
-        if (shot === 3) post = lift(there(64), 1.5);
+        if (shot === 3) post = lift(there(64), 5);
         if (shot === 4) post = lift(there(9), 0.45);
         if (shot === 6) post = lift(there(22), 17);
         facing = down(pair).yaw;
       }
       const s = t - CUTS[shot];
       const cameras: Parameters<Take['camera']>[0][] = [
-        { from: post, at: both, fov: 26 },
-        { follow: w, facing, back: 13, up: 5, right: -1.7, at: both, fov: 46 },
+        { from: post, at: both, fov: 18 },
+        { follow: w, facing, back: 9, up: 4.5, right: -1.4, at: both, fov: 44 },
         { follow: w, back: 5, up: 1.6, right: 2.6, at: { actor: w, up: -0.6 }, fov: 55 },
-        { from: post, at: both, fov: 15 },
+        { from: post, at: both, fov: 10 },
         { from: post, at: both, fov: 84 },
         { follow: k, back: -5.5, up: 0.4, right: -2.4, at: { actor: k, up: -0.4 }, fov: 50 },
         { from: post, at: both, fov: 52 },
@@ -468,7 +469,7 @@ const SCENES: Record<string, Shot> = {
       lanes: [-1.5, 1.5],
       gap: 3,
       weave: 0,
-      lead: 2.5,
+      lead: 0,
     });
     const [w, k] = [race.waluigi.id, race.krabs.id];
     const crest = road.middle.reduce((best, m, i) => (m.y > road.middle[best].y ? i : best), 0);
@@ -491,14 +492,14 @@ const SCENES: Record<string, Shot> = {
         }
       }
       const u = ease(t / 2.4);
-      const round = u * 2.5; // from behind them round Krabs' side to ahead
+      const round = u * 2.9; // from behind them round Waluigi's side to under their noses
       await take.camera({
         follow: w,
         facing,
-        back: 9.5 * Math.cos(round),
-        right: 1.5 + 9.5 * Math.sin(round),
-        up: 0.8 - 2.2 * Math.sin(u * Math.PI),
-        at: { between: [w, k], up: -0.3 },
+        back: 8.5 * Math.cos(round),
+        right: 1.5 - 8.5 * Math.sin(round),
+        up: 0.6 - 2.4 * ease(u * 1.2),
+        at: { between: [w, k], up: -0.2 },
         fov: 62,
         ...sky,
       });
@@ -569,35 +570,37 @@ const SCENES: Record<string, Shot> = {
     // Down the scope, settling on Luigi, and the shot.
     scoped = true;
     await take.scope(true);
+    const barrel = lift(ahead(eye, yawTo(eye, mid), 1.4), 0.45);
     await part('duel-scope', 0.95, async (t) => {
       const b = eyeOf(await luigi.where());
       const sway = (1 - ease(t / 0.6)) * 1.5;
-      await take.camera({ from: eye, at: lift(ahead(b, 0, 0, sway * 0.7), sway * 0.5 - 0.3), fov: 6, sight });
+      await take.camera({ from: barrel, at: lift(ahead(b, 0, 0, sway * 0.7), sway * 0.5 - 0.3), fov: 6, sight });
       if (hits(t, 0.75)) await krabs.tap({ actions: ['shoot'] });
     });
+    scoped = false;
     await take.scope(false);
-    // Luigi going down, from the ground beside the two.
-    await part('duel-fall', 1.6, async (t) => {
+    // Luigi going down, from the ground where the round began, the roof behind the two.
+    await part('duel-fall', 3.2, async (t) => {
       await take.camera({
-        from: lift(ahead(mid, Math.PI / 2 - 0.75 + t * 0.1, 5.2 - t * 0.3), 0.35),
-        at: { between: [waluigi.id, luigi.id], up: -0.5 },
-        fov: 58,
+        from: lift(ahead(mid, Math.PI / 2 + 0.12 - t * 0.05, 10.6 - t * 0.5), 0.3),
+        at: { between: [waluigi.id, luigi.id], up: 0.9 },
+        fov: 50,
         sight,
       });
     });
-    // Each of the two's face, from under it.
-    for (const [name, actor] of [
-      ['duel-waluigi', waluigi],
-      ['duel-krabs', krabs],
+    // Each of the two's face, from under it, on the side its gun isn't.
+    for (const [name, actor, under, side] of [
+      ['duel-waluigi', waluigi, -0.15, -0.7],
+      ['duel-krabs', krabs, -0.3, 0.5],
     ] as const) {
-      const face = lift(eyeOf(await actor.where()), name === 'duel-krabs' ? -0.5 : -0.15);
+      const face = lift(eyeOf(await actor.where()), under);
       const way = (await actor.where()).facing;
       await part(
         name,
         0.6,
         async (t) =>
           take.camera({
-            from: lift(ahead(face, way + 0.45 - t * 0.2, 2.6 - t * 0.5), -0.55),
+            from: lift(ahead(face, way + side * (1 - t * 0.4), 2.9 - t * 0.5), -0.5),
             at: face,
             fov: 26,
             sight,
@@ -608,46 +611,7 @@ const SCENES: Record<string, Shot> = {
   },
 
   // Tundra dusk, the island at the world's end, nothing on it but the two, looking west off the
-  // edge of everything as the ground before them breaks open. The camera starts on their faces,
-  // swings round behind them and opens its lens all the way, onto Colgera coming up over them.
-  async turn(take) {
-    await dusk(take, 'tundra');
-    const yaw = -Math.PI / 2;
-    const spot = floor(-872, 0);
-    const lair = ahead(spot, yaw, 24);
-    const waluigi = await cast(take, 'waluigi', ahead(spot, yaw, -1, -0.8), yaw);
-    const krabs = await cast(take, 'krabs', ahead(spot, yaw, 1, 1.1), yaw);
-    const wyrm = await take.cast('colgera', { color: '#9fd8ff' }, lair, yaw + Math.PI);
-    await wyrm.hold({ yaw: yaw + Math.PI, pitch: -1.5, my: 0 });
-    const cam = (t: number) => {
-      const u = ease(t / 2.3);
-      return {
-        from: lift(ahead(spot, yaw + Math.PI * u, 3 + 3.2 * u, 0.2), 1.5 - 1.25 * u),
-        at: mix(lift(spot, 1.5), lift(lair, 16), u * u * 0.7),
-        fov: 44 + 76 * u,
-        sight: 1200,
-      };
-    };
-    await take.camera(cam(0));
-    await take.settle();
-    await wyrm.say('/colgera');
-    const look = async () => {
-      const dragon = await wyrm.where();
-      for (const a of [waluigi, krabs]) await a.hold(aim(await a.where(), dragon.pos));
-    };
-    for (let t = 0; t < 1.6; t += 1 / 30) {
-      await look();
-      await take.step(1000 / 30);
-    }
-    await dusk(take, 'tundra');
-    const tick = ticks();
-    await roll(take, 'turn', 2.7, async (t) => {
-      await take.camera(cam(t));
-      if (tick(t)) await look();
-    });
-  },
-
-  // The same island and dusk. The camera goes back from the two along the road and closes its
+  // edge of everything. The camera goes back from the two along the road and closes its
   // lens as it goes, so they stay as they are at the foot of the frame while Colgera comes up out
   // of the ground before them and fills it, and then it holds.
   async goliath(take) {
@@ -690,8 +654,9 @@ const SCENES: Record<string, Shot> = {
     );
   },
 
-  // The same island and dusk, Colgera come right over the two with its head down at them: from
-  // the ground behind them, looking up past them at it, the camera sinking back and round.
+  // The same island and dusk, Colgera come right over the two with its head down at them. First
+  // from over their faces, turned up to it, down and round behind them to the ground (`turn`),
+  // and then from there, looking up past them at it, the camera sinking back and round.
   async standoff(take) {
     await dusk(take, 'tundra');
     const yaw = -Math.PI / 2;
@@ -729,29 +694,51 @@ const SCENES: Record<string, Shot> = {
       await take.step(1000 / 30);
     }
     await dusk(take, 'tundra');
+    const over = (d: typeof dragon): Vec3 => ({
+      x: mixed(spot.x, d.pos.x, 0.6),
+      y: mixed(spot.y, d.pos.y, 0.5),
+      z: spot.z,
+    });
+    const [a, b] = [eyeOf(await waluigi.where()), eyeOf(await krabs.where())];
+    const faces = lift(mix(a, b, 0.5), -0.15);
+    // The way from Krabs back to Waluigi: from out along it, the one stands in front of the other.
+    const stacked = yawTo(b, a);
     const tick = ticks();
-    await roll(take, 'standoff', 1.5, async (s) => {
+    await roll(take, 'turn', 2.2, async (s) => {
       if (tick(s)) dragon = await act(t + s);
-      if (hits(s, 0.1)) await wyrm.tap({ actions: ['roar-1'] });
-      const u = ease(s / 1.5);
+      const u = ease(s / 2.2);
       await take.camera({
-        from: low(4.2 + u * 2.6, -0.25 + u * 0.5),
-        at: { x: mixed(spot.x, dragon.pos.x, 0.6), y: mixed(spot.y, dragon.pos.y, 0.5), z: spot.z },
-        fov: 72 + u * 10,
+        from: lift(ahead(spot, stacked + turn(yaw - 0.25 - stacked) * u, -(5.6 - 1.4 * u), 0.3 * u), 2.3 - 2.05 * u),
+        at: mix(faces, over(dragon), u * u),
+        fov: 34 + 38 * u,
+        sight: 1200,
+      });
+    });
+    t += 2.2;
+    const tock = ticks();
+    await roll(take, 'standoff', 1.8, async (s) => {
+      if (tock(s)) dragon = await act(t + s);
+      if (hits(s, 0.1)) await wyrm.tap({ actions: ['roar-1'] });
+      const u = ease(s / 1.8);
+      await take.camera({
+        from: low(4.2 + u * 2.2, -0.25 + u * 0.5),
+        at: over(dragon),
+        fov: 72 + u * 12,
         sight: 1200,
       });
     });
   },
 };
 
-// The camera going once round the two, stood side by side, in each of five places: one way of
+// The camera going once round the two, stood side by side, in each of six places: one way of
 // standing and one way round, so an edit can cut from place to place with the turn carrying on.
 const PLACES: [day: DayId, at: 'night' | 'day' | 'dusk' | 'dawn', x: number, z: number][] = [
   ['grassland', 'night', -130, 420],
   ['desert', 'day', -470, -390],
   ['tundra', 'day', -470, 430],
-  ['grassland', 'dusk', -215, -340],
-  ['desert', 'dawn', -700, 65],
+  ['grassland', 'dusk', -150, -410],
+  ['desert', 'dawn', -730, -40],
+  ['tundra', 'night', -150, -270],
 ];
 for (const [n, [day, at, x, z]] of PLACES.entries()) {
   SCENES[`orbit-${n + 1}`] = async (take) => {
