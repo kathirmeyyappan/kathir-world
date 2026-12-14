@@ -222,7 +222,7 @@ const SCENES: Record<string, Shot> = {
       const k = ease(t / 4.4);
       const round = 1.9 * (1 - k); // from out over the world's east, round to behind them
       return {
-        from: lift(ahead(edge, yaw + round, -(3.4 + 150 * (1 - k) ** 1.6), 0.9 * k), 2 + 55 * (1 - k) ** 1.3),
+        from: lift(ahead(edge, yaw + round, -(6.5 + 150 * (1 - k) ** 1.6), 0.9 * k), 3.2 + 55 * (1 - k) ** 1.3),
         at: lift(ahead(edge, yaw, 2 + k * 60), 1.6 - k * 4),
         fov: 74 - k * 16,
         sight: 900,
@@ -484,7 +484,7 @@ const SCENES: Record<string, Shot> = {
   async strands(take) {
     await take.scenery('grassland', 'night');
     const [left, right] = [alongRoad(ROADS[15], [0, 1, 3]), alongRoad(ROADS[15], [0, 2, 3])];
-    const race = await grid(take, [left, right], 150, { ahead: 9, count: 14, lanes: [-1.2, 1.2], gap: 2.6, weave: 0 });
+    const race = await grid(take, [left, right], 150, { ahead: 9, count: 8, lanes: [-1.2, 1.2], gap: 2.6, weave: 0 });
     await take.camera({ from: lift(left.middle[190], 22), at: left.middle[225], fov: 66, sight: 900 });
     await take.settle();
     await race.runUp(2.4);
@@ -621,6 +621,75 @@ const SCENES: Record<string, Shot> = {
         await take.camera(await cam(t));
       },
       0.45,
+    );
+  },
+
+  // Tundra at dusk, the roof of Tung Tung Tower, eighty metres up: Colgera comes up off the bridge
+  // below, climbs the tower's whole height in front of the two of them and hangs over the roof.
+  // The camera starts at their shoulders and goes out and round to a long lens far off to the
+  // side, where the frame is the tower's top, the two of them on it and all of the wyrm.
+  async goliath(take) {
+    await dusk(take, 'tundra');
+    const tower = { x: 112, y: 0, z: 0 };
+    // On the bridge's floor, clear of the tower's wall and out from under the sky bridge, which
+    // would stop its climb.
+    const lair = on(79, -6.5, 0, 10);
+    const yaw = yawTo(tower, lair); // the way the two look, out over it
+    const edge = on(tower.x + Math.sin(yaw) * 12, tower.z + Math.cos(yaw) * 12);
+    const waluigi = await cast(take, 'waluigi', ahead(edge, yaw, 0, -1.1), yaw);
+    const krabs = await cast(take, 'krabs', ahead(edge, yaw, 0, 1.1), yaw);
+    // Cast in no look of its own: a look an actor is cast in is its for good.
+    const wyrm = await take.cast('colgera', { color: '#9fd8ff' }, lair, yaw + Math.PI);
+    const up = { yaw: yaw + Math.PI, pitch: -1.5 };
+    await wyrm.hold({ ...up, my: 0 });
+    const faces = (t: number) => ({
+      from: lift(ahead(edge, yaw, 5.5 - t * 0.5, 2.4 - t), 2.6),
+      at: lift(edge, 1.7),
+      fov: 44,
+      sight: 900,
+    });
+    await take.camera(faces(0));
+    await take.settle();
+    await wyrm.say('/colgera');
+    let over = false; // its head over the roof, where it stops climbing and turns on them
+    let roared = false;
+    const act = async () => {
+      const dragon = await wyrm.where();
+      for (const a of [waluigi, krabs]) await a.hold(aim(await a.where(), dragon.pos));
+      over ||= dragon.pos.y > edge.y + 17;
+      if (!over) await wyrm.hold({ ...up, my: 1 });
+      else {
+        await wyrm.hold({ ...aim(dragon, lift(edge, 1)), my: 0.1 });
+        if (!roared) await wyrm.tap({ actions: ['roar-1'] });
+        roared = true;
+      }
+      return dragon;
+    };
+    // Up the tower's side, unseen, until its head is a few seconds under the roof.
+    for (let t = 0; t < 40 && (await act()).pos.y < edge.y - 24; t += 1 / 30) await take.step(1000 / 30);
+    await dusk(take, 'tundra');
+    await roll(take, 'goliath-faces', 1.3, async (t) => {
+      await take.camera(faces(t));
+      await act();
+    });
+    let head: Vec3 | null = null;
+    const between = lift(mix(edge, { ...lair, y: edge.y }, 0.4), 8);
+    const far = lift(ahead(between, yaw + Math.PI / 2, 118), -3); // off to the side, level with the roof
+    await roll(
+      take,
+      'goliath',
+      6.5,
+      async (t) => {
+        const dragon = await act();
+        head = head ? mix(head, dragon.pos, 0.2) : dragon.pos;
+        const k = ease((t - 1.9) / 3.6);
+        const near = lift(ahead(edge, yaw, -3.4, 2.4), 2.3);
+        const from = mix(near, far, k);
+        // Close, it follows the head up; far, the frame is hung between the roof and the head.
+        const at = mix(lift(head, -1), between, k);
+        await take.camera({ from: lift(from, Math.sin(k * Math.PI) * 14), at, fov: 68 - k * 38, sight: 900 });
+      },
+      (t) => (t < 1.9 ? 0.75 : 0.6),
     );
   },
 
