@@ -411,6 +411,37 @@ const SCENES: Record<string, Shot> = {
     );
   },
 
+  // Desert, the Krusty Krab's road, flat and straight: a camera low in the middle of it, backing
+  // off slowly, as the two come at it out of the Krusty Krab's grounds, go by it a kart's width
+  // either side, and it turns after them as they go off down the road into the desert.
+  async whiz(take) {
+    await take.scenery('desert', 'day');
+    const road = alongRoad(ROADS[6]);
+    const { drive, runUp } = await karts(take, [road, road], 14, { gap: 0, lanes: [-1.7, 1.7] });
+    const lens = (t: number) => lift(road.middle[Math.round(112 + t * 2)], 0.55);
+    await take.camera({ from: lens(0), at: lift(road.middle[40], 0.8), fov: 76, sight: 900 });
+    await take.settle();
+    await runUp(1.2);
+    let look: Vec3 | null = null;
+    let near = false;
+    await roll(
+      take,
+      'whiz',
+      6,
+      async (t) => {
+        const [a, b] = await drive({ drift: false });
+        const from = lens(t);
+        const mid = middleOf(a.pos, b.pos);
+        const off = road.nearest(mid) - road.nearest(from);
+        near = off > -9 && off < 7;
+        look = look ? mix(look, mid, 0.3) : mid;
+        const up = ease((off - 8) / 60) * 2.4; // rising a little as they go
+        await take.camera({ from: lift(from, up), at: lift(look, 0.7), fov: 76, sight: 900 });
+      },
+      () => (near ? 0.22 : 1),
+    );
+  },
+
   // Tundra, the chicanes on their causeway: the two side by side ahead of the pack, the world all
   // but stopped while the camera goes right round them, and off again.
   async bullet(take) {
@@ -697,8 +728,9 @@ const SCENES: Record<string, Shot> = {
     const yaw = -Math.PI / 2; // they look west, off the end of the world
     const spot = floor(-872, 0);
     const lair = ahead(spot, yaw, 24);
-    const waluigi = await cast(take, 'waluigi', ahead(spot, yaw, 0, -1.3), yaw);
-    const krabs = await cast(take, 'krabs', ahead(spot, yaw, 0, 1.3), yaw);
+    // Waluigi the nearer to the camera behind them, his legs in front of Krabs' claw.
+    const waluigi = await cast(take, 'waluigi', ahead(spot, yaw, -1, -0.8), yaw);
+    const krabs = await cast(take, 'krabs', ahead(spot, yaw, 1, 1.1), yaw);
     // Cast in no look of its own: a look an actor is cast in is its for good.
     const wyrm = await take.cast('colgera', { color: '#9fd8ff' }, lair, yaw + Math.PI);
     await wyrm.hold({ yaw: yaw + Math.PI, pitch: -1.5, my: 0 });
@@ -711,9 +743,9 @@ const SCENES: Record<string, Shot> = {
       return { from: lift(ahead(spot, yaw, -back, 0), 0.5), at: lift(spot, ACROSS * 0.4), fov, sight: 1200 };
     };
     const under = (t: number) => ({
-      from: lift(ahead(spot, yaw, -4 + t * 0.4), 0.2),
-      at: lift(ahead(spot, yaw, 16), 24),
-      fov: 104,
+      from: lift(ahead(spot, yaw, -5 + t * 0.4), 0.2),
+      at: lift(ahead(spot, yaw, 14), 22),
+      fov: 100,
       sight: 1200,
     });
     const act = async (t: number) => {
@@ -721,7 +753,8 @@ const SCENES: Record<string, Shot> = {
       const dragon = await wyrm.where();
       const head = t < 0.5 ? lift(lair, 2) : dragon.pos;
       for (const a of [waluigi, krabs]) await a.hold(aim(await a.where(), head));
-      if (t > 3.7) await wyrm.hold({ ...aim(dragon, lift(spot, 1)), my: 0 });
+      // Up, it turns on them, and comes in over them as it roars.
+      if (t > 3.7) await wyrm.hold({ ...aim(dragon, lift(spot, 1)), my: t > 4.3 ? 0.3 : 0 });
       if (hits(t, 3.9)) await wyrm.tap({ actions: ['roar-1'] });
     };
     await take.camera(behind(0));
@@ -740,7 +773,7 @@ const SCENES: Record<string, Shot> = {
     await roll(
       take,
       'goliath-up',
-      1.6,
+      2.2,
       async (t) => {
         await take.camera(under(t));
         await act(t + 4.4);
