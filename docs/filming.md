@@ -93,7 +93,9 @@ table behind them, and Mr. Krabs talking with SpongeBob in the corner.
   named, which is how one strand of a split is driven. `duo` is one: every shot a roll of its own,
   upright (`--size 1080x1920 --scale 1`), for cutting together outside the harness, its action
   shots filmed at `DENSE` frames to the second of the world (a `speed` of 30 over it), so a cut
-  can run them slow or fast with a frame of the world for each of its own.
+  can run them slow or fast with a frame of the world for each of its own. What cuts them to a
+  song is beside the harness in `film/duo-edit/`: `shoot.sh` films every scene, `edl.py` writes
+  the list of cuts and `cut.py` renders it.
 - **Edits, with sound.** `take.edit(name, { clips, music, cues })` cuts rolls together into
   `<name>.mp4` (`film/mix.py`, numpy and ffmpeg) and mixes its sound: each clip's game sounds where
   they happened, as loud as the game plays them from the camera (`near` brings them closer), the
