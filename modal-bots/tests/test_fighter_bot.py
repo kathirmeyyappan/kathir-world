@@ -1,11 +1,25 @@
 from __future__ import annotations
 
+import math
 import random
 from dataclasses import astuple
 
-from bots.fighter_bot import sides_of
-from common import Vec3, driving, flight, load_ground, load_karts, load_roads, load_solids, trip
+from bots.fighter_bot import Fighter, sides_of
+from common import (
+    Vec3,
+    driving,
+    flight,
+    load_bodies,
+    load_ground,
+    load_karts,
+    load_roads,
+    load_solids,
+    trip,
+)
 from common.fighting import ARMS, BEST, WORST, Aim, believed, skill, temper, vantage
+from common.protocol import Player, player
+
+from tests.helpers import player as player_json
 
 
 def test_a_fighter_is_as_good_as_its_rating_and_its_own_kind_every_time() -> None:
@@ -69,6 +83,66 @@ def test_a_game_gives_it_its_side() -> None:
     assert sides_of({**lobby, "phase": "playing"}) == {"p1": 0, "p2": 1, "p3": 1}
 
 
+def test_it_changes_its_mind_as_things_happen_to_it_and_one_of_a_side_lurks() -> None:
+    maps = (load_ground(), load_solids(), load_bodies(), load_roads(), load_karts())
+    # By a keep, where there's somewhere out of the sight of whoever it's against.
+    me = player({**player_json("p5"), "bot": True, "pos": {"x": -60, "y": 1.7, "z": 50}})
+    mate = player({**player_json("p2"), "bot": True})
+    rifled = player({**player_json("p3"), "item": {"id": "sniper", "locked": False, "fuel": None}})
+    foe = player({**player_json("p9"), "pos": {"x": 60, "y": 1.7, "z": 0}})
+
+    def plans(seed: str, allies: list[Player], fear: float = 0.0, against: Player = foe) -> list[str]:
+        """What a fighter takes up, each of many times it's given pause, feeling so afraid."""
+        fighter, drawn = Fighter(*maps, seed, level=3), list[str]()
+        for tick in range(0, 40 * 600, 600):
+            fighter.fear, fighter.boredom = fear, 0.0
+            fighter._choose(me, allies, [against], "a new life", tick)
+            drawn.append(fighter.plan)
+        return drawn
+
+    for n in range(8):
+        seed = f"room/bot {n}"
+        sided, alone, covered = plans(seed, [mate]), plans(seed, []), plans(seed, [rifled])
+        # It takes up more than one thing, bands only with a side to band with, flanks only while
+        # they're in a fight, and never lurks or roosts while one of its own has a rifle out.
+        assert len(set(sided)) >= 3
+        assert "band" not in alone and "band" in sided
+        assert "flank" not in sided
+        assert "lurk" not in covered and "roost" not in covered
+        # Frightened, it hunts less and goes to its own side or out of sight more.
+        scared = plans(seed, [mate], fear=1.5)
+        assert scared.count("hunt") < sided.count("hunt")
+        assert scared.count("band") + scared.count("skulk") > sided.count("band") + sided.count("skulk")
+    assert any("lurk" in plans(f"room/bot {n}", [mate]) for n in range(8))
+    fighting = player({**player_json("p2"), "bot": True, "pos": {"x": -20, "y": 1.7, "z": 30}})
+    held = player({**player_json("p9"), "pos": {"x": -10, "y": 1.7, "z": 20}})
+    assert any("flank" in plans(f"room/bot {n}", [fighting], against=held) for n in range(8))
+
+    # A roost is out on the roads, a drive from where it stands near a road out, and sees them;
+    # from the middle of the floor, a long walk from any road out, there's none.
+    fighter, them = (
+        Fighter(*maps, "room/bot 0", level=5),
+        player({**player_json("p9"), "pos": {"x": 20, "y": 1.7, "z": -10}}),
+    )
+    roost = fighter._roost_for(me, [them])
+    assert roost is not None and maps[0].node_at(roost) is None
+    assert math.hypot(roost.x - me.pos.x, roost.z - me.pos.z) >= trip.FAR
+    assert maps[1].clear(Vec3(roost.x, roost.y + 1.7, roost.z), Vec3(20, 1.2, -10))
+    assert fighter._roost_for(player({**player_json("p5"), "pos": {"x": 0, "y": 1.7, "z": 0}}), [them]) is None
+
+    # It keeps to what it's about until something gives it pause, and nothing short of a fright
+    # does while it's only just taken it up.
+    fighter = Fighter(*maps, "room/bot 0", level=3)
+    fighter._choose(me, [mate], [foe], "a new life", 0)
+    plan = fighter.plan
+    fighter._fought = True
+    fighter._reconsider(me, [mate], [foe], None, 30)  # a fight over, a second in
+    assert fighter.plan == plan and fighter._plan_since == 0
+    fighter.fear = 5.0
+    fighter._reconsider(me, [mate], [foe], None, 60)
+    assert fighter.why == "a fright"
+
+
 def test_a_long_way_along_the_roads_is_one_to_drive() -> None:
     maps, driver = (load_roads(), load_ground(), load_karts()), driving.skill(0.5)
     middle, keep, west, crossroads = Vec3(0, 0, 0), Vec3(-57, 0, -70), Vec3(-700, 0, 5), Vec3(-372, 0, 10)
@@ -93,8 +167,9 @@ def test_a_hop_goes_up_over_and_down_where_nothing_is_in_its_way() -> None:
     hop = flight.plan(solids, Vec3(-79, 0, 66), roof)
     assert hop is not None and 22 < hop.top < 30
     assert hop.goal.y == roof.y and abs(hop.goal.x - roof.x) + abs(hop.goal.z - roof.z) <= flight.BESIDE
-    # From under the roof there's none, nor to anywhere a tank won't reach.
+    # From under the roof there's none, nor into a building, nor to anywhere a tank won't reach.
     assert flight.plan(solids, Vec3(-52, 0, 76), roof) is None
+    assert flight.plan(solids, Vec3(-79, 0, 66), Vec3(-52, 0, 76)) is None
     assert flight.plan(solids, Vec3(40, 0, 0), roof) is None
 
 

@@ -29,7 +29,8 @@ is a fighter of its own.
    checks the nearest few of those it's against every few ticks and goes for the nearest in
    sight, staying on whoever it's already fighting unless another is much nearer, and turning on
    whoever just hurt it. Someone newly in its sight it takes its reaction to go for. In a game
-   with sides, one with the wits goes for whoever in its reach is nearest dead.
+   with sides, one with the wits goes for whoever in its reach is nearest dead, and any of them,
+   fresh to a fight, for whoever one of its own is already fighting: two on one.
 
 5. Aiming and firing. Its aim swings toward where it believes its target is (``Aim``), and it
    fires when that's on them and they're in its weapon's reach: a shot as often as the weapon
@@ -58,21 +59,47 @@ is a fighter of its own.
    a rifle on them wherever they're out in the open: they jink there whoever is about, cutting from
    side to side at odd moments, now and then jumping or stopping dead a moment, so no shot can be
    led onto them. Hurt enough, by its nerve and its
-   wits, it breaks off for the nearest heart. In a game with sides and nobody to fight near, it
-   keeps with its own. With nobody to go for at all it wanders: the shy from one lookout to
-   another, the bold anywhere, staying a while at each.
+   wits, it breaks off for the nearest heart. With nobody to go for at all it wanders: the shy
+   from one lookout to another, the bold anywhere, staying a while at each.
 
-8. An elusive life. Each life it's given has a stance, drawn as it begins: for a fighter that
-   would use a rifle, an elusive one the likelier the shyer it is and the more lives it has just
-   ended with nobody killed. Through one it has little nerve and its rifle is the weapon it
-   holds. It takes a perch (``vantage``): of the lookouts and the floors indoors within its
-   reach and clear of whoever it's against, the nearest that sees one of them. It stands right
-   on it for each shot, since a doorway shows what it shows from one spot, steps off to one side
-   between shots and back on, and moves to another once this one has got it hurt or shown it
-   nobody for a while. With no perch that sees anyone, it's as shy a fighter as any: toward
-   them until they're in its sight, and no nearer. A fight right on top of it, it fights.
+8. Its plans, and how it feels. It's about one thing at a time, and keeps to it until something
+   gives it pause: a fright, a fight it was in being over, its having done what it set out to, a
+   call to a fight its own are in, boredom, or the thing it's about being one that can't go on.
+   It doesn't give anything short of a fright or a call a thought in its first seconds of a plan,
+   nor boredom while it's on its way somewhere. Then it weighs what to take up by its nerve and
+   by how it feels: fear, from every hurt and each of its own going down near it; heat, from its
+   kills; and boredom, from a while with nobody to fight. Each wears off as moods do. Heat and
+   boredom draw it out to hunt, boredom out to a roost, fear sends it to its own side or out of
+   sight, and after a fight it's likelier to carry on as it was.
 
-9. Running someone down. Through a life it hunts, with one of the nearest few it's against on
+   - A hunt: bold whatever its nerve, it goes for whoever it's against.
+   - A band: it goes with its own side, a person on it before a bot, keeping near them and going
+     for whoever is nearest them. Likelier while one of its own is in a fight, or while it's
+     outnumbered.
+   - A flank: while one of its own is in a fight near by, bold whatever its nerve, it goes round
+     to one side of whoever they're fighting, square to the way its own face them, and comes at
+     them from there.
+   - A skulk: out of the sight of the nearest of those it's against, at a spot near by they
+     can't see, for a few seconds, letting them come to it.
+   - A lurk: for a fighter that would use a rifle, the likelier the shyer it is, and only while
+     nobody else of its side holds one (of two on one at once, the one that sees the other's gives
+     its own up), and less often again after a lurk that got it nobody. Its rifle is the weapon it
+     holds, and it has little nerve. It takes a perch (``vantage``): of the lookouts and the floors
+     indoors within its reach and clear of whoever it's against, the nearest that sees one of
+     them. It stands right on it for each shot, since a doorway shows what it shows from one spot,
+     steps off to one side between shots and back on, and moves to another once this one has got
+     it hurt or shown it nobody for a while. With no perch that sees anyone, it's as shy a fighter
+     as any: toward them until they're in its sight, and no nearer. A fight right on top of it,
+     it fights.
+   - A roost: a lurk far out, for one with the wits to drive there, near where a road out begins.
+     Its perch is a spot on the roads off the walked floor, a drive from it and well out of reach
+     of whoever it's against, the nearest that sees one of them (more of them for going further),
+     and it takes a kart there (A long way, below) and keeps it by.
+
+   On a hunt or a band, with nobody in its sight, it goes to any fight its own are in near by.
+   And after a kill, with nobody else in its sight, it may jump for joy, the bolder the likelier.
+
+9. Running someone down. Off a lurk, with one of the nearest few it's against on
    foot across floor a kart drives straight over (``common.charge``), it sometimes takes a kart
    to them, the bolder and sharper the oftener, and whoever has it stung always: into one
    where it stands, flat out at them, on the brake once it has been at them, and out, to fight
@@ -87,7 +114,7 @@ is a fighter of its own.
 
 10. A hop. Somewhere it has no way to over the ground, or only one much longer than the hop,
    one with the wits flies to by jetpack (``common.flight``): straight up, across and down,
-   where nothing is in the way, and not again for a while. Falling far, it straps one on to
+   under the open sky and where nothing is in the way, and not again for a while. Falling far, it straps one on to
    brake with.
 
 11. Dying. Where its game brings the dead back, it asks to be after a few seconds and takes up its
@@ -182,7 +209,7 @@ KEEP_SECONDS = 2.0  # how long it keeps to a weapon it has just drawn, whatever 
 TO_DRAW = 1.4  # the room to spare a weapon has to suit with for it to be drawn in another's place
 # How much further than its weapon reaches the one with no wits takes it to: it fires from there,
 # and a spray's tank is half gone by the time it's any use.
-MISJUDGED = 0.4
+MISJUDGED = 0.25
 # A rifle that isn't the weapon it likes best is for someone too far off to close in on: how far
 # that is for the shyest and for the boldest, and the share of it from which, coming in with the
 # rifle out, it puts it away.
@@ -215,13 +242,58 @@ SHIFT_SECONDS = (0.7, 1.5)
 BLANKS = 2
 CHARGE_SECONDS = 12.0
 WEAVE = 0.6  # radians off its way, to one side and the other, that it weaves coming in under fire
-# How likely a life is an elusive one, for the shyest and the boldest of those who would use a
-# rifle, how much likelier each life in a row that ended with nobody killed makes the next, and
-# the most nerve it has through one.
-LURKS = (0.7, 0.15)
-GRUDGE = (0.15, 2)  # for each such life, up to so many of them
-LURK_NERVE = 0.2
-# An elusive life's perch: how far off it looks for one, how near whoever it's against it won't
+# Its plans: ``hunt`` whoever it's against, ``band`` with its own side, ``flank`` whoever its own
+# are fighting, coming at them from one side, ``skulk`` out of sight a moment to let them come to
+# it, ``lurk`` on a perch near by with its rifle, or ``roost``, a perch far out on the roads that it
+# drives to. How much it's drawn to each, for the shyest and the boldest, before how it feels and
+# what's going on weigh in (a lurk or a roost only for a fighter that would use a rifle, a band only
+# with its own about, and a flank only while they're in a fight).
+PULLS = {
+    "lurk": (0.9, 0.1),
+    "roost": (1.0, 0.3),
+    "hunt": (0.3, 1.0),
+    "band": (0.4, 0.15),
+    "flank": (0.2, 0.6),
+    "skulk": (0.4, 0.1),
+}
+# How it feels. Fear comes with every hurt, so much for a whole life lost, and with each of its
+# own going down within AID_REACH of it, and wears off by half in so many seconds; heat comes with
+# every kill and wears off the same way, slower; and boredom comes on while it has nobody to fight,
+# a whole one in so many seconds for the shyest and the boldest, and goes once it has.
+FEAR_PER_LIFE = 2.5
+FEAR_FALLEN = 0.35
+FEAR_HALF = 8.0
+HEAT_PER_KILL = 0.5
+FRESH = 0.3  # the share of its fear it begins a new life with
+HEAT_HALF = 25.0
+BORED_SECONDS = (70.0, 35.0)
+# A fright: the fear, for the shyest and the boldest, past which it thinks again whatever it's
+# about and wherever it's going, and the share of that under which it's over.
+BOLT = (0.5, 1.2)
+CALM = 0.5
+# How the moods weigh: heat and boredom toward a hunt, fear away from one and toward its own side
+# and a skulk, boredom away from waiting about; and how much more a band pulls while its own are
+# in a fight near by, or while more of those it's against than of its own are about it.
+HEATED = 1.0
+RESTLESS = 0.6
+DAUNTED = 2.0
+HUDDLE = 0.4
+COWER = 1.0
+CALLED = 0.8
+OUTNUMBERED = 0.6
+CROWD = 40.0  # metres round it within which it counts heads, its own and those it's against
+# Thinking again: the seconds it keeps to a plan, at the least, before anything but a fright, a
+# call to its own's fight or a plan that can't go on has it think again; how much the plan it's on
+# pulls it to keep to it after a fight or a fright, and what's left of that once it has done all
+# that plan was for or is bored of it; and less again of a lurk after one that got it nobody.
+SETTLED = 12.0
+KEEP = 2.0
+AGAIN = 0.3
+EMPTY_PERCH = 0.3
+SKULK_HOLD = (3.0, 8.0)  # seconds it holds the spot it skulks to
+LURK_NERVE = 0.2  # the most nerve it has on a lurk, or a skulk
+HUNT_NERVE = 0.75  # and the least on a hunt
+# A lurk's perch: how far off it looks for one, how near whoever it's against it won't
 # take one, how many spots it weighs against how many of them, how far off it a step aside is
 # walked straight back from, and how long it gives one that shows it nobody before it tries
 # another.
@@ -230,6 +302,16 @@ PERCH_CLEAR = 30.0
 PERCH_PICKS = 48
 PERCH_FOES = 3
 PERCH_HOLD = 10.0
+# A roost: how far off the nearest of those it's against it looks for one across the floor, past
+# their reach and short of the fog, and how many spots on the roads it weighs.
+ROOST_FROM = (150.0, 450.0)
+ROOST_PICKS = 64
+ROOST_SEES = 40.0  # metres further it goes for a roost that sees one more of them
+ROOST_WALK = 80.0  # metres, the most it walks to where a road out begins, to drive out to one
+# A flank: how far to one side of whoever its own are fighting it comes at them from, square to
+# the way its own face them, and how near there counts as there.
+FLANK = 20.0
+FLANKED = 6.0
 PERCH_PATIENCE = (8.0, 14.0)
 # From a perch it looks further down the list of those it's against than the nearest few, and after
 # a shot the sharpest turn to someone else in its sight as often as not.
@@ -260,8 +342,16 @@ NEARBY_HEART = 8.0  # metres: a heart this close is worth a detour for anyone no
 # boldest, and the shyest. With fewer wits, less of one, down to never thinking of it.
 HURT = (0.2, 0.5)
 NO_WAY_SECONDS = 4.0  # how long it leaves alone somewhere it found no way to
-KEEP_WITH = 18.0  # metres from the nearest of its side past which it goes back to them
-FAR_FIGHT = 45.0  # metres within which someone it's against is a fight to go to before its own side
+KEEP_WITH = 18.0  # metres from whoever of its side it goes with past which, banded, it goes back to them
+# Someone it's against this near one of its own is in a fight with them, which those of its side
+# within so many metres more come to, and go for before anyone else in their sight.
+GANG = 25.0
+AID_REACH = 90.0
+# After a kill, with nobody left in its sight: how likely it is to cheer, for the shyest and the
+# boldest, by jumping for joy so many times, and the seconds between jumps.
+CHEERS = (0.3, 0.8)
+CHEER_JUMPS = (1, 3)
+CHEER_GAP = 0.55
 RUN_FROM = 12.0  # metres of way left from which it runs
 RESPAWN_SECONDS = (2.0, 5.0)  # how long it lies dead before asking to be brought back
 ROAM = (25.0, 90.0)  # metres across the floor, the least and the most, to somewhere it wanders to
@@ -345,11 +435,11 @@ async def run_fighter_bot(
                         log_death(name, shooter.name if shooter else "?", item=message.data["item"])
                 if not isinstance(message, Snapshot):
                     continue
-                lives = fighter.lives
+                plan = fighter.plan
                 for command in fighter.decide(state, controls):
                     await controls.command(command)
-                if fighter.lives != lives:
-                    log_message(name, "a new life", elusive=fighter.elusive)
+                if fighter.plan != plan:
+                    log_message(name, "a new plan", plan=fighter.plan, why=fighter.why)
                 if fighter.rises(state.tick):
                     await controls.respawn()
                 await controls.send_input()
@@ -410,6 +500,11 @@ class Fighter:
         self.bodies = bodies
         self.roads = roads
         self.karts = karts
+        # Where the roads out begin on the walked floor, and every spot on them off it.
+        self._roads_out = [
+            spot for i, spot in enumerate(roads.nodes) if len(roads.ways[i]) == 1 and ground.node_at(spot) is not None
+        ]
+        self._roads_off = [spot for spot in roads.nodes if ground.node_at(spot) is None]
         self.targets = tuple(t.lower() for t in targets)
         self.dice = random.Random(seed)
         self.temper: Temper = temper(self.dice)
@@ -441,6 +536,8 @@ class Fighter:
         self._hurt_at = -FOREVER  # the tick someone last hurt it
         self._stung: tuple[str, int] | None = None  # who last hurt it from out of its weapon's reach, and when
         self._cover: Vec3 | None = None  # where it ducks to (feet)
+        self._hide: Vec3 | None = None  # and where it skulks
+        self._flank = 1  # which side of whoever its own are fighting it flanks: 1 or -1
         self._eyed = False  # whether someone it's against has it in their sight down a scope
         self._next_eyed = 0
         self._ready = 0  # the tick it may next fire
@@ -479,10 +576,21 @@ class Fighter:
         self._scrap: tuple[str, int] | None = None  # the kart it's done with, and the tick it gives up on it
         self._body: int | None = None  # the body it's in: a new one is a new life
         self.lives = 0  # how many lives it has begun
-        self.elusive = False  # whether this one is an elusive one
-        self._barren = 0  # the lives in a row it has ended with nobody killed
-        self._kills = 0  # how many it has killed this life
-        self._perch: Vec3 | None = None  # where an elusive life means to shoot from (feet)
+        self.plan = "hunt"  # what it's about: a key of PULLS
+        self.why = "a new life"  # what had it think again, last
+        self._plan_since = 0  # the tick it took it up
+        self._plan_kills = 0  # its kills then
+        self._empty_perch = False  # whether its last lurk got it nobody
+        self._held_since: int | None = None  # the tick it got to the spot it skulks to
+        self._hold_for = 0  # and the ticks it holds it
+        self.fear = self.heat = self.boredom = 0.0  # how it feels
+        self._felt = 0  # the tick it last weighed how it feels
+        self._frightened = False  # whether it's in a fright
+        self._fought = False  # whether it had someone to fight, last it looked
+        self._called = False  # whether one of its own was in a fight near by, last it looked
+        self._rethink: str | None = None  # something that happened that has it think again
+        self._cheers: list[int] = []  # the ticks it jumps for joy at
+        self._perch: Vec3 | None = None  # where a lurk means to shoot from (feet)
         self._perched: int | None = None  # the tick it got there
         self._showed = 0  # the tick its perch last showed it someone
         self._patience = 0  # ticks it gives a perch that shows it nobody
@@ -497,7 +605,17 @@ class Fighter:
                 task.cancel()
 
     def heard(self, event: Event, me: Player, state: WorldState) -> None:
-        """Something happened in the room: what hit it, what it hit, and what it killed."""
+        """Something happened in the room: what hit it, what it hit, what it killed, and which of its
+        own went down near it, and how each leaves it feeling."""
+        if event.t == "hit" and event.data["victim"] == me.id:
+            self._feel(state.tick)
+            self.fear += FEAR_PER_LIFE * float(event.data["damage"]) / self.bodies.life_of(me.avatar)
+        if event.t == "kill" and event.data["victim"] != me.id:
+            sides, fallen = sides_of(state.game), state.players.get(str(event.data["victim"]))
+            mine = fallen is not None and sides.get(fallen.id, -1) == sides.get(me.id, -2)
+            if mine and fallen is not None and _apart(me.pos, fallen.pos) <= AID_REACH:
+                self._feel(state.tick)
+                self.fear += FEAR_FALLEN
         if event.t == "hit":
             if event.data["victim"] == me.id and event.data.get("shooter") not in (None, me.id):
                 self._hurt_by = str(event.data["shooter"])
@@ -509,9 +627,14 @@ class Fighter:
                 self.hits += 1
         elif event.t == "shot" and event.data["id"] == me.id:
             self.shots += 1
-        elif event.t == "kill" and event.data["shooter"] == me.id:
+        elif event.t == "kill" and event.data["shooter"] == me.id and event.data["victim"] != me.id:
             self.kills += 1
-            self._kills += 1
+            self._feel(state.tick)
+            self.heat += HEAT_PER_KILL
+            low, high = CHEERS
+            if self.dice.random() < low + (high - low) * self.temper.nerve:
+                jumps = self.dice.randint(*CHEER_JUMPS)
+                self._cheers = [state.tick + round((1 + i) * CHEER_GAP * TICK_RATE) for i in range(jumps)]
 
     def rises(self, tick: int) -> bool:
         """Whether to ask now to be brought back from the dead: once, a few seconds after dying."""
@@ -556,7 +679,9 @@ class Fighter:
             if p.id != me.id and not p.dead and sides.get(p.id, -1) == sides.get(me.id, -2)
         ]
         stinger = self._stinger(foes, tick)
-        target = self._watch(state, me, foes, stinger, me.id in sides, tick)
+        target = self._watch(state, me, foes, allies, stinger, me.id in sides, tick)
+        if not idle:
+            self._reconsider(me, allies, foes, target, tick)
         if self._hops(me, tick):
             assert self._hop is not None
             asks = self._hop.fly(self.solids, me, tick, controls)
@@ -599,9 +724,25 @@ class Fighter:
             controls.shoot(False)
             return asks
         controls.look(self.aim.yaw + (math.pi / 2 if tick < self._aside_until and mark is None else 0), self.aim.pitch)
+        if self._cheer(target, tick, controls):
+            return asks
         self._move(me, target, stinger is not None or self._watched(me, foes, tick), tick, controls)
         self._fire(me, target, mark, allies, tick, controls)
         return asks
+
+    def _cheer(self, target: Player | None, tick: int, controls: Controls) -> bool:
+        """Whether it's jumping for joy at a kill, stood where it is, with nobody else to fight."""
+        if target is not None:
+            self._cheers = []
+        if not self._cheers:
+            return False
+        controls.stop()
+        controls.shoot(False)
+        controls.scope(False)
+        if tick >= self._cheers[0]:
+            self._cheers.pop(0)
+            controls.jump()
+        return True
 
     def _lie(self, tick: int, controls: Controls) -> list[str]:
         """Dead: nothing held, and a few seconds on, a word to be brought back."""
@@ -612,10 +753,11 @@ class Fighter:
         if self._died is None:
             self._died = tick
             self.deaths += 1
-            self._barren = 0 if self._kills else self._barren + 1
             self._rise = tick + round(self.dice.uniform(*RESPAWN_SECONDS) * TICK_RATE)
             self.target = self._noticed = self._goal = self._route = self._trip = self._scrap = self._hop = None
-            self._charge = self._cover = None
+            self._charge = self._cover = self._hide = None
+            self._cheers = []
+            self.heat = self.boredom = 0.0
         return []
 
     def _hops(self, me: Player, tick: int) -> bool:
@@ -643,10 +785,14 @@ class Fighter:
 
     def _ride(self, state: WorldState, me: Player, foes: list[Player], controls: Controls) -> list[str]:
         """Its trip has the controls, from where it boards to getting out: at the road's far end,
-        or sooner once whoever it's going for is near."""
+        or sooner once whoever it's going for is near, or the trip no longer leads where it's
+        going (its perch, on a lurk or a roost, and otherwise the nearest of those it's against)."""
         trip = self._trip
         assert trip is not None
-        trip.leave = bool(foes) and _apart(me.pos, foes[0].pos) < CLOSE_ENOUGH
+        going = self._perch if self.lurking else (_feet(foes[0]) if foes else None)
+        astray = going is None or _across(trip.plan.end, going) > TRIP_MOVED
+        near = not self.lurking and bool(foes) and _apart(me.pos, foes[0].pos) < CLOSE_ENOUGH
+        trip.leave = astray or near
         asks = trip.ride(state, me, controls)
         if trip.over:
             self._trip = None
@@ -669,7 +815,7 @@ class Fighter:
         if kart is None or kart.driver is not None or tick > self._scrap[1]:
             self._scrap = None
             return None
-        wanted = bool(foes) and _across(_feet(me), _feet(foes[0])) >= trip.FAR
+        wanted = self.plan == "roost" or (bool(foes) and _across(_feet(me), _feet(foes[0])) >= trip.FAR)
         near = _apart(me.pos, kart.pos) <= SCRAP_REACH
         return kart if target is None and near and not wanted else None
 
@@ -707,27 +853,159 @@ class Fighter:
         self.aim = Aim(self.skill, self.dice, self.aim.yaw, self.aim.pitch)
 
     def _live(self) -> None:
-        """A new life, and its stance for it: an elusive one the likelier the shyer it is and the
-        more lives it has just ended with nobody killed, for a fighter that would use a rifle."""
-        shy, bold = LURKS
-        sore, most = GRUDGE
-        chance = shy + (bold - shy) * self.temper.nerve + sore * min(self._barren, most)
-        marksman = self._sharp or ARMS[self.temper.arms[0]].scoped
-        self.elusive = marksman and self.dice.random() < chance
+        """A new life, which it begins by thinking afresh what it's about."""
         self.lives += 1
-        self._kills = 0
+        self.fear *= FRESH
+        self._rethink = "a new life"
         self._perch = self._perched = None
+
+    def _feel(self, tick: int) -> None:
+        """How it feels by ``tick``: its fear and heat worn off with the time gone, and its boredom
+        come on through it, if it had nobody to fight."""
+        gone = (tick - self._felt) / TICK_RATE
+        self._felt = tick
+        if gone <= 0:
+            return
+        self.fear *= 0.5 ** (gone / FEAR_HALF)
+        self.heat *= 0.5 ** (gone / HEAT_HALF)
+        shy, bold = BORED_SECONDS
+        self.boredom = 0.0 if self._fought else self.boredom + gone / (shy + (bold - shy) * self.temper.nerve)
+
+    def _reconsider(
+        self, me: Player, allies: list[Player], foes: list[Player], target: Player | None, tick: int
+    ) -> None:
+        """Whether something has it think again what it's about, and if it does, what it takes up."""
+        self._feel(tick)
+        fought, self._fought = self._fought, target is not None
+        if self._fought:
+            self.boredom = 0.0
+        why = self._rethink or self._moment(me, allies, foes, fought and target is None, tick)
+        self._rethink = None
+        if why is not None:
+            self._choose(me, allies, foes, why, tick)
+
+    def _moment(self, me: Player, allies: list[Player], foes: list[Player], fought: bool, tick: int) -> str | None:
+        """What, if anything, gives it pause now. Whenever it comes: a fright, the plan it's on
+        being one that can't go on, and on a skulk or a lurk, a call to a fight its own are in near
+        by; and once it has kept to a plan a while, a fight it was in being over (``fought``), its
+        having done all its plan was for, or boredom, which waits until it's got where it was
+        going unless it's very bored."""
+        low, high = BOLT
+        bolt = low + (high - low) * self.temper.nerve
+        frightened, self._frightened = (
+            self._frightened,
+            self.fear >= bolt or (self._frightened and self.fear >= bolt * CALM),
+        )
+        called, self._called = self._called, self._called_to(me, allies, foes)
+        if self._frightened and not frightened:
+            return "a fright"
+        if self.plan == "band" and not allies:
+            return "nobody to band with"
+        if self.plan == "skulk" and not foes:
+            return "nobody to skulk from"
+        if self.lurking and any(_rifled(p) and p.id < me.id for p in allies):
+            return "one of its own is lurking"
+        if self._called and not called and (self.lurking or self.plan == "skulk"):
+            return "a call"
+        if self.plan == "skulk" and self._held_since is not None and tick - self._held_since >= self._hold_for:
+            return "done skulking"
+        if tick - self._plan_since < SETTLED * TICK_RATE:
+            return None
+        if fought:
+            return "a fight over"
+        if self.boredom >= 1 and (self._goal is None or self.boredom >= 2):
+            return "bored"
+        return None
+
+    def _choose(self, me: Player, allies: list[Player], foes: list[Player], why: str, tick: int) -> None:
+        """What it takes up, given pause by ``why``: drawn by how drawn to each plan its nerve makes
+        it, how it feels and what's going on. Heat and boredom draw it to a hunt and fear from one;
+        fear, being outnumbered and a fight its own are in draw it to its own side, and a fight
+        theirs to a flank, as heat does; fear draws it to a skulk, where there's somewhere near by
+        out of their sight; and boredom from a skulk or a lurk, and out to a roost. A lurk or a
+        roost is for a fighter that would use a rifle while nobody else of its side holds one, a
+        roost only for one with the wits to drive out to it and where there's one that sees them,
+        and either less of one after one that got it nobody. The plan it's on it keeps to the
+        likelier after a fight, the less once it has done all it was for or is bored of it, and not
+        at all where it can't go on."""
+        if self.lurking and why != "a new life":
+            self._empty_perch = self.kills == self._plan_kills
+        rifle = any(ARMS[arm].scoped for arm in self.temper.arms)
+        marksman = rifle and (self._sharp or ARMS[self.temper.arms[0]].scoped)
+        taken = any(_rifled(p) for p in allies)
+        fights = self._called_to(me, allies, foes)
+        near = sum(1 for p in foes if _apart(me.pos, p.pos) <= CROWD)
+        outnumbered = max(0, near - sum(1 for p in allies if _apart(me.pos, p.pos) <= CROWD))
+        keep = {"a fight over": KEEP, "done skulking": AGAIN, "bored": AGAIN}.get(why, 1.0)
+        if why in (
+            "nobody to band with",
+            "nobody to skulk from",
+            "nowhere to skulk",
+            "one of its own is lurking",
+            "no way out to a roost",
+        ):
+            keep = 0.0
+        pulls: dict[str, float] = {}
+        for plan, (shy, bold) in PULLS.items():
+            pull = shy + (bold - shy) * self.temper.nerve
+            if plan == "hunt":
+                pull = (pull + HEATED * self.heat + RESTLESS * self.boredom) / (1 + DAUNTED * self.fear)
+            elif plan == "band":
+                pull = (pull + HUDDLE * self.fear + CALLED * fights + OUTNUMBERED * outnumbered) * bool(allies)
+            elif plan == "flank":
+                pull = (pull + HEATED * self.heat) * fights / (1 + DAUNTED * self.fear)
+            elif plan == "skulk":
+                pull = (pull + COWER * self.fear) * bool(foes) / (1 + self.boredom)
+            else:
+                lurks = marksman and not taken and (plan == "lurk" or self._sharp)
+                empty = EMPTY_PERCH if self._empty_perch else 1
+                bored = 1 / (1 + self.boredom) if plan == "lurk" else 1 + RESTLESS * self.boredom
+                pull *= lurks * empty * bored
+            pulls[plan] = pull * (keep if plan == self.plan else 1)
+        # A skulk needs somewhere near by out of their sight, and a roost somewhere far out that
+        # sees them.
+        hide = self._cover_from(me, self.bodies.eye_of(foes[0])) if pulls["skulk"] and foes else None
+        pulls["skulk"] *= hide is not None
+        roost = self._roost_for(me, foes) if pulls["roost"] and foes else None
+        pulls["roost"] *= roost is not None
+        if not any(pulls.values()):
+            pulls["hunt"] = 1.0
+        plan = self.dice.choices(list(pulls), weights=list(pulls.values()))[0]
+        self.why = why
+        if why == "bored":
+            self.boredom = 0.0
+        if plan == self.plan and why in ("a fight over", "a fright", "a call"):
+            return  # it carries on as it was
+        self.plan, self._plan_since, self._plan_kills = plan, tick, self.kills
+        if me.riding is None:
+            self._trip = None  # a trip it was on its way to is for what it was about
+        self._perched = self._held_since = None
+        self._hide, self._perch = hide, roost if plan == "roost" else None
+        if plan == "roost":
+            self._trip, self._next_trip = None, tick  # out to it at once
+        if plan == "flank":
+            fight = self._fights(allies, foes)
+            self._flank = 1 if fight is None or self._side_of(me, *fight) >= 0 else -1
+        self._hold_for = round(self.dice.uniform(*SKULK_HOLD) * TICK_RATE)
+
+    @property
+    def lurking(self) -> bool:
+        """Whether it's on a lurk or a roost: keeping to a perch, its rifle out."""
+        return self.plan in ("lurk", "roost")
 
     @property
     def nerve(self) -> float:
-        """How bold it is this life: its temper's nerve, and little of that through an elusive one."""
-        return min(self.temper.nerve, LURK_NERVE) if self.elusive else self.temper.nerve
+        """How bold it is on what it's about: its temper's nerve, little of it on a lurk, a roost or
+        a skulk, and plenty of it on a hunt or a flank."""
+        if self.lurking or self.plan == "skulk":
+            return min(self.temper.nerve, LURK_NERVE)
+        return max(self.temper.nerve, HUNT_NERVE) if self.plan in ("hunt", "flank") else self.temper.nerve
 
     @property
     def _favourite(self) -> str:
-        """The weapon it would rather hold this life: its rifle through an elusive one."""
+        """The weapon it would rather hold on what it's about: its rifle on a lurk."""
         rifle = next((arm for arm in self.temper.arms if ARMS[arm].scoped), None)
-        return rifle if self.elusive and rifle is not None else self.temper.arms[0]
+        return rifle if self.lurking and rifle is not None else self.temper.arms[0]
 
     def _foes(self, state: WorldState, me: Player, sides: Mapping[str, int], tick: int) -> list[Player]:
         """Those it's against, nearest first."""
@@ -756,12 +1034,20 @@ class Fighter:
         return next((p for p in foes if p.id == by), None)
 
     def _watch(
-        self, state: WorldState, me: Player, foes: list[Player], stinger: Player | None, sided: bool, tick: int
+        self,
+        state: WorldState,
+        me: Player,
+        foes: list[Player],
+        allies: list[Player],
+        stinger: Player | None,
+        sided: bool,
+        tick: int,
     ) -> Player | None:
         """Who it's fighting this tick: the nearest of those it's against in its sight, once it has
         had its reaction to them. In a game with sides (``sided``), whoever its side would rather
-        it went for, and from a perch, now and then, someone else than it last shot at. It looks
-        among the nearest few, and for whoever has stung it (``stinger``)."""
+        it went for: someone nearest dead, or one of its own (``allies``) is already fighting, two
+        on one; and from a perch, now and then, someone else than it last shot at. It looks among
+        the nearest few, and for whoever has stung it (``stinger``)."""
         checked = foes[: PERCH_CHECKS if self._perched is not None else SIGHT_CHECKS]
         if stinger is not None and stinger not in checked:
             checked = [*checked, stinger]
@@ -798,7 +1084,7 @@ class Fighter:
             and _apart(me.pos, nearest.pos) >= STICK * _apart(me.pos, current.pos)
         ):
             return current
-        chosen = hurt or weak or nearest
+        chosen = hurt or weak or self._ganged(in_sight, allies) or nearest
         self._hurt_by = None
         if self._noticed is None or self._noticed[0] != chosen.id:
             known = self.target == chosen.id
@@ -865,6 +1151,11 @@ class Fighter:
         """Whether it has the wits to weigh things: which weapon suits, who's nearest dead."""
         return self._nous < self.skill.wits
 
+    def _ganged(self, in_sight: list[Player], allies: list[Player]) -> Player | None:
+        """Of those in its sight, whoever one of its own is in a fight with, if anyone is."""
+        fight = self._fights(allies, in_sight)
+        return None if fight is None else fight[1]
+
     def _weakest(self, me: Player, in_sight: list[Player]) -> Player | None:
         """Who its side would rather it went for than the nearest in its sight: someone in its
         weapon's reach a good deal nearer dead, for a fighter with the wits to pick them out."""
@@ -886,8 +1177,11 @@ class Fighter:
         tick: int,
     ) -> None:
         """Where it's going, with nobody to fight where it stands: out of the sight of whoever has
-        it stung (``stinger``), a heart when it's hurt, whoever it's against, its own side, or with
-        nobody to go for, wherever it wanders. Nowhere while it stands by (``idle``)."""
+        it stung (``stinger``), a heart when it's hurt, and otherwise as its plan has it: a perch
+        on a lurk, somewhere out of sight on a skulk, whichever of its side it goes with on a band
+        (and their fight), and on a hunt or a band, a fight its own are in; else whoever it's
+        against, or with nobody to go for, wherever it wanders. Nowhere while it stands by
+        (``idle``)."""
         feet = _feet(me)
         if self._duck(me, stinger, tick):
             return
@@ -895,22 +1189,33 @@ class Fighter:
         if heart is not None:
             self._go(me, heart, tick)
             return
-        # An elusive life keeps to its perch, but for a fight right on top of it.
+        # A lurk keeps to its perch, but for a fight right on top of it.
         brawl = target is not None and _apart(me.pos, target.pos) <= ARMS["gun"].reach
-        if self.elusive and foes and not brawl and self._lurk(me, foes, target is not None, tick):
+        if self.lurking and foes and not brawl and self._lurk(me, foes, target is not None, tick):
             return
         quarry = target or (foes[0] if foes else None)
-        if foes and not self.elusive and self._charges(me, foes, allies, tick):
+        if foes and not self.lurking and self._charges(me, foes, allies, tick):
             return
         if target is not None and self._in_reach(me, target):
             self._goal = self._route = None  # a fight where it stands: its steps are the fight's
             return
-        near_fight = quarry is not None and _apart(me.pos, quarry.pos) <= FAR_FIGHT
-        if allies and not near_fight:
-            buddy = min(allies, key=lambda p: _apart(me.pos, p.pos))
+        if self.plan == "skulk" and target is None and foes:
+            if self._skulk(me, foes[0], tick):
+                return
+            self._rethink = "nowhere to skulk"
+        fight = self._fights(allies, foes)
+        if target is None and fight is not None and self.plan in ("hunt", "band", "flank"):
+            if _apart(me.pos, fight[0].pos) <= AID_REACH:
+                quarry = fight[1]  # to its own's fight, two on one
+                if self.plan == "flank" and self._flanks(me, *fight, tick):
+                    return
+        elif self.plan == "band" and allies:
+            buddy = self._buddy(me, allies)
             if _apart(me.pos, buddy.pos) > KEEP_WITH:
                 self._go(me, _feet(buddy), tick)
                 return
+            if target is None and foes:
+                quarry = min(foes, key=lambda p: _apart(buddy.pos, p.pos))  # with them, for whoever is nearest them
         if quarry is None:
             if idle:
                 self._goal = self._route = None
@@ -924,12 +1229,54 @@ class Fighter:
         if self._sighted.get(quarry.id) and _across(feet, _feet(quarry)) <= hold:
             self._goal = self._route = None
             return
-        if target is None and self._drives(me, quarry, tick):
+        if target is None and self._drives(me, _feet(quarry), tick):
             return
         self._go(me, _feet(quarry), tick)
 
+    def _fights(self, allies: list[Player], foes: list[Player]) -> tuple[Player, Player] | None:
+        """One of its own in a fight, and whoever it's against that they're fighting: of each of
+        those it's against this near one of its own, the nearest of them to them."""
+        near = [
+            (_apart(ally.pos, foe.pos), ally, foe)
+            for ally in allies
+            for foe in foes
+            if _apart(ally.pos, foe.pos) <= GANG
+        ]
+        if not near:
+            return None
+        _, ally, foe = min(near, key=lambda n: n[0])
+        return ally, foe
+
+    def _called_to(self, me: Player, allies: list[Player], foes: list[Player]) -> bool:
+        """Whether one of its own is in a fight within its reach to come to."""
+        fight = self._fights(allies, foes)
+        return fight is not None and _apart(me.pos, fight[0].pos) <= AID_REACH
+
+    def _buddy(self, me: Player, allies: list[Player]) -> Player:
+        """Whichever of its side it goes with on a band: the nearest person of them in its reach,
+        since a person on its side is the one to back up, and otherwise the nearest of them."""
+        people = [p for p in allies if not p.bot and _apart(me.pos, p.pos) <= AID_REACH]
+        return min(people or allies, key=lambda p: _apart(me.pos, p.pos))
+
+    def _skulk(self, me: Player, foe: Player, tick: int) -> bool:
+        """Whether it's out of sight of the nearest of those it's against for a skulk, letting them
+        come to it: at a spot near by that they can't see, found afresh once they can."""
+        eye = self.bodies.eye_of(foe)
+        if self._hide is None or not self._hidden(me, eye, self._hide):
+            self._hide = self._cover_from(me, eye)
+        if self._hide is None:
+            return False
+        feet = _feet(me)
+        if _across(feet, self._hide) <= ARRIVED and abs(feet.y - self._hide.y) <= 2:
+            self._goal = self._route = None
+            if self._held_since is None:
+                self._held_since = tick
+            return True
+        self._go(me, self._hide, tick)
+        return self._goal is not None
+
     def _lurk(self, me: Player, foes: list[Player], sighted: bool, tick: int) -> bool:
-        """An elusive life's place, where it has one: a perch that sees whoever it's against, kept
+        """A lurk's place, where it has one: a perch that sees whoever it's against, kept
         until it gets it hurt or has shown it nobody (``sighted``) for too long, stood right on
         for each shot and stepped off between them. False with none in its reach, when it's as
         shy a fighter as any: toward them until they're in its sight."""
@@ -946,16 +1293,25 @@ class Fighter:
             self._hurt_at > self._perched or tick - max(self._perched, self._showed) > self._patience
         )
         if spent or (perch is None and tick >= self._next_perch):
-            perch = self._perch = self._perch_for(me, foes)
+            perch = self._perch = self._roost_for(me, foes) if self.plan == "roost" else self._perch_for(me, foes)
             self._perched = None
             self._next_perch = tick + round(PERCH_EVERY * TICK_RATE)
             self._patience = round(self.dice.uniform(*PERCH_PATIENCE) * TICK_RATE)
         if perch is None:
+            if self.plan == "roost":
+                self._rethink = "no way out to a roost"  # none out there sees them now
             return False
         if self._perched is not None and (on or tick < self._shift_until):
             self._goal = self._route = None  # on it, or off to one side of it between its stands
         elif self._perched is not None and level and _across(feet, perch) <= PERCH_HOLD:
             self._goal, self._route, self._within = perch, None, ON_SPOT  # a step back onto it
+        elif self.plan == "roost" and _across(feet, perch) >= trip.FAR:
+            # Out to it by kart, stood by while the trip is planned.
+            if not self._drives(me, perch, tick) and self._planning is None:
+                self._rethink = "no way out to a roost"
+                return False
+            if self._trip is None:
+                self._goal = self._route = None
         else:
             self._go(me, perch, tick, ON_SPOT)
             if self._goal is None:
@@ -1007,6 +1363,52 @@ class Fighter:
             )
         return self._eyed
 
+    def _roost_for(self, me: Player, foes: list[Player]) -> Vec3 | None:
+        """Somewhere far out to shoot from: of a sample of the spots on the roads off the walked
+        floor, a drive from it and a good way off the nearest of those it's against
+        (``ROOST_FROM``), the nearest that sees one of the nearest of them, one that sees more of
+        them going for as much nearer (``ROOST_SEES`` a head); None where none sees any, or where
+        it's a long walk from any road out to one (``ROOST_WALK``)."""
+        near, feet = foes[:PERCH_FOES], _feet(me)
+        if not any(_across(feet, out) <= ROOST_WALK for out in self._roads_out):
+            return None
+        least, most = ROOST_FROM
+        spots = [
+            spot
+            for spot in self._roads_off
+            if least <= _across(spot, _feet(near[0])) <= most and _across(spot, feet) >= trip.FAR
+        ]
+        marks = [self._chest(foe) for foe in near]
+
+        def sees(spot: Vec3) -> int:
+            eye = Vec3(spot.x, spot.y + EYE_HEIGHT, spot.z)
+            return sum(_apart(eye, mark) <= SCOPED_SIGHT and self.solids.clear(eye, mark) for mark in marks)
+
+        sample = self.dice.sample(spots, min(ROOST_PICKS, len(spots)))
+        seeing = [(_across(feet, spot) - ROOST_SEES * seen, spot) for spot in sample if (seen := sees(spot))]
+        return min(seeing, key=lambda w: w[0])[1] if seeing else None
+
+    def _side_of(self, me: Player, ally: Player, foe: Player) -> float:
+        """Which side it's on of the way from one of its own to whoever they're fighting: above 0
+        to the left of it, below to the right."""
+        dx, dz = foe.pos.x - ally.pos.x, foe.pos.z - ally.pos.z
+        return dx * (me.pos.z - ally.pos.z) - dz * (me.pos.x - ally.pos.x)
+
+    def _flanks(self, me: Player, ally: Player, foe: Player, tick: int) -> bool:
+        """Whether it's on its way round to one side of ``foe``, whom ``ally`` is fighting, to come
+        at them from there: to a spot ``FLANK`` off them square to the way ``ally`` faces them, on
+        the side it took up the flank on. False once it's there, or there's no way there, when it
+        comes at them as anyone does."""
+        dx, dz = foe.pos.x - ally.pos.x, foe.pos.z - ally.pos.z
+        length = math.hypot(dx, dz) or 1.0
+        there = _feet(foe)
+        side = Vec3(there.x - dz / length * FLANK * self._flank, there.y, there.z + dx / length * FLANK * self._flank)
+        node = self.ground.node_at(side, OFF_FLOOR)
+        if node is None or _across(_feet(me), self.ground.nodes[node]) <= FLANKED:
+            return False
+        self._go(me, self.ground.nodes[node], tick, FLANKED)
+        return self._goal is not None
+
     def _perch_for(self, me: Player, foes: list[Player]) -> Vec3 | None:
         """Somewhere to shoot from: of a sample of the lookouts and the floors indoors within its
         reach, clear of whoever it's against and off the perch it has, the nearest that sees one
@@ -1054,21 +1456,21 @@ class Fighter:
         self._goal = self._route = None
         return True
 
-    def _drives(self, me: Player, quarry: Player, tick: int) -> bool:
-        """Whether it's on its way to board a kart to go for ``quarry`` in: a long way off, along
+    def _drives(self, me: Player, there: Vec3, tick: int) -> bool:
+        """Whether it's on its way to board a kart to go ``there`` (feet) in: a long way off, along
         the roads. The trip is planned off the event loop, and it carries on on foot meanwhile."""
-        feet, there = _feet(me), _feet(quarry)
+        feet = _feet(me)
+        if self._planning is not None:
+            if not self._planning.done():
+                return False
+            planned, self._planning = self._planning.result(), None
+            if planned is not None:
+                self._trip = Trip(planned, self._driving, self.karts, self.solids, self.dice)
         if self._trip is not None:
             if _across(there, self._trip.plan.end) <= TRIP_MOVED:
                 self._go(me, self._trip.plan.board, tick)
                 return True
             self._trip = None  # they've gone somewhere else since
-        if self._planning is not None:
-            if self._planning.done():
-                planned, self._planning = self._planning.result(), None
-                if planned is not None:
-                    self._trip = Trip(planned, self._driving, self.karts, self.solids, self.dice)
-            return False
         if tick >= self._next_trip and _across(feet, there) >= trip.FAR:
             self._next_trip = tick + round(TRIP_EVERY * TICK_RATE)
             self._planning = asyncio.get_running_loop().create_task(
@@ -1124,9 +1526,11 @@ class Fighter:
         if self._finding is not None and self._finding.done():
             path, self._finding = (None if self._finding.cancelled() else self._finding.result()), None
             self._route = Route(self.ground, path, tick, me.avatar, self._doors) if path else None
-            if self._flies(me, goal, path, tick):
+            # A way found for somewhere it has since stopped going is weighed against nothing.
+            lasting = self._found_for is not None and _apart(self._found_for, goal) <= REPLAN
+            if lasting and self._flies(me, goal, path, tick):
                 return
-            if path is None:
+            if lasting and path is None:
                 # No way there over the ground: it leaves the place alone a while.
                 self._goal = None
                 self._next_find = tick + round(NO_WAY_SECONDS * TICK_RATE)
@@ -1160,7 +1564,8 @@ class Fighter:
             return False
         feet = _feet(me)
         if path is not None:
-            spots = [feet, *(self.ground.nodes[i] for i in path)]
+            # A rectangle of open floor is crossed straight, not by way of its middle.
+            spots = [feet, *(self.ground.nodes[i] for i in path if i not in self.ground.areas), goal]
             way = sum(_apart(a, b) for a, b in itertools.pairwise(spots))
             if way < HOP_SAVES * (abs(goal.y - feet.y) + _across(feet, goal)):
                 return False
@@ -1244,7 +1649,7 @@ class Fighter:
                 return (0.0, 0.0)  # a rifle is fired from a stand
         else:
             self._sways(tick, jinks)
-        far = math.inf if self.elusive else min(self._far(arm), arm.reach * 0.9)  # a perch isn't left to close in
+        far = math.inf if self.lurking else min(self._far(arm), arm.reach * 0.9)  # a perch isn't left to close in
         radial = 1.0 if self._coming or apart > far else -1.0 if apart < near else 0.0
         return (tx * radial + tz * self._sway, tz * radial - tx * self._sway)
 
@@ -1411,6 +1816,11 @@ class Fighter:
 
     def _chest(self, p: Player) -> Vec3:
         return mark_on(p.pos, self.bodies.hitbox(p.avatar), CHEST)
+
+
+def _rifled(p: Player) -> bool:
+    """Whether ``p`` has a rifle out."""
+    return p.item is not None and p.item.id in ARMS and ARMS[p.item.id].scoped
 
 
 def _feet(p: Player) -> Vec3:

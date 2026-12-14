@@ -3,8 +3,11 @@ where it's going, or one far longer than the hop.
 
 A hop is straight up, straight across and straight down (``plan``): up from where it stands to
 clear of whatever is between, across to over where it's going, and down onto it, with nothing in
-the way of a body on any of the three. From then the ``Hop`` has the controls (``fly``): it asks
-for a jetpack, climbs, crosses holding its height, comes down, and brakes before it lands.
+the way of a body on any of the three. It's taken only from under the open sky to under the open
+sky: indoors, the way up or down is a stair, and a body is wider than the rays that look for one.
+From then the ``Hop`` has the controls (``fly``): it asks for a jetpack, climbs, crosses holding its
+height, comes down, and brakes before it lands; held up on the way (a body that doesn't fit where
+the rays went), it comes straight down where it is.
 """
 
 from __future__ import annotations
@@ -34,11 +37,17 @@ BRAKING = 0.25  # the share of a second's fuel that a second of coming down at t
 ASK_EVERY = TICK_RATE  # ticks between its askings for a jetpack it isn't wearing yet
 GIVEN = 3.0  # seconds it gives a jetpack it asked for to be on its back
 LASTS = 20.0  # seconds a hop may take in all before it's given up on
+SKY = 40.0  # metres of open air over each end of a hop, from a body's head up
+# Held up: how many seconds a climb or a crossing may go without getting on by so many metres before
+# it's given up and it comes down where it is.
+STALL = (0.6, 0.5)
 
 
 def plan(solids: Solids, feet: Vec3, goal: Vec3) -> Hop | None:
     """The hop from ``feet`` to ``goal`` (feet) or to beside it, or None where there's none to be
     had: too far for a tank, or something in the way however high it's crossed at."""
+    if not _open(solids, feet):
+        return None
     # Where it may come down: there, or a step from there on the same floor (someone at a rail
     # has the rail beside them).
     lands = [goal]
@@ -46,6 +55,7 @@ def plan(solids: Solids, feet: Vec3, goal: Vec3) -> Hop | None:
         x, z = goal.x + dx, goal.z + dz
         if abs(solids.ground_at(x, z, goal.y + 0.5) - goal.y) <= 0.3:
             lands.append(Vec3(x, goal.y, z))
+    lands = [land for land in lands if _open(solids, land)]
     for clearance in CLEARANCES:
         top = max(feet.y, goal.y) + clearance
         up = Vec3(feet.x, top, feet.z)
@@ -60,6 +70,12 @@ def plan(solids: Solids, feet: Vec3, goal: Vec3) -> Hop | None:
             if _free(solids, up, over) and _free(solids, over, land):
                 return Hop(land, top)
     return None
+
+
+def _open(solids: Solids, feet: Vec3) -> bool:
+    """Whether a body stood at ``feet`` has the open sky over it."""
+    head = feet.y + BODY[1]
+    return solids.clear(Vec3(feet.x, head, feet.z), Vec3(feet.x, head + SKY, feet.z))
 
 
 def _free(solids: Solids, a: Vec3, b: Vec3) -> bool:
@@ -90,6 +106,7 @@ class Hop:
     _leg: str = "up"  # "up", "across" or "down"
     _began: int | None = None
     _asked: int = -ASK_EVERY
+    _got: tuple[float, int] = (-math.inf, 0)  # the most it has got on by on this leg, and the tick it did
 
     def fly(self, solids: Solids, me: Player, tick: int, controls: Controls) -> list[str]:
         """Set the controls for this snapshot; returns the commands to send with it."""
@@ -120,14 +137,36 @@ class Hop:
             if under < 0.3:
                 controls.jump()
             if feet.y >= self.top:
-                self._leg = "across"
+                self._next("across", tick)
+            else:
+                self._getting_on("up", feet.y, tick)
         elif self._leg == "across":
             controls.thrust(feet.y < self.top or me.vy < 0)
             controls.walk_toward(feet, self.goal)
-            if math.hypot(self.goal.x - feet.x, self.goal.z - feet.z) <= OVER:
-                self._leg = "down"
+            left = math.hypot(self.goal.x - feet.x, self.goal.z - feet.z)
+            if left <= OVER:
+                self._next("down", tick)
+            else:
+                self._getting_on("across", -left, tick)
         else:
             controls.thrust(me.vy < -DESCENT)
             if under < 0.3 and abs(me.vy) < 0.5:
                 self.over = True
         return []
+
+    @property
+    def held_up(self) -> bool:
+        """Whether it gave up on getting there, held up on the way: it came down where it was."""
+        return self._got[0] == math.inf
+
+    def _next(self, leg: str, tick: int) -> None:
+        self._leg, self._got = leg, (-math.inf, tick)
+
+    def _getting_on(self, leg: str, by: float, tick: int) -> None:
+        """Whether this leg is getting on (``by``, the more the further on): held up a while, it
+        comes down where it is."""
+        seconds, metres = STALL
+        if by >= self._got[0] + metres:
+            self._got = (by, tick)
+        elif tick - self._got[1] > seconds * TICK_RATE:
+            self._leg, self._got = "down", (math.inf, tick)
