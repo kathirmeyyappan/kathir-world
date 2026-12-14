@@ -30,10 +30,15 @@ export interface BotLook {
   weight: number;
 }
 
-// How likely each of a look's colours is to be drawn, beside a look that comes in none: a look
-// that comes in colours (Yoshi's nine) is each of them at half that, and the standard body each of
-// the named colours at a third, so every colour is met without either crowding the rest out.
-export const BOT_WEIGHTS = { colour: 1 / 2, standard: 1 / 3 };
+// How likely a look is to be drawn, beside a plain look at 1 (a bot's chance of one is its weight
+// over the sum of all of them): a look that comes in colours (Yoshi's nine) each of them at a half,
+// and the standard body each of the named colours at a third, so every colour is met without
+// either crowding the rest out; and the looks met rarely, each at its own.
+export const BOT_WEIGHTS: { colour: number; standard: number; rare: Partial<Record<AvatarId, number>> } = {
+  colour: 1 / 2,
+  standard: 1 / 3,
+  rare: { plankton: 1 / 10, gary: 1 / 8 },
+};
 
 // Every look a game's bot can be drawn in: each look on foot a person can take, in each colour it
 // comes in, and the standard body in each named colour.
@@ -42,7 +47,7 @@ export const BOT_LOOKS: readonly BotLook[] = [
     (id) => id !== 'standard' && AVATARS[id].class === 'walker' && AVATARS[id].command !== null && !AVATARS[id].hidden,
   ).flatMap((avatar) => {
     const colours = Object.keys(AVATARS[avatar].colours ?? {});
-    if (colours.length === 0) return [{ look: { avatar, colour: null }, weight: 1 }];
+    if (colours.length === 0) return [{ look: { avatar, colour: null }, weight: BOT_WEIGHTS.rare[avatar] ?? 1 }];
     // Its own colour is the look by its own command, so asked for with none.
     return colours.map((colour, i) => ({
       look: { avatar, colour: i === 0 ? null : colour },

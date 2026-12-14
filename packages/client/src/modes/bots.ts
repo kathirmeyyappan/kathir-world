@@ -32,7 +32,7 @@ export function settable(hooks: ModeHooks): boolean {
 const SKINS: Record<BotSkins, Choice> = {
   all: { value: 'all', label: 'All', note: 'any skin' },
   standard: { value: 'standard', label: 'Standard only', note: 'the standard body' },
-  custom: { value: 'custom', label: 'Custom only', note: 'any skin but the standard body' },
+  custom: { value: 'custom', label: 'Custom only', note: 'only custom skins' },
 };
 
 // How many bots the game brings, one more or one fewer at a press, and under it the skins they're

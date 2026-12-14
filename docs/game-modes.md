@@ -238,7 +238,8 @@ in the game's state (`GameState.bots`, the first of them bot 1): its `key`, whic
 players, its level, the `look` the room drew for it as it was added (one nobody there wears, while
 there's one, each as likely as its weight: of `BOT_LOOKS`, every look on foot a person can take,
 each at 1, a look that comes in colours in every one of them at half that, Yoshi's nine, and the
-standard body in each named colour at a third, `BOT_WEIGHTS`, asked of the host in as `red-yoshi`
+standard body in each named colour at a third, Plankton at a tenth and Gary at an eighth,
+`BOT_WEIGHTS`, a bot's chance of each its weight over the sum of them all, asked of the host in as `red-yoshi`
 or `red-standard`; BOT SKINS, `GameState.botSkins`, narrows it to the standard body alone or to
 every look but it, and a mode keeps its bots out of any look it names, `Game.unfit`: shootout's
 are never Plankton, too small a mark for a fair fight), and once it has come the `id` of the
