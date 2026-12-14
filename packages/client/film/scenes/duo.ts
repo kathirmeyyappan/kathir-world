@@ -417,9 +417,9 @@ const SCENES: Record<string, Shot> = {
   async whiz(take) {
     await take.scenery('desert', 'day');
     const road = alongRoad(ROADS[6]);
-    const { drive, runUp } = await karts(take, [road, road], 14, { gap: 0, lanes: [-1.7, 1.7] });
-    const lens = (t: number) => lift(road.middle[Math.round(112 + t * 2)], 0.55);
-    await take.camera({ from: lens(0), at: lift(road.middle[40], 0.8), fov: 76, sight: 900 });
+    const { drive, runUp } = await karts(take, [road, road], 60, { gap: 0, lanes: [-1.7, 1.7] });
+    const lens = (t: number) => lift(road.middle[Math.round(150 + t * 2)], 0.55);
+    await take.camera({ from: lens(0), at: lift(road.middle[75], 0.8), fov: 76, sight: 900 });
     await take.settle();
     await runUp(1.2);
     let look: Vec3 | null = null;
@@ -427,7 +427,7 @@ const SCENES: Record<string, Shot> = {
     await roll(
       take,
       'whiz',
-      6,
+      6.5,
       async (t) => {
         const [a, b] = await drive({ drift: false });
         const from = lens(t);
@@ -744,8 +744,8 @@ const SCENES: Record<string, Shot> = {
     };
     const under = (t: number) => ({
       from: lift(ahead(spot, yaw, -5 + t * 0.4), 0.2),
-      at: lift(ahead(spot, yaw, 14), 22),
-      fov: 100,
+      at: lift(ahead(spot, yaw, 14), 15),
+      fov: 72,
       sight: 1200,
     });
     const act = async (t: number) => {
@@ -754,7 +754,7 @@ const SCENES: Record<string, Shot> = {
       const head = t < 0.5 ? lift(lair, 2) : dragon.pos;
       for (const a of [waluigi, krabs]) await a.hold(aim(await a.where(), head));
       // Up, it turns on them, and comes in over them as it roars.
-      if (t > 3.7) await wyrm.hold({ ...aim(dragon, lift(spot, 1)), my: t > 4.3 ? 0.3 : 0 });
+      if (t > 3.7) await wyrm.hold({ ...aim(dragon, lift(spot, 1)), my: t > 4.1 ? 0.6 : 0 });
       if (hits(t, 3.9)) await wyrm.tap({ actions: ['roar-1'] });
     };
     await take.camera(behind(0));
