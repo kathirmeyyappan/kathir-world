@@ -6,6 +6,9 @@ import json
 import httpx
 import pytest
 from common import RoomConnectionError, connection
+from common.protocol import decode
+from websockets.asyncio.client import connect as dial
+from websockets.asyncio.server import ServerConnection, serve
 
 from tests.helpers import welcome
 
@@ -105,3 +108,28 @@ def test_connection_accepts_welcome_and_times_out_cleanly() -> None:
             )
         )
     assert timeout_socket.close_code == 1000
+
+
+def test_a_bot_behind_its_room_takes_everything_waiting_at_once() -> None:
+    async def scenario() -> None:
+        more = asyncio.Event()
+
+        async def room(socket: ServerConnection) -> None:
+            for n in range(3):
+                await socket.send(json.dumps({"t": "chat", "n": n}))
+            await more.wait()
+            await socket.send(json.dumps({"t": "chat", "n": 3}))
+            await socket.wait_closed()
+
+        async with serve(room, "127.0.0.1", 0) as server:
+            port = next(iter(server.sockets)).getsockname()[1]
+            async with dial(f"ws://127.0.0.1:{port}") as socket:
+                client = connection.Connection("room", "bot", decode(json.dumps(welcome())), "direct", socket)  # type: ignore[arg-type]
+                await asyncio.sleep(0.2)  # fallen behind: three messages wait
+                behind = await client.receive_behind()
+                assert [m.data["n"] for m in behind] == [0, 1, 2]  # type: ignore[union-attr]
+                # Caught up, it waits for the next and takes it alone, none lost to the wait cut short.
+                more.set()
+                assert [m.data["n"] for m in await client.receive_behind()] == [3]  # type: ignore[union-attr]
+
+    asyncio.run(scenario())

@@ -14,8 +14,12 @@ run again as it was.
 
 The room seats its racers and holds them on the grid, lets them go, sets a kart that leaves the
 track back on it, and takes them out of their karts once they're over the line, so the bot only
-drives: a frame for every snapshot, which keeps its keys a tick behind what it sees. A track's line
-is worked out off the event loop, once for every bot in the process that takes the same one.
+drives: a frame for every snapshot, which keeps its keys a tick behind what it sees, and one only
+for the newest when it has fallen behind, since the room steps a kart once for each of its frames,
+up to three a tick, and a run of frames decided on stale snapshots would send it off at three times
+its speed the way it was going. A track's line is worked out on the event loop a little at a time,
+once for every bot in the process that takes the same one, and until it's there the racer drives
+down the middle of the road.
 """
 
 from __future__ import annotations
@@ -23,7 +27,6 @@ from __future__ import annotations
 import asyncio
 import math
 import random
-import threading
 import time
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
@@ -44,8 +47,8 @@ from common import (
 )
 from common.controls import TICK_RATE
 from common.deployment import validate_duration
-from common.driving import Driver, Keys, skill
-from common.racing_line import Line, Shape, racing_line
+from common.driving import Driver, Keys, Skill, skill
+from common.racing_line import Line, Shape, middle_line, racing_line_paced
 
 MOST_LATE = 10  # ticks: the most a driver allows for between what it sees and its keys being taken
 # How good a racer its game's least level asks for and its most, of all a driver can be: short of
@@ -67,39 +70,55 @@ ICY_SECONDS = 180  # how far into a race it looks for the day's ice: longer than
 LONG = (14, 26)
 SHORT = (5, 9)
 
-_building = threading.Lock()
+LINES_KEPT = 64  # the lines a process keeps once worked out, for the bots that ask for them again
+
+_lines: dict[tuple[int, Shape, str], Line] = {}
+_working: dict[tuple[int, Shape, str], asyncio.Task[Line]] = {}
 
 
-@lru_cache(maxsize=64)
-def _line(track: int, shape: Shape, kart: str) -> Line:
-    return racing_line(load_roads().track(track), shape, load_karts().of(kart))
-
-
-def line_of(track: int, shape: Shape, kart: str) -> Line:
+async def line_of(track: int, shape: Shape, kart: str) -> Line:
     """The line of ``shape`` along race track ``track`` for a kart of that kind, worked out once
-    however many ask for it at once: the bots of a race all want theirs as it's set up."""
-    with _building:
-        return _line(track, shape, kart)
+    however many ask for it at once (the bots of a race all want theirs as it's set up), a sweep
+    at a time on the event loop, which every bot in the process runs on."""
+    key = (track, shape, kart)
+    if key in _lines:
+        return _lines[key]
+    task = _working.get(key)
+    if task is None or task.get_loop() is not asyncio.get_running_loop():
+        task = asyncio.create_task(racing_line_paced(load_roads().track(track), shape, load_karts().of(kart)))
+        _working[key] = task
+    # Shielded: one racer that stops waiting doesn't stop the line the others are waiting on.
+    line = await asyncio.shield(task)
+    _working.pop(key, None)
+    _lines[key] = line
+    while len(_lines) > LINES_KEPT:
+        del _lines[next(iter(_lines))]
+    return line
+
+
+@lru_cache(maxsize=LINES_KEPT)
+def _middle(track: int, kart: str) -> Line:
+    return middle_line(load_roads().track(track), load_karts().of(kart))
+
+
+def steady(skilled: Skill) -> Skill:
+    """``skilled`` down the middle of the road, for want of its own line: no drift, trick or hop
+    off a drop, any of which could still be under way as its line comes in, when the driver that
+    takes the line over starts with its keys up."""
+    return replace(skilled, drifts=0, tricks=0, drops=0, chains=0)
 
 
 @dataclass(frozen=True, slots=True)
-class Race:
-    """A race as one racer drives it: its driver, the tick the grid is let go, and its mood's two
-    waves, each the seconds it takes and where in it the race begins."""
+class Form:
+    """How one racer drives one race, whatever line it's on: its skill, with the shape of its own
+    line, and its mood's two waves, each the seconds it takes and where in it the race begins."""
 
-    driver: Driver
-    go: int
+    skill: Skill
     waves: tuple[tuple[float, float], tuple[float, float]]
 
-    def mood(self, tick: int) -> float:
-        """Its mood at ``tick``, from -1 (cold) to 1 (hot)."""
-        t = (tick - self.go) / TICK_RATE
-        (long, a), (short, b) = self.waves
-        return 0.6 * math.sin(2 * math.pi * (t / long + a)) + 0.4 * math.sin(2 * math.pi * (t / short + b))
 
-
-def race_of(seed: str, track: int, go: int, kart: str, rating: float, iced: bool = False) -> Race:
-    """The race the racer seeded ``seed`` (where it is and what it's called) drives on race track
+def form_of(seed: str, track: int, go: int, rating: float, iced: bool = False) -> Form:
+    """The form the racer seeded ``seed`` (where it is and what it's called) is in on race track
     ``track``, let go at tick ``go``, rated ``rating`` (0 the least there is to 1 the most), with
     the day's ice on the roads through it or not."""
     dice = random.Random(f"{seed}/{track}/{go}")
@@ -117,8 +136,32 @@ def race_of(seed: str, track: int, go: int, kart: str, rating: float, iced: bool
     manners = skilled.manners
     skilled = replace(skilled, manners=replace(manners, shoves=manners.shoves * character.uniform(*NERVE)))
     waves = ((dice.uniform(*LONG), dice.random()), (dice.uniform(*SHORT), dice.random()))
-    driver = Driver(line_of(track, skilled.shape, kart), skilled, load_karts().of(kart), dice, load_ice())
-    return Race(driver, go, waves)
+    return Form(skilled, waves)
+
+
+@dataclass(frozen=True, slots=True)
+class Race:
+    """A race as one racer drives it: its driver, the tick the grid is let go, and its form."""
+
+    driver: Driver
+    go: int
+    form: Form
+
+    def mood(self, tick: int) -> float:
+        """Its mood at ``tick``, from -1 (cold) to 1 (hot)."""
+        t = (tick - self.go) / TICK_RATE
+        (long, a), (short, b) = self.form.waves
+        return 0.6 * math.sin(2 * math.pi * (t / long + a)) + 0.4 * math.sin(2 * math.pi * (t / short + b))
+
+
+def race_of(seed: str, track: int, go: int, kart: str, form: Form, line: Line | None = None) -> Race:
+    """The race the racer seeded ``seed`` drives in ``form`` on race track ``track``, let go at tick
+    ``go``, in a kart of that kind: along ``line``, its own, or with none, down the middle of the
+    road, ``steady``, while its own is worked out."""
+    dice = random.Random(f"{seed}/{track}/{go}/driving")
+    driving = form.skill if line else steady(form.skill)
+    driver = Driver(line or _middle(track, kart), driving, load_karts().of(kart), dice, load_ice())
+    return Race(driver, go, form)
 
 
 def icy(game: Mapping[str, Any], go: int) -> bool:
@@ -138,7 +181,8 @@ class Racer:
         self.races = 0  # how many it has driven in
         self._seed = seed
         self._racing: tuple[int, int] | None = None  # the race it's set up for: its track, and the tick it's let go at
-        self._race: asyncio.Task[Race] | None = None
+        self._race: Race | None = None
+        self._line: asyncio.Task[Line] | None = None  # its own line for that race, while it's worked out
 
     def keys(self, state: WorldState, sent: int) -> Keys:
         """The keys for the frame after number ``sent``."""
@@ -147,23 +191,24 @@ class Racer:
             return Keys()
         if me.id in race["finished"] or me.id in race["out"]:
             return Keys()
-        if self._racing != (race["track"], race["go"]) or self._race is None:
-            self._racing = (race["track"], race["go"])
+        track, go = race["track"], race["go"]
+        if self._racing != (track, go) or self._race is None:
+            self._racing = (track, go)
             self.races += 1
-            rating = state.rating(RATINGS, UNRATED)
-            self._race = asyncio.create_task(
-                asyncio.to_thread(
-                    race_of, self._seed, race["track"], race["go"], kart.kart, rating, icy(state.game, race["go"])
-                )
-            )
+            form = form_of(self._seed, track, go, state.rating(RATINGS, UNRATED), icy(state.game, go))
+            self._race = race_of(self._seed, track, go, kart.kart, form)
+            if self._line:
+                self._line.cancel()
+            self._line = asyncio.create_task(line_of(track, form.skill.shape, kart.kart))
+        if self._line and self._line.done():
+            self._race = race_of(self._seed, track, go, kart.kart, self._race.form, self._line.result())
+            self._line = None
         late = max(0, min(MOST_LATE, sent - me.last_seq))
-        if state.tick + late < race["go"]:
+        if state.tick + late < go:
             # On the gas through the count, as a person is: the room lets every kart with it down
             # go on the same tick, however late its keys.
             return Keys(gas=1)
-        if not self._race.done():
-            return Keys()
-        mine = self._race.result()
+        mine = self._race
         others = tuple(other for other in state.karts.values() if other is not kart)
         scenery = state.game.get("scenery")
         ice = load_ice().at(scenery, state.tick + late) if isinstance(scenery, Mapping) else None
@@ -193,9 +238,10 @@ async def run_racer_bot(
     try:
         async with asyncio.timeout(seconds):
             while True:
-                message = await connection.receive()
-                state.apply(message)
-                if not isinstance(message, Snapshot):
+                messages = await connection.receive_behind()
+                for message in messages:
+                    state.apply(message)
+                if not any(isinstance(message, Snapshot) for message in messages):
                     continue
                 keys = racer.keys(state, controls.seq)
                 controls.drive(gas=keys.gas, steer=keys.steer, drift=keys.drift)

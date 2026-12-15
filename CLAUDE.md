@@ -2700,8 +2700,11 @@ Bots must use the modules under `modal-bots/common/`:
   better it is, keeps off it in the bends where it can and slows for it where it can't, and tries
   no drift that the ice it reads would slide it off the road in. It
   allows for its lateness itself and keeps count of what it has pressed, so give it every snapshot's kart, in
-  order. A line takes about a quarter of a second to work out: do it off the event loop
-  (`asyncio.to_thread`), once for every bot that wants it, as `racer_bot.py` does.
+  order. A line takes about a quarter of a second to work out, all of it Python holding the
+  interpreter, so a thread would starve every bot sharing the container's event loop: work it
+  out on the loop a sweep at a time (`racing_line_paced`, about a millisecond between yields),
+  once for every bot that wants it, and drive the road's middle (`middle_line`, a couple of
+  milliseconds) with no drifts or tricks until it's ready, as `racer_bot.py` does.
 - A long way is taken by kart with `common/trip.py`, as the fighter takes one: `trip.plan(roads,
   ground, karts, feet, goal, skill)` is the trip there (off the event loop: it works out a
   line), or None where a walk is as good: from past the end of a road, where it's clear of the
@@ -2762,7 +2765,11 @@ and can't jump. Run exactly one input loop per connection; never call `send_inpu
 from multiple tasks. A bot that drives a kart sends a frame for every snapshot it's sent instead
 (`racer_bot.py`), with no loop of its own: its keys are then taken a tick after what they were
 decided on, and the room steps its kart once for each of them. The fighter does the same on foot,
-so what it does follows from what it last saw, a tick on.
+so what it does follows from what it last saw, a tick on. A bot that has fallen behind (its loop
+held up) takes every message waiting at once (`connection.receive_behind()`), applies them all and
+sends one frame, for the newest snapshot: the room steps up to three of a seat's frames a tick, so
+a frame for each stale snapshot would carry it on at three times its speed on keys decided on
+what's long gone.
 
 ### Active-bot lifecycle
 

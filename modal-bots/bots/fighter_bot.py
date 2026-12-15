@@ -420,20 +420,25 @@ async def run_fighter_bot(
     try:
         async with asyncio.timeout(seconds):
             while True:
-                message = await connection.receive()
-                state.apply(message)
-                me = state.me
-                if me is None:
+                # Fallen behind, it hears everything it missed and answers the newest snapshot
+                # alone: the room steps a body once for each of its frames, up to three a tick.
+                messages = await connection.receive_behind()
+                for message in messages:
+                    state.apply(message)
+                    me = state.me
+                    if me is None:
+                        break
+                    if isinstance(message, Event):
+                        fighter.heard(message, me, state)
+                        if message.t == "kill" and message.data["shooter"] == me.id:
+                            victim = state.players.get(message.data["victim"])
+                            log_kill(name, victim.name if victim else "?", item=message.data["item"])
+                        elif message.t == "kill" and message.data["victim"] == me.id:
+                            shooter = state.players.get(message.data["shooter"])
+                            log_death(name, shooter.name if shooter else "?", item=message.data["item"])
+                if state.me is None:
                     break
-                if isinstance(message, Event):
-                    fighter.heard(message, me, state)
-                    if message.t == "kill" and message.data["shooter"] == me.id:
-                        victim = state.players.get(message.data["victim"])
-                        log_kill(name, victim.name if victim else "?", item=message.data["item"])
-                    elif message.t == "kill" and message.data["victim"] == me.id:
-                        shooter = state.players.get(message.data["shooter"])
-                        log_death(name, shooter.name if shooter else "?", item=message.data["item"])
-                if not isinstance(message, Snapshot):
+                if not any(isinstance(message, Snapshot) for message in messages):
                     continue
                 plan = fighter.plan
                 for command in fighter.decide(state, controls):
