@@ -58,6 +58,21 @@ class Connection:
             self.view_tick = message.tick
         return message
 
+    async def receive_behind(self) -> list[Message]:
+        """The next message and every one that has already arrived behind it, without waiting for
+        more: all a bot that has fallen behind its room has to catch up on, so it can answer the
+        newest snapshot alone rather than each stale one in turn."""
+        messages = [await self.receive()]
+        while True:
+            try:
+                # A message already here is taken without the loop going round, before the timeout
+                # can fire; one still to come is waited for no longer. Cancelling a receive loses
+                # nothing.
+                async with asyncio.timeout(0):
+                    messages.append(await self.receive())
+            except TimeoutError:
+                return messages
+
     async def send(self, message: Mapping[str, Any]) -> None:
         try:
             await self._websocket.send(json.dumps(message, separators=(",", ":"), allow_nan=False))

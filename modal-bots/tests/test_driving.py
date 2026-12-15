@@ -6,7 +6,7 @@ import itertools
 import math
 import random
 
-from bots.racer_bot import race_of
+from bots.racer_bot import form_of
 from common import Kart, Vec3
 from common.controls import TICK_SECONDS
 from common.driving import Driver, Keys, skill
@@ -59,14 +59,13 @@ def test_a_line_keeps_to_its_road_and_a_driver_follows_it() -> None:
         assert driver.keys(_kart(right, yaw, 0, rescued=True), 0) == Keys()
 
     # Two racers of one rating in one lobby aren't the same driver, and each is itself every time.
-    one, other = (race_of(f"lobby/{name}", track, 150, "standard", 0.5) for name in ("bot 1", "bot 2"))
-    assert one.driver.skill != other.driver.skill
-    assert one.driver.skill == race_of("lobby/bot 1", track, 150, "standard", 0.5).driver.skill
+    one, other = (form_of(f"lobby/{name}", track, 150, 0.5) for name in ("bot 1", "bot 2"))
+    assert one.skill != other.skill
+    assert one.skill == form_of("lobby/bot 1", track, 150, 0.5).skill
     # Chaining drifts goes by the rating asked for alone (a race's top level, and the one under
     # it): every racer rated to does as much of it, whatever its form, and none rated under does any.
     top, under = (
-        {race_of(f"lobby/bot {n}", track, 150, "standard", rating).driver.skill.chains for n in (1, 2, 3)}
-        for rating in (0.88, 0.685)
+        {form_of(f"lobby/bot {n}", track, 150, rating).skill.chains for n in (1, 2, 3)} for rating in (0.88, 0.685)
     )
     assert len(top) == 1 and min(top) > 0 and under == {0}
 

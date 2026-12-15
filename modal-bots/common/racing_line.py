@@ -15,8 +15,9 @@ that way is still the quicker way round.
 
 from __future__ import annotations
 
+import asyncio
 import math
-from collections.abc import Sequence
+from collections.abc import Generator, Sequence
 from dataclasses import dataclass
 
 from .map.karts import Driven
@@ -75,6 +76,44 @@ class Line:
 
 def racing_line(middle: Middle, shape: Shape, kart: Driven) -> Line:
     """The line a kart that drives as ``kart`` takes along ``middle``."""
+    return _finished(_line(middle, shape, kart, LEVELS))
+
+
+async def racing_line_paced(middle: Middle, shape: Shape, kart: Driven) -> Line:
+    """The same line, worked out on the event loop a sweep over it at a time (a millisecond or
+    so), so nothing else on the loop is held up while it is: a quarter of a second of work done
+    in a thread would hold the interpreter's lock from the loop for most of that time, and every
+    bot on it would fall behind its room."""
+    work = _line(middle, shape, kart, LEVELS)
+    while True:
+        try:
+            next(work)
+        except StopIteration as done:
+            line: Line = done.value
+            return line
+        await asyncio.sleep(0)
+
+
+def middle_line(middle: Middle, kart: Driven) -> Line:
+    """The middle of the road as a line for a kart that drives as ``kart``: found at once, where a
+    racing line takes a quarter of a second or so."""
+    return _finished(_line(middle, Shape(width=0, jump=0, pad=0, radius=0, most=0), kart, ((FINE, 0),)))
+
+
+def _finished(work: Generator[None, None, Line]) -> Line:
+    """What ``work`` comes to, done all at once."""
+    while True:
+        try:
+            next(work)
+        except StopIteration as done:
+            line: Line = done.value
+            return line
+
+
+def _line(
+    middle: Middle, shape: Shape, kart: Driven, levels: Sequence[tuple[float, int]]
+) -> Generator[None, None, Line]:
+    """Works out the line along ``middle`` at ``levels``, pausing after each sweep over it."""
     px = [p.x for p in middle.points]
     py = [p.y for p in middle.points]
     pz = [p.z for p in middle.points]
@@ -151,7 +190,7 @@ def racing_line(middle: Middle, shape: Shape, kart: Driven) -> Line:
 
     x, z = list(mx), list(mz)
     home = [float(j) for j in range(m)]
-    for step, sweeps in LEVELS:
+    for step, sweeps in levels:
         x, z, places = _spaced(x, z, step)
         home = [_at(home, i) for i in places]
         n = len(x)
@@ -172,6 +211,7 @@ def racing_line(middle: Middle, shape: Shape, kart: Driven) -> Line:
                     (z[i - 1] + z[i + 1]) / 2 + ux / (2 * half) * off,
                     home[i],
                 )
+            yield
     n = len(x)
     s = [0.0]
     for i in range(1, n):
