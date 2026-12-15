@@ -7,6 +7,10 @@ Visit [world.kathirm.com](https://world.kathirm.com) to give it a shot. And read
 ## Photo Gallery
 
 <p>
+  <a href="https://world.kathirm.com/assets/guide/gallery/trailer.mp4"><img src="https://world.kathirm.com/assets/guide/gallery/trailer-play.jpg" width="32%" alt="Waluigi and Mr. Krabs: FIRE FIRE (video)" /></a>
+</p>
+
+<p>
   <a href="https://world.kathirm.com/assets/guide/gallery/sky-bridge-mario.jpg"><img src="https://world.kathirm.com/assets/guide/gallery/sky-bridge-mario-thumb.jpg" width="32%" alt="Mario and Luigi's duel on the sky bridge" /></a>
   <a href="https://world.kathirm.com/assets/guide/gallery/race-oncoming.jpg"><img src="https://world.kathirm.com/assets/guide/gallery/race-oncoming-thumb.jpg" width="32%" alt="The pack coming down the straight" /></a>
   <a href="https://world.kathirm.com/assets/guide/gallery/living-room-wario.jpg"><img src="https://world.kathirm.com/assets/guide/gallery/living-room-wario-thumb.jpg" width="32%" alt="Wario in SpongeBob's living room" /></a>

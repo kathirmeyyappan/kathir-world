@@ -150,6 +150,13 @@ export class Take {
     await this.page.evaluate((on) => document.body.toggleAttribute('data-black', on), on);
   }
 
+  // Changes the picture's size, in pixels of the page, from the next frame: a shot of another
+  // shape (upright, a strip) in the middle of a scene.
+  async size(width: number, height: number): Promise<void> {
+    await this.page.setViewportSize({ width, height });
+    await this.redraw();
+  }
+
   // Runs the world on `seconds`, a frame drawn every STEP.
   async wait(seconds: number): Promise<void> {
     for (let ms = seconds * 1000; ms > 0; ms -= STEP) await this.step(Math.min(STEP, ms));
@@ -201,22 +208,38 @@ export class Take {
 
   // A video, written to `<name>.mp4`: `seconds` of the world, a frame every STEP, with `frame`
   // called before each (given the seconds in) to move the actors and the camera. What was heard
-  // meanwhile goes in `<name>.json`, each at its seconds in, for the edit's sound.
-  async roll(name: string, seconds: number, frame: (t: number) => Promise<void>): Promise<string> {
+  // meanwhile goes in `<name>.json`, each at its seconds in, for the edit's sound. At a `speed`
+  // (1 unless given, or a function of the seconds in, for a ramp) each frame is that share of STEP
+  // of the world, so half is slow motion at twice the frames, every one of them drawn whole; a
+  // roll's sounds are at the world's seconds, whatever its speed, each with the frame it's in.
+  async roll(
+    name: string,
+    seconds: number,
+    frame: (t: number) => Promise<void>,
+    { speed = 1 }: { speed?: number | ((t: number) => number) } = {},
+  ): Promise<string> {
     const dir = join(this.out, `${name}-frames`);
     mkdirSync(dir, { recursive: true });
     const start = await this.heard();
-    for (let i = 0; i < Math.round((seconds * 1000) / STEP); i++) {
-      await frame((i * STEP) / 1000);
-      await this.step(STEP);
-      writeFileSync(join(dir, `${String(i).padStart(5, '0')}.png`), await this.page.screenshot());
+    const pace = typeof speed === 'number' ? () => speed : speed;
+    const began: number[] = []; // the world's seconds each frame began at
+    for (let ms = 0; ms < seconds * 1000 - 0.001;) {
+      await frame(ms / 1000);
+      const step = STEP * Math.max(0.01, pace(ms / 1000));
+      await this.step(step);
+      writeFileSync(join(dir, `${String(began.length).padStart(5, '0')}.png`), await this.page.screenshot());
+      began.push(ms / 1000);
+      ms += step;
     }
     const path = join(this.out, `${name}.mp4`);
     const input = ['-framerate', String(1000 / STEP), '-i', join(dir, '%05d.png')];
     const output = ['-c:v', 'libx264', '-preset', 'slow', '-crf', '16', '-pix_fmt', 'yuv420p', path];
     execFileSync('ffmpeg', ['-y', '-loglevel', 'error', ...input, ...output], { stdio: 'inherit' });
     rmSync(dir, { recursive: true });
-    const heard = (await this.heard(start.at)).events.filter((h) => h.at <= seconds);
+    // Each with the frame it fell in, which at another speed than 1 isn't its seconds times 30.
+    const heard = (await this.heard(start.at)).events
+      .filter((h) => h.at <= seconds)
+      .map((h) => ({ ...h, frame: Math.max(0, began.filter((at) => at <= h.at).length - 1) }));
     writeFileSync(join(this.out, `${name}.json`), JSON.stringify(heard));
     console.log(`rolled ${path}`);
     return path;

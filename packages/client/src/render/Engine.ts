@@ -38,6 +38,9 @@ export class Engine {
   private readonly halo: GlowLayer;
   private readonly key: DirectionalLight;
   private readonly fill: HemisphericLight;
+  // Draws a frame on every tick of the display, whatever the frame rate: a film's clock ticks once
+  // for each frame it keeps, however little of the world's time that is.
+  everyTick = false;
   private drawnAt = performance.now(); // when the last frame was drawn
   private due = performance.now(); // when the next frame is due: the frame rate's interval on from the last
   private ran = performance.now(); // when the loop last ran, on a tick of the display
@@ -158,7 +161,7 @@ export class Engine {
       const gap = now - this.ran;
       this.ran = now;
       if (gap >= MIN_TICK_MS && gap < MAX_TICK_MS) this.measureTick(gap);
-      if (now < this.due - TICK_SLACK_MS) return;
+      if (!this.everyTick && now < this.due - TICK_SLACK_MS) return;
       const interval = now - this.drawnAt;
       const late = now - Math.max(this.due - TICK_SLACK_MS, this.drawnAt) > 1.5 * this.tick;
       this.drawnAt = now;
