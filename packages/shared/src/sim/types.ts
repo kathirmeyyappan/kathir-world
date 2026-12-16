@@ -91,6 +91,7 @@ export interface InputFrame {
   yaw: number;
   pitch: number;
   jump: boolean;
+  shortHop?: boolean; // the jump key let go this tick within SHORT_HOP of its press (walker.ts `shortHop`)
   reading: string | null;
   use?: string | null; // what's used this tick, if anything: a door clicked (sim/doors.ts), a toy set off (sim/toys.ts), or a kart got into (garage.ts `board`)
   actions: ItemAction[]; // item and class actions held this tick (tap ones on the press, toggles while on)

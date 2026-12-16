@@ -30,6 +30,7 @@ import {
   PLAYER_RADIUS,
   GEAR,
   JUMP_VELOCITY,
+  SHORT_HOP_RISE,
   LEAP_REST,
   RUN_MULTIPLIER,
   SCOPED_SPEED_MULTIPLIER,
@@ -396,16 +397,18 @@ test('a jump at a run is a long jump for a look that has one: lower and further,
   assert.ok(long.peak < plain.peak * 0.75, `lower: ${long.peak.toFixed(2)} m against ${plain.peak.toFixed(2)} m`);
 });
 
-test('a chain of jumps: each taken as the last lands rises higher, the third the last, and a wait on the ground starts it over', () => {
+test('a chain of jumps: each taken as the last lands rises higher, the third the last, and a wait on the ground starts it over; a tap is a short hop of whichever it is', () => {
   const p = createPlayer('a', 'a', '#fff', { x: 0, y: EYE_HEIGHT, z: 0 });
   becomeAvatar(p, 'mario');
   let seq = 0;
-  // One jump, the key held from `wait` ticks after the last landing: how high it gets.
-  const hop = (wait: number): number => {
+  // One jump, the key held from `wait` ticks after the last landing and let go `tap` ticks into
+  // it, if at all: how high it gets.
+  const hop = (wait: number, tap = Infinity): number => {
     for (let i = 0; i < wait; i++) stepPlayer(p, frame(++seq, {}), TICK_DT);
     let peak = 0;
+    let t = 0;
     do {
-      stepPlayer(p, frame(++seq, { jump: true }), TICK_DT);
+      stepPlayer(p, frame(++seq, { jump: t <= tap, shortHop: t++ === tap }), TICK_DT);
       peak = Math.max(peak, p.pos.y - EYE_HEIGHT);
     } while (!isGrounded(p));
     return peak;
@@ -415,6 +418,14 @@ test('a chain of jumps: each taken as the last lands rises higher, the third the
   assert.ok(about(second, first * 1.2) && about(third, first * 1.44), `${first}, ${second}, ${third}`);
   assert.ok(about(again, first), 'the jump after the third is the first again');
   assert.ok(about(hop(0), second) && about(hop(10), first), 'and so is one taken after a wait on the ground');
+  const low = (a: number, b: number) => Math.abs(a / b - 1) < 0.1;
+  const [short, shortSecond, third2] = [hop(10, 0), hop(0, 2), hop(0)];
+  assert.ok(
+    low(short, first * SHORT_HOP_RISE) && low(shortSecond, second * SHORT_HOP_RISE),
+    `${first}, ${second}: ${short}, ${shortSecond}`,
+  );
+  assert.ok(about(third2, third), 'a short hop still counts in the chain');
+  assert.ok(about(hop(10, 4), first), 'a key let go after the tap is a jump whole');
 });
 
 test('a crouch: held on the ground it crawls, a jump out of it is a backflip higher than the jump or, crawling, a long jump, and held on into the air it is no ground pound', () => {

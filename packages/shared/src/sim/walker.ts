@@ -26,10 +26,13 @@ import {
   PLAYER_RADIUS,
   RUN_MULTIPLIER,
   SCOPED_SPEED_MULTIPLIER,
+  SHORT_HOP,
+  SHORT_HOP_RISE,
   SLIDE_SPEED,
   SPEEDY_MULTIPLIER,
   STEP_DOWN,
   STEP_UP,
+  TICK_DT,
 } from './constants';
 import type { Body, Structures } from './collision';
 import { CAPSULE_TOP, MAX_HEARTS, dropSpeed } from './health';
@@ -222,6 +225,7 @@ export function stepWalker(p: PlayerState, input: InputFrame | null, dt: number,
     p.backflip = flip !== null;
     p.crouch = false;
   }
+  if (input?.shortHop) shortHop(p);
   const push = stepGear(p, input ? input.actions : [], grounded, dt);
 
   // Vertical: fall (or brake and rise on the gear's push), stop the head at any underside above it,
@@ -319,6 +323,21 @@ export function stepWalker(p: PlayerState, input: InputFrame | null, dt: number,
   const pace = grip < Infinity ? Math.hypot(wantX, wantZ) : Math.hypot(p.vx, p.vz);
   p.walk = Math.round(pace * 10) / 10;
   return landing;
+}
+
+// A plain jump (any of a chain's) whose key is let go within SHORT_HOP of its takeoff is a short
+// hop: its rise is cut to what tops it out at SHORT_HOP_RISE of the jump's height. The height it
+// has risen is read off how much of its takeoff speed it has lost, so the cut needs no record of
+// the takeoff: what's left to rise, (vy² − (1 − SHORT_HOP_RISE)·v0²) / 2g, is the short hop's
+// height less the height already risen. A long jump and a backflip are moves of their own, and
+// keep their flight.
+function shortHop(p: PlayerState): void {
+  if (p.leap || p.backflip || p.floating || p.dead || p.vy <= 0) return;
+  const chain = chainOf(p.avatar);
+  if (chain && p.hop === 0) return;
+  const takeoff = jumpVelocityOf(p.avatar) * Math.sqrt(chain ? chain.rise ** (p.hop - 1) : 1);
+  if (takeoff - p.vy > GRAVITY * (SHORT_HOP + TICK_DT / 2)) return;
+  p.vy = Math.sqrt(Math.max(0, p.vy ** 2 - (1 - SHORT_HOP_RISE) * takeoff ** 2));
 }
 
 // What of a walker the structures stop as it moves across the floor.
