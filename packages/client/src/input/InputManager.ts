@@ -3,7 +3,15 @@
 // Keys, touch buttons and a pad's buttons are read as the controls they're bound to (the shared
 // package's `CONTROLS`), so nothing past here knows which did it, and whichever was used last is
 // the device every hint names (`useDevice`).
-import { CONTROLS, MAX_PITCH, type Control, type InputFrame, type ItemAction } from '@world/shared';
+import {
+  CONTROLS,
+  MAX_PITCH,
+  SHORT_HOP,
+  TICK_RATE,
+  type Control,
+  type InputFrame,
+  type ItemAction,
+} from '@world/shared';
 import { useDevice } from './controls';
 import { Pad } from './Pad';
 
@@ -38,6 +46,7 @@ export class InputManager {
   private readonly pad = new Pad();
   private lastUpdate = performance.now();
   private readonly pressed = new Set<Control>(); // controls pressed since the last sample
+  private jumpHeld: number | null = null; // samples the jump key has been down since its press; null while it's up
   private lookDx = 0;
   private lookDy = 0;
   private blocked = false;
@@ -241,8 +250,16 @@ export class InputManager {
       my /= len;
     }
     const jump = this.wasPressed('jump');
+    // A key held repeats its press, so a tap is timed from the press that found it up.
+    if (jump && this.jumpHeld === null) this.jumpHeld = 0;
+    let shortHop = false;
+    if (this.jumpHeld !== null && this.isDown('jump')) this.jumpHeld += 1;
+    else if (this.jumpHeld !== null) {
+      shortHop = this.jumpHeld < Math.round(SHORT_HOP * TICK_RATE);
+      this.jumpHeld = null;
+    }
     this.pressed.clear();
-    return { seq, mx, my, yaw: this.yaw, pitch: this.pitch, jump, reading, actions, view };
+    return { seq, mx, my, yaw: this.yaw, pitch: this.pitch, jump, shortHop, reading, actions, view };
   }
 }
 

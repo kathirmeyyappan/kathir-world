@@ -71,7 +71,7 @@ export function stepEaten(p: PlayerState, input: InputFrame | null, dt: number):
     if (input && (input.mx !== 0 || input.my !== 0)) eaten.mash += dt;
     if (eaten.t >= EGG.most || (eaten.t >= EGG.least && eaten.mash >= EGG.mash)) p.eaten = { in: 'out', t: 0 };
   }
-  return input && { ...input, mx: 0, my: 0, jump: false, actions: [] };
+  return input && { ...input, mx: 0, my: 0, jump: false, shortHop: false, actions: [] };
 }
 
 // One tick of the eating among `bodies`, everyone the world can touch, each having taken its own

@@ -105,6 +105,7 @@ export function isClientMessage(v: unknown): v is ClientMessage {
         isNum(f.yaw) &&
         isNum(f.pitch) &&
         typeof f.jump === 'boolean' &&
+        (f.shortHop === undefined || typeof f.shortHop === 'boolean') &&
         (f.reading === null || typeof f.reading === 'string') &&
         (f.use === undefined || f.use === null || typeof f.use === 'string') &&
         Array.isArray(f.actions) &&
