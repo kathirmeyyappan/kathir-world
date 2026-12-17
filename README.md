@@ -7,7 +7,7 @@ Visit [world.kathirm.com](https://world.kathirm.com) to give it a shot. And read
 ## Photo Gallery
 
 <p>
-  <a href="https://world.kathirm.com/assets/guide/gallery/trailer.mp4"><img src="https://world.kathirm.com/assets/guide/gallery/trailer-play.jpg" width="32%" alt="Waluigi and Mr. Krabs: FIRE FIRE (video)" /></a>
+  <a href="https://world.kathirm.com/assets/guide/gallery/trailer.mp4"><img src="https://world.kathirm.com/assets/guide/gallery/trailer-play.jpg" width="32%" alt="Kathir World Trailer 1 (video)" /></a>
 </p>
 
 <p>

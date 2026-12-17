@@ -200,7 +200,7 @@ export interface Photo {
 
 // The gallery tab's photos (public/assets/guide/gallery/, on the `gallery` release, as all the guide's photos are), which the README shows too.
 export const GALLERY: Photo[] = [
-  { file: 'trailer', caption: 'Waluigi and Mr. Krabs: FIRE FIRE', video: true },
+  { file: 'trailer', caption: 'Kathir World Trailer 1', video: true },
   { file: 'sky-bridge-mario', caption: 'Mario and Luigi’s duel on the sky bridge' },
   { file: 'race-oncoming', caption: 'The pack coming down the straight' },
   { file: 'living-room-wario', caption: 'Wario in SpongeBob’s living room' },
