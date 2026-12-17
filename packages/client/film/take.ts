@@ -335,8 +335,9 @@ export class Actor {
     await this.hold({ my: 0, actions: [] });
   }
 
-  async jump(): Promise<void> {
-    await this.tap({ jump: true });
+  // A jump, or with `short` a short hop: the key tapped, let go within the tick it was pressed in.
+  async jump(short = false): Promise<void> {
+    await this.tap({ jump: true, shortHop: short });
   }
 
   // Says `text` in the chat, or runs it as a command if it starts with a slash.

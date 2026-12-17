@@ -365,6 +365,7 @@ export class BodyView {
       riding: null,
       mounted: null,
       bot: false,
+      vy: 0,
       grounded: !dragon,
     };
   }

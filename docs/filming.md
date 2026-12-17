@@ -58,7 +58,7 @@ table behind them, and Mr. Krabs talking with SpongeBob in the corner.
 - **Actors.** `take.cast(name, { avatar, color }, feet, facing)` gives an `Actor`. Its look is fixed
   for the take, and any look on foot works. A body with nothing in its hands turns only the way it
   walks, so `cast` and `face` walk it one tick that way: leave it a step of room (a few tenths of a
-  metre) the way it's to face, or it says it couldn't turn. `face`, `walk`, `stop`, `walkTo`, `jump`, `tap` (one
+  metre) the way it's to face, or it says it couldn't turn. `face`, `walk`, `stop`, `walkTo`, `jump` (`jump(true)`, a short hop), `tap` (one
   tick of an action: `pound`, `tongue`, `strike`...), `hold` (keys and actions held: `run`,
   `crouch`, `shoot`), `say` (a chat line, or a command: `/flamethrower`, `/kart`), `where`.
 - **Camera.** `{ from, at }` (each a spot, `{ actor, up }`, an actor's eyes, or `{ between, up }`,

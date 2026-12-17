@@ -1366,7 +1366,14 @@ that rule, or to when the Room calls `respawn`, and nothing else.
 
 An avatar is a row in `AVATARS` (`packages/shared/src/sim/avatars.ts`: command, eye
 height, hitbox, and on foot its `walk` in m/s and its `jump` power, 1 rising `JUMP_RISE`, 1.6 m;
-`walkSpeedOf`, `jumpVelocityOf` and `climbSpeedOf` read them for the sim; with a `leap`, a jump
+`walkSpeedOf`, `jumpVelocityOf` and `climbSpeedOf` read them for the sim; whatever the look, a
+plain jump whose key is let go within `SHORT_HOP` (0.1 s) of its press is a short hop, topping out
+at `SHORT_HOP_RISE` (40%) of its height: the client marks the frame the key comes up in
+(`InputFrame.shortHop`; a bot and a film's actor send it only when told to, `Actor.jump(true)`),
+and `walker.ts` `shortHop` cuts the rise, reading how far it has risen off the speed it has lost,
+so nothing of it is kept or sent; a chain's jump cut short still counts in the chain, a long jump
+and a backflip keep their flight, and a somersault (a triple jump's, a backflip's) is fitted to
+the flight it's in, so a short one turns over quicker (`Jointed.ts` `somersault`); with a `leap`, a jump
 taken at a run, on the move, is a long jump: off the way the keys go at a multiple of its run,
 rising a share of its jump under a share of gravity with little grip on the flight, until it lands,
 `PlayerState.leap` and `walker.ts`; with a `chain`, a plain jump taken within its `gap` of landing

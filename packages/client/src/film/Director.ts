@@ -40,9 +40,11 @@ export interface Keys {
   actions: ItemAction[];
 }
 
-// What an actor does for one tick only: a jump, a press of tap actions, a door or a kart used.
+// What an actor does for one tick only: a jump (a short hop, `shortHop`, with its key let go in
+// the same tick), a press of tap actions, a door or a kart used.
 export interface Tap {
   jump?: boolean;
+  shortHop?: boolean;
   actions?: ItemAction[];
   use?: string;
 }
@@ -212,6 +214,7 @@ export class Director {
         yaw: keys.yaw,
         pitch: keys.pitch,
         jump: !!tap.jump,
+        shortHop: !!tap.shortHop,
         reading: null,
         use: tap.use ?? null,
         actions: [...new Set([...keys.actions, ...(tap.actions ?? [])])],
