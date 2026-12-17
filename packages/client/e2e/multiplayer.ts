@@ -1,5 +1,4 @@
-// End-to-end check: starts the room server and Vite, opens two browsers in the same room, walks
-// one forward, and asserts the other sees it. Leaves screenshots in e2e/out/.
+// Two players join the local global room, walk and chat. Leaves screenshots in e2e/out/.
 import { spawn, type ChildProcess } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -25,7 +24,6 @@ const root = join(here, '..', '..', '..');
 const out = join(here, 'out');
 const SERVER_PORT = 8790;
 const CLIENT_PORT = 5190;
-const ROOM = 'e2e';
 
 function start(
   cmd: string,
@@ -69,56 +67,50 @@ async function main() {
     args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
   });
   try {
-    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
-    const open = async (name: string) => {
-      const page = await ctx.newPage();
+    const open = async (name: string, other: string) => {
+      const page = await browser.newPage({ viewport: { width: 960, height: 600 } });
+      // Keep both worlds light enough for software rendering.
+      await page.addInitScript(() => localStorage.setItem('world.pixels', '3'));
       page.on('pageerror', (e) => console.error(`[${name} pageerror]`, e.message));
-      await page.goto(`http://localhost:${CLIENT_PORT}/?room=${ROOM}&name=${name}`);
-      await page.waitForFunction(() => !!window.__world);
-      await page.waitForFunction(() => document.querySelectorAll('#player-list li').length >= 1);
+      await page.goto(`http://localhost:${CLIENT_PORT}/?room=global&name=${name}`);
+      const start = page.locator('#start');
+      await start.click();
+      await start.waitFor({ state: 'hidden' });
+      await page.locator('#player-me li', { hasText: name }).waitFor();
+      await page.locator('#player-list li', { hasText: other }).waitFor();
       return page;
     };
-    const alice = await open('alice');
-    const bob = await open('bob');
-    await bob.waitForFunction(() => document.querySelectorAll('#player-list li').length === 2);
-    await alice.waitForFunction(() => document.querySelectorAll('#player-list li').length === 2);
+    const [alice, bob] = await Promise.all([open('alice', 'bob'), open('bob', 'alice')]);
     console.log('both players seated');
 
-    const fps = await alice.evaluate<number>(
-      'new Promise((r) => { let n = 0; const t0 = performance.now(); const f = () => { n++; if (performance.now() - t0 < 1000) requestAnimationFrame(f); else r(n); }; requestAnimationFrame(f); })',
-    );
-    console.log(`alice renders at ~${fps} fps`);
-    const before = await debug(alice);
+    await alice.bringToFront();
+    const before = (await debug(alice)).pos;
     await alice.keyboard.down('KeyW');
-    await alice.waitForTimeout(1500);
+    await alice.waitForFunction((from) => {
+      const { pos } = window.__world!.debug();
+      return Math.hypot(pos.x - from.x, pos.z - from.z) >= 2;
+    }, before);
     await alice.keyboard.up('KeyW');
-    await alice.waitForTimeout(400);
-    const after = await debug(alice);
-    const moved = Math.hypot(after.pos.x - before.pos.x, after.pos.y - before.pos.y, after.pos.z - before.pos.z);
-    console.log(`alice predicted move: ${moved.toFixed(2)}m`);
-    if (moved < 2) throw new Error('alice did not move');
-
-    const seenByBob = (await debug(bob)).remotes.find((r) => r.name === 'alice');
-    if (!seenByBob) throw new Error('bob does not see alice');
-    const err = Math.hypot(seenByBob.x - after.pos.x, seenByBob.y - after.pos.y, seenByBob.z - after.pos.z);
-    console.log(
-      `bob sees alice at (${seenByBob.x.toFixed(2)}, ${seenByBob.y.toFixed(2)}, ${seenByBob.z.toFixed(2)}), ${err.toFixed(2)}m from her predicted spot`,
+    const { id, pos } = await debug(alice);
+    await bob.waitForFunction(
+      ({ id, pos }) => {
+        const player = window.__world!.debug().remotes.find((p) => p.id === id);
+        return player && Math.hypot(player.x - pos.x, player.y - pos.y, player.z - pos.z) <= 1;
+      },
+      { id, pos },
     );
-    if (err > 1) throw new Error('bob sees alice far from where she is');
+    console.log('bob sees alice move');
 
     // Turn bob to face alice so she is on screen, then chat.
     const bobState = await debug(bob);
-    const yaw = Math.atan2(after.pos.x - bobState.pos.x, after.pos.z - bobState.pos.z);
-    await bob.evaluate((y) => {
-      window.__world!.setLook(y);
-    }, yaw);
+    const yaw = Math.atan2(pos.x - bobState.pos.x, pos.z - bobState.pos.z);
+    await bob.evaluate((y) => window.__world!.setLook(y), yaw);
     await alice.keyboard.press('Enter');
     await alice.keyboard.type('hi bob');
     await alice.keyboard.press('Enter');
-    await bob.waitForFunction(() => document.querySelector('#chat-log')?.textContent?.includes('hi bob'));
+    await bob.locator('#chat-log li', { hasText: 'hi bob' }).waitFor();
     console.log('chat delivered');
 
-    await bob.waitForTimeout(300);
     await alice.screenshot({ path: join(out, 'alice.png') });
     await bob.screenshot({ path: join(out, 'bob.png') });
     console.log(`screenshots in ${out}`);
