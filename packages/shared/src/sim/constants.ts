@@ -23,7 +23,7 @@ export const JUMP_VELOCITY = Math.sqrt(2 * GRAVITY * JUMP_RISE); // the standard
 // A short hop: the jump key let go within SHORT_HOP seconds of its press tops the jump out at
 // SHORT_HOP_RISE of its height (walker.ts `shortHop`, InputFrame.shortHop).
 export const SHORT_HOP = 0.1;
-export const SHORT_HOP_RISE = 0.4;
+export const SHORT_HOP_RISE = 0.6;
 // The fastest a walk slides across a slippery footing (sim/surfaces.ts), however steep the slope.
 export const SLIDE_SPEED = 14;
 // Ladders (structures.ts, walker.ts): how fast one is climbed, as a share of the climber's walk

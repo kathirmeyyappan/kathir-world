@@ -325,16 +325,17 @@ export function stepWalker(p: PlayerState, input: InputFrame | null, dt: number,
   return landing;
 }
 
-// A plain jump (any of a chain's) whose key is let go within SHORT_HOP of its takeoff is a short
-// hop: its rise is cut to what tops it out at SHORT_HOP_RISE of the jump's height. The height it
-// has risen is read off how much of its takeoff speed it has lost, so the cut needs no record of
-// the takeoff: what's left to rise, (vy² − (1 − SHORT_HOP_RISE)·v0²) / 2g, is the short hop's
-// height less the height already risen. A long jump and a backflip are moves of their own, and
-// keep their flight.
+// A plain jump (any of a chain's but its last) whose key is let go within SHORT_HOP of its takeoff
+// is a short hop: its rise is cut to what tops it out at SHORT_HOP_RISE of the jump's height. The
+// height it has risen is read off how much of its takeoff speed it has lost, so the cut needs no
+// record of the takeoff: what's left to rise, (vy² − (1 − SHORT_HOP_RISE)·v0²) / 2g, is the short
+// hop's height less the height already risen. A long jump, a backflip and a chain's last jump
+// (Mario's triple, a somersault timed to its whole flight) are moves of their own, and keep their
+// flight.
 function shortHop(p: PlayerState): void {
   if (p.leap || p.backflip || p.floating || p.dead || p.vy <= 0) return;
   const chain = chainOf(p.avatar);
-  if (chain && p.hop === 0) return;
+  if (chain && (p.hop === 0 || p.hop === chain.jumps)) return;
   const takeoff = jumpVelocityOf(p.avatar) * Math.sqrt(chain ? chain.rise ** (p.hop - 1) : 1);
   if (takeoff - p.vy > GRAVITY * (SHORT_HOP + TICK_DT / 2)) return;
   p.vy = Math.sqrt(Math.max(0, p.vy ** 2 - (1 - SHORT_HOP_RISE) * takeoff ** 2));
