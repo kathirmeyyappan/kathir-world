@@ -1,12 +1,17 @@
 // One of a few options, all in view: a row of buttons with the picked one lit (styles.css
-// `.choices`), the first picked to start with.
+// `.choices`), the first picked to start with, or none where `start` is null.
 export class Choice<T extends string> {
-  value: T;
+  value: T | null;
   private readonly buttons: HTMLButtonElement[];
   private readonly picked?: (value: T) => void;
 
-  constructor(root: HTMLElement, options: { value: T; label: string }[], picked?: (value: T) => void) {
-    this.value = options[0].value;
+  constructor(
+    root: HTMLElement,
+    options: { value: T; label: string }[],
+    picked?: (value: T) => void,
+    start: T | null = options[0].value,
+  ) {
+    this.value = start;
     this.picked = picked;
     root.classList.add('choices');
     root.setAttribute('role', 'group');

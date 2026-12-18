@@ -23,7 +23,7 @@ export * from './shootout/state';
 export * from './scenery';
 export * from './soundtracks';
 
-export const GAME_MODE_IDS = ['shootout', 'racing', 'freeplay'] as const;
+export const GAME_MODE_IDS = ['freeplay', 'racing', 'shootout'] as const;
 export type GameModeId = (typeof GAME_MODE_IDS)[number];
 export const FREEPLAY: GameModeId = 'freeplay';
 

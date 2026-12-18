@@ -447,6 +447,9 @@ body {
 #home-mode-hint:empty {
   display: none;
 }
+#home-join.greyed {
+  opacity: 0.4;
+}
 #home-mode-hint,
 #home-game-blurb {
   margin-top: 8px;
