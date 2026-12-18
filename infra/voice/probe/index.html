@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Voice test · Kathir World</title>
+    <style>
+      body {
+        margin: 10vh auto;
+        max-width: 28rem;
+        padding: 0 1rem;
+        font: 1rem/1.5 system-ui;
+        color: #173632;
+        background: #f7f9f5;
+      }
+      h1 {
+        margin: 0;
+        font-size: 1.6rem;
+      }
+      button {
+        background: #176453;
+        color: white;
+        border: 0;
+        padding: 0.65rem 1.25rem;
+        font: inherit;
+        border-radius: 0.6rem;
+        cursor: pointer;
+      }
+      output {
+        display: block;
+        margin-top: 1.5rem;
+        white-space: pre-wrap;
+        font: 1rem/1.7 monospace;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Kathir World · Voice test</h1>
+    <p>
+      Start on both devices. Each sends a different tone and checks the one it receives. No microphone or speakers
+      needed.
+    </p>
+    <button>Start test</button>
+    <output>Ready</output>
+    <audio autoplay muted></audio>
+    <script type="module">
+      history.replaceState(null, '', '/');
+      const button = document.querySelector('button');
+      const output = document.querySelector('output');
+      const sink = document.querySelector('audio');
+      const tones = [440, 880];
+      const ms = (seconds) => (seconds == null ? '—' : Math.round(seconds * 1000) + ' ms');
+
+      function start() {
+        const audio = new AudioContext();
+        const url = new URL('/voice', location.href);
+        url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+        const socket = new WebSocket(url);
+        const started = performance.now();
+        let pc, seat, setup, interval;
+        let stopped = false;
+        const analyser = audio.createAnalyser();
+        const bins = new Float32Array(analyser.frequencyBinCount);
+        const guard = setTimeout(() => stop('Connection timed out'), 30000);
+
+        function stop(reason) {
+          if (stopped) return;
+          stopped = true;
+          clearTimeout(guard);
+          clearInterval(interval);
+          socket.close();
+          pc?.close();
+          sink.srcObject = null;
+          audio.close();
+          output.dataset.state = 'stopped';
+          output.textContent = reason;
+          button.textContent = 'Start test';
+          button.onclick = start;
+        }
+
+        async function report() {
+          const stats = await pc.getStats();
+          if (stopped) return;
+          const rows = [...stats.values()];
+          const pair =
+            stats.get(rows.find((s) => s.type === 'transport')?.selectedCandidatePairId) ??
+            rows.find((s) => s.type === 'candidate-pair' && s.nominated && s.state === 'succeeded');
+          const local = stats.get(pair?.localCandidateId);
+          const remote = stats.get(pair?.remoteCandidateId);
+          const incoming = rows.find((s) => s.type === 'inbound-rtp' && s.kind === 'audio');
+          analyser.getFloatFrequencyData(bins);
+          const peak = Math.max(...bins);
+          const hz = Math.round((bins.indexOf(peak) * audio.sampleRate) / analyser.fftSize);
+          const heard = peak > -55 && Math.abs(hz - tones[1 - seat]) < 30;
+          output.dataset.state =
+            heard && local?.protocol === 'udp' && incoming?.packetsReceived >= 50 ? 'passed' : 'running';
+          const lines = [
+            heard ? 'Receiving the other tone' : 'Waiting for the other tone',
+            'Sending ' + tones[seat] + ' Hz · Receiving ' + (peak > -55 ? hz + ' Hz' : '—'),
+            'Route ' +
+              (local ? local.protocol + ' · ' + local.candidateType + ' to ' + remote?.candidateType : 'pending'),
+            'Setup ' + ms(setup) + ' · Round trip ' + ms(pair?.currentRoundTripTime),
+            'Packets ' + (incoming?.packetsReceived ?? 0) + ' · Lost ' + (incoming?.packetsLost ?? 0),
+          ];
+          output.textContent = lines.join('\n');
+        }
+
+        async function offer({ seat: index, stun }) {
+          seat = index;
+          pc = new RTCPeerConnection({ iceServers: stun ? [{ urls: stun }] : [] });
+          pc.onconnectionstatechange = () => {
+            if (pc.connectionState === 'failed') stop('WebRTC failed');
+            if (pc.connectionState !== 'connected' || interval) return;
+            clearTimeout(guard);
+            setup = (performance.now() - started) / 1000;
+            interval = setInterval(() => report().catch(fail), 250);
+          };
+          pc.ontrack = ({ track }) => {
+            const stream = new MediaStream([track]);
+            // Chromium needs a media element to start decoding remote audio.
+            sink.srcObject = stream;
+            const source = audio.createMediaStreamSource(stream);
+            source.connect(analyser);
+          };
+          const mic = audio.createMediaStreamDestination();
+          const tone = audio.createOscillator();
+          tone.frequency.value = tones[seat];
+          tone.connect(mic);
+          tone.start();
+          pc.addTrack(mic.stream.getAudioTracks()[0], mic.stream);
+          pc.onicecandidate = ({ candidate }) => {
+            if (candidate || stopped) return;
+            if (!pc.localDescription.sdp.includes('a=candidate:')) {
+              stop('Browser found no network routes for WebRTC');
+              return;
+            }
+            socket.send(JSON.stringify(pc.localDescription));
+          };
+          await pc.setLocalDescription(await pc.createOffer());
+        }
+
+        function fail(err) {
+          stop(err.message);
+        }
+        socket.onmessage = ({ data }) => {
+          const message = JSON.parse(data);
+          (pc ? pc.setRemoteDescription(message) : offer(message)).catch(fail);
+        };
+        socket.onclose = (e) => stop(e.reason || 'Signal connection closed');
+        button.textContent = 'Stop test';
+        button.onclick = () => stop('Stopped');
+        output.dataset.state = 'running';
+        output.textContent = 'Connecting…';
+      }
+      button.onclick = start;
+    </script>
+  </body>
+</html>
