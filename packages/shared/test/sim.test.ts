@@ -397,7 +397,7 @@ test('a jump at a run is a long jump for a look that has one: lower and further,
   assert.ok(long.peak < plain.peak * 0.75, `lower: ${long.peak.toFixed(2)} m against ${plain.peak.toFixed(2)} m`);
 });
 
-test('a chain of jumps: each taken as the last lands rises higher, the third the last, and a wait on the ground starts it over; a tap is a short hop of whichever it is', () => {
+test('a chain of jumps: each taken as the last lands rises higher, the third the last, and a wait on the ground starts it over; a tap is a short hop of the first or the second', () => {
   const p = createPlayer('a', 'a', '#fff', { x: 0, y: EYE_HEIGHT, z: 0 });
   becomeAvatar(p, 'mario');
   let seq = 0;
@@ -419,12 +419,12 @@ test('a chain of jumps: each taken as the last lands rises higher, the third the
   assert.ok(about(again, first), 'the jump after the third is the first again');
   assert.ok(about(hop(0), second) && about(hop(10), first), 'and so is one taken after a wait on the ground');
   const low = (a: number, b: number) => Math.abs(a / b - 1) < 0.1;
-  const [short, shortSecond, third2] = [hop(10, 0), hop(0, 2), hop(0)];
+  const [short, shortSecond, tappedThird] = [hop(10, 0), hop(0, 2), hop(0, 0)];
   assert.ok(
     low(short, first * SHORT_HOP_RISE) && low(shortSecond, second * SHORT_HOP_RISE),
     `${first}, ${second}: ${short}, ${shortSecond}`,
   );
-  assert.ok(about(third2, third), 'a short hop still counts in the chain');
+  assert.ok(about(tappedThird, third), 'a short hop still counts in the chain, and the third is whole tapped or not');
   assert.ok(about(hop(10, 4), first), 'a key let go after the tap is a jump whole');
 });
 

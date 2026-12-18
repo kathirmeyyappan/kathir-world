@@ -6,7 +6,18 @@
 // moves as whoever animated the clips moved it, and a new character is a model and its clips. The
 // walker still places and turns the body, counts its stride, aims what it holds and lays it down dead.
 import { Matrix, Quaternion, TransformNode, Vector3 } from '@babylonjs/core';
-import { AVATARS, GOING, GRAVITY, poundOf, tongueOf, walkSpeedOf, type AvatarId } from '@world/shared';
+import {
+  AVATARS,
+  GOING,
+  GRAVITY,
+  chainOf,
+  crouchOf,
+  jumpVelocityOf,
+  poundOf,
+  tongueOf,
+  walkSpeedOf,
+  type AvatarId,
+} from '@world/shared';
 import type { RemotePlayer } from '../../net/Interpolation';
 import type { Engine } from '../Engine';
 import { Sparkles } from '../Sparkles';
@@ -323,7 +334,7 @@ const FINGER_CURL = 1.7;
 const THUMB_FOLD = 0.6;
 const THUMB_CURL = 1.3;
 const FIST = 0.05; // metres a fist's middle is from the palm's, on the palm's side
-const FLIP_SHARE = 0.9; // the share of a somersault's flight on the flat (a triple jump's, a backflip's) it takes to turn over
+const FLIP_SHARE = 0.9; // the share of a triple jump's flight on the flat its somersault takes
 const POUND_IN = 0.07; // seconds a ground pound takes to pull the body into its turn
 const GETS_UP = 0.5; // the share of a ground pound's landing after which it's on its feet, and eases into what it does next
 const OVER_HIPS = CLIP_BONES.indexOf('spine'); // the first of the bones over the hips, which run on to the legs
@@ -396,7 +407,6 @@ export class JointedAvatar extends WalkerAvatar {
   private waiting = 0; // how far into waiting it is
   private hurt = Infinity; // seconds since it was last hit
   private peak = 0; // the highest its feet have been since it left the ground, metres
-  private takeoff = 0; // the height its feet left the ground at, metres
   private falling = 0; // how far over the top of its jump it is: 0 going up, 1 coming down
   private grounded = true;
   private bank = 0; // radians it's leaning into a turn, to its right
@@ -412,7 +422,8 @@ export class JointedAvatar extends WalkerAvatar {
   private pound: RemotePlayer['pound'] = null; // the stage of its ground pound when it was last drawn
   private turned = 0; // seconds since its ground pound began
   private sat = Infinity; // seconds since its ground pound landed
-  private flipped = 0; // how far through the somersault of its triple jump or its backflip it is, 0 to 1
+  private readonly flip: number; // seconds its triple jump's somersault takes: done just before it's down again on the flat
+  private readonly backflip: number; // and its backflip's
   private crouching = 0; // how far down into its crouch it is: 0 standing, 1 sat in it
   private impact = 0; // how hard it last landed, 0 to 1
   private landing = Infinity; // seconds since it last landed
@@ -458,6 +469,10 @@ export class JointedAvatar extends WalkerAvatar {
         return most;
       });
     }
+    const chain = chainOf(kind);
+    const third = jumpVelocityOf(kind) * Math.sqrt((chain?.rise ?? 1) ** 2);
+    this.flip = FLIP_SHARE * ((2 * third) / GRAVITY);
+    this.backflip = FLIP_SHARE * ((2 * jumpVelocityOf(kind) * Math.sqrt(crouchOf(kind)?.flip ?? 1)) / GRAVITY);
     const k = spec.kart;
     this.kart = {
       drive: clip(k.drive),
@@ -535,19 +550,6 @@ export class JointedAvatar extends WalkerAvatar {
     return walked;
   }
 
-  // How far through its somersault a body in the air is, `dt` on: over by FLIP_SHARE of its
-  // flight, which is read off how fast it's rising and how high over where it took off it is, so
-  // a jump cut short (a short hop, a bump on a ceiling) turns over quicker and is still upright as
-  // it lands. Taken as what's left of the turn over what's left of that share, it runs evenly
-  // through a flight that goes as it began.
-  private somersault(vy: number, feetY: number, dt: number): number {
-    const over = Math.max(0, feetY - this.takeoff);
-    const down = (vy + Math.sqrt(vy * vy + 2 * GRAVITY * over)) / GRAVITY; // seconds until it's back at the height it left
-    const was = this.aloft - dt;
-    const left = FLIP_SHARE * (was + down) - was; // seconds left of the turn, from the frame before
-    return left <= dt ? 1 : this.flipped + (dt * (1 - this.flipped)) / left;
-  }
-
   // The frame's moment on foot of `clips`, into `out`: its idle, its walk or run where its stride
   // has got to (`step`, run `backward`), its jump, its fall and its landing, and the moves of its
   // look's, each blended into the next, `dt` on from the last (none, for another set of clips at
@@ -599,7 +601,7 @@ export class JointedAvatar extends WalkerAvatar {
         this.impact = Math.min(1, Math.sqrt(2 * GRAVITY * Math.max(0, this.peak - feetY)) / style.landSpeed);
         this.landing = 0;
       }
-      this.peak = this.takeoff = feetY;
+      this.peak = feetY;
     } else {
       if (this.grounded) this.falling = 0;
       this.peak = Math.max(this.peak, feetY);
@@ -616,7 +618,6 @@ export class JointedAvatar extends WalkerAvatar {
     // In the air: its jump going up and its fall coming down, by which way it last moved.
     const flipping = p.grounded || p.floating ? null : p.backflip ? clips.backflip : p.hop === 3 ? clips.triple : null;
     this.aloft = p.grounded ? 0 : this.aloft + dt;
-    this.flipped = flipping ? this.somersault(p.vy, feetY, dt) : 0;
     this.kicking = eased(this.kicking, p.thrusting ? 0 : 1, dt, EASE_KICKING);
     this.airborne = Math.min(
       1,
@@ -641,7 +642,7 @@ export class JointedAvatar extends WalkerAvatar {
         blend(other, other, third, smooth(this.leaping));
       }
       // And the third is one somersault, the whole body's, from takeoff to landing, as a backflip is.
-      if (flipping) sample(other, flipping, this.flipped, false);
+      if (flipping) sample(other, flipping, this.aloft / (p.backflip ? this.backflip : this.flip), false);
       // A float is its own way of hanging there, whatever jump it was.
       this.floating = Math.min(1, Math.max(0, this.floating + (p.floating ? dt : -dt) / FLOAT_SECONDS));
       if (clips.float && this.floating > 0) {

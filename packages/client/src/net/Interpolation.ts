@@ -68,7 +68,6 @@ export interface RemotePlayer {
   riding: string | null; // the kart they're driving (sim/vehicles/garage.ts), if any
   mounted: Mounted | null; // riding someone or ridden (sim/mounts.ts)
   bot: boolean;
-  vy: number; // how fast it's rising, m/s (sim/types.ts): what's left of a flight is worked out from it
   // Standing on something (a floor, a stair, a deck): the sim zeroes vy whenever a walker is on the
   // ground, so this is the server's own answer rather than a guess from the drawn height. A dragon
   // flies, and a ground pound hangs still in the air before it drops.
@@ -210,7 +209,6 @@ export function drawnAs(b: PlayerState, a: PlayerState = b, t = 1): RemotePlayer
     riding: b.riding,
     mounted: b.mounted,
     bot: b.bot,
-    vy: lerp(a.vy, b.vy, t),
     grounded: b.vy === 0 && !b.dragon && !b.climb && (!b.pound || b.pound.stage === 'land'),
   };
 }
