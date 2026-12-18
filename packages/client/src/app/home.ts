@@ -89,35 +89,42 @@ export function showHome(): Promise<HomeResult> {
   document.getElementById('home-source')!.prepend(pixelSvg(GITHUB, 'home-icon'));
 
   const params = new URLSearchParams(location.search);
-  // The game mode a create makes its room in, and under it what that mode's form asks (a field
-  // marked with a `data-setup` is there for the modes whose `setup` names it).
+  // The game mode a create makes its room in, none until one is picked, and under it what that
+  // mode's form asks (a field marked with a `data-setup` is there for the modes whose `setup` names
+  // it, and with no mode picked for none).
   const createRows = root.querySelectorAll<HTMLElement>('.home-create');
   const gameBlurb = document.getElementById('home-game-blurb')!;
   let mode: JoinMode = 'join';
-  const asks = (id: GameModeId, row: HTMLElement) =>
-    !row.dataset.setup || GAME_MODES[id].setup.some((setup) => setup === row.dataset.setup);
-  const describe = (id: GameModeId) => {
-    gameBlurb.textContent = GAME_MODES[id].blurb;
+  const asks = (id: GameModeId | null, row: HTMLElement) =>
+    !row.dataset.setup || (id !== null && GAME_MODES[id].setup.some((setup) => setup === row.dataset.setup));
+  // The create form as it stands for the mode picked, its button greyed while a press would make
+  // nothing (`joinTyped` says why at one).
+  const describe = (id: GameModeId | null) => {
+    gameBlurb.textContent = id === null ? '' : GAME_MODES[id].blurb;
     for (const row of createRows) row.classList.toggle('hidden', mode !== 'create' || !asks(id, row));
+    joinBtn.classList.toggle('greyed', mode === 'create' && id === null);
   };
-  const game = new Choice(
+  const game = new Choice<GameModeId, null>(
     document.getElementById('home-game')!,
     GAME_MODE_IDS.map((id) => ({ value: id, label: GAME_MODES[id].name.toUpperCase() })),
-    describe,
+    (id) => {
+      describe(id);
+      status.textContent = '';
+    },
+    null,
   );
   const scenery = new Picker(document.getElementById('home-scenery')!, SCENERY_CHOICES);
   const open = new Choice(document.getElementById('home-open')!, [
     { value: 'public', label: 'PUBLIC' },
     { value: 'private', label: 'PRIVATE' },
   ]);
-  const making = (): Making => ({
-    game: game.value,
+  const making = (id: GameModeId): Making => ({
+    game: id,
     public: open.value === 'public',
-    scenery:
-      GAME_MODES[game.value].setup.includes('scenery') && isSceneryPick(scenery.value) ? scenery.value : 'dynamic',
+    scenery: GAME_MODES[id].setup.includes('scenery') && isSceneryPick(scenery.value) ? scenery.value : 'dynamic',
   });
   // A create turned away comes back with what it would have made.
-  if (params.get('tab') === 'create') {
+  if (params.get('tab') === 'create' && params.has('game')) {
     const made = madeOf(params);
     game.choose(made.game);
     open.choose(made.public ? 'public' : 'private');
@@ -170,7 +177,7 @@ export function showHome(): Promise<HomeResult> {
     if (HOME) {
       forgetRoom();
       const back = new URLSearchParams({ error: why, tab: mode, code: roomId });
-      if (mode === 'create') madeQuery(back, making());
+      if (mode === 'create' && game.value) madeQuery(back, making(game.value));
       location.replace(homeUrl(why ? back : undefined));
       return;
     }
@@ -240,12 +247,16 @@ export function showHome(): Promise<HomeResult> {
     };
 
     const joinTyped = () => {
+      if (mode === 'create' && !game.value) {
+        status.textContent = 'pick a game mode';
+        return;
+      }
       if (!roomInput.value.trim()) {
         status.textContent = 'enter a room code';
         roomInput.focus();
         return;
       }
-      attempt(roomInput.value, mode, mode === 'create' ? making() : undefined);
+      attempt(roomInput.value, mode, game.value && mode === 'create' ? making(game.value) : undefined);
     };
     joinBtn.addEventListener('click', joinTyped);
     roomInput.addEventListener('keydown', (e) => {
