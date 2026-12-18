@@ -1,5 +1,5 @@
 // One of a few options, all in view: a row of buttons with the picked one lit (styles.css
-// `.choices`), the first picked to start with, or with `start` null none until one is.
+// `.choices`), the first picked to start with, or none where `start` is null.
 export class Choice<T extends string, Start extends T | null = T> {
   value: T | Start;
   private readonly buttons: HTMLButtonElement[];

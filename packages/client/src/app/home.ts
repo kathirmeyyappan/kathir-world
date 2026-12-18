@@ -89,16 +89,13 @@ export function showHome(): Promise<HomeResult> {
   document.getElementById('home-source')!.prepend(pixelSvg(GITHUB, 'home-icon'));
 
   const params = new URLSearchParams(location.search);
-  // The game mode a create makes its room in, none until one is picked, and under it what that
-  // mode's form asks (a field marked with a `data-setup` is there for the modes whose `setup` names
-  // it, and with no mode picked for none).
+  // The game mode a create makes its room in, and under it what that mode's form asks (a field
+  // marked with a `data-setup` is there for the modes whose `setup` names it).
   const createRows = root.querySelectorAll<HTMLElement>('.home-create');
   const gameBlurb = document.getElementById('home-game-blurb')!;
   let mode: JoinMode = 'join';
   const asks = (id: GameModeId | null, row: HTMLElement) =>
     !row.dataset.setup || (id !== null && GAME_MODES[id].setup.some((setup) => setup === row.dataset.setup));
-  // The create form as it stands for the mode picked, its button greyed while a press would make
-  // nothing (`joinTyped` says why at one).
   const describe = (id: GameModeId | null) => {
     gameBlurb.textContent = id === null ? '' : GAME_MODES[id].blurb;
     for (const row of createRows) row.classList.toggle('hidden', mode !== 'create' || !asks(id, row));

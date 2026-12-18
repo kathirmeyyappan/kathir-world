@@ -448,7 +448,6 @@ body {
   display: none;
 }
 #home-mode-hint,
-/* CREATE with no game mode picked: pressed, it says so rather than making a room. */
 #home-join.greyed {
   opacity: 0.4;
 }
