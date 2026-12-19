@@ -187,7 +187,7 @@ export function call(
       lastFrame = performance.now();
       node.port.onmessage = ({ data }) => {
         lastFrame = performance.now();
-        if (current !== attempt || audio.currentTime - data.at >= 0.1) return;
+        if (!data || current !== attempt || audio.currentTime - data.at >= 0.1) return;
         if (data.loud) micAt = lastFrame;
         wire.send(encoder.encodeFloat(data.samples));
       };

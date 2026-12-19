@@ -12,10 +12,39 @@ class Capture extends AudioWorkletProcessor {
   constructor() {
     super();
     this.samples = new Float32Array(frame);
+    this.lead = [];
+    this.tail = 0;
+    this.lastPost = 0;
     this.port.onmessage = () => {
       this.closed = true;
     };
     this.used = 0;
+  }
+
+  send(samples, loud, at) {
+    this.port.postMessage({ samples, loud, at }, [samples.buffer]);
+    this.lastPost = currentTime;
+  }
+
+  capture(samples) {
+    const active = loud(samples);
+    // Keep 40 ms before speech and 300 ms after it for soft syllables.
+    if (active) this.tail = 15;
+    else if (this.tail) this.tail--;
+    else {
+      this.lead.push(samples);
+      if (currentTime - this.lastPost >= 0.5) {
+        this.port.postMessage(null);
+        this.lastPost = currentTime;
+      }
+      return this.lead.length > 2 ? this.lead.shift() : new Float32Array(frame);
+    }
+    while (this.lead.length) {
+      const at = currentTime - this.lead.length * 0.02;
+      this.send(this.lead.shift(), false, at);
+    }
+    this.send(samples, active, currentTime);
+    return new Float32Array(frame);
   }
 
   process(inputs) {
@@ -25,9 +54,7 @@ class Capture extends AudioWorkletProcessor {
     for (let i = 0; i < input.length; i++) {
       this.samples[this.used++] = input[i];
       if (this.used === frame) {
-        const samples = this.samples;
-        this.port.postMessage({ samples, loud: loud(samples), at: currentTime }, [samples.buffer]);
-        this.samples = new Float32Array(frame);
+        this.samples = this.capture(this.samples);
         this.used = 0;
       }
     }
@@ -48,6 +75,7 @@ class Playback extends AudioWorkletProcessor {
     this.write = 0;
     this.playing = false;
     this.lastSignal = -Infinity;
+    this.lastPacket = -Infinity;
     this.target = minimum;
     this.stable = 0;
     this.port.onmessage = ({ data }) => {
@@ -55,6 +83,9 @@ class Playback extends AudioWorkletProcessor {
         this.closed = true;
         return;
       }
+      // A pause between phrases isn't network jitter.
+      if (currentTime - this.lastPacket > 0.3) this.target = minimum;
+      this.lastPacket = currentTime;
       for (let i = 0; i < data.length; i++) {
         this.ring[this.write++ % this.ring.length] = data[i];
       }
