@@ -133,7 +133,7 @@ import { MobileControls } from '../input/MobileControls';
 import { IS_TOUCH, onTap } from '../input/touch';
 import { MODE_BRIEFING, MODE_HUD, NOTHING, type Showing } from '../modes';
 import type { Connection } from '../net/Connection';
-import { Interpolation, drawnAs, type RemotePlayer } from '../net/Interpolation';
+import { Interpolation, type RemotePlayer } from '../net/Interpolation';
 import type { Direction, Shot } from '../film/shot';
 import { Prediction } from '../net/Prediction';
 import { createAvatar, wantLook, type Avatar } from '../render/avatars';
@@ -1464,6 +1464,7 @@ export class Game {
       else this.kartCorrections.delete(id);
     this.stepEase *= Math.pow(0.5, dt / STEP_EASE_HALF_LIFE);
     const self = this.prediction.state;
+    const drawn = this.prediction.between(this.accumulator);
     // Every kart is drawn where it's predicted, between its ticks, each eased from its last
     // correction (the kart the player drives as they are), and whoever drives one sat in it. A
     // driver is where their kart is drawn, and their look turns with it.
@@ -1482,12 +1483,12 @@ export class Game {
     if (carried) this.correction.set(0, 0, 0);
     const steed = this.prediction.steed;
     const mount = steed ? sampled.players.findIndex((rp) => rp.id === steed.id) : -1;
-    if (steed && mount >= 0) {
+    if (drawn.steed && mount >= 0) {
       const { x, y, z } = this.correction;
-      const at = { x: steed.pos.x + x, y: steed.pos.y + y, z: steed.pos.z + z };
-      sampled.players[mount] = { ...drawnAs(steed), ...at };
+      const under = drawn.steed;
+      sampled.players[mount] = { ...under, x: under.x + x, y: under.y + y, z: under.z + z };
     }
-    const p = driven ? seatedAt(driven) : carried ? { x: carried.x, y: carried.y, z: carried.z } : self.pos;
+    const p = driven ? seatedAt(driven) : carried ? { x: carried.x, y: carried.y, z: carried.z } : drawn.me;
     const eye = new Vector3(p.x + this.correction.x, p.y + this.correction.y, p.z + this.correction.z);
     // The camera sits at the avatar's own eyes with its own width of view, easing there when the
     // look changes, and never up through a lintel or ceiling the body fits under.
@@ -1808,7 +1809,7 @@ export class Game {
     // A rider is drawn after everyone else, so they sit on the saddle of the body they ride as it's
     // drawn this frame.
     const astride = (body: { mounted: Mounted | null }) => body.mounted?.as === 'rider';
-    const own = () => this.updateOwnAvatar({ x: eye.x, y: p.y + this.correction.y, z: eye.z }, held, carried);
+    const own = () => this.updateOwnAvatar(drawn.me, { x: eye.x, y: p.y + this.correction.y, z: eye.z }, held, carried);
     for (const rp of sampled.players) if (!astride(rp)) this.drawOther(rp);
     if (!astride(self)) own();
     for (const rp of sampled.players) if (astride(rp)) this.drawOther(rp);
@@ -1921,9 +1922,9 @@ export class Game {
   // The player's own body: where prediction has it (its eye point `at`, corrected but not trailing a
   // step like the camera), turned to the look sent. Drawn in third person, and from the eyes only
   // where the body goes on behind them without the head (a dragon's).
-  // Draws the player's own body at `at`: as they predict it, or `carried`, as the Room has it,
-  // while someone else's keys move it.
-  private updateOwnAvatar(at: Vec3, held: ItemState | null, carried: RemotePlayer | null): void {
+  // Draws the player's own body at `at`: `body`, as they predict it between its ticks, or `carried`, as
+  // the Room has it, while someone else's keys move it.
+  private updateOwnAvatar(body: RemotePlayer, at: Vec3, held: ItemState | null, carried: RemotePlayer | null): void {
     const self = this.prediction!.state;
     let avatar = this.ownAvatar;
     if (!avatar || avatar.kind !== self.avatar || (avatar.color !== undefined && avatar.color !== self.color)) {
@@ -1938,7 +1939,7 @@ export class Game {
     }
     own.setHeadless?.(!shown);
     const predicted = () => ({
-      ...drawnAs(self),
+      ...body,
       yaw: this.aim.yaw,
       pitch: this.aim.pitch,
       item: held?.id ?? null,

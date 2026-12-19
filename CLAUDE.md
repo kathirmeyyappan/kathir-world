@@ -1451,9 +1451,10 @@ the player looks. It costs a few sines a frame on transforms the walk sets anywa
 to 0 (Tung Tung Tung Sahur's log sways on its own and his bat arm is his `extra`'s; Gary has no
 feet to shift onto), so a new figure idles with nothing to do: look at it stood still a few
 breaths, glance and all, and say in the PR what it sets. For its pose, it watches how it moves from where it's drawn, which for a player's own
-body is a sim tick at a time, on whichever frames the ticks fall, with a hair of drift on every
-frame between as its prediction's correction dies away. So nothing is read from a speed taken
-frame to frame (it comes out zero and double by turns, and a pose hung on it flickers): the
+body is between its last two sim ticks (`Prediction.between`) and for anyone else between two
+snapshots, either held still where a tick or a snapshot comes late, with a hair of drift as a
+correction dies away. So nothing is read from a speed taken frame to frame (a hold makes it zero
+and then double, and a pose hung on it flickers): the
 heading is taken over the time since the body last moved by more than that drift, and in the air
 only which way it last moved is read, up or down. A body dying leaps `DEATH_LEAP` of its height and goes
 over in the air, landing as it lies (`WalkerAvatar.lie`); one first seen dead just lies. Motion is written there once, for all of them, and an avatar's

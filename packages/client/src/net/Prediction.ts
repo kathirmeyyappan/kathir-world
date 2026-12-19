@@ -30,6 +30,7 @@ import {
   type Structures,
   type Vec3,
 } from '@world/shared';
+import { drawnAs, type RemotePlayer } from './Interpolation';
 
 // Metres round the player within which others are predicted with them: further than anything can
 // close on them over the frames a reconcile replays.
@@ -47,10 +48,17 @@ export interface Corrected {
   karts: Map<string, Vec3>;
 }
 
+// Their body and the one they ride, as of one tick.
+interface Bodies {
+  me: PlayerState;
+  steed: PlayerState | null;
+}
+
 export class Prediction {
   state: PlayerState;
   karts: Kart[] = []; // every kart, as predicted
   steed: PlayerState | null = null; // the body they ride (sim/mounts.ts), as predicted
+  private last: Bodies; // `state` and `steed` as they were a tick before
   private sent: PlayerState[] = []; // everyone within AROUND, as last sent
   private pending: InputFrame[] = [];
   private seq = 0;
@@ -64,6 +72,7 @@ export class Prediction {
     private readonly held: (driver: string, tick: number) => boolean,
   ) {
     this.state = clonePlayer(initial);
+    this.last = copy(this.state, this.steed);
   }
 
   nextSeq(): number {
@@ -82,8 +91,21 @@ export class Prediction {
 
   // Applies a local frame.
   apply(frame: InputFrame): void {
+    this.last = copy(this.state, this.steed);
     this.step(this.state, this.karts, this.steed, frame, this.nextTick);
     this.pending.push(frame);
+  }
+
+  // Their body and the one they ride `into` seconds into the tick to come, drawn between the last
+  // two ticks as everyone else is drawn between snapshots, so they move on every frame the screen
+  // draws rather than thirty times a second: a tick behind, where a kart is run on ahead.
+  between(into: number): { me: RemotePlayer; steed: RemotePlayer | null } {
+    const t = into / TICK_DT;
+    const { me, steed } = this.last;
+    return {
+      me: drawnAs(this.state, me.body === this.state.body ? me : this.state, t),
+      steed: this.steed && drawnAs(this.steed, steed?.id === this.steed.id ? steed : this.steed, t),
+    };
   }
 
   // Every kart `into` seconds into the tick to come: where they're drawn between one tick and the
@@ -139,7 +161,11 @@ export class Prediction {
     const ridden = steed ? clonePlayer(steed) : null;
     const here = whereIs(server, fleet);
     this.sent = players.filter((p) => within(p.pos, here));
-    this.pending.forEach((f, i) => this.step(next, fleet, ridden, f, tick + i));
+    let last = copy(next, ridden);
+    this.pending.forEach((f, i) => {
+      if (i === this.pending.length - 1) last = copy(next, ridden);
+      this.step(next, fleet, ridden, f, tick + i);
+    });
     // Only a kart predicted before or now was moved by this: one far off both times was only sent on.
     const was = new Map(this.karts.map((k) => [k.id, k.pos]));
     const moved = new Map<string, Vec3>();
@@ -151,6 +177,7 @@ export class Prediction {
     this.state = next;
     this.karts = fleet;
     this.steed = ridden;
+    this.last = last;
     return { me, karts: moved };
   }
 
@@ -174,6 +201,10 @@ export class Prediction {
       wear(b, worn);
     }
   }
+}
+
+function copy(me: PlayerState, steed: PlayerState | null): Bodies {
+  return { me: clonePlayer(me), steed: steed && clonePlayer(steed) };
 }
 
 // Kart `k` run straight on `seconds` as it was going.
