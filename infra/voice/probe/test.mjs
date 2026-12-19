@@ -42,6 +42,12 @@ try {
   await stop(b);
   await a.getByText(/Waiting for the other tone/).waitFor();
   await b.evaluate(() => {
+    window.AudioWorkletNode = class extends AudioWorkletNode {
+      constructor(context, ...args) {
+        super(context, ...args);
+        window.probeAudio = context;
+      }
+    };
     // Reject the answer after signaling to exercise the same-seat fallback.
     RTCPeerConnection.prototype.setRemoteDescription = async () => {
       throw new Error('Simulated failure');
@@ -78,7 +84,10 @@ try {
     });
     await page.getByLabel('Voice call').check();
   }
-  await Promise.all([check(a, 'rtc', 'rtc'), check(b, 'ws', 'ws')]);
+  await Promise.all([check(a, 'rtc', 'rtc'), check(b, 'auto', 'ws')]);
+  // The socket can keep receiving while the phone stops processing audio.
+  await b.evaluate(() => window.probeAudio.suspend());
+  await b.waitForFunction(() => window.probeAudio.state === 'running', null, { timeout: 5000 });
   await b.getByRole('button', { name: 'Mute mic', exact: true }).click();
   await a.getByText(/Quiet/).waitFor();
   await b.getByRole('button', { name: 'Unmute mic' }).click();

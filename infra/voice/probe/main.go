@@ -180,7 +180,7 @@ func (p *probe) connect(w http.ResponseWriter, req *http.Request) {
 		case kind == websocket.MessageText && (socketMode || pc != nil) && string(data) != "websocket":
 			// Only log numeric counters and booleans supplied by the browser.
 			var report struct {
-				Heard, Fallback                                      bool
+				Heard, Fallback, Stalled, MicMuted                   bool
 				Packets, Sent, RTT, Gaps, Dropped, Skipped, BufferMs int
 			}
 			if json.Unmarshal(data, &report) != nil {

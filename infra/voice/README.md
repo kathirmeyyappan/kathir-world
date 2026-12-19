@@ -13,6 +13,11 @@ from `infra/requirements.txt`, run
 modal run -m infra.voice.app --manual
 ```
 
+On macOS, append `--copy-link` to put the full private URL on the clipboard
+without printing it. The page clears the token from its address bar on load.
+Share the original link as one line and keep the terminal running. If both
+seats are in use, leave one before a friend joins.
+
 1. Open the same fresh private link on both devices, ideally one on Wi-Fi and
    one on cellular. Keep the link out of logs and screenshots. Anyone with the
    link can join an available seat.
@@ -22,6 +27,12 @@ modal run -m infra.voice.app --manual
 3. Keep both pages in the foreground. Talk in both directions, try **Mute mic**
    and **Unmute mic**, and listen for delay or gaps. **Leave call** releases
    the microphone. Press Enter in the terminal to end the shared session.
+
+The mic indicator shows whether the browser detects local sound. If the audio
+clock stops while packets keep arriving, the page tries to resume it. Tap
+**Restart audio** if the warning stays visible. In a WebSocket voice call this
+rebuilds the audio graph, preserving the seat and mute state. Audio counters
+restart when the graph is rebuilt.
 
 **Silent tones** is selected by default. It requires no microphone and plays
 nothing aloud. Tap **Start test** on both devices and check for **Receiving the

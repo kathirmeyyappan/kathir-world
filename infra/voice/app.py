@@ -2,6 +2,7 @@
 
 import os
 import subprocess
+import sys
 from pathlib import Path
 from typing import cast
 from urllib.parse import urlencode
@@ -36,7 +37,9 @@ class Probe:
 
 
 @app.local_entrypoint()
-def main(manual: bool = False) -> None:
+def main(manual: bool = False, copy_link: bool = False) -> None:
+    if copy_link and (not manual or sys.platform != "darwin"):
+        raise ValueError("--copy-link requires --manual on macOS")
     server = cast(modal.Server, Probe)
     host = server.get_url()
     if not host:
@@ -46,7 +49,11 @@ def main(manual: bool = False) -> None:
         url = host.rstrip("/") + "/?" + urlencode({"modal_session_token": session.token})
         if manual:
             print(f"Follow the test logs in another terminal: modal app logs {app.app_id} -f --search seat")
-            print(f"Open this private test link on two devices:\n{url}")
+            if copy_link:
+                subprocess.run(["/usr/bin/pbcopy"], input=url, text=True, check=True)
+                print("Private link copied. Paste it into both browsers or send it privately to one other person.")
+            else:
+                print(f"Share the entire terminal link privately, including the session token:\n{url}")
             input("Press Enter to close the session.")
         else:
             subprocess.run(["node", "probe/test.mjs"], cwd=HERE, env={**os.environ, "VOICE_URL": url}, check=True)
