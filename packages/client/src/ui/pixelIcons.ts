@@ -72,6 +72,16 @@ export const SPEAKER_MUTED = [
   '...#....',
 ];
 
+export function showSpeaker(host: HTMLElement, speaking: boolean): void {
+  const icon = host.lastElementChild;
+  if (speaking && !icon) {
+    const speaker = pixelSvg(SPEAKER, 'speaking');
+    speaker.setAttribute('role', 'img');
+    speaker.setAttribute('aria-label', 'Speaking');
+    host.append(speaker);
+  } else if (!speaking && icon?.classList.contains('speaking')) icon.remove();
+}
+
 // 8x8 robot head: antenna, visor eyes, a mouth grille.
 export const ROBOT = ['...##...', '...##...', '.######.', '#.#..#.#', '#.#..#.#', '#.####.#', '.#.##.#.', '.######.'];
 

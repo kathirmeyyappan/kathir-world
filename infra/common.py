@@ -8,7 +8,7 @@ app = modal.App(APP_NAME)
 
 # Runs the Node room server, which also serves the client bundle (see lobby.py for why).
 room_image = (
-    modal.Image.from_registry("node:22-slim", add_python="3.12")
+    modal.Image.from_dockerfile(REPO / "infra/voice/Dockerfile", context_dir=REPO / "infra/voice", add_python="3.12")
     .workdir("/app")
     .add_local_dir(
         REPO,

@@ -7,6 +7,7 @@
 import { Vector3, type Camera } from '@babylonjs/core';
 import { AVATARS, EYE_HEIGHT, SEATED, WORLD_STRUCTURES } from '@world/shared';
 import type { RemotePlayer } from '../net/Interpolation';
+import { showSpeaker } from './pixelIcons';
 import { project } from './project';
 import type { Sighted } from './sight';
 
@@ -50,7 +51,12 @@ export class NameTags {
   private readonly root = document.getElementById('name-tags')!;
   private readonly tags = new Map<string, Tag>();
 
-  update(players: (RemotePlayer & Sighted)[], camera: Camera, canvas: HTMLCanvasElement): void {
+  update(
+    players: (RemotePlayer & Sighted)[],
+    camera: Camera,
+    canvas: HTMLCanvasElement,
+    speaking?: (id: string) => boolean,
+  ): void {
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
     const eye = camera.globalPosition;
@@ -70,6 +76,7 @@ export class NameTags {
       const visible = screen !== null && WORLD_STRUCTURES.clear(eye, at);
       tag.el.style.display = visible ? 'block' : 'none';
       if (!visible) continue;
+      if (speaking) showSpeaker(tag.el, speaking(p.id));
       const d = Vector3.Distance(eye, at);
       const px = screen.px;
       if (px !== tag.px) {

@@ -9,6 +9,7 @@ npm run dev        # room server on :8787 + Vite client on :5173
 
 Open http://localhost:5173 in two tabs, join the same room code, and you're in multiplayer.
 Invite links look like `http://localhost:5173/?room=<code>`; add `&name=<name>` to skip the form.
+For [proximity voice](#proximity-voice), start the Go relay first and set `VOICE_PORT` when starting dev.
 
 Useful while iterating:
 
@@ -27,6 +28,7 @@ packages/shared    @world/shared   pure TS: sim (movement, cubes, combat, items,
 packages/client    @world/client   Vite + Babylon: home screen, rendering, input, prediction, interpolation, HUD
 packages/server    @world/server   Node: WebSocket room server, one process hosts many rooms, serves the client on Modal
 infra/                             Modal: lobby web function + sessioned Room server (Python package)
+infra/voice/                       Go relay for proximity voice, one process per Room container
 modal-bots/                        Separate Modal app: headless Python clients and shared connection framework
 modal-bots/                        headless Python players run as a Modal app (see Bots below)
 docs/                              this file and the diagrams (sources in docs/src, rendered with headless Chromium)
@@ -34,7 +36,7 @@ docs/                              this file and the diagrams (sources in docs/s
 
 `packages/shared` has no DOM or Node dependencies on purpose: the same `stepPlayer` runs on the
 server (authoritative) and in the browser (prediction), which is what lets reconciliation be exact.
-Anything about a player (position, item, avatar, hearts, boost) lives in `PlayerState` and is
+Simulated player state (position, item, avatar, hearts, boost) lives in `PlayerState` and is
 carried in every snapshot; the wire format is `packages/shared/src/protocol.ts`.
 
 ## How multiplayer works
@@ -76,10 +78,34 @@ host URL still joins through the lobby.
 GitHub Pages (`.github/workflows/deploy.yml`) keeps serving a copy of the client at
 world.kathirm.com as a launcher: set the `LOBBY_URL` repository variable to the lobby's URL and
 its join buttons navigate to the lobby. Without it, that copy offers offline mode only. Pushing to
-main deploys Pages; the Modal side is a separate `modal deploy`, and client changes need both since
-the Room image bundles its own copy of the client.
+main deploys Pages after CI. The `deploy-room` job runs `./deploy.sh room` when the room or its
+client changes. The Room image bundles its own copy of the client and the Go relay.
 
 ![how a player gets into a room](join-flow.png)
+
+## Proximity voice
+
+Plain `npm run dev` runs the game without voice. To try voice, install Go 1.26 and run these
+commands from the repo root in separate terminals after `npm install`.
+
+```bash
+# Terminal 1
+cd infra/voice && go run . -port 8789
+```
+
+```bash
+# Terminal 2
+VOICE_PORT=8789 npm run dev
+```
+
+Open [Alice](http://localhost:5173/?room=voicetest&name=alice) and
+[Bob](http://localhost:5173/?room=voicetest&name=bob) in two tabs. Use headphones. Set Bob to
+**MIC OFF** before joining so only Alice sends sound. Allow Alice's mic when prompted.
+Under **Menu → Settings → Sound**, check Bob's **Player voices** volume and the connection
+label (`WebRTC` or `WebSocket`). Move close together, speak, then walk beyond 80 m and back.
+Try muting just Alice. A browser needs localhost or HTTPS for mic access.
+
+See [how proximity voice works](voice.md) for the network paths, ticket lifetime and troubleshooting.
 
 ## Bots
 

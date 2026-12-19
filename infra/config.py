@@ -30,3 +30,4 @@ TARGET_SESSIONS_PER_CONTAINER = 3
 BOTS_APP_NAME = "kathir-world-bots"
 BOTS_FUNCTIONS = {"dumb": "run_dumb_bot", "combat": "run_combat_bot"}
 BOT_SIDECAR_PORT = 8001
+VOICE_PORT = 8002

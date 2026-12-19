@@ -1,0 +1,79 @@
+# Proximity voice
+
+Node decides who is close enough to hear a speaker. A Go process alongside Node forwards the
+speaker's compressed audio to those listeners. Each listener's browser sets the volume and stereo
+direction as the players move. [Run it locally](development.md#proximity-voice).
+
+On Modal, mic and listening default to on. The browser asks for mic access when you press
+play if permission is needed. Choose **MIC OFF** on the join screen to listen only. Under
+**Settings → Sound**, you can change your mic, adjust **Player voices** or mute individual
+players. The browser remembers mic and volume preferences on this device.
+
+![The game connection supplies a ticket. Voice uses a separate socket, with audio going directly to the Go relay over WebRTC when possible.](voice-flow.png)
+
+## Joining a room
+
+Each [Modal Room container](../infra/room.py) runs one Node host and one Go voice relay, shared
+across its rooms. The [room image](../infra/common.py) builds the relay from
+[its Dockerfile](../infra/voice/Dockerfile). Go listens on localhost port 8002 for WebSocket
+connections from Node. Each room gets its own routing table.
+
+1. With `VOICE_PORT` set, Node adds a private `voiceTicket` to each human player's `welcome` on
+   the existing game socket. It's a random UUID. [Node](../packages/server/src/voice.ts) stores
+   the associated room and player ID in memory. The Modal session cookie gets the request to
+   the right container. The ticket identifies the player within it.
+2. When the player joins with either mic or listening enabled, the browser opens `/ws/voice`
+   with `voice` and the ticket in the WebSocket subprotocol header. Node checks the ticket and
+   room, then opens a local connection to Go with a private room key and the verified player ID.
+   The ticket stays out of URLs, snapshots and the Go relay.
+3. The browser and Go use this second socket for connection setup, settings and heartbeats.
+   A reconnect can reuse the ticket and replaces the previous voice socket. Closing the game
+   socket revokes the ticket and closes voice. Bots get no ticket.
+
+## Following one speaker
+
+Suppose Alice speaks and Bob is 20 m away with his mic off and listening on.
+
+- Every 200 ms, [Go](../infra/voice/routes.go) sends Node the mic and listening flags for each
+  voice connection in this room. [Node](../packages/server/src/VoiceRouter.ts) checks distances
+  using the positions it already has. When Bob enters range, Node sends Alice's updated listener
+  list, for example `{"p1":["p2"]}`. An empty list removes a route. Unchanged routes need no
+  entry, so the entire reply can be `{}`. Go never needs the positions.
+- Alice's browser sends one stream of 20 ms Opus frames. The [capture worklet](../packages/client/src/voice/worklet.js)
+  skips quiet audio below the speaking threshold (−40 dB RMS), retaining 40 ms before speech
+  and 300 ms after. An open but quiet mic still participates in distance checks.
+- [Go](../infra/voice/main.go) checks Bob's listening flag and individual mutes, tags each
+  forwarded frame with Alice's ID and sends it to Bob. Each speaker stays separate.
+  If Bob's queue fills, Go drops frames for him without holding up other listeners.
+- [Bob's browser](../packages/client/src/voice/spatial.ts) uses the game's existing player
+  positions and his facing direction to pan Alice's voice. Her voice has full gain through
+  15 m and fades smoothly to zero at 80 m. Node removes the route at 80 m and requires a
+  distance under 79 m to open it again, so a player near the edge doesn't keep switching
+  in and out. Ghosts use the same rules as living players.
+
+## What leaves the container?
+
+| Path | Traffic |
+| --- | --- |
+| Node ↔ Go | Localhost only. Routing updates and proxied voice WebSocket traffic share the container's CPU and memory. |
+| Browser ↔ Go | The preferred audio path is a WebRTC data channel over UDP. Each player connects to Go. Players never have to connect to each other. |
+| Browser ↔ Node ↔ Go | If WebRTC fails or takes over three seconds to open, the same voice WebSocket carries audio over TCP. Node pipes the bytes. The game socket still carries no audio. |
+| Browser and Go ↔ STUN | On Modal, Google's STUN service helps discover public network addresses during setup. It receives no audio. The relay's optional `-stun` flag selects the server for both ends. |
+
+Outbound audio scales with the number of listeners for each active speaker. At the
+[encoder's](../packages/client/src/voice/audio.ts) target of 24 kbit/s, one continuous speaker
+with five nearby listeners costs roughly 120 kbit/s outbound before headers. With no listeners,
+that speaker can still upload audio but the relay has no copies to send.
+
+## Diagnosing a call
+
+- **No voice controls.** Check that the player joined an online room and Node started with
+  `VOICE_PORT`. Its value must match the relay's `-port`. A plain local game works without Go.
+- **Can hear but can't speak.** Check mic permission and **Microphone** under **Settings → Sound**.
+  **Player voices** controls listening independently. Check the listener's individual mutes, too.
+- **WebSocket.** This is a working fallback. To see which route each player uses, check the
+  status under **Sound** on each device. Two players can use different routes in the same call.
+- **Reconnecting…** The [transport](../packages/client/src/voice/transport.ts) checks the voice
+  socket every 10 seconds. A close or missing heartbeat reply triggers up to eight retries with
+  increasing delays. The browser resends the current settings and mutes. After **Voice disconnected**,
+  re-enable voice under **Sound**. Leaving the room or turning both directions off cancels retries.

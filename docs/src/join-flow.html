@@ -8,7 +8,7 @@ text{fill:#e6e8ef;font-size:13px}
 .panel{fill:#161a24;stroke:#2a3040;rx:10}.hl{fill:#232a3a;rx:6}
 .lifeline{stroke:#3a4152;stroke-width:1.5;stroke-dasharray:4 5}
 .a{stroke:#e6e8ef;stroke-width:1.6;fill:none;marker-end:url(#m)}
-.a.ws{stroke:#5ee6a8;stroke-width:2.4;marker-end:url(#mg);marker-start:url(#mg0)}
+.a.ws{stroke:#5ee6a8;stroke-width:2.4;marker-end:url(#mg);marker-start:url(#mg)}
 .a.ctl{stroke:#f6c453;marker-end:url(#my)}
 .a.nav{stroke:#6ea8fe;stroke-width:2;marker-end:url(#mb)}
 .lbl{font-size:12px}.lbl2{font-size:11px;fill:#9aa3b5}.nav{fill:#6ea8fe}.ctl{fill:#f6c453}.ws{fill:#5ee6a8}
@@ -19,7 +19,6 @@ text{fill:#e6e8ef;font-size:13px}
 <marker id="m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#e6e8ef"/></marker>
 <marker id="mb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#6ea8fe"/></marker>
 <marker id="mg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#5ee6a8"/></marker>
-<marker id="mg0" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M10 0L0 5L10 10z" fill="#5ee6a8"/></marker>
 <marker id="my" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#f6c453"/></marker>
 </defs>
 <text x="40" y="40" class="title">kathir world: how a player gets into a room</text>
@@ -31,7 +30,7 @@ text{fill:#e6e8ef;font-size:13px}
 <rect x="340" y="90" width="200" height="60" class="box browser"/><text x="440" y="114" text-anchor="middle" class="lane">GitHub Pages</text><text x="440" y="134" text-anchor="middle" class="sub">world.kathirm.com · static launcher</text>
 <rect x="640" y="90" width="220" height="60" class="box modal"/><text x="750" y="114" text-anchor="middle" class="lane">lobby</text><text x="750" y="134" text-anchor="middle" class="tag">@app.function + asgi_app</text>
 <rect x="960" y="90" width="200" height="60" class="box proxy"/><text x="1060" y="114" text-anchor="middle" class="lane">FPRS</text><text x="1060" y="134" text-anchor="middle" class="sub">Modal's proxy</text>
-<rect x="1260" y="90" width="260" height="60" class="box modal"/><text x="1390" y="114" text-anchor="middle" class="lane">Room container</text><text x="1390" y="134" text-anchor="middle" class="sub">@modal.sessioned() · scale to zero · Node</text>
+<rect x="1260" y="90" width="260" height="60" class="box modal"/><text x="1390" y="114" text-anchor="middle" class="lane">Room container</text><text x="1390" y="134" text-anchor="middle" class="sub">@modal.sessioned() · Node + Go relay</text>
 <line x1="140" y1="150" x2="140" y2="740" class="lifeline"/><line x1="440" y1="150" x2="440" y2="740" class="lifeline"/><line x1="750" y1="150" x2="750" y2="740" class="lifeline"/><line x1="1060" y1="150" x2="1060" y2="740" class="lifeline"/><line x1="1390" y1="150" x2="1390" y2="740" class="lifeline"/>
 </g>
 
@@ -76,12 +75,14 @@ text{fill:#e6e8ef;font-size:13px}
 <!-- 7 -->
 <circle cx="160" cy="690" r="9" fill="#6ea8fe"/><text x="160" y="694" text-anchor="middle" class="step">7</text>
 <line x1="175" y1="690" x2="1385" y2="690" class="a ws"/><text x="700" y="682" text-anchor="middle" class="code ws">new WebSocket("wss://room-host/ws?room=global&amp;name=kathir")   same-origin → cookie rides along → FPRS pins → Node keys room by session id</text>
-<text x="700" y="712" text-anchor="middle" class="lbl2">from here: input frames (movement, look, item actions) and chat up; snapshots and events down (protocol.ts)</text>
+<text x="700" y="712" text-anchor="middle" class="lbl2">The game socket carries inputs and chat up, snapshots and events down.</text>
+
+<text x="700" y="733" text-anchor="middle" class="lbl ws">Node includes a private voice ticket in each human player’s welcome. The browser uses it to open /ws/voice (see voice-flow.png).</text>
 
 <!-- footer -->
 <rect x="40" y="760" width="1480" height="164" class="panel"/>
 <text x="56" y="784" class="h">Notes</text>
-<text x="56" y="808" class="lbl">• The browser never holds a token in JavaScript: the lobby redirects with it once, the proxy turns it into an HttpOnly cookie. A pasted Room host URL lands on the home screen and joins via the lobby again; invites are lobby/join/&lt;room&gt;?mode=join.</text>
+<text x="56" y="808" class="lbl">• The lobby redirects with the Modal session token once. The proxy turns it into an HttpOnly cookie. A pasted Room host URL lands on the home screen and joins via the lobby again; invites are lobby/join/&lt;room&gt;?mode=join.</text>
 <text x="56" y="830" class="lbl">• Cached sessions die on redeploy, 60 s idle or the 25 h token lifetime; the lobby checks before redirecting. Node closes a room 30 s after its last person leaves (bots don't count). </text>
 <text x="56" y="852" class="lbl">• No Room is kept warm: the launcher's /healthz ping makes the lobby start a 5 s throwaway session, which boots a container that then waits 5 min for the join. A cold session start queues (queue_timeout) instead of failing.</text>
 <text x="56" y="874" class="lbl">• Public rooms: a create with ?public=1 is kept so with its session. The home screen fetches lobby/rooms every 15 s; the lobby asks each public session's Room (GET /rooms) at most once in 10 s, and forgets one that says nothing.</text>

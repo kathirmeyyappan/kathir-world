@@ -14,7 +14,7 @@ import {
   type PropKind,
 } from '@world/shared';
 import { lifeIcon } from './Hearts';
-import { CROWN, GHOST, KNIFE, ROBOT, SKULL, pixelSvg } from './pixelIcons';
+import { CROWN, GHOST, KNIFE, ROBOT, SKULL, pixelSvg, showSpeaker } from './pixelIcons';
 
 import { cap, capped, isKey } from '../input/controls';
 import { IS_TOUCH } from '../input/touch';
@@ -102,7 +102,10 @@ export class Hud {
   refused: ((row: Row) => string | null) | null = null;
   onChatOpenChange: ((open: boolean) => void) | null = null;
 
-  constructor(roomId: string) {
+  constructor(
+    roomId: string,
+    private readonly speaking?: (id?: string) => boolean,
+  ) {
     // On a touch screen the hints stand in the middle of a small view, and take a tap there
     // (styles.css): one puts the hint away, until the next thing it has to say. On the click, the
     // last event of a tap: gone any sooner, the hint would leave the tap's click to the world under it.
@@ -318,6 +321,10 @@ export class Hud {
     for (const p of list) {
       const e = this.players.get(p.id);
       if (!e) continue;
+      if (this.speaking && e.nameEl) {
+        e.speaking = this.speaking(p.id === this.myId ? undefined : p.id);
+        showSpeaker(e.nameEl, e.speaking);
+      }
       e.appearance = { avatar: p.avatar, color: p.color };
       const life = lifeOf(p.avatar);
       const colour = p.colour;
@@ -624,7 +631,12 @@ function rosterRow(p: RosterEntry, mine: boolean, master: boolean): HTMLLIElemen
   li.append(badge);
   if (p.bot) li.append(pixelSvg(ROBOT, 'robot'));
   if (master) li.append(pixelSvg(CROWN, 'crown'));
-  li.append(document.createTextNode(p.name + (mine ? ' (you)' : '')));
+  const name = document.createElement('span');
+  name.className = 'player-name';
+  name.textContent = p.name + (mine ? ' (you)' : '');
+  p.nameEl = name;
+  if (p.speaking) showSpeaker(name, true);
+  li.append(name);
   const stats = document.createElement('span');
   stats.className = 'stats';
   if (p.ghost) stats.append(pixelSvg(GHOST, 'ghost'));
@@ -656,6 +668,8 @@ interface RosterPlayer {
 }
 
 interface RosterEntry {
+  nameEl?: HTMLElement;
+  speaking?: boolean;
   name: string;
   appearance: Appearance; // the look they wear and their own colour
   color: string; // the one they go by (liveries.ts `nameColour`)

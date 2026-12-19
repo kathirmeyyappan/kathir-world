@@ -10,7 +10,8 @@
   },
   "dependencies": {
     "@babylonjs/core": "^7.34.0",
-    "@world/shared": "*"
+    "@world/shared": "*",
+    "libopus-wasm": "0.5.1"
   },
   "devDependencies": {
     "playwright": "^1.58.0",

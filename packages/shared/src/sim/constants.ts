@@ -14,6 +14,7 @@ export const EYE_HEIGHT = 1.7;
 // Client loading).
 export const SIGHT = 125;
 export const SCOPED_SIGHT = 560;
+export const VOICE_RANGE = 80;
 // The standard body's walk, m/s, and a jump's rise at a jump power of 1, metres: each look on foot
 // walks at its own speed and jumps with its own power (avatars.ts `walk`, `jump`).
 export const MOVE_SPEED = 8;
