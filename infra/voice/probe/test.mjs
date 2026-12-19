@@ -1,9 +1,10 @@
+import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 
 const url = process.env.VOICE_URL ?? 'http://127.0.0.1:8789';
 delete process.env.VOICE_URL;
 
-async function check(browser) {
+async function open(browser) {
   const page = await browser.newPage();
   page.on('pageerror', (err) => console.error(err.message));
   try {
@@ -12,11 +13,17 @@ async function check(browser) {
   } catch {
     throw new Error('Could not load the voice test page');
   }
+  return page;
+}
+
+async function check(page, mode, expected) {
+  await page.selectOption('select', mode);
   await page.getByRole('button', { name: 'Start test' }).click();
   const output = page.locator('output');
   try {
     await page.locator('output:is([data-state="passed"], [data-state="stopped"])').waitFor({ timeout: 35000 });
-    if ((await output.getAttribute('data-state')) !== 'passed') throw new Error('Voice test stopped');
+    assert.equal(await output.getAttribute('data-state'), 'passed');
+    assert.equal(await output.getAttribute('data-transport'), expected);
   } finally {
     console.log(await output.innerText());
   }
@@ -27,7 +34,21 @@ try {
   for (let i = 0; i < 2; i++) {
     browsers.push(await chromium.launch({ executablePath: process.env.CHROMIUM_PATH }));
   }
-  await Promise.all(browsers.map(check));
+  const [a, b] = await Promise.all(browsers.map(open));
+  const stop = (page) => page.getByRole('button', { name: 'Stop test' }).click();
+  await Promise.all([check(a, 'ws', 'ws'), check(b, 'ws', 'ws')]);
+  await Promise.all([stop(a), stop(b)]);
+  await Promise.all([check(a, 'auto', 'rtc'), check(b, 'rtc', 'rtc')]);
+  await stop(b);
+  await a.getByText(/Waiting for the other tone/).waitFor();
+  // Reject the answer after signaling to exercise the same-seat fallback.
+  await b.evaluate(() => {
+    RTCPeerConnection.prototype.setRemoteDescription = async () => {
+      throw new Error('Simulated failure');
+    };
+  });
+  await check(b, 'auto', 'ws');
+  await a.locator('output[data-state="passed"][data-transport="rtc"]').waitFor();
 } finally {
   await Promise.all(browsers.map((browser) => browser.close()));
 }

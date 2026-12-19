@@ -12,9 +12,13 @@ HERE = Path(__file__).resolve().parent
 app = modal.App("kathir-world-voice-probe")
 image = (
     modal.Image.from_registry("golang:1.26-bookworm", add_python="3.12")
+    .apt_install("npm")
     .workdir("/voice")
-    .add_local_dir(HERE, "/voice", copy=True, ignore=["__pycache__", "app.py", "README.md"])
-    .run_commands("go build -mod=readonly -o /usr/local/bin/probe ./probe")
+    .add_local_dir(HERE, "/voice", copy=True, ignore=["**/node_modules/**", "__pycache__", "app.py", "README.md"])
+    .run_commands(
+        "npm ci --prefix probe --ignore-scripts --no-audit --no-fund",
+        "go build -buildvcs=false -mod=readonly -o /usr/local/bin/probe ./probe",
+    )
 )
 
 
@@ -41,6 +45,7 @@ def main(manual: bool = False) -> None:
     try:
         url = host.rstrip("/") + "/?" + urlencode({"modal_session_token": session.token})
         if manual:
+            print(f"Follow the test logs in another terminal: modal app logs {app.app_id} -f --search seat")
             print(f"Open this private test link on two devices:\n{url}")
             input("Press Enter to close the session.")
         else:
