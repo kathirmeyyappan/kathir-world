@@ -16,6 +16,7 @@ import {
   type ServerMessage,
 } from '@world/shared';
 import { createBotSpawner } from './bots';
+import { Voice } from './voice';
 import { createStaticHandler } from './static';
 
 const PORT = Number(process.env.PORT ?? 8787);
@@ -196,10 +197,12 @@ const http = createServer((req, res) => {
   res.writeHead(404).end();
 });
 
+const voice = process.env.VOICE_PORT ? new Voice(Number(process.env.VOICE_PORT)) : null;
 const wss = new WebSocketServer({ noServer: true });
 
 http.on('upgrade', (req, socket, head) => {
   const url = new URL(req.url ?? '/', 'http://localhost');
+  if (voice && url.pathname === '/ws/voice') return voice.upgrade(req, socket, head, roomKey(req, url));
   if (url.pathname !== '/ws') {
     socket.destroy();
     return;
@@ -225,6 +228,7 @@ http.on('upgrade', (req, socket, head) => {
       ws.close(1008, 'join refused'); // the room already sent the reason
       return;
     }
+    if (url.searchParams.get('voice') === '1' && url.searchParams.get('bot') !== '1') voice?.seat(ws, key, id);
     let alive = true;
     ws.on('pong', () => (alive = true));
     const heartbeat = setInterval(() => {

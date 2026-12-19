@@ -255,6 +255,8 @@ def build_api(
             "name": name,
             "lobby": lobby_url,
         }
+        if request.query_params.get("voice") == "1":
+            params["voice"] = "1"
         if avatar:
             params["avatar"] = avatar
         if color:

@@ -509,6 +509,7 @@ export class Game {
       roomId,
       online: conn.kind !== 'local',
       sfx: this.sfx,
+      voice: conn.voice,
       view: this.view,
       picture: this.engine.picture,
       minimap: this.minimap,
