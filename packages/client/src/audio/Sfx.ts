@@ -28,7 +28,7 @@ import {
 import { bytesOf, Streams, THEME, type Wanted } from './music';
 import { audioSpace, distance, falloff, glide, place } from './space';
 import { playback } from './session';
-import { DEFAULT_LEVEL, gainOf, type Level } from './level';
+import { createLimiter, DEFAULT_LEVEL, gainOf, type Level } from './level';
 export type { Level } from './level';
 
 export type Channel = 'music' | 'effects';
@@ -707,14 +707,7 @@ export class Sfx {
       if (!this.ctx) {
         const ctx = mediaContext();
         this.ctx = ctx;
-        const limiter = new DynamicsCompressorNode(ctx, {
-          threshold: -12,
-          knee: 6,
-          ratio: 12,
-          attack: 0.002,
-          release: 0.15,
-        });
-        limiter.connect(ctx.destination);
+        const limiter = createLimiter(ctx);
         const channel = (c: Channel) => {
           const node = new GainNode(ctx, { gain: gainOf(this.levels[c]) });
           node.connect(limiter);

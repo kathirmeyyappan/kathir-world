@@ -2,6 +2,7 @@
 import { createDecoder, createEncoder, isOpusError, type OpusDecoderHandle } from 'libopus-wasm';
 import type { Vec3 } from '@world/shared';
 import { spatial } from './spatial';
+import { createLimiter } from '../audio/level';
 import { record } from '../audio/session';
 import worklet from './worklet.js?worker&url';
 import { transport } from './transport';
@@ -31,7 +32,7 @@ export function call(
 ) {
   const audio = new AudioContext({ sampleRate: 48000 });
   const output = audio.createGain();
-  output.connect(audio.destination);
+  output.connect(createLimiter(audio));
   const speakers = new Map<string, Speaker>();
   let listening = false;
   let stopped = false;
