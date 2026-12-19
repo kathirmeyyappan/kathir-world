@@ -40,12 +40,10 @@ export const MODES: Record<GameModeId, { text: string[]; photos: Photo[] }> = {
       'The racer with the most points at the end of the game wins!',
     ],
     photos: [
-      { file: 'racing-grid-luigi', caption: 'Luigi on the grid behind the pack' },
-      { file: 'racing-grid-sandy', caption: 'Sandy at the start, Mr. Krabs and Peach alongside' },
-      { file: 'racing-bank', caption: 'Peach climbing a banked road' },
-      { file: 'racing-boost', caption: 'Boosting round a bend' },
-      { file: 'racing-lakitu', caption: 'Lakitu fishing a kart back onto the track' },
-      { file: 'racing-results', caption: 'The results at the end of a game' },
+      { file: 'racing-room', caption: 'Setting up races and bots in the Room menu' },
+      { file: 'racing-lights', caption: 'The lights turn green for nine racers' },
+      { file: 'racing-boost-pad', caption: 'Hitting a boost pad on the bend' },
+      { file: 'racing-podium', caption: 'The podium and final standings' },
     ],
   },
   shootout: {
@@ -55,11 +53,10 @@ export const MODES: Record<GameModeId, { text: string[]; photos: Photo[] }> = {
       "The whole map is available to you, and deaths immediately respawn you near the map center. In-game, certain commands (like turning into a dragon) aren't allowed, but you can switch weapons at will.",
     ],
     photos: [
-      { file: 'shootout-start', caption: 'Squidward told the rules as the match begins' },
-      { file: 'shootout-teams', caption: 'Picking teams in the menu' },
-      { file: 'shootout-pineapple', caption: 'Waluigi coming through SpongeBob’s living room' },
-      { file: 'shootout-score', caption: 'Holding the house with the score in the corner' },
-      { file: 'shootout-results', caption: 'The results when the clock runs out' },
+      { file: 'shootout-roster', caption: 'Picking teams in the Room menu' },
+      { file: 'shootout-krusty-krab', caption: 'A firefight outside the Krusty Krab' },
+      { file: 'shootout-living-room', caption: 'A standoff in SpongeBob’s living room' },
+      { file: 'shootout-victory', caption: 'Blue Team wins by three points' },
     ],
   },
   freeplay: {
