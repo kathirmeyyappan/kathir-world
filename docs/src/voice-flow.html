@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Proximity voice in Kathir World</title>
+<style>
+  body { margin: 0; background: #0f1117; font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif }
+  svg { display: block }
+  text { fill: #e6e8ef; font-size: 18px; text-anchor: middle }
+  .title { font-size: 30px; font-weight: 700; text-anchor: start }
+  .left { text-anchor: start }
+  .dim { fill: #aab5cb; font-size: 16px }
+  .label { font-weight: 700; font-size: 15px; letter-spacing: 1.5px }
+  .name { font-weight: 700; font-size: 23px }
+  .node { fill: #1a1f2b; stroke-width: 1.5 }
+  .life { fill: none; stroke: #47536a; stroke-width: 1.5; stroke-dasharray: 5 6 }
+  .line { fill: none; stroke: currentColor; stroke-width: 2.5; marker-end: var(--arrow) }
+  .both { marker-start: var(--arrow) }
+  .game { --arrow: url(#blue); color: #80baff; fill: #80baff }
+  .route { --arrow: url(#yellow); color: #f6c453; fill: #f6c453 }
+  .media { --arrow: url(#green); color: #5ee6a8; fill: #5ee6a8 }
+  .fallback { --arrow: url(#purple); color: #c5a2ff; fill: #c5a2ff }
+</style>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" width="1560" height="860" viewBox="0 0 1560 860" role="img" aria-labelledby="title">
+  <defs>
+    <marker id="blue" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto-start-reverse"><path d="M0 0 L7 3.5 L0 7 Z" fill="#80baff"/></marker>
+    <marker id="yellow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto-start-reverse"><path d="M0 0 L7 3.5 L0 7 Z" fill="#f6c453"/></marker>
+    <marker id="green" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto-start-reverse"><path d="M0 0 L7 3.5 L0 7 Z" fill="#5ee6a8"/></marker>
+    <marker id="purple" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto-start-reverse"><path d="M0 0 L7 3.5 L0 7 Z" fill="#c5a2ff"/></marker>
+  </defs>
+  <text id="title" x="48" y="52" class="title">How proximity voice reaches a nearby player</text>
+  <text x="48" y="84" class="left dim">Each player connects to the relay. The game server decides who can hear them.</text>
+  <rect x="602" y="108" width="910" height="705" rx="20" fill="#151b26" stroke="#1b2230"/>
+  <text x="1057" y="139" class="label dim">ONE MODAL ROOM CONTAINER</text>
+  <rect x="48" y="160" width="336" height="90" rx="12" class="node" stroke="#80baff"/>
+  <rect x="644" y="160" width="324" height="90" rx="12" class="node" stroke="#f6c453"/>
+  <rect x="1146" y="160" width="324" height="90" rx="12" class="node" stroke="#5ee6a8"/>
+  <text x="216" y="197" class="name">Browser</text>
+  <text x="216" y="226" class="dim">Capture, volume and stereo</text>
+  <text x="806" y="197" class="name">Node game server</text>
+  <text x="806" y="226" class="dim">Player identity and distance</text>
+  <text x="1308" y="197" class="name">Go voice relay</text>
+  <text x="1308" y="226" class="dim">Forward one stream per speaker</text>
+  <path class="life" d="M216 250 V780 M806 250 V582 M806 677 V780 M1308 250 V780"/>
+  <g class="game">
+    <text x="48" y="303" class="left label game">JOIN</text>
+    <text x="511" y="285">Game socket · /ws</text>
+    <path class="line" d="M798 300 H224"/>
+    <text x="511" y="326" class="dim">Welcome includes a private voice ticket</text>
+    <text x="511" y="370">Voice socket · /ws/voice + ticket header</text>
+    <path class="line" d="M224 385 H798"/>
+    <text x="1057" y="370">Verified player ID + room key</text>
+    <path class="line" d="M814 385 H1300"/>
+    <text x="1057" y="411" class="dim">Node proxies this socket to Go on localhost</text>
+  </g>
+  <g class="route">
+    <text x="48" y="471" class="left label route">ROUTING</text>
+    <text x="511" y="469">Five times a second, Node checks distance</text>
+    <text x="511" y="497" class="dim">using the positions already in the game.</text>
+    <text x="511" y="532" class="dim">Only IDs and flags cross the local routing socket.</text>
+    <text x="1057" y="453">Mic and listening flags by player ID</text>
+    <path class="line" d="M1300 468 H814"/>
+    <text x="1057" y="516">Updated listener lists for changed speakers</text>
+    <path class="line" d="M814 531 H1300"/>
+    <text x="1057" y="557" class="dim">Go applies individual mutes before sending</text>
+  </g>
+  <g class="media">
+    <text x="48" y="636" class="left label media">AUDIO</text>
+    <text x="762" y="608" class="media name">WebRTC · UDP</text>
+    <path class="line both" d="M224 630 H1300"/>
+    <text x="762" y="658">Compressed audio travels directly between the browser and Go</text>
+  </g>
+  <g class="fallback">
+    <text x="48" y="749" class="left label fallback">FALLBACK</text>
+    <text x="511" y="722" class="fallback name">WebSocket · TCP</text>
+    <path class="line both" d="M224 742 H798"/>
+    <text x="1057" y="722">Node pipes the audio bytes locally</text>
+    <path class="line both" d="M814 742 H1300"/>
+    <text x="511" y="771" class="dim">Reuses /ws/voice if WebRTC fails</text>
+    <text x="1057" y="771" class="dim">The game socket carries no audio</text>
+  </g>
+</svg>
+</body>
+</html>
