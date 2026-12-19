@@ -1,0 +1,7 @@
+{
+  "name": "voice-probe",
+  "private": true,
+  "dependencies": {
+    "libopus-wasm": "0.5.1"
+  }
+}
