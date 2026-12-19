@@ -16,6 +16,7 @@ import {
   type PlayerState,
   type Vec3,
 } from '@world/shared';
+import { smooth, track } from '../moves';
 import { alongRoad } from '../road';
 import { Actor, ahead, on, yawTo, type Take } from '../take';
 
@@ -529,36 +530,29 @@ const SCENES: Record<string, Shot> = {
     // either the desert duel language or the snow reserved for the Colgera confrontation.
     const start = floor(-856, 0);
     const waluigi = await cast(take, 'waluigi', start, way);
-    const target = { actor: waluigi.id, up: -0.45 };
-    const camera = (t: number) => {
-      const u = ease(t / 1.6);
-      return {
-        follow: waluigi.id,
-        facing: way,
-        // Hold his profile while sliding from just behind to just ahead: the world moves hard
-        // behind him, but the whole long-jump silhouette remains clean and continuous.
-        back: 3 - u * 6,
-        right: -8 + Math.sin(u * Math.PI) * 0.7,
-        up: 0.2 + u * 0.55,
-        at: target,
-        fov: 48,
-        sight: 700,
-      };
-    };
+    const camera = track({
+      follow: waluigi.id,
+      facing: way,
+      at: { actor: waluigi.id, up: -0.45 },
+      back: [3, -3],
+      right: (u) => -8 + Math.sin(u * Math.PI) * 0.7,
+      up: [0.2, 0.75],
+      fov: 48,
+      sight: 700,
+    });
     await take.camera(camera(0));
     await take.settle();
-    for (let t = 0; t < 0.45; t += 1 / 30) {
-      await waluigi.hold({ yaw: way, my: 1, actions: ['run'] });
-      await take.step(1000 / 30);
-    }
-    const tick = ticks();
-    await roll(take, 'leap', 1.6, async (t) => {
-      if (tick(t)) {
-        await waluigi.hold({ yaw: way, my: 1, actions: ['run'] });
-        if (hits(t, 0.12)) await waluigi.jump();
-      }
-      await take.camera(camera(t));
-    });
+    await waluigi.hold({ yaw: way, my: 1, actions: ['run'] });
+    await take.wait(14 / 30);
+    await take.roll(
+      'leap',
+      1.6,
+      [
+        { at: 0, move: camera, duration: 1.6, ease: smooth },
+        { at: 4 / 30, run: () => waluigi.jump() },
+      ],
+      { speed: 30 / DENSE },
+    );
   },
 
   // Desert dusk, before the Krusty Krab: Waluigi and Luigi stood off on the ground, guns on each
