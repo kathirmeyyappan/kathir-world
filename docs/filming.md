@@ -104,6 +104,45 @@ table behind them, and Mr. Krabs talking with SpongeBob in the corner.
   cue. Set an actor's hearts first (`actor.hearts(n)`) so a kill lands when the shot wants it.
   `war` is one: every shot staged afresh, the actors let go between them.
 
+## Choreography
+
+Pass a list of cues to `take.roll` for a scripted shot. For example, slide alongside a runner,
+then cut to a rising camera when the gun fires.
+
+```ts
+import { crane, smooth, track } from '../moves';
+
+const side = track({ follow: runner.id, back: [3, -3], right: 8, up: 0, fov: 48 });
+const rise = crane({ from: corner, rise: 4, at: { actor: runner.id } });
+await take.camera(side(0));
+await take.settle();
+await take.roll('chase', 2, [
+  { at: 0, run: () => runner.hold({ my: 1, actions: ['run'] }) },
+  { at: 0, move: side, duration: 1.5, ease: smooth },
+  { at: 0.8, run: () => shooter.tap({ actions: ['shoot'] }) },
+  { on: (e) => e.t === 'shot' && e.id === shooter.id, move: rise, duration: 0.7 },
+]);
+```
+
+- Times are world seconds, even during speed ramps. Each cue runs once, on the first frame at
+  or past its time or after the first matching room event. Ties go in list order. A move takes
+  over from the current one and holds its last view. Use actions that leave the clock alone
+  (`hold`, `tap`, `jump`, `say`). For continuous steering or aiming keep the frame callback.
+- A move takes progress from 0 to 1 and returns a camera. `track` rides with an actor,
+  `orbit` circles a centre by yaw in radians, `dolly` goes from one spot to another, `crane`
+  lifts by metres and `whipPan` swings between two yaws from one spot. A curve (like `back`
+  above) takes a constant, a pair of endpoints or a function of progress. See `film/moves.ts`.
+- FOV is vertical. To keep two people side by side across formats, use e.g.
+  `fov: take.horizontalFov(48)` for 48 degrees across. Recompute after `take.size`.
+
+## End card
+
+`packages/client/film/outro.sh outro.mp4` makes the four-second silent end card at 1080×1920,
+60 fps. Pass width and height after the filename for another size. It loops the site's
+`elizabeth-walk.gif` at integer scale and downsamples `wordmark.png` (the URL in VT323, the
+credit in Press Start 2P and the site's Modal logo, at 4× for 1080). Keep this lossless RGB
+master for editing and convert to yuv420p on the final export.
+
 ## Filming as an agent
 
 When Kathir asks for a scene, a skit or a set of stills:

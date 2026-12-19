@@ -18,6 +18,7 @@ import {
   type PlayerState,
   type Vec3,
 } from '@world/shared';
+import { timeline, type FilmCue } from './timeline';
 import type { Camera, Director, Heard, Keys, Tap } from '../src/film/Director';
 
 // A stretch of a roll (`<roll>.mp4` in the scene's folder), from `from` to `to` seconds into it.
@@ -157,6 +158,12 @@ export class Take {
     await this.redraw();
   }
 
+  // Vertical lens that keeps a given horizontal angle across viewport changes.
+  horizontalFov(degrees: number): number {
+    const { width, height } = this.page.viewportSize()!;
+    return (360 / Math.PI) * Math.atan((Math.tan((degrees * Math.PI) / 360) * height) / width);
+  }
+
   // Runs the world on `seconds`, a frame drawn every STEP.
   async wait(seconds: number): Promise<void> {
     for (let ms = seconds * 1000; ms > 0; ms -= STEP) await this.step(Math.min(STEP, ms));
@@ -206,8 +213,8 @@ export class Take {
     return path;
   }
 
-  // A video, written to `<name>.mp4`: `seconds` of the world, a frame every STEP, with `frame`
-  // called before each (given the seconds in) to move the actors and the camera. What was heard
+  // A video, written to `<name>.mp4`: `seconds` of the world, a frame every STEP, with cues or
+  // a callback before each frame to move the actors and the camera. What was heard
   // meanwhile goes in `<name>.json`, each at its seconds in, for the edit's sound. At a `speed`
   // (1 unless given, or a function of the seconds in, for a ramp) each frame is that share of STEP
   // of the world, so half is slow motion at twice the frames, every one of them drawn whole; a
@@ -215,16 +222,21 @@ export class Take {
   async roll(
     name: string,
     seconds: number,
-    frame: (t: number) => Promise<void>,
+    script: ((t: number) => Promise<void>) | readonly FilmCue[],
     { speed = 1 }: { speed?: number | ((t: number) => number) } = {},
   ): Promise<string> {
     const dir = join(this.out, `${name}-frames`);
     mkdirSync(dir, { recursive: true });
     const start = await this.heard();
+    const frame = typeof script === 'function' ? script : timeline(script, (shot) => this.camera(shot));
+    const listen = typeof script !== 'function' && script.some((cue) => 'on' in cue);
+    const log: Heard[] = [];
     const pace = typeof speed === 'number' ? () => speed : speed;
     const began: number[] = []; // the world's seconds each frame began at
     for (let ms = 0; ms < seconds * 1000 - 0.001;) {
-      await frame(ms / 1000);
+      const events = listen ? (await this.heard(start.at)).events : [];
+      log.push(...events);
+      await frame(ms / 1000, events);
       const step = STEP * Math.max(0.01, pace(ms / 1000));
       await this.step(step);
       writeFileSync(join(dir, `${String(began.length).padStart(5, '0')}.png`), await this.page.screenshot());
@@ -237,7 +249,8 @@ export class Take {
     execFileSync('ffmpeg', ['-y', '-loglevel', 'error', ...input, ...output], { stdio: 'inherit' });
     rmSync(dir, { recursive: true });
     // Each with the frame it fell in, which at another speed than 1 isn't its seconds times 30.
-    const heard = (await this.heard(start.at)).events
+    log.push(...(await this.heard(start.at)).events);
+    const heard = log
       .filter((h) => h.at <= seconds)
       .map((h) => ({ ...h, frame: Math.max(0, began.filter((at) => at <= h.at).length - 1) }));
     writeFileSync(join(this.out, `${name}.json`), JSON.stringify(heard));
