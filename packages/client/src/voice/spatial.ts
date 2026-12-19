@@ -2,11 +2,10 @@ import { VOICE_RANGE, type Vec3 } from '@world/shared';
 import { distance } from '../audio/space';
 
 const FULL = 15;
-const LINE = 0.2; // Gain of a character's entry line
 
 export function voiceLevel(d: number) {
   const t = Math.max(0, Math.min(1, (d - FULL) / (VOICE_RANGE - FULL)));
-  return LINE * (1 - t * t * (3 - 2 * t));
+  return 1 - t * t * (3 - 2 * t);
 }
 
 export function spatial(audio: AudioContext, source: AudioNode, output: AudioNode) {
