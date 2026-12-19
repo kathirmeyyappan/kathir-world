@@ -321,9 +321,9 @@ export class Hud {
     for (const p of list) {
       const e = this.players.get(p.id);
       if (!e) continue;
-      if (this.speaking && e.badge) {
+      if (this.speaking && e.nameEl) {
         e.speaking = this.speaking(p.id === this.myId ? undefined : p.id);
-        showSpeaker(e.badge, e.speaking);
+        showSpeaker(e.nameEl, e.speaking);
       }
       e.appearance = { avatar: p.avatar, color: p.color };
       const life = lifeOf(p.avatar);
@@ -627,13 +627,16 @@ function rosterRow(p: RosterEntry, mine: boolean, master: boolean): HTMLLIElemen
   li.classList.toggle('dead', p.dead); // dimmed, with no hearts to show
   li.classList.toggle('ghost', p.ghost); // a ghost's mark where its hearts would be: it has none
   const badge = emblemBadge(p.appearance);
-  p.badge = badge;
-  if (p.speaking) showSpeaker(badge, true);
   badge.style.color = p.color; // its ring
   li.append(badge);
   if (p.bot) li.append(pixelSvg(ROBOT, 'robot'));
   if (master) li.append(pixelSvg(CROWN, 'crown'));
-  li.append(document.createTextNode(p.name + (mine ? ' (you)' : '')));
+  const name = document.createElement('span');
+  name.className = 'player-name';
+  name.textContent = p.name + (mine ? ' (you)' : '');
+  p.nameEl = name;
+  if (p.speaking) showSpeaker(name, true);
+  li.append(name);
   const stats = document.createElement('span');
   stats.className = 'stats';
   if (p.ghost) stats.append(pixelSvg(GHOST, 'ghost'));
@@ -665,7 +668,7 @@ interface RosterPlayer {
 }
 
 interface RosterEntry {
-  badge?: HTMLElement;
+  nameEl?: HTMLElement;
   speaking?: boolean;
   name: string;
   appearance: Appearance; // the look they wear and their own colour
