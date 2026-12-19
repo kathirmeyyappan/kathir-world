@@ -1582,7 +1582,7 @@ export class Game {
       this.environment.light(
         this.lighting.set(this.daytime.day, this.daytime.light, this.daytime.sun, this.daytime.moon),
       );
-      this.podiums.show(this.lighting.kind);
+      this.podiums.show(this.lighting.day, this.lighting.shown);
       // Ice is underfoot as the room has it, and drawn once the ground is the day it lies on.
       WORLD_STRUCTURES.ice = iceAt(this.game.scenery, this.tick);
       const day = dayAt(scenery, this.tick);

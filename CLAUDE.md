@@ -402,7 +402,8 @@ wire: server and client both build the world from that file.
   it, where a game's winners are shown off (`docs/game-modes.md`, The ceremony); its blocks are
   `hidden` boxes the client draws in a look to each scenery (`render/Podiums.ts`: one mesh of
   blocks and one of the plates on their faces to each podium, through the loader, a painted
-  material to each scenery made the first time it shows). The ground is a solid slab: its top the floor, its
+  material to each scenery made the first time it shows, a day's drawn over night's by as much as
+  the day's ground shows, `Lighting.shown`, so the look turns as the ground does). The ground is a solid slab: its top the floor, its
   sides a drop to `OUTSIDE_HEIGHT` (10 m under the world's floor), the ground past the edge, all three of them solid to
   bodies and to rays (`Structures` stands bodies on it, holds a body below the floor off the drop's
   face as a wall, and stops shots and sprays on it). Nothing keeps a walker on the floor: one walks
