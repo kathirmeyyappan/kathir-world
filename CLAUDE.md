@@ -402,7 +402,8 @@ wire: server and client both build the world from that file.
   it, where a game's winners are shown off (`docs/game-modes.md`, The ceremony); its blocks are
   `hidden` boxes the client draws in a look to each scenery (`render/Podiums.ts`: one mesh of
   blocks and one of the plates on their faces to each podium, through the loader, a painted
-  material to each scenery made the first time it shows). The ground is a solid slab: its top the floor, its
+  material to each scenery made the first time it shows, a day's drawn over night's by as much as
+  the day's ground shows, `Lighting.shown`, so the look turns as the ground does). The ground is a solid slab: its top the floor, its
   sides a drop to `OUTSIDE_HEIGHT` (10 m under the world's floor), the ground past the edge, all three of them solid to
   bodies and to rays (`Structures` stands bodies on it, holds a body below the floor off the drop's
   face as a wall, and stops shots and sprays on it). Nothing keeps a walker on the floor: one walks
@@ -1435,7 +1436,9 @@ in the model) and the numbers its walk takes (swings, bob, sway, how it idles, h
 climbing a ladder, sat driving a kart and lying dead. Which way the body faces is the sim's
 (`PlayerState.facing`, walker.ts `turnBody`, in every snapshot), so every client draws it alike
 whenever it first saw the body: empty-handed, the way it's going (the look only turns its head),
-kept when it stops; with something to aim, its look, so the aim shows; on a ladder, the ladder; got
+kept when it stops; with something to aim, its look, so the aim shows, and empty-handed too where
+its player's frames ask (`InputFrame.faceLook`: sent while their camera is locked, `Game.lockedCamera`,
+since the look is then seen only on the body); on a ladder, the ladder; got
 out of a kart, the kart's way. The body comes round to it, and a `headless` one (Tung Tung Tung
 Sahur, his face on the log) standing still turns whole to the look. Standing still, every
 figure idles (`Idle`, `STANDING` in `Walker.ts`), faded in as its stride stops and out as it moves,

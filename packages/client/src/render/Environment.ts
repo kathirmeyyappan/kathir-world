@@ -298,7 +298,8 @@ export class Environment {
   tread(feet: Vec3, heading: number, length: number): void {
     if (!this.trodden(feet)) return;
     this.prints ??= new Prints(this.engine);
-    this.prints.stamp(feet.x, this.heaped(feet.x, feet.z), feet.z, heading, length);
+    const top = this.ground.height(feet.x, feet.z) + this.heaped(feet.x, feet.z);
+    this.prints.stamp(feet.x, top, feet.z, heading, length);
   }
 
   // Metres the day's cover is drawn over the floor at (x, z): what stands on the floor there (a

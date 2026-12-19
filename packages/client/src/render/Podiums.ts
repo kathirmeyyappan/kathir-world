@@ -1,31 +1,25 @@
 // The podiums' blocks as they're drawn (the shared package's content/podiums.ts, where the sim has
 // them as hidden boxes): each podium one mesh of its blocks, painted in a look of the scenery the
 // world is drawn in, one of the marks on their faces (1, 2 and 3, or a crown), a plate each a
-// hair off the face, and one of the rails along their edges, drawn in a look that has them. All
-// come and go through the loader, share their materials, and are built as the structures are, so
-// a podium costs two or three draws of a few hundred triangles while it's in view.
-import {
-  Color3,
-  DynamicTexture,
-  Mesh,
-  StandardMaterial,
-  Texture,
-  VertexData,
-  type Material,
-  type Scene,
-} from '@babylonjs/core';
+// hair off the face, and one of the rails along their edges, drawn in a look that has them. Night's
+// look gives way to a day's as the ground does (`Lighting.shown`): the day's is drawn over it, as
+// much there as the day's ground shows. All come and go through the loader, share their materials,
+// and are built as the structures are, so a podium costs two or three draws of a few hundred
+// triangles while it's in view, and twice that through the moment one look gives way to another.
+import { Color3, DynamicTexture, Mesh, StandardMaterial, Texture, VertexData, type Scene } from '@babylonjs/core';
 import {
   PODIUM,
   PODIUMS,
   PODIUM_BLOCKS,
   onPodium,
+  type DayId,
   type Podium,
   type PodiumMark,
   type SceneryKind,
 } from '@world/shared';
 import type { Engine } from './Engine';
 import type { Loader } from './Loader';
-import { paintedMaterial, placed, structureMaterial } from './Structures';
+import { paintedMaterial, placed } from './Structures';
 import { TEXELS, paintPixels, type MaterialSpec } from './structureMaterials';
 
 type Paint = MaterialSpec['paint'];
@@ -170,7 +164,8 @@ function paintMarks(ctx: CanvasRenderingContext2D): void {
   });
 }
 
-// A podium's plates as one mesh's vertices: a square on each block's face toward the crowd.
+// A podium's plates as one mesh's vertices: a square in the middle of each block's face toward the
+// crowd.
 function plates(podium: Podium): VertexData {
   const positions: number[] = [];
   const uvs: number[] = [];
@@ -178,7 +173,7 @@ function plates(podium: Podium): VertexData {
   for (const block of podium.blocks) {
     const side = Math.min(PLATE.most, block.h - 2 * PLATE.margin);
     const along = block.along - block.d / 2 - PLATE.proud;
-    const top = block.h - PLATE.margin;
+    const top = (block.h + side) / 2;
     const n = MARK_ORDER.indexOf(block.mark);
     const first = positions.length / 3;
     for (const [u, v] of [
@@ -225,16 +220,30 @@ function rails(podium: Podium): VertexData {
   return first.merge(rest, true);
 }
 
-interface Drawn {
+// A look's materials: the blocks', and the rails' where it has them.
+interface Look {
+  blocks: StandardMaterial;
+  rails: StandardMaterial | null;
+}
+
+// A podium's blocks and rails, to be drawn in one look.
+interface Dressed {
   blocks: Mesh;
   rails: Mesh;
 }
 
+// A podium as it's drawn: in night's look, and over that in the day's.
+interface Drawn {
+  night: Dressed;
+  day: Dressed;
+}
+
 export class PodiumsView {
   private readonly scene: Scene;
-  private readonly looks = new Map<SceneryKind, Material>();
+  private readonly looks = new Map<SceneryKind, Look>();
   private readonly drawn = new Set<Drawn>();
-  private kind: SceneryKind = 'night';
+  private day: DayId = 'grassland';
+  private shown = 0; // how much of the day's look shows over night's, 0 to 1
 
   constructor(engine: Engine, loader: Loader) {
     this.scene = engine.scene;
@@ -259,8 +268,10 @@ export class PodiumsView {
           const plated = new Mesh('podium-marks', this.scene);
           plates(podium).applyToMesh(plated);
           plated.material = marked();
-          meshes = [blocks, railed, plated];
-          drawn = { blocks, rails: railed };
+          const night = { blocks, rails: railed };
+          const day = { blocks: blocks.clone('podium-day'), rails: railed.clone('podium-day-rails') };
+          meshes = [blocks, railed, day.blocks, day.rails, plated];
+          drawn = { night, day };
           this.drawn.add(drawn);
           this.dress(drawn);
           for (const mesh of meshes) {
@@ -278,29 +289,60 @@ export class PodiumsView {
     }
   }
 
-  // Draws the blocks in the look of the scenery the world is drawn in.
-  show(kind: SceneryKind): void {
-    if (kind === this.kind) return;
-    this.kind = kind;
+  // Draws the blocks in the look of the scenery the world is drawn in: `day`'s, `shown` of the way
+  // there from night's (0: night's alone).
+  show(day: DayId, shown: number): void {
+    if (day === this.day && shown === this.shown) return;
+    this.day = day;
+    this.shown = shown;
     for (const drawn of this.drawn) this.dress(drawn);
   }
 
-  private dress({ blocks, rails }: Drawn): void {
-    const colour = LOOKS[this.kind].rails;
-    blocks.material = this.lookOf(this.kind);
-    rails.setEnabled(colour !== null);
-    if (colour !== null) rails.material = structureMaterial(this.scene, colour);
+  // Night's blocks stand whole under the day's until those are, and its rails, proud of both, go as
+  // the day's come.
+  private dress({ night, day }: Drawn): void {
+    this.wear(night, 'night', this.shown < 1 ? 1 : 0, 1 - this.shown);
+    this.wear(day, this.day, this.shown, this.shown);
   }
 
-  private lookOf(kind: SceneryKind): Material {
+  // Draws a podium's meshes in a look, each as much there as given (0: not drawn).
+  private wear(dressed: Dressed, kind: SceneryKind, blocks: number, rails: number): void {
+    const look = this.lookOf(kind);
+    const worn = [
+      [dressed.blocks, look.blocks, blocks],
+      [dressed.rails, look.rails, rails],
+    ] as const;
+    for (const [mesh, material, there] of worn) {
+      mesh.material = material;
+      mesh.visibility = there;
+      mesh.setEnabled(material !== null && there > 0);
+    }
+  }
+
+  private lookOf(kind: SceneryKind): Look {
     let look = this.looks.get(kind);
     if (!look) {
-      look = paintedMaterial(this.scene, `podium-${kind}`, (ctx) =>
-        paintPixels(ctx, `podium-${kind}`, LOOKS[kind].paint),
-      );
+      const { paint, rails } = LOOKS[kind];
+      look = {
+        blocks: this.painted(`podium-${kind}`, (ctx) => paintPixels(ctx, `podium-${kind}`, paint)),
+        rails:
+          rails === null
+            ? null
+            : this.painted(`podium-${kind}-rails`, (ctx) => {
+                ctx.fillStyle = rails;
+                ctx.fillRect(0, 0, TEXELS, TEXELS);
+              }),
+      };
       this.looks.set(kind, look);
     }
     return look;
+  }
+
+  // A material as a structure's is, but not frozen: a frozen one ignores its mesh's `visibility`.
+  private painted(name: string, paint: (ctx: CanvasRenderingContext2D) => void): StandardMaterial {
+    const material = paintedMaterial(this.scene, name, paint);
+    material.unfreeze();
+    return material;
   }
 
   private marksMaterial(): StandardMaterial {

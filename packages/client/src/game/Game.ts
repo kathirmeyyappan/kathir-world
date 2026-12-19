@@ -710,7 +710,7 @@ export class Game {
 
   // Aim down the scope: narrow the camera, slow the look, swap the viewmodel for the overlay.
   private setScoped(on: boolean): void {
-    const can = !!this.held && 'scope' in ITEMS[this.held.id].actions && !this.podium;
+    const can = !!this.held && 'scope' in ITEMS[this.held.id].actions && !this.lockedCamera;
     on = on && can;
     if (on === this.scoped) return;
     this.scoped = on;
@@ -1415,7 +1415,7 @@ export class Game {
   private frame(dt: number): void {
     if (!this.prediction) return;
     this.syncBlocked();
-    const podium = this.podium;
+    const locked = this.lockedCamera;
     this.input.update();
     this.padCursor.update();
     this.holdLook(dt);
@@ -1424,7 +1424,7 @@ export class Game {
     // turn) is the eyes' at what the crosshair is on, from where the camera was last frame. A
     // rider's look is the body's they ride (sim/mounts.ts), which the crosshair is never on.
     const ridden = this.prediction.steed;
-    this.aim = podium
+    this.aim = locked
       ? { yaw: this.input.yaw, pitch: this.input.pitch }
       : this.view.aim(
           eyeOf(ridden ?? this.prediction.state),
@@ -1450,6 +1450,7 @@ export class Game {
       );
       frame.yaw = this.aim.yaw;
       frame.pitch = this.aim.pitch;
+      if (locked) frame.faceLook = true;
       frame.use = this.use;
       this.use = null;
       this.prediction.apply(frame);
@@ -1552,7 +1553,7 @@ export class Game {
       ((BOB * this.stature * this.bobbing) / 2) * (1 + Math.cos(2 * Math.PI * this.footsteps.phase(this.myId)));
     const room = above > 0 ? Math.max(eye.y, WORLD_STRUCTURES.ceilingAt(eye.x, eye.z, eye.y) - CEILING_GAP) : Infinity;
     const eyes = new Vector3(eye.x, Math.min(eye.y + above, room), eye.z);
-    this.view.watching = this.lying || captive(self) || paired(self) || !!podium;
+    this.view.watching = this.lying || captive(self) || paired(self) || !!locked;
     this.view.place(
       this.camera,
       eyes,
@@ -1569,7 +1570,7 @@ export class Game {
     this.camera.rotation.set(this.input.pitch - this.kick, this.input.yaw + this.swing, 0);
     const directed = this.direction?.(sampled.players) ?? null;
     this.filmed = !!directed;
-    const shot = directed ?? (podium && this.ceremonyShot(podium));
+    const shot = directed ?? locked;
     if (shot) this.film(shot);
     const atEyes = this.view.atEyes && !shot;
     const centre = shot ? this.camera.position : eye;
@@ -1581,7 +1582,7 @@ export class Game {
       this.environment.light(
         this.lighting.set(this.daytime.day, this.daytime.light, this.daytime.sun, this.daytime.moon),
       );
-      this.podiums.show(this.lighting.kind);
+      this.podiums.show(this.lighting.day, this.lighting.shown);
       // Ice is underfoot as the room has it, and drawn once the ground is the day it lies on.
       WORLD_STRUCTURES.ice = iceAt(this.game.scenery, this.tick);
       const day = dayAt(scenery, this.tick);
@@ -1603,7 +1604,7 @@ export class Game {
     this.interiors.update(this.camera, this.scoped ? this.scopeCone() : null);
     this.wallFrames.update(this.camera);
     const held = this.held;
-    if (!held || podium) this.setScoped(false);
+    if (!held || locked) this.setScoped(false);
     this.viewmodel.show(held && !this.scoped && !this.dead && atEyes ? held.id : null, self.avatar);
     this.viewmodel.setFiring(self.firing);
     this.viewmodel.setGhost(self.ghost);
@@ -1690,7 +1691,7 @@ export class Game {
     this.hud.setMoveHint(self.avatar.toUpperCase(), moves);
     // A game's results stand whole until its winners are shown off, then aside.
     const over = this.game.phase === 'results' || this.game.phase === 'ceremony';
-    this.results.set(over ? resultsOf(rulesOf(this.game).standings(this.game), self.id) : showing.board, !!podium);
+    this.results.set(over ? resultsOf(rulesOf(this.game).standings(this.game), self.id) : showing.board, !!this.podium);
     this.scores.set(showing.scores);
     // Everyone else the player is shown, as the game has it: a mode can hide some from others.
     const shown = shownTo(this.game, self, sampled.players);
@@ -2062,6 +2063,15 @@ export class Game {
   private ceremonyShot(podium: Podium): Shot {
     const { from, at, fov } = podiumCamera(podium);
     return { from, to: at, fov: screenFov((fov * Math.PI) / 180, this.aspect()), sight: SIGHT };
+  }
+
+  // The shot the player's camera is locked to, or null: free, their own to turn. While it's locked
+  // the look still turns and aims the body, which faces it whatever it holds
+  // (`InputFrame.faceLook`), their own drawn for them to see it by, and nothing is scoped. Only a
+  // ceremony locks it.
+  private get lockedCamera(): Shot | null {
+    const podium = this.podium;
+    return podium && this.ceremonyShot(podium);
   }
 
   private film(shot: Shot): void {

@@ -31,7 +31,7 @@ import { deal, isMusicChange, type Soundtrack } from './soundtracks';
 export const START_SECONDS = 5;
 // Seconds a game's results stand alone before its ceremony, and seconds that runs before everyone
 // is back in the lobby.
-export const RESULTS_SECONDS = 3;
+export const RESULTS_SECONDS = 5;
 export const CEREMONY_SECONDS = 15;
 const CROWD = 64; // the spots of a podium's crowd that the dead come back among
 

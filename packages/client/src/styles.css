@@ -2429,8 +2429,8 @@ body {
     opacity 0.6s,
     background-color 0.6s;
 }
-/* Out of the way of what goes on under it: small in the top right corner, or on a touch screen,
-   whose corners are its buttons', seen through. */
+/* Out of the way of what goes on under it: small in the top right corner, and on a touch screen,
+   whose corners are its buttons', away. */
 #results.aside {
   justify-content: flex-end;
   align-items: flex-start;
@@ -2444,12 +2444,7 @@ body {
 }
 @media (pointer: coarse) {
   #results.aside {
-    justify-content: center;
-    align-items: center;
-  }
-  #results.aside .card {
-    transform: none;
-    opacity: 0.4;
+    display: none;
   }
 }
 #results .card {
