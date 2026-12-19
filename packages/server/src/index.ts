@@ -228,7 +228,7 @@ http.on('upgrade', (req, socket, head) => {
       ws.close(1008, 'join refused'); // the room already sent the reason
       return;
     }
-    if (url.searchParams.get('voice') === '1' && url.searchParams.get('bot') !== '1') voice?.seat(ws, key, id);
+    if (url.searchParams.get('voice') === '1' && url.searchParams.get('bot') !== '1') voice?.seat(ws, room, id);
     let alive = true;
     ws.on('pong', () => (alive = true));
     const heartbeat = setInterval(() => {

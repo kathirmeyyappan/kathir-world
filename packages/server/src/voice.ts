@@ -3,20 +3,23 @@ import type { IncomingMessage } from 'node:http';
 import { connect } from 'node:net';
 import type { Duplex } from 'node:stream';
 import type { WebSocket } from 'ws';
+import type { Room } from '@world/shared';
+import { VoiceRouter } from './VoiceRouter';
 
 interface Seat {
-  room: string;
+  room: Room;
   id: string;
   socket?: Duplex;
 }
 
 // Only the live game socket gets the ticket. It never appears in a URL or room snapshot.
 export class Voice {
+  private routers = new Map<Room, VoiceRouter>();
   private seats = new Map<string, Seat>();
 
   constructor(private port: number) {}
 
-  seat(game: WebSocket, room: string, id: string): void {
+  seat(game: WebSocket, room: Room, id: string): void {
     const ticket = randomUUID();
     const seat: Seat = { room, id };
     this.seats.set(ticket, seat);
@@ -31,7 +34,7 @@ export class Voice {
     const [protocol, ticket] = req.headers['sec-websocket-protocol']?.split(/, */) ?? [];
     const seat = this.seats.get(ticket);
     const key = req.headers['sec-websocket-key'];
-    if (protocol !== 'voice' || !seat || seat.room !== room || !key || !/^[\w+/]{22}==$/.test(key)) {
+    if (protocol !== 'voice' || !seat || seat.room.id !== room || !key || !/^[\w+/]{22}==$/.test(key)) {
       socket.destroy();
       return;
     }
@@ -46,7 +49,13 @@ export class Voice {
     });
     upstream.on('error', () => upstream.destroy());
     upstream.on('close', () => socket.destroy());
-    const path = new URLSearchParams({ room, id: seat.id });
+    let router = this.routers.get(seat.room);
+    if (!router) {
+      router = new VoiceRouter(this.port, seat.room, () => this.routers.delete(seat.room));
+      this.routers.set(seat.room, router);
+    }
+    router.attach(socket);
+    const path = new URLSearchParams({ room: router.key, id: seat.id });
     upstream.write(
       `GET /?${path} HTTP/1.1\r\nHost: localhost\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n` +
         `Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: ${key}\r\nSec-WebSocket-Protocol: voice\r\n\r\n`,

@@ -17,16 +17,22 @@ import (
 )
 
 type relay struct {
-	stun  string
-	mu    sync.Mutex
-	rooms map[string]map[string]*peer
+	stun   string
+	mu     sync.Mutex
+	rooms  map[string]map[string]*peer
+	routes map[string]routes
+}
+
+type packet struct {
+	from  *peer
+	frame []byte
 }
 
 type peer struct {
 	room, id              string
 	mic, listen, fallback bool
 	channel               *webrtc.DataChannel
-	queue                 chan []byte
+	queue                 chan packet
 	limit                 *rate.Limiter
 }
 
@@ -62,12 +68,13 @@ func (s *relay) forward(p *peer, fallback bool, opus []byte) {
 		return
 	}
 	frame := append([]byte(p.id+"\x00"), opus...)
-	for _, listener := range room {
-		if listener == p || !listener.listen {
+	for id := range s.routes[p.room][p.id] {
+		listener := room[id]
+		if listener == nil || listener == p || !listener.listen {
 			continue
 		}
 		select {
-		case listener.queue <- frame:
+		case listener.queue <- packet{p, frame}:
 		default: // Never make one listener wait on another.
 		}
 	}
@@ -78,13 +85,16 @@ func (s *relay) send(ctx context.Context, p *peer, ws *websocket.Conn) {
 		select {
 		case <-ctx.Done():
 			return
-		case frame := <-p.queue:
+		case item := <-p.queue:
 			s.mu.Lock()
-			dc, fallback, listen := p.channel, p.fallback, p.listen
+			dc, fallback := p.channel, p.fallback
+			from := item.from
+			listen := p.listen && from.mic && s.rooms[p.room][from.id] == from && s.routes[p.room][from.id][p.id]
 			s.mu.Unlock()
 			if !listen {
 				continue
 			}
+			frame := item.frame
 			if fallback {
 				deadline, cancel := context.WithTimeout(ctx, time.Second)
 				err := ws.Write(deadline, websocket.MessageBinary, frame)
@@ -142,6 +152,10 @@ func (s *relay) negotiate(ctx context.Context, p *peer, offer webrtc.SessionDesc
 
 func (s *relay) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	q := req.URL.Query()
+	if req.URL.Path == "/routes" && q.Get("room") != "" {
+		s.route(w, req, q.Get("room"))
+		return
+	}
 	if q.Get("room") == "" || q.Get("id") == "" {
 		http.NotFound(w, req)
 		return
@@ -154,7 +168,7 @@ func (s *relay) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	ws.SetReadLimit(16384)
 	ctx, cancel := context.WithCancel(req.Context())
 	defer cancel()
-	p := &peer{room: q.Get("room"), id: q.Get("id"), queue: make(chan []byte, 16), limit: rate.NewLimiter(60, 10)}
+	p := &peer{room: q.Get("room"), id: q.Get("id"), queue: make(chan packet, 16), limit: rate.NewLimiter(60, 10)}
 	var pc *webrtc.PeerConnection
 	defer func() {
 		if pc != nil {
@@ -230,7 +244,7 @@ func main() {
 	port := flag.String("port", "8789", "loopback port")
 	stun := flag.String("stun", "", "optional STUN URL shared with the browser")
 	flag.Parse()
-	s := &relay{stun: *stun, rooms: make(map[string]map[string]*peer)}
+	s := &relay{stun: *stun, rooms: make(map[string]map[string]*peer), routes: make(map[string]routes)}
 	server := http.Server{Addr: "127.0.0.1:" + *port, Handler: s, ReadHeaderTimeout: 5 * time.Second}
 	log.Fatal(server.ListenAndServe())
 }
