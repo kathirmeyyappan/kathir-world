@@ -1435,7 +1435,9 @@ in the model) and the numbers its walk takes (swings, bob, sway, how it idles, h
 climbing a ladder, sat driving a kart and lying dead. Which way the body faces is the sim's
 (`PlayerState.facing`, walker.ts `turnBody`, in every snapshot), so every client draws it alike
 whenever it first saw the body: empty-handed, the way it's going (the look only turns its head),
-kept when it stops; with something to aim, its look, so the aim shows; on a ladder, the ladder; got
+kept when it stops; with something to aim, its look, so the aim shows, and empty-handed too where
+its player's frames ask (`InputFrame.faceLook`: sent while their camera is locked, `Game.lockedCamera`,
+since the look is then seen only on the body); on a ladder, the ladder; got
 out of a kart, the kart's way. The body comes round to it, and a `headless` one (Tung Tung Tung
 Sahur, his face on the log) standing still turns whole to the look. Standing still, every
 figure idles (`Idle`, `STANDING` in `Walker.ts`), faded in as its stride stops and out as it moves,

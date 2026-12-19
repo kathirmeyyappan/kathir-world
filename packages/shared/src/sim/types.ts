@@ -52,8 +52,9 @@ export interface PlayerState {
   yaw: number;
   pitch: number;
   // The way the body faces, radians as a yaw (walker.ts `turnBody`): its look while it holds
-  // something to aim, else the way it last went, kept while it stands; the ladder's way on a
-  // ladder. Every client draws it so, whoever saw the body move.
+  // something to aim or its player asks (`InputFrame.faceLook`), else the way it last went, kept
+  // while it stands; the ladder's way on a ladder. Every client draws it so, whoever saw the body
+  // move.
   facing: number;
   lastSeq: number;
   reading: string | null;
@@ -92,6 +93,7 @@ export interface InputFrame {
   pitch: number;
   jump: boolean;
   shortHop?: boolean; // the jump key let go this tick within SHORT_HOP of its press (walker.ts `shortHop`)
+  faceLook?: boolean; // the body turned to the look whatever it holds (walker.ts `turnBody`): its player watches it from a camera the look doesn't turn
   reading: string | null;
   use?: string | null; // what's used this tick, if anything: a door clicked (sim/doors.ts), a toy set off (sim/toys.ts), or a kart got into (garage.ts `board`)
   actions: ItemAction[]; // item and class actions held this tick (tap ones on the press, toggles while on)

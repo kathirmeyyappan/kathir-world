@@ -83,12 +83,12 @@ which is null in freeplay, where there's no game to be anywhere in).
    `Rules.standings`): the winner big at the top with a crown, or every side level on the most
    under "it's a tie", and the rest small under them in their order, every side numbered with its
    place (sides level on points share one, `placeOf`) and the player's own picked out. It stands
-   for three seconds (`RESULTS_SECONDS`), the world going on under it with nothing left to score. A
+   for five seconds (`RESULTS_SECONDS`), the world going on under it with nothing left to score. A
    game whose mode gives it a length (`Game.runs`) comes here as its clock runs out; one without is
    its master's to end.
 5. **Ceremony.** The winners are shown off on a podium (The ceremony, below) for fifteen seconds
-   (`CEREMONY_SECONDS`), the results aside in the top right corner (on a touch screen, seen through
-   where they were) and the banner counting the seconds left.
+   (`CEREMONY_SECONDS`), the results aside in the top right corner (away on a touch screen) and
+   the banner counting the seconds left.
 6. Back to the **lobby**: everyone gets a new body in `RESPAWN_AREAS`, as after a death, ghosts are
    players again, the world is cleared, the game's own bots go with it, and the lobby's bots don't
    come back.
@@ -131,9 +131,11 @@ by everyone from one camera that stands still, the world's landmarks behind.
   game's bots stand where they're put: a racer does nothing out of a kart, and a fighter is told
   (`fighter_bot.py`).
 - **The view** is the podium's (`podiumCamera`), for every player, their own body drawn
-  (`Game.ceremonyShot`, the film's camera path). Only the camera is held: the mouse turns the body
-  and the keys walk it as ever, the look sent being the mouse's own, since no crosshair says
-  where the camera's would land. No scope. The HUD is put away but for the results, the banner,
+  (`Game.ceremonyShot`, the film's camera path). Only the camera is locked (`Game.lockedCamera`,
+  which a ceremony alone does): the mouse turns the look and the keys walk the body as ever, the
+  look sent being the mouse's own, since no crosshair says where the camera's would land, and the
+  body faces it empty-handed too (`InputFrame.faceLook`), so its player sees where they're
+  pointed. No scope. The HUD is put away but for the results, the banner,
   the names over heads and the chat (`#app.ceremony`, styles.css).
 - **Music** is two slots, one for whoever is up on a block and one for the crowd
   (`CEREMONY_MUSIC`, `audio/music.ts`; neither has a piece yet, so the world's own plays).
