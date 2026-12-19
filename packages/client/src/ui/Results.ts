@@ -30,9 +30,9 @@ export interface Line {
 }
 
 // A game's results as its standings give them (the shared package's `Rules.standings`) to the
-// player `me`, with `seconds` to go before the lobby (null: not counted yet). To someone on a team
-// it's whether they won, tied for the win or lost; to anyone else it's the winner's by name.
-export function resultsOf(standings: Standing[], me: string, seconds: number | null): Leaderboard {
+// player `me`. To someone on a team it's whether they won, tied for the win or lost; to anyone
+// else it's the winner's by name.
+export function resultsOf(standings: Standing[], me: string): Leaderboard {
   const mine = standings.find((s) => s.players.includes(me))?.side ?? null;
   const lines = standings.map((s, i) => {
     const who = s.side.avatar ? { avatar: s.side.avatar, color: s.side.colour } : null;
@@ -56,7 +56,7 @@ export function resultsOf(standings: Standing[], me: string, seconds: number | n
     title: team === null ? named : !theirs ? 'YOU LOSE!' : tie ? 'YOU TIED!' : 'YOU WIN!',
     colour: winners.length === 1 ? winners[0].colour : null,
     lines,
-    footer: seconds === null ? '' : `back to the lobby in ${seconds}`,
+    footer: '',
   };
 }
 
@@ -67,9 +67,9 @@ export class Results {
   private readonly count = this.root.querySelector<HTMLElement>('.count')!;
   private shown = ''; // what's drawn, to draw only on a change
 
-  // Null: away. `faint`: seen through, for what goes on under it.
-  set(board: Leaderboard | null, faint = false): void {
-    this.root.classList.toggle('faint', faint);
+  // Null: away. `aside`: out of the way of what goes on under it.
+  set(board: Leaderboard | null, aside = false): void {
+    this.root.classList.toggle('aside', aside);
     const now = board === null ? '' : JSON.stringify(board);
     if (now === this.shown) return;
     this.shown = now;

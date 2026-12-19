@@ -83,12 +83,12 @@ body {
   visibility: visible;
 }
 /* While a game's winners are shown off (its ceremony, docs/game-modes.md) the picture is theirs:
-   the same is put away, and the crosshair with it, but for the results, the names over heads, the
-   chat and what a touch screen is played by. */
+   the same is put away, and the crosshair with it, but for the results, the game's line over the
+   view, the names over heads, the chat and what a touch screen is played by. */
 #app.ceremony > #crosshair {
   visibility: hidden;
 }
-#app.ceremony:not(.bare) :is(#results, #name-tags, #chat) {
+#app.ceremony:not(.bare) :is(#results, #game-banner, #name-tags, #chat) {
   visibility: visible;
 }
 @media (pointer: coarse) {
@@ -2394,12 +2394,28 @@ body {
     opacity 0.6s,
     background-color 0.6s;
 }
-/* Seen through, for what goes on under it. */
-#results.faint {
+/* Out of the way of what goes on under it: small in the top right corner, or on a touch screen,
+   whose corners are its buttons', seen through. */
+#results.aside {
+  justify-content: flex-end;
+  align-items: flex-start;
+  padding: 16px;
   background-color: transparent;
 }
-#results.faint .card {
-  opacity: 0.4;
+#results.aside .card {
+  transform: scale(0.7);
+  transform-origin: top right;
+  opacity: 0.85;
+}
+@media (pointer: coarse) {
+  #results.aside {
+    justify-content: center;
+    align-items: center;
+  }
+  #results.aside .card {
+    transform: none;
+    opacity: 0.4;
+  }
 }
 #results .card {
   text-align: center;

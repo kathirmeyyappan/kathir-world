@@ -1041,6 +1041,8 @@ export class Game {
       const left = secondsUntil(until, this.tick);
       if (left <= FINAL_COUNT) return { text: String(Math.max(1, left)), tone: 'big' };
     }
+    if (phase === 'ceremony' && until !== null)
+      return { text: `Back to the lobby in ${Math.max(1, secondsUntil(until, this.tick))}` };
     if (showing.line || showing.board) return showing.line;
     return this.prediction?.state.ghost ? { text: 'Spectating as a ghost until this game ends.' } : null;
   }
@@ -1684,14 +1686,9 @@ export class Game {
     const moves =
       self.riding || pair || this.startGate.up || (IS_TOUCH && line) ? [] : movesHelp(self.avatar, device());
     this.hud.setMoveHint(self.avatar.toUpperCase(), moves);
-    // A game's results stand whole until its winners are shown off, then faintly over them, with
-    // the seconds left of that.
+    // A game's results stand whole until its winners are shown off, then aside.
     const over = this.game.phase === 'results' || this.game.phase === 'ceremony';
-    const left = podium && this.game.until !== null ? secondsUntil(this.game.until, this.tick) : null;
-    this.results.set(
-      over ? resultsOf(rulesOf(this.game).standings(this.game), self.id, left) : showing.board,
-      !!podium,
-    );
+    this.results.set(over ? resultsOf(rulesOf(this.game).standings(this.game), self.id) : showing.board, !!podium);
     this.scores.set(showing.scores);
     // Everyone else the player is shown, as the game has it: a mode can hide some from others.
     const shown = shownTo(this.game, self, sampled.players);
