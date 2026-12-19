@@ -190,7 +190,6 @@ function lobbyJoin(
 
 function joinQuery({ name, avatar, color }: Joiner): URLSearchParams {
   const query = new URLSearchParams({ name });
-  if (startParams.get('voice') === '1') query.set('voice', '1');
   if (avatar && avatar !== 'standard') query.set('avatar', avatar);
   if (color) query.set('color', color);
   return query;

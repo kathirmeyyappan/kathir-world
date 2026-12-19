@@ -153,9 +153,12 @@ function made(req: IncomingMessage, url: URL): boolean {
   return lobbied(req) ? url.searchParams.get('made') === '1' : url.searchParams.get('mode') === 'create';
 }
 
-function linkFor(ws: WebSocket): ClientLink {
+function linkFor(ws: WebSocket, room: Room, bot: boolean): ClientLink {
   const raw = (msg: ServerMessage) => {
-    if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(msg));
+    if (ws.readyState !== ws.OPEN) return;
+    if (msg.t === 'welcome' && voice && !bot) {
+      ws.send(JSON.stringify({ ...msg, voiceTicket: voice.seat(ws, room, msg.id) }));
+    } else ws.send(JSON.stringify(msg));
   };
   const close = (reason: string) => ws.close(1000, reason);
   if (SIM_LATENCY_MS <= 0 && SIM_JITTER_MS <= 0) return { send: raw, close };
@@ -217,8 +220,9 @@ http.on('upgrade', (req, socket, head) => {
     const room = roomFor(key, gameOf(url), publicCode(url), sceneryOf(url));
     // ?bot=1 is the bot framework declaring itself; the browser client never sends it. A bot may
     // also say where it stands (?x=&y=&z=); anyone may say how they look (?avatar= or ?color=).
-    const id = room.join(url.searchParams.get('name') ?? '', linkFor(ws), {
-      bot: url.searchParams.get('bot') === '1',
+    const bot = url.searchParams.get('bot') === '1';
+    const id = room.join(url.searchParams.get('name') ?? '', linkFor(ws, room, bot), {
+      bot,
       room: url.searchParams.get('room') ?? undefined,
       color: url.searchParams.get('color') ?? undefined,
       made: made(req, url),
@@ -228,7 +232,6 @@ http.on('upgrade', (req, socket, head) => {
       ws.close(1008, 'join refused'); // the room already sent the reason
       return;
     }
-    if (url.searchParams.get('voice') === '1' && url.searchParams.get('bot') !== '1') voice?.seat(ws, room, id);
     let alive = true;
     ws.on('pong', () => (alive = true));
     const heartbeat = setInterval(() => {

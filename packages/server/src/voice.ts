@@ -19,7 +19,7 @@ export class Voice {
 
   constructor(private port: number) {}
 
-  seat(game: WebSocket, room: Room, id: string): void {
+  seat(game: WebSocket, room: Room, id: string): string {
     const ticket = randomUUID();
     const seat: Seat = { room, id };
     this.seats.set(ticket, seat);
@@ -27,7 +27,7 @@ export class Voice {
       this.seats.delete(ticket);
       seat.socket?.destroy();
     });
-    game.send(JSON.stringify({ t: 'voice', ticket }));
+    return ticket;
   }
 
   upgrade(req: IncomingMessage, socket: Duplex, head: Buffer, room: string): void {

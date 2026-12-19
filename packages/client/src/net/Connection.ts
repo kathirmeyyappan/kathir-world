@@ -29,7 +29,7 @@ export interface Seat {
 
 export class WsConnection implements Connection {
   readonly kind = 'ws';
-  readonly voice?: Voice;
+  voice?: Voice;
   private messageCb: ((msg: ServerMessage) => void) | null = null;
   private closeCb: ((reason: string) => void) | null = null;
   // What arrives before anything listens (the join can finish while the game is still downloading),
@@ -39,7 +39,6 @@ export class WsConnection implements Connection {
   private closedWith: string | null = null;
 
   private constructor(private readonly ws: WebSocket) {
-    if (new URL(ws.url).searchParams.get('voice') === '1') this.voice = new Voice();
     ws.onmessage = (e) => this.take(e);
     ws.onclose = (e) => {
       const reason = e.reason || `connection closed (${e.code})`;
@@ -49,15 +48,16 @@ export class WsConnection implements Connection {
   }
 
   private take(e: MessageEvent): void {
-    let parsed: ServerMessage | { t: 'voice'; ticket: string };
+    let parsed: ServerMessage & { voiceTicket?: string };
     try {
       parsed = JSON.parse(e.data);
     } catch {
       return;
     }
-    if (parsed.t === 'voice') {
-      void this.voice?.authorize(this.ws, parsed.ticket).catch(console.error);
-      return;
+    if (parsed.t === 'welcome' && parsed.voiceTicket) {
+      this.voice = new Voice();
+      void this.voice.authorize(this.ws, parsed.voiceTicket).catch(console.error);
+      delete parsed.voiceTicket;
     }
     if (this.messageCb) this.messageCb(parsed);
     else this.backlog = [...this.backlog.filter((m) => parsed.t !== 'snap' || m.t !== 'snap'), parsed];
