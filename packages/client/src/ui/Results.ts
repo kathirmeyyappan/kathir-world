@@ -1,8 +1,9 @@
 // A leaderboard standing over the view (docs/game-modes.md): a game's results, every side with its
 // points, the best first, until the lobby; or what a mode puts up while its game is played (a
 // race's, between one race and the next: the client's `MODE_HUD`). Whoever won stands
-// big at the top with a crown, apart from everyone else, small under them in their order. Nothing
-// on it is pressed: the world goes on under it.
+// big at the top with a crown, apart from everyone else, small under them in their order, rolled
+// up and down where the screen has no room for them all. Nothing on it is pressed: the world goes
+// on under it.
 import { placeOf, type Appearance, type Standing } from '@world/shared';
 import { nameColour } from '../render/liveries';
 import { named } from './emblem';
@@ -60,12 +61,31 @@ export function resultsOf(standings: Standing[], me: string): Leaderboard {
   };
 }
 
+const ROLL = 40; // px a second everyone behind the winners is rolled at, where they don't all fit
+const MOVING = 0.7; // the share of a roll spent moving, the rest held at its ends (styles.css)
+
 export class Results {
   private readonly root = document.getElementById('results')!;
   private readonly title = this.root.querySelector<HTMLElement>('h1')!;
-  private readonly list = this.root.querySelector<HTMLElement>('ul')!;
+  private readonly winners = this.root.querySelector<HTMLElement>('.winners')!;
+  private readonly rest = this.root.querySelector<HTMLElement>('.rest')!;
+  private readonly others = this.rest.querySelector<HTMLElement>('ul')!;
   private readonly count = this.root.querySelector<HTMLElement>('.count')!;
   private shown = ''; // what's drawn, to draw only on a change
+
+  constructor() {
+    const sized = new ResizeObserver(() => this.roll());
+    sized.observe(this.rest);
+    sized.observe(this.others);
+  }
+
+  // Rolls everyone behind the winners up and down by as much of them as the card has no room for.
+  private roll(): void {
+    const over = Math.max(0, this.others.offsetHeight - this.rest.clientHeight);
+    this.rest.classList.toggle('rolling', over > 0);
+    this.others.style.setProperty('--over', `${over}px`);
+    this.others.style.setProperty('--roll', `${over / ROLL / MOVING}s`);
+  }
 
   // Null: away. `aside`: out of the way of what goes on under it.
   set(board: Leaderboard | null, aside = false): void {
@@ -77,27 +97,23 @@ export class Results {
     if (board === null) return;
     this.title.textContent = board.title;
     this.title.style.color = board.colour ?? '';
-    this.list.replaceChildren(
-      ...board.lines.map((line) => {
-        const li = document.createElement('li');
-        li.classList.toggle('won', line.won);
-        li.classList.toggle('mine', line.mine);
-        li.style.setProperty('--side', line.colour);
-        const span = (className: string, textContent: string) =>
-          Object.assign(document.createElement('span'), { className, textContent });
-        const name = span('name', '');
-        if (line.won) name.append(pixelSvg(CROWN, 'crown'));
-        name.append(...named(line.name, line.emblem));
-        if (line.mine) name.append(span('you', '(YOU)'));
-        li.append(
-          span('place', String(line.place)),
-          name,
-          span('note', line.note),
-          span('points', String(line.points)),
-        );
-        return li;
-      }),
-    );
+    const row = (line: Line) => {
+      const li = document.createElement('li');
+      li.classList.toggle('mine', line.mine);
+      li.style.setProperty('--side', line.colour);
+      const span = (className: string, textContent: string) =>
+        Object.assign(document.createElement('span'), { className, textContent });
+      const name = span('name', '');
+      if (line.won) name.append(pixelSvg(CROWN, 'crown'));
+      name.append(...named(line.name, line.emblem));
+      if (line.mine) name.append(span('you', '(YOU)'));
+      li.append(span('place', String(line.place)), name, span('note', line.note), span('points', String(line.points)));
+      return li;
+    };
+    const behind = board.lines.filter((line) => !line.won);
+    this.winners.replaceChildren(...board.lines.filter((line) => line.won).map(row));
+    this.others.replaceChildren(...behind.map(row));
+    this.rest.classList.toggle('hidden', behind.length === 0);
     this.count.textContent = board.footer;
   }
 }
