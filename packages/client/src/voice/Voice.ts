@@ -3,9 +3,12 @@ import type { RemotePlayer } from '../net/Interpolation';
 import { DEFAULT_LEVEL, gainOf, type Level } from '../audio/level';
 import type { call } from './audio';
 
-function preference(key: string) {
+const MIC = 'world.voice.mic';
+const VOLUME = 'world.voice.volume';
+
+function savedMic() {
   try {
-    return localStorage.getItem(key) !== 'off';
+    return localStorage.getItem(MIC) !== 'off';
   } catch {
     return true;
   }
@@ -19,14 +22,10 @@ function remember(key: string, value: string) {
   }
 }
 
-const MIC = 'world.voice.mic';
-const LISTEN = 'world.voice.listen';
-const VOLUME = 'world.voice.volume';
-
 function savedVolume() {
   try {
-    const value = Number(localStorage.getItem(VOLUME) ?? DEFAULT_LEVEL);
-    if (Number.isInteger(value) && value >= 0 && value <= 100) return value;
+    const value = Number(localStorage.getItem(VOLUME));
+    if (Number.isInteger(value) && value > 0 && value <= 100) return value;
   } catch {
     /* Storage blocked */
   }
@@ -38,8 +37,8 @@ export class Voice {
   private muted = new Set<string>();
   players: readonly RemotePlayer[] = [];
 
-  private wantsMic = preference(MIC);
-  level: Level = { of: savedVolume(), muted: !preference(LISTEN) };
+  private wantsMic = savedMic();
+  level: Level = { of: savedVolume(), muted: false };
   private listening = false;
   mic: 'ON' | 'OFF' | 'CANCEL' = 'OFF';
   private route = 'Voice unavailable';
@@ -109,6 +108,10 @@ export class Voice {
           this.route = route;
         },
         (reason) => this.stop(reason),
+        () => {
+          if (!this.listening) return this.stop('Voice disconnected');
+          if (this.mic !== 'OFF') this.muteMic();
+        },
       );
     const leave = () => {
       window.removeEventListener('pagehide', leave);
@@ -146,8 +149,7 @@ export class Voice {
 
   setLevel(level: Level) {
     this.level = level;
-    remember(VOLUME, String(level.of));
-    remember(LISTEN, level.muted ? 'off' : 'on');
+    if (level.of > 0) remember(VOLUME, String(level.of));
     if (this.joined && this.ready) this.applyLevel();
   }
 
@@ -160,14 +162,17 @@ export class Voice {
     active.listen(gain);
   }
 
+  private muteMic() {
+    this.request++;
+    this.active?.mute();
+    this.mic = 'OFF';
+  }
+
   async toggleMic() {
     if (this.mic !== 'OFF') {
       this.startWithMic = false;
       if (!this.listening) return this.stop();
-      this.request++;
-      this.active?.mute();
-      this.mic = 'OFF';
-      return;
+      return this.muteMic();
     }
     const active = this.connect();
     if (!active) return;

@@ -8,7 +8,7 @@ export function transport(
   muted: ReadonlySet<string>,
   receive: Receive,
   status: Status,
-  disconnected: () => void,
+  onOutage: () => void,
 ) {
   const settings = { mic: false, listen: false, muted };
   let failures = 0;
@@ -16,7 +16,12 @@ export function transport(
   let current: ReturnType<typeof connect> | undefined;
 
   function open() {
+    clearTimeout(retry);
     current = connect(url, ticket, settings, receive, status, healthy, reconnect);
+  }
+
+  function resume() {
+    if (!current && !document.hidden) open();
   }
 
   function healthy() {
@@ -26,14 +31,20 @@ export function transport(
   function reconnect() {
     current?.close();
     current = undefined;
-    if (failures >= 8) return disconnected();
+    const prolonged = failures >= 8;
+    if (prolonged) {
+      onOutage();
+      if (!settings.listen) return;
+    }
     status('Reconnecting…');
-    const delay = Math.min(8000, 500 * 2 ** failures);
+    const delay = prolonged ? 30000 : Math.min(8000, 500 * 2 ** failures);
     failures++;
-    retry = window.setTimeout(open, delay * (1 + Math.random() * 0.25));
+    retry = window.setTimeout(resume, delay * (1 + Math.random() * 0.25));
   }
 
   open();
+  window.addEventListener('online', resume);
+  document.addEventListener('visibilitychange', resume);
   return {
     settings(mic: boolean, listen: boolean) {
       settings.mic = mic;
@@ -44,6 +55,8 @@ export function transport(
       current?.send(frame);
     },
     close() {
+      window.removeEventListener('online', resume);
+      document.removeEventListener('visibilitychange', resume);
       clearTimeout(retry);
       current?.close();
       current = undefined;

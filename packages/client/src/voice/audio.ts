@@ -27,6 +27,7 @@ export function call(
   muted: ReadonlySet<string>,
   status: (route: string) => void,
   fail: (reason: string) => void,
+  onOutage: () => void,
 ) {
   const audio = new AudioContext({ sampleRate: 48000 });
   const output = audio.createGain();
@@ -54,7 +55,7 @@ export function call(
       });
     },
     status,
-    () => fail('Voice disconnected'),
+    onOutage,
   );
   const ready = Promise.all([audio.resume(), audio.audioWorklet.addModule(worklet)]);
   void ready.catch(() => {
@@ -98,7 +99,7 @@ export function call(
     const now = performance.now();
     for (const [id, speaker] of speakers) if (now - speaker.last > 2000) forget(id);
     // A mobile browser can leave the graph marked running with its render clock frozen.
-    if (requesting) return;
+    if (requesting || document.hidden) return;
     const stalled = clock === audio.currentTime || (detach && now - lastFrame > 1500);
     clock = audio.currentTime;
     if (!stalled) recovering = false;

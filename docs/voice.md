@@ -4,10 +4,12 @@ Node decides who is close enough to hear a speaker. A Go process alongside Node 
 speaker's compressed audio to those listeners. Each listener's browser sets the volume and stereo
 direction as the players move. [Run it locally](development.md#proximity-voice).
 
-On Modal, mic and listening default to on. The browser asks for mic access when you press
+Player voices start on each time you join, at the last nonzero volume or 50 by default.
+Muting other players lasts for the current room. The mic defaults to on and remembers your
+choice across rooms. The browser asks for mic access when you press
 play if permission is needed. Choose **MIC OFF** on the join screen to listen only. Under
 **Settings → Sound**, you can change your mic, adjust **Player voices** or mute individual
-players. The browser remembers mic and volume preferences on this device.
+players.
 
 ![The game connection supplies a ticket. Voice uses a separate socket, with audio going directly to the Go relay over WebRTC when possible.](voice-flow.png)
 
@@ -74,6 +76,9 @@ that speaker can still upload audio but the relay has no copies to send.
 - **WebSocket.** This is a working fallback. To see which route each player uses, check the
   status under **Sound** on each device. Two players can use different routes in the same call.
 - **Reconnecting…** The [transport](../packages/client/src/voice/transport.ts) checks the voice
-  socket every 10 seconds. A close or missing heartbeat reply triggers up to eight retries with
-  increasing delays. The browser resends the current settings and mutes. After **Voice disconnected**,
-  re-enable voice under **Sound**. Leaving the room or turning both directions off cancels retries.
+  socket every 10 seconds. A close or missing heartbeat reply triggers retries with increasing
+  delays. After eight unsuccessful retries the mic switches off. If you're listening, the
+  browser keeps retrying about every 30 seconds while the tab is visible. Returning to the
+  tab or coming back online can trigger an earlier retry. Your volume and individual mutes
+  stay in effect. Turn the mic back on under **Sound**. Leaving the room or turning both
+  directions off cancels retries.
