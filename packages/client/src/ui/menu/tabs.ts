@@ -21,6 +21,7 @@ import {
   type KartId,
 } from '@world/shared';
 import { skinChoice, skinChoices, skinCommand, skinOf } from '../../app/skins';
+import type { Voice } from '../../voice/Voice';
 import type { Channel, Sfx } from '../../audio/Sfx';
 import type { Conductor } from '../../game/Conductor';
 import type { View } from '../../game/View';
@@ -46,6 +47,7 @@ export interface MenuHooks {
   roomId: string;
   online: boolean; // false offline, where no one else can come and there's no other room to go to
   sfx: Sfx;
+  voice?: Voice;
   view: View;
   picture: Picture;
   minimap: Minimap; // the HUD's, whose view the PLAY tab's map shares
@@ -98,7 +100,7 @@ export function menuTabs(hooks: MenuHooks, me: Me): Tab[] {
       shown: () => hooks.game().master !== null,
       first: () => hooks.master() && hooks.game().phase !== null,
     },
-    { title: 'SETTINGS', sections: [sound(hooks.sfx, hooks.conductor), seeing(hooks.view), picture(hooks.picture)] },
+    { title: 'SETTINGS', sections: [sound(hooks), seeing(hooks.view), picture(hooks.picture)] },
   ];
 }
 
@@ -298,7 +300,7 @@ function go(code: string, me: Me): void {
   switchRoom(code, { name: me.name, ...skinOf(skinChoice(me)) });
 }
 
-function sound(sfx: Sfx, conductor: Conductor): Section {
+function sound({ sfx, conductor, voice, listed }: MenuHooks): Section {
   const volume = (label: string, c: Channel): Row => ({
     kind: 'slider',
     label,
@@ -315,7 +317,33 @@ function sound(sfx: Sfx, conductor: Conductor): Section {
     pick: (value) => conductor.setStereo(isMusicId(value) ? value : null),
     hint: 'FOR YOU ONLY: play selected soundtrack in place of all other music',
   };
-  return { title: 'SOUND', rows: [volume('MUSIC', 'music'), volume('SOUND EFFECTS', 'effects'), stereo] };
+  const rows: Row[] = [volume('MUSIC', 'music'), volume('SOUND EFFECTS', 'effects')];
+  if (voice)
+    rows.push(
+      {
+        kind: 'slider',
+        label: 'PLAYER VOICES',
+        value: () => voice.level.of,
+        muted: () => voice.level.muted,
+        set: (of, muted) => voice.setLevel({ of, muted }),
+      },
+      {
+        kind: 'toggle',
+        label: 'MICROPHONE',
+        value: () => voice.mic,
+        press: () => void voice.toggleMic(),
+        can: () => voice.ready,
+      },
+      { kind: 'words', text: () => voice.status },
+      {
+        kind: 'mutes',
+        players: () => voice.players.filter((p) => !p.bot).map((p) => listed(p.id)),
+        muted: (id) => voice.isMuted(id),
+        toggle: (id) => voice.toggleMute(id),
+      },
+    );
+  rows.push(stereo);
+  return { title: 'SOUND', rows };
 }
 
 function seeing(view: View): Section {

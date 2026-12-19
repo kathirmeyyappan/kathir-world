@@ -24,7 +24,8 @@ export interface Section {
   wide?: boolean; // takes the room of two where a tab's sections stand side by side (a phone on its side)
 }
 
-export type Row = Toggle | Slider | Stepper | Field | Select | Buttons | Links | Share | Words | Board | Commands;
+export type Row =
+  Toggle | Mutes | Slider | Stepper | Field | Select | Buttons | Links | Share | Words | Board | Commands;
 
 // A setting with a few values: its button reads the one it's on and moves it to the next.
 export interface Toggle {
@@ -193,6 +194,8 @@ export function draw(row: Row): Drawn {
   switch (row.kind) {
     case 'toggle':
       return toggle(row);
+    case 'mutes':
+      return mutes(row);
     case 'slider':
       return slider(row);
     case 'stepper':
@@ -369,6 +372,54 @@ function toggle(row: Toggle): Drawn {
     button.disabled = !(row.can?.() ?? true);
   };
   el.append(name, button);
+  return { el, refresh };
+}
+
+interface Mutes {
+  kind: 'mutes';
+  players: () => Listed[];
+  muted: (id: string) => boolean;
+  toggle: (id: string) => void;
+}
+
+function mutes(row: Mutes): Drawn {
+  const el = element('details', 'mutes');
+  const summary = element('summary');
+  el.append(summary);
+  let last = '';
+  const refresh = () => {
+    const players = row.players();
+    el.hidden = !players.length;
+    const count = players.filter((p) => row.muted(p.id)).length;
+    const label = count ? `MUTE PLAYERS (${count} muted)` : 'MUTE PLAYERS';
+    if (summary.textContent !== label) summary.textContent = label;
+    if (!el.open) return;
+    const key = JSON.stringify(players);
+    if (last === key) return;
+    last = key;
+    el.replaceChildren(
+      summary,
+      ...players.map(({ id, name, appearance }) => {
+        const line = element('div', 'row');
+        const who = element('span', 'name');
+        who.translate = false;
+        who.append(...named(name, appearance));
+        const button = element('button');
+        const sync = () => {
+          const muted = row.muted(id);
+          button.textContent = muted ? 'UNMUTE' : 'MUTE';
+          button.setAttribute('aria-label', (muted ? 'Unmute ' : 'Mute ') + name);
+        };
+        button.onclick = () => {
+          row.toggle(id);
+          sync();
+        };
+        sync();
+        line.append(who, button);
+        return line;
+      }),
+    );
+  };
   return { el, refresh };
 }
 

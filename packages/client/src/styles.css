@@ -1132,6 +1132,25 @@ body {
 .roster li:not([hidden]) ~ li {
   margin-top: 3px;
 }
+.roster .player-name {
+  position: relative;
+}
+.speaking {
+  position: absolute;
+  left: calc(100% + 4px);
+  top: 50%;
+  transform: translateY(-50%);
+  width: 8px;
+  height: 8px;
+  fill: #bcbcbc;
+  shape-rendering: crispEdges;
+  pointer-events: none;
+}
+.name-tag .speaking {
+  width: clamp(8px, 0.7em, 12px);
+  height: auto;
+  filter: drop-shadow(0 1px 1px #000);
+}
 /* Their emblem, ringed in the colour they go by. */
 .roster li .emblem {
   width: 16px;
@@ -2345,6 +2364,21 @@ body {
   background: rgba(20, 22, 30, 0.6);
   cursor: pointer;
   transition: opacity 0.2s;
+}
+#start .start-mic {
+  position: absolute;
+  top: calc(50% + 58px);
+  padding: 10px 16px;
+  font: 18px var(--mono);
+  letter-spacing: 1px;
+  color: #dedede;
+  background: var(--panel);
+  border: 2px solid currentColor;
+  box-shadow: 3px 3px #000;
+  cursor: pointer;
+}
+#start .start-mic[aria-pressed='true'] {
+  color: #7fffc0;
 }
 #start.gone {
   opacity: 0;

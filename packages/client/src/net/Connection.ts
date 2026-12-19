@@ -9,9 +9,11 @@ import {
   type RoomOptions,
   type ServerMessage,
 } from '@world/shared';
+import { Voice } from '../voice/Voice';
 
 export interface Connection {
   readonly kind: 'ws' | 'local';
+  readonly voice?: Voice;
   send(msg: ClientMessage): void;
   onMessage(cb: (msg: ServerMessage) => void): void;
   onClose(cb: (reason: string) => void): void;
@@ -27,6 +29,7 @@ export interface Seat {
 
 export class WsConnection implements Connection {
   readonly kind = 'ws';
+  voice?: Voice;
   private messageCb: ((msg: ServerMessage) => void) | null = null;
   private closeCb: ((reason: string) => void) | null = null;
   // What arrives before anything listens (the join can finish while the game is still downloading),
@@ -45,11 +48,16 @@ export class WsConnection implements Connection {
   }
 
   private take(e: MessageEvent): void {
-    let parsed: ServerMessage;
+    let parsed: ServerMessage & { voiceTicket?: string };
     try {
       parsed = JSON.parse(e.data);
     } catch {
       return;
+    }
+    if (parsed.t === 'welcome' && parsed.voiceTicket) {
+      this.voice = new Voice();
+      void this.voice.authorize(this.ws, parsed.voiceTicket).catch(console.error);
+      delete parsed.voiceTicket;
     }
     if (this.messageCb) this.messageCb(parsed);
     else this.backlog = [...this.backlog.filter((m) => parsed.t !== 'snap' || m.t !== 'snap'), parsed];

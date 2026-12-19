@@ -21,6 +21,7 @@ from .config import (
     ROOM_SCALEDOWN_WINDOW,
     SESSION_QUEUE_TIMEOUT,
     TARGET_SESSIONS_PER_CONTAINER,
+    VOICE_PORT,
 )
 
 
@@ -65,10 +66,15 @@ class Room:
         # Bots called from chat: Node posts to this sidecar, which spawns them with this
         # container's own Modal credentials.
         self.sidecar = start_bot_sidecar(BOT_SIDECAR_PORT)
+        self.voice = subprocess.Popen(
+            ["/usr/local/bin/voice", "-port", str(VOICE_PORT), "-stun", "stun:stun.l.google.com:19302"],
+            env={},
+        )
         self.proc = subprocess.Popen(
             ["node", "packages/server/dist/server.cjs"],
             cwd="/app",
             env={
+                "VOICE_PORT": str(VOICE_PORT),
                 "PORT": str(ROOM_PORT),
                 "PATH": "/usr/local/bin:/usr/bin:/bin",
                 "STATIC_DIR": "/app/packages/client/dist",
@@ -83,4 +89,6 @@ class Room:
     def stop(self) -> None:
         self.sidecar.shutdown()
         self.proc.terminate()
+        self.voice.terminate()
         self.proc.wait(timeout=10)
+        self.voice.wait(timeout=10)

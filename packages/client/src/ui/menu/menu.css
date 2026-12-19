@@ -418,6 +418,21 @@
   background: rgba(255, 255, 255, 0.05);
 }
 
+#menu .mutes summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-size: 18px;
+  padding: 5px 0;
+}
+#menu .mutes .name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#menu .mutes button {
+  min-width: 6em;
+}
+
 /* A volume: its name, then a speaker that mutes it, a slider and what it's at. */
 #menu .slider .name {
   flex: 0 0 8em; /* the same in each, so their sliders line up */

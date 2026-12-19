@@ -76,6 +76,27 @@ test('two clients in one room, in the game its first join asked for, see each ot
   }
 });
 
+test('voice hosts offer private tickets to people and skip bots', async () => {
+  const port = 18000 + Math.floor(Math.random() * 1000);
+  const proc = await startServer(port, { VOICE_PORT: '8789' });
+  try {
+    const a = connect(port, 'voice', 'alice');
+    const first = await a.next((m) => m.t === 'welcome');
+    assert.ok('voiceTicket' in first && typeof first.voiceTicket === 'string');
+    const b = connect(port, 'voice', 'bob');
+    const second = await b.next((m) => m.t === 'welcome');
+    assert.ok('voiceTicket' in second && typeof second.voiceTicket === 'string');
+    assert.notEqual(first.voiceTicket, second.voiceTicket);
+    const bot = connect(port, 'voice', 'bot', '&bot=1');
+    assert.ok(!('voiceTicket' in (await bot.next((m) => m.t === 'welcome'))));
+    bot.ws.close();
+    b.ws.close();
+    a.ws.close();
+  } finally {
+    proc.kill();
+  }
+});
+
 test('a room its master left turns a join away with why, and its code can be created again', async () => {
   const port = 18000 + Math.floor(Math.random() * 1000);
   const proc = await startServer(port);
