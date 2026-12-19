@@ -1,12 +1,13 @@
 // What every mode with a game shares (docs/game-modes.md), which freeplay has none of: the flow its
 // room master runs it through, the bots it brings and the music it's played to. A lobby, which is
 // freeplay but for the game waiting to be started; the start, counted down; the game; and the lobby
-// again.
+// again, by way of its results and a ceremony for its winners.
 import type { MusicId } from '../content/music';
+import { PODIUMS, blockOf, podiumSpot, type PodiumKind } from '../content/podiums';
 import { RESPAWN_AREAS, SPAWN_AREAS } from '../content/regions';
 import { lookName, wornBy, type AvatarId, type Worn } from '../sim/avatars';
 import { TICK_RATE } from '../sim/constants';
-import type { PlayerState } from '../sim/types';
+import type { PlayerState, Vec3 } from '../sim/types';
 import {
   BOT_LEVELS,
   BOT_WAIT,
@@ -22,18 +23,27 @@ import {
 } from './bots';
 import type { GameAction, GameState } from './index';
 import { GameMode, type Joiner, type Joining } from './mode';
-import { kindOf, type Allowed, type Dying, type Rules } from './rules';
+import { kindOf, placings, type Allowed, type Dying, type Rules } from './rules';
 import { isSceneryChange } from './scenery';
 import { deal, isMusicChange, type Soundtrack } from './soundtracks';
 
 // Seconds from the master's START to the game, counted down for everyone.
 export const START_SECONDS = 5;
-// Seconds a game's results stand before everyone is back in the lobby.
-export const RESULTS_SECONDS = 10;
+// Seconds a game's results stand alone before its ceremony, and seconds that runs before everyone
+// is back in the lobby.
+export const RESULTS_SECONDS = 3;
+export const CEREMONY_SECONDS = 15;
+const CROWD = 64; // the spots of a podium's crowd that the dead come back among
 
-// Where a game is: waiting in its lobby, counting down to its start, being played, or over, its
-// results standing.
-export type Phase = 'lobby' | 'starting' | 'playing' | 'results';
+// Where a game is: waiting in its lobby, counting down to its start, being played, or over: its
+// results standing, and then its ceremony, everyone on a podium (content/podiums.ts) with its
+// winners shown off.
+export type Phase = 'lobby' | 'starting' | 'playing' | 'results' | 'ceremony';
+
+// Whether a game in `phase` has begun and its lobby isn't back: its points and its sides stand.
+export function begun(phase: Phase | null): boolean {
+  return phase === 'playing' || phase === 'results' || phase === 'ceremony';
+}
 
 // What a mode says of its own game, where its answer is a value.
 export interface Playing {
@@ -48,13 +58,30 @@ export interface Playing {
 // its player to see it, and they're back with nothing put over the view.
 const LOBBY_DYING: Dying = { seconds: 3, screen: false };
 
+// What a ceremony allows, whatever its game did: a free-for-all on foot, with nothing that leaves
+// the podium, changes who's who on it or brings anyone to it.
+const CEREMONY_ALLOWS: Allowed = {
+  speedy: true,
+  weapon: true,
+  gear: true,
+  unequip: true,
+  look: true,
+  dragon: false,
+  colour: false,
+  bot: false,
+  'kill-bots': false,
+  kart: false,
+  teleport: false,
+};
+
 // A game's rules: its lobby's, the same for every game, and what its mode says of its `own` game.
 export function gameRules(own: Playing): Rules {
   return {
     refuses(game, command) {
       if (game.phase === null || game.phase === 'lobby') return null;
       const kind = kindOf(command);
-      return kind !== null && !own.allows[kind] ? 'not during a game' : null;
+      const allows = game.phase === 'ceremony' ? CEREMONY_ALLOWS : own.allows;
+      return kind !== null && !allows[kind] ? 'not during a game' : null;
     },
     dying: (game) => (game.phase === 'playing' ? own.dying : LOBBY_DYING),
     starts: () => null,
@@ -79,9 +106,13 @@ export abstract class Game extends GameMode {
   private keys = 0; // how many bots it has ever had, for the next one's key
   private readonly soundtrack: Soundtrack = { pick: 'random', on: null };
   private readonly heard: MusicId[] = []; // every piece dealt, oldest first
+  private podium: number | null = null; // the podium its ceremony is on, by its place among PODIUMS
 
-  // The bot that plays its game, and the looks its bots are never drawn in.
+  // Its mode's rules, the bot that plays its game, the looks its bots are never drawn in, and the
+  // kind of podium its winners are shown off on.
+  protected abstract readonly rules: Rules;
   protected abstract readonly plays: Plays;
+  protected abstract readonly stands: PodiumKind;
   protected readonly unfit: readonly AvatarId[] = [];
 
   override get state(): GameState {
@@ -92,6 +123,7 @@ export abstract class Game extends GameMode {
       bots: this.bots.map((bot) => ({ ...bot, look: { ...bot.look } })),
       botSkins: this.botSkins,
       soundtrack: { ...this.soundtrack },
+      podium: this.podium,
       // Its lobby's theme is heard until the game is.
       theme: { ...this.theme, on: this.phase === 'lobby' || this.phase === 'starting' ? this.theme.on : null },
     };
@@ -104,7 +136,8 @@ export abstract class Game extends GameMode {
   override joining({ bot, name }: Joiner): Joining {
     const lobby = this.phase === 'lobby';
     if (!bot) return lobby || this.phase === 'starting' ? 'player' : 'ghost';
-    if (this.awaits(name)) return lobby || this.phase === 'results' ? { away: 'its game is over' } : 'player';
+    const over = this.phase === 'results' || this.phase === 'ceremony';
+    if (this.awaits(name)) return lobby || over ? { away: 'its game is over' } : 'player';
     return lobby ? 'player' : { away: 'a game is on' };
   }
 
@@ -155,7 +188,7 @@ export abstract class Game extends GameMode {
   // anywhere else.
   override asked(player: PlayerState, action: GameAction): void {
     if (player.id !== this.master) return;
-    if (action === 'start' && this.phase === 'lobby' && this.ready() === null) this.start();
+    if (action === 'start' && this.phase === 'lobby' && this.rules.starts(this.state) === null) this.start();
     else if (action === 'end' && this.phase !== 'lobby') this.toLobby();
   }
 
@@ -169,11 +202,6 @@ export abstract class Game extends GameMode {
       this.soundtrack.pick = change.soundtrack;
     } else if (!(isBotsChange(change) ? this.setBots(change) : this.set(change))) return;
     this.room.publish();
-  }
-
-  // Why the game can't be started as it's set up, or null: its mode's rule (rules.ts `starts`).
-  protected ready(): string | null {
-    return null;
   }
 
   // Takes a change to the mode's own settings. False: it isn't one.
@@ -265,8 +293,8 @@ export abstract class Game extends GameMode {
   }
 
   // The clock a phase is on runs out: the countdown into the game, once whoever it waits for is
-  // here (with no clock meanwhile); the game, where its mode gives it one, into its results; and
-  // those back into the lobby.
+  // here (with no clock meanwhile); the game, where its mode gives it one, into its results; those
+  // into its ceremony; and that back into the lobby.
   override step(): void {
     super.step();
     if (this.until !== null && this.room.tick() < this.until) return;
@@ -275,12 +303,40 @@ export abstract class Game extends GameMode {
       else if (this.until !== null) this.to('starting');
     } else if (this.until === null) return;
     else if (this.phase === 'playing') this.finish();
-    else if (this.phase === 'results') this.toLobby();
+    else if (this.phase === 'results') this.celebrate();
+    else if (this.phase === 'ceremony') this.toLobby();
   }
 
-  // The game is over, by its clock or by its mode's own rule: its results stand before the lobby.
+  // The game is over, by its clock or by its mode's own rule: its results stand, then its ceremony.
   protected finish(): void {
     this.to('results', this.room.tick() + RESULTS_SECONDS * TICK_RATE);
+  }
+
+  // The ceremony: on a world with nothing left on it from the game, everyone still here is stood
+  // on one of the podiums of the game's kind, in a new body: whoever took a place it has a block
+  // for on that block, and the rest, those who watched the game among them, in the crowd before
+  // the blocks.
+  private celebrate(): void {
+    const ofKind = PODIUMS.flatMap((podium, i) => (podium.kind === this.stands ? [i] : []));
+    this.podium = ofKind[Math.floor(this.room.stagingRandom() * ofKind.length)];
+    const podium = PODIUMS[this.podium];
+    const placed = placings(this.rules.standings(this.state));
+    const stood = new Map<number | null, number>();
+    this.room.clear();
+    for (const player of this.room.everyone()) {
+      const place = blockOf(podium, placed.get(player.id));
+      const n = stood.get(place) ?? 0;
+      stood.set(place, n + 1);
+      const spot = podiumSpot(podium, place, n);
+      this.room.stand(player, spot, spot.yaw);
+    }
+    this.to('ceremony', this.room.tick() + CEREMONY_SECONDS * TICK_RATE);
+  }
+
+  // Whoever dies at the ceremony comes back in its crowd.
+  override returns(player: PlayerState): (Vec3 & { yaw: number }) | null {
+    if (this.phase !== 'ceremony' || this.podium === null) return super.returns(player);
+    return podiumSpot(PODIUMS[this.podium], null, Math.floor(this.room.random() * CROWD));
   }
 
   // Whether the game is being played: what comes of a death counts only while it is.
@@ -344,6 +400,7 @@ export abstract class Game extends GameMode {
     this.room.clear();
     for (const player of this.room.people()) this.room.embody(player, RESPAWN_AREAS);
     this.soundtrack.on = null;
+    this.podium = null;
     this.shuffle();
     this.to('lobby');
   }

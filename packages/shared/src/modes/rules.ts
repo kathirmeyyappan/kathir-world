@@ -49,8 +49,24 @@ export interface Side {
 
 export interface Standing {
   side: Side;
+  players: string[]; // who's on it, by id
   points: number;
   won: boolean; // no side has more
+}
+
+// The place the side at `i` of `standings` has taken, 1 the best: sides level on points share the
+// best place among them, so two level on the most are both first and the next is third.
+export function placeOf(standings: Standing[], i: number): number {
+  return 1 + standings.filter((other) => other.points > standings[i].points).length;
+}
+
+// The place each player (by id) has taken in a game that stands so. Nobody has one where every
+// side is level: that game has no winner.
+export function placings(standings: Standing[]): Map<string, number> {
+  const placed = new Map<string, number>();
+  if (standings.every((s) => s.points === standings[0].points)) return placed;
+  standings.forEach((s, i) => s.players.forEach((id) => placed.set(id, placeOf(standings, i))));
+  return placed;
 }
 
 // What no hearts means for a person: their body lies `seconds` where it fell, and they're then

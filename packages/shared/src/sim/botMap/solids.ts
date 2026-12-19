@@ -6,7 +6,7 @@
 import { STRUCTURES } from '../../content/structures';
 import { Structures } from '../collision';
 import { EYE_HEIGHT, PLAYER_RADIUS, STEP_UP } from '../constants';
-import type { WorldPart } from '../ground';
+import { onOutsideGround, type WorldPart } from '../ground';
 import { CAPSULE_TOP } from '../health';
 import { WORLD_OUTLINE } from '../outline';
 import { createRng } from '../rng';
@@ -73,7 +73,7 @@ export function buildSolidsMap(): SolidsMap {
   // stands: past the floor's edge, under something too low, or in or against a wall.
   const eyes = (x: number, z: number, reach: number): Vec3 | null => {
     const y = sim.groundAt(x, z, reach);
-    if (y < 0 || sim.ceilingAt(x, z, y + 1e-6) < y + EYE_HEIGHT + CAPSULE_TOP) return null;
+    if (onOutsideGround(y) || sim.ceilingAt(x, z, y + 1e-6) < y + EYE_HEIGHT + CAPSULE_TOP) return null;
     const pos = { x, y: y + EYE_HEIGHT, z };
     sim.move(pos, 0, 0, { head: pos.y + CAPSULE_TOP, reach: y + STEP_UP, radius: PLAYER_RADIUS });
     return Math.hypot(pos.x - x, pos.z - z) > WALL_CLEARANCE ? null : { x, y: cm(y + EYE_HEIGHT), z };
@@ -84,7 +84,7 @@ export function buildSolidsMap(): SolidsMap {
   while (groundChecks.length < CHECKS) {
     const { x, z, reach } = spot();
     const y = sim.groundAt(x, z, reach);
-    const kind = y > 0 ? 0 : y === 0 ? 1 : 2;
+    const kind = y > sim.ground.height(x, z) ? 0 : onOutsideGround(y) ? 2 : 1;
     if (grounds[kind]++ < CHECKS / 3) groundChecks.push([x, z, reach, y]);
   }
 

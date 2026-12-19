@@ -164,22 +164,38 @@ function skyOver(world: Structures, s: Structure): Sky | null {
 }
 
 function material(scene: Scene, look: Look): StandardMaterial {
-  const mat = new StandardMaterial(`structure-mat-${look}`, scene);
+  if (look in MATERIALS) return paintedMaterial(scene, look, (ctx) => paintMaterial(ctx, look as StructureMaterial));
+  const mat = unlit(scene, look);
+  mat.emissiveColor = Color3.FromHexString(look);
+  capped(mat);
+  mat.freeze();
+  return mat;
+}
+
+function unlit(scene: Scene, name: string): StandardMaterial {
+  const mat = new StandardMaterial(`structure-mat-${name}`, scene);
   mat.disableLighting = true; // the colour is texture × face shade, exactly
   mat.specularColor = Color3.Black();
-  if (look in MATERIALS) {
-    // Nearest when magnified keeps the pixels crisp up close; trilinear and anisotropic when minified
-    // stop distant and glancing walls shimmering.
-    const tex = new DynamicTexture(`structure-tex-${look}`, TEXELS, scene, true, Texture.NEAREST_LINEAR_MIPLINEAR);
-    tex.anisotropicFilteringLevel = 8;
-    paintMaterial(tex.getContext() as CanvasRenderingContext2D, look as StructureMaterial);
-    tex.update();
-    tex.wrapU = tex.wrapV = Texture.WRAP_ADDRESSMODE;
-    mat.diffuseTexture = tex;
-    mat.emissiveColor = Color3.White();
-  } else {
-    mat.emissiveColor = Color3.FromHexString(look);
-  }
+  return mat;
+}
+
+// A material as a structure's is, of a texture `paint` draws on a canvas TEXELS square: for pieces
+// built with `placed`, whatever look they're drawn in.
+export function paintedMaterial(
+  scene: Scene,
+  name: string,
+  paint: (ctx: CanvasRenderingContext2D) => void,
+): StandardMaterial {
+  const mat = unlit(scene, name);
+  // Nearest when magnified keeps the pixels crisp up close; trilinear and anisotropic when minified
+  // stop distant and glancing walls shimmering.
+  const tex = new DynamicTexture(`structure-tex-${name}`, TEXELS, scene, true, Texture.NEAREST_LINEAR_MIPLINEAR);
+  tex.anisotropicFilteringLevel = 8;
+  paint(tex.getContext() as CanvasRenderingContext2D);
+  tex.update();
+  tex.wrapU = tex.wrapV = Texture.WRAP_ADDRESSMODE;
+  mat.diffuseTexture = tex;
+  mat.emissiveColor = Color3.White();
   capped(mat);
   mat.freeze();
   return mat;

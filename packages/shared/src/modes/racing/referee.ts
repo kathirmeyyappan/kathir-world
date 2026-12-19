@@ -18,7 +18,9 @@ import {
 } from './state';
 
 export class Racing extends Game {
+  protected readonly rules = RACING_RULES;
   protected readonly plays = RACER_BOT;
+  protected readonly stands = 'steps';
   private races = RACES.count;
   private racers: Racer[] = [];
   private points: number[] = [];
@@ -56,10 +58,6 @@ export class Racing extends Game {
     } else this.racers = this.racers.filter((r) => r !== racer);
     this.room.publish();
     super.left(player);
-  }
-
-  protected override ready(): string | null {
-    return RACING_RULES.starts(this.state);
   }
 
   protected override set(change: unknown): boolean {

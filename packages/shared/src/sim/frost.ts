@@ -9,6 +9,7 @@
 // spray held on a wall covers it in a second or two and a flame clears it the same way. Frost
 // never thaws on its own; past MAX_FROST cells the oldest melt first.
 import type { Structures } from './collision';
+import type { Ground } from './ground';
 import { surfaceOf, type Structure } from './structures';
 import type { Vec3 } from './types';
 
@@ -128,13 +129,14 @@ export function hasCell(s: Structure | null, piece: number, face: Face, i: numbe
 // What a cell is drawn as: its four corners, FROST_LIFT off the face, in world space, the face's
 // normal there, and the cell's reach along the face (u0, v0, u1, v1), for a crust that runs on
 // across its neighbours. A cell past the face's edge, or above a ramp's slope, is cut to it; one
-// the face hasn't (hasCell) is null.
+// the face hasn't (hasCell) is null. A cell of the floor lies on `ground`'s floor at its middle.
 export function frostQuad(
   s: Structure | null,
   piece: number,
   face: Face,
   i: number,
   j: number,
+  ground: Ground,
 ): { corners: Vec3[]; normal: Vec3; uv: [number, number, number, number] } | null {
   if (!hasCell(s, piece, face, i, j)) return null;
   if (!s) {
@@ -142,12 +144,13 @@ export function frostQuad(
     const v0 = j * FROST_CELL;
     const u1 = u0 + FROST_CELL;
     const v1 = v0 + FROST_CELL;
+    const y = ground.height((u0 + u1) / 2, (v0 + v1) / 2) + FROST_LIFT;
     return {
       corners: [
-        { x: u0, y: FROST_LIFT, z: v0 },
-        { x: u1, y: FROST_LIFT, z: v0 },
-        { x: u1, y: FROST_LIFT, z: v1 },
-        { x: u0, y: FROST_LIFT, z: v1 },
+        { x: u0, y, z: v0 },
+        { x: u1, y, z: v0 },
+        { x: u1, y, z: v1 },
+        { x: u0, y, z: v1 },
       ],
       normal: { x: 0, y: 1, z: 0 },
       uv: [u0, v0, u1, v1],

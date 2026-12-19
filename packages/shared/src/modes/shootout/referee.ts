@@ -21,7 +21,9 @@ import {
 } from './state';
 
 export class Shootout extends Game {
+  protected readonly rules = SHOOTOUT_RULES;
   protected readonly plays = FIGHTER_BOT;
+  protected readonly stands = 'platform';
   protected override readonly unfit = UNFIT_LOOKS;
   private seconds = CLOCK.seconds;
   // Each team's members (state.ts): a person by their id, one of its bots by its key.
@@ -78,10 +80,6 @@ export class Shootout extends Game {
       .filter((team) => team.some((member) => keys.has(member)))
       .reduce<string[]>((most, team) => (team.length >= most.length ? team : most), []);
     return [...this.bots].reverse().find((bot) => most.includes(bot.key));
-  }
-
-  protected override ready(): string | null {
-    return SHOOTOUT_RULES.starts(this.state);
   }
 
   protected override set(change: unknown): boolean {

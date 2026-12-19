@@ -58,7 +58,7 @@ body {
 /* The bare view (ui/bareView.ts): all that's laid over the world is put away but what the player
    opens themselves, and the chat for as long as it's being typed in. Out of sight only, so whatever
    measures itself against the HUD still can. */
-#app.bare
+#app:is(.bare, .ceremony)
   > :not(
     #renderCanvas,
     #crisp-panels,
@@ -81,6 +81,20 @@ body {
 }
 #app.bare #chat:has(#chat-input:not(.hidden)) {
   visibility: visible;
+}
+/* While a game's winners are shown off (its ceremony, docs/game-modes.md) the picture is theirs:
+   the same is put away, and the crosshair with it, but for the results, the game's line over the
+   view, the names over heads, the chat and what a touch screen is played by. */
+#app.ceremony > #crosshair {
+  visibility: hidden;
+}
+#app.ceremony:not(.bare) :is(#results, #game-banner, #name-tags, #chat) {
+  visibility: visible;
+}
+@media (pointer: coarse) {
+  #app.ceremony :is(#menu-button, #pad, #jump-button, #action-button, #pound-button, #chat-button, #commands-button) {
+    visibility: visible;
+  }
 }
 
 /* Anything that scrolls (each of the menu's tabs, the commands' body, the cube card's body under its bar)
@@ -2370,19 +2384,85 @@ body {
   display: flex;
   justify-content: center;
   align-items: center;
+  padding: 12px;
   background: rgba(5, 7, 12, 0.5);
   z-index: 1400;
   pointer-events: none;
 }
+#results,
 #results .card {
+  transition:
+    opacity 0.6s,
+    background-color 0.6s;
+}
+/* Out of the way of what goes on under it: small in the top right corner, or on a touch screen,
+   whose corners are its buttons', seen through. */
+#results.aside {
+  justify-content: flex-end;
+  align-items: flex-start;
+  padding: 16px;
+  background-color: transparent;
+}
+#results.aside .card {
+  transform: scale(0.7);
+  transform-origin: top right;
+  opacity: 0.85;
+}
+@media (pointer: coarse) {
+  #results.aside {
+    justify-content: center;
+    align-items: center;
+  }
+  #results.aside .card {
+    transform: none;
+    opacity: 0.4;
+  }
+}
+#results .card {
+  display: flex;
+  flex-direction: column;
+  max-height: 100%;
   text-align: center;
   max-width: 520px;
+}
+/* Whoever won, and apart under them everyone else. */
+#results .lines {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-height: 0;
+  margin: 14px 0;
 }
 #results ul {
   list-style: none;
   display: grid;
   gap: 6px;
-  margin: 14px 0;
+}
+#results .winners:empty {
+  display: none;
+}
+/* Everyone else takes the room the card has left, and where that's too little for them all they're
+   rolled up and down in it (Results.ts), held a moment at each end. */
+#results .rest {
+  min-height: 0;
+  overflow-x: visible;
+  overflow-y: clip;
+}
+#results .rest ul {
+  padding: 2px 0;
+}
+#results .rest.rolling ul {
+  animation: results-roll var(--roll) ease-in-out infinite alternate;
+}
+@keyframes results-roll {
+  0%,
+  15% {
+    transform: none;
+  }
+  85%,
+  100% {
+    transform: translateY(calc(-1 * var(--over)));
+  }
 }
 /* Everyone behind whoever won: small, in their order. */
 #results li {
@@ -2395,16 +2475,29 @@ body {
   border: 2px solid var(--side);
   opacity: 0.7;
 }
+/* The side of whoever is looking. */
+#results li.mine {
+  opacity: 1;
+  background: color-mix(in srgb, var(--side) 30%, transparent);
+  box-shadow: 0 0 0 2px #fff;
+}
+#results .place {
+  min-width: 1.6em;
+  text-align: left;
+  opacity: 0.75;
+}
+#results .you {
+  margin-left: 0.5em;
+}
+#results .count:empty {
+  display: none;
+}
 /* Whoever won: big, crowned, and set apart from the rest. */
-#results li.won {
+#results .winners li {
   padding: 10px 16px;
   font-size: 36px;
   border-width: 3px;
   opacity: 1;
-  background: rgba(255, 255, 255, 0.08);
-}
-#results li.won + li:not(.won) {
-  margin-top: 18px;
 }
 #results .crown {
   width: 0.8em;
@@ -2420,12 +2513,12 @@ body {
   #results li {
     font-size: 14px;
   }
-  #results li.won {
+  #results .winners li {
     padding: 6px 12px;
     font-size: 24px;
   }
-  #results li.won + li:not(.won) {
-    margin-top: 12px;
+  #results .lines {
+    gap: 12px;
   }
 }
 /* What's noted beside a side's points: pushed over to them, the name keeping the left. */

@@ -8,6 +8,7 @@
 // which reads the numbers here.
 import { dayAt, daylightAt, ICY, turnAt, type Scenery } from '../modes/scenery';
 import { TICK_RATE } from './constants';
+import { onOutsideGround } from './ground';
 import { LATTICE, latticeNoise, type Shift } from './lattice';
 import { ROADS, ROAD_WIDTH } from './outline';
 import { offRoad } from './roadMiddles';
@@ -37,7 +38,6 @@ export const ICE = {
 } as const;
 
 const ROAD_HALF = ROAD_WIDTH / 2;
-const LEVEL = 1e-3; // metres off the floor's height that ground is still the floor
 
 let roads: Set<Structure> | null = null;
 const banks = (): Set<Structure> => (roads ??= new Set(ROADS.flatMap((road) => road.bank)));
@@ -58,10 +58,10 @@ export function iceAt(scenery: Scenery, tick: number): Ice | null {
   return cover > 0 ? { cover, time: (tick / TICK_RATE) % ICE.breath, shift } : null;
 }
 
-// Whether the ground at (x, z), `y` high, is iced: the bare floor's (`on` null) or the top of a
-// piece, which only a road's bank or deck has ice on.
+// Whether the ground at (x, z), `y` high, is iced: a bare floor's (`on` null, and not the ground
+// past the edge) or the top of a piece, which only a road's bank or deck has ice on.
 export function icedAt(ice: Ice, x: number, y: number, z: number, on: Structure | null): boolean {
-  if (on === null ? Math.abs(y) > LEVEL : !banks().has(on)) return false;
+  if (on === null ? onOutsideGround(y) : !banks().has(on)) return false;
   const off = offRoad(x, y, z);
   return iced(ice, x, z, on === null ? off : Math.min(off, ROAD_HALF));
 }

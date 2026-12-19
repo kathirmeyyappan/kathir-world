@@ -75,7 +75,7 @@ of it the change is in.
 **Every change is weighed in every mode.** Nothing in the game is freeplay's alone any more. A
 command, an item, a pickup, a kart, a look, a move, a bot, a thing on the HUD or a map, a sound, a
 way to be hurt or to be put somewhere: each is met in a lobby, in a game of every mode, over a
-results screen and by a ghost, and has to be right in all of them. So before the PR, answer these
+results screen, through the ceremony after it and by a ghost, and has to be right in all of them. So before the PR, answer these
 for whatever the change adds or touches, and put the answers in it:
 
 - **When:** what it does in a lobby, in each mode's game and over its results, and whether a mode
@@ -384,14 +384,26 @@ wire: server and client both build the world from that file.
   the floor with room round it), the Krusty Krab's grounds between Buildings 2 and 3 (r 32 at 180°,
   100 m out, so the five sites are 55° apart), a road 20 m wide straight out from behind it, 200 m
   past its grounds, to the hub of an island at its end, the crossroads the roads beyond meet at (`KRUSTY_KRAB_ROAD`, `ROAD_PLATEAU`), the islands
-  and roads out past them all (`ISLANDS`, `ROADS`, see Roads below), and the fan
+  and roads out past them all (`ISLANDS`, `ROADS`, see Roads below), the four podiums
+  (`PODIUM_FLOORS`, see below), and the fan
   between the buildings, a slice of the main
   disc's middle out to the keeps' from the first building's bearing round to the last's, its two
   straight sides held 10 m out, parallel to those bearings, by a strip of floor along each (`FAN_SIDES`),
   so the bridge to the tower is the only corridor and everything between the buildings is open floor. A part is a disc,
   a straight `bridge` (its ends round, or `square`: cut straight across), a `bend` (a corridor round
-  an arc, its ends square) or a pie-slice `sector`. The ground is a solid slab: its top the floor, its
-  sides a drop of `OUTSIDE_HEIGHT` (10 m) to the ground past the edge, all three of them solid to
+  an arc, its ends square), a pie-slice `sector` or a `hexagon`. A part's floor is at its `y` (0
+  unless given, `topOf`), and the ground is a slab to each height its parts are at (`Ground.slabs`,
+  a `Slab`): floor is floor at any height, in bounds, drawn, mapped and stood on alike, and
+  whatever asks where the floor is asks for the one a body could be on (`Ground.height`, the
+  highest floor over a spot; `edge` and `pushOut` with the height asked from, so a body down on a
+  low floor is held off the face of a higher one beside it). A podium (`PODIUM_SITES`,
+  `content/podiums.ts`) is the one kind of low floor there is: a hexagon 14 m out to its corners,
+  5 m under the world's floor, standing apart off the buildings' floor with the drop all round
+  it, where a game's winners are shown off (`docs/game-modes.md`, The ceremony); its blocks are
+  `hidden` boxes the client draws in a look to each scenery (`render/Podiums.ts`: one mesh of
+  blocks and one of the plates on their faces to each podium, through the loader, a painted
+  material to each scenery made the first time it shows). The ground is a solid slab: its top the floor, its
+  sides a drop to `OUTSIDE_HEIGHT` (10 m under the world's floor), the ground past the edge, all three of them solid to
   bodies and to rays (`Structures` stands bodies on it, holds a body below the floor off the drop's
   face as a wall, and stops shots and sprays on it). Nothing keeps a walker on the floor: one walks
   off the edge, falls down the drop, and for every half second (`OUT_OF_BOUNDS_SECONDS`) it stands
@@ -1344,7 +1356,8 @@ lobby three, with no screen and no death sound, the mouse still the world's and 
 from the boom whatever the view (`View.watching`). Then the Room (`room.ts` `respawn`) buries the
 body (`buryBody`: it leaves
 `CORPSE_DROP`, see Regions and pickups) and gives the seat a new one, as whoever comes in is given
-(a full life, nothing held or worn), somewhere in `RESPAWN_AREAS`, in the look they died in
+(a full life, nothing held or worn), somewhere in `RESPAWN_AREAS` unless the room's game says
+where (`GameMode.returns`: through a ceremony, its podium's crowd), in the look they died in
 if it's one on foot (a dragon's rider comes back as the standard body). A bot is never brought back, unless it
 was called with `--respawn` (`Seat.respawns`, until `/kill-bots`): its corpse lies five seconds
 and its seat is dropped. Whether anyone else dead is brought back is the room's game's to say

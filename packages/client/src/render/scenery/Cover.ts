@@ -13,6 +13,7 @@ import {
   latticeNoise,
   offRoad,
   type Ground,
+  type Slab,
   type Shift,
   type Structures,
 } from '@world/shared';
@@ -43,7 +44,8 @@ type Chunk = { mesh: Mesh; heights: Float32Array };
 
 // A day's cover as it's drawn round the player, each chunk built as the loader gets to it.
 export class CoverField {
-  private readonly chunks = new Map<string, Chunk>();
+  private readonly chunks = new Map<string, Chunk>(); // by its slab's height and its square
+  private readonly tops: number[]; // the height of each slab's floor
   private shown = false;
 
   constructor(
@@ -55,36 +57,40 @@ export class CoverField {
     ground: Ground,
     structures: Structures,
   ) {
-    const b = ground.bounds;
-    for (let cx = Math.floor(b.minX / CHUNK); cx <= Math.floor(b.maxX / CHUNK); cx++)
-      for (let cz = Math.floor(b.minZ / CHUNK); cz <= Math.floor(b.maxZ / CHUNK); cz++) {
-        const box = { minX: cx * CHUNK, maxX: (cx + 1) * CHUNK, minZ: cz * CHUNK, maxZ: (cz + 1) * CHUNK };
-        if (ground.partsIn(box).length === 0) continue;
-        const key = `${cx},${cz}`;
-        const chunks = this.chunks;
-        const shown = () => this.shown;
-        loader.add({
-          x: (cx + 0.5) * CHUNK,
-          z: (cz + 0.5) * CHUNK,
-          r: (CHUNK * Math.SQRT2) / 2,
-          reach: COVER_REACH,
-          load: function* () {
-            const built = yield* coverChunk(cover, ground, structures, cx, cz);
-            if (!built) return;
-            const mesh = new Mesh(`${name}-${key}`, scene);
-            built.data.applyToMesh(mesh);
-            mesh.isPickable = false;
-            mesh.material = material;
-            mesh.freezeWorldMatrix();
-            mesh.setEnabled(shown());
-            chunks.set(key, { mesh, heights: built.heights });
-          },
-          unload: () => {
-            chunks.get(key)?.mesh.dispose();
-            chunks.delete(key);
-          },
-        });
-      }
+    this.tops = ground.slabs.map((slab) => slab.top);
+    for (const slab of ground.slabs) {
+      const b = slab.bounds;
+      for (let cx = Math.floor(b.minX / CHUNK); cx <= Math.floor(b.maxX / CHUNK); cx++)
+        for (let cz = Math.floor(b.minZ / CHUNK); cz <= Math.floor(b.maxZ / CHUNK); cz++) {
+          const box = { minX: cx * CHUNK, maxX: (cx + 1) * CHUNK, minZ: cz * CHUNK, maxZ: (cz + 1) * CHUNK };
+          if (slab.partsIn(box).length === 0) continue;
+          const key = `${slab.top}:${cx},${cz}`;
+          const chunks = this.chunks;
+          const shown = () => this.shown;
+          loader.add({
+            x: (cx + 0.5) * CHUNK,
+            z: (cz + 0.5) * CHUNK,
+            r: (CHUNK * Math.SQRT2) / 2,
+            reach: COVER_REACH,
+            load: function* () {
+              const built = yield* coverChunk(cover, slab, structures, cx, cz);
+              if (!built) return;
+              const mesh = new Mesh(`${name}-${key}`, scene);
+              built.data.applyToMesh(mesh);
+              mesh.position.y = slab.top;
+              mesh.isPickable = false;
+              mesh.material = material;
+              mesh.freezeWorldMatrix();
+              mesh.setEnabled(shown());
+              chunks.set(key, { mesh, heights: built.heights });
+            },
+            unload: () => {
+              chunks.get(key)?.mesh.dispose();
+              chunks.delete(key);
+            },
+          });
+        }
+    }
   }
 
   show(shown: boolean): void {
@@ -98,17 +104,25 @@ export class CoverField {
   at(x: number, z: number, ponds: Shift | null): number {
     if (!this.shown) return 0;
     const [cx, cz] = [Math.floor(x / CHUNK), Math.floor(z / CHUNK)];
-    const heights = this.chunks.get(`${cx},${cz}`)?.heights;
-    if (!heights) return 0;
-    const [u, v] = [(x - cx * CHUNK) / COVER_CELL, (z - cz * CHUNK) / COVER_CELL];
-    const [i, j] = [Math.min(SAMPLES - 2, Math.floor(u)), Math.min(SAMPLES - 2, Math.floor(v))];
-    const [fu, fv] = [u - i, v - j];
-    const k = j * SAMPLES + i;
-    const low = heights[k] + (heights[k + 1] - heights[k]) * fu;
-    const high = heights[k + SAMPLES] + (heights[k + SAMPLES + 1] - heights[k + SAMPLES]) * fu;
-    const height = low + (high - low) * fv;
+    // Floors at different heights lie clear of each other, so one slab's chunk at most has any here.
+    let height = 0;
+    for (const top of this.tops) height = Math.max(height, heightIn(this.chunks.get(`${top}:${cx},${cz}`), x, z));
     return height > 0 && ponds ? height * dry(x, z, ponds) : height;
   }
+}
+
+// Metres of a chunk's cover at (x, z), none with no chunk.
+function heightIn(chunk: Chunk | undefined, x: number, z: number): number {
+  if (!chunk) return 0;
+  const { heights } = chunk;
+  const [cx, cz] = [Math.floor(x / CHUNK), Math.floor(z / CHUNK)];
+  const [u, v] = [(x - cx * CHUNK) / COVER_CELL, (z - cz * CHUNK) / COVER_CELL];
+  const [i, j] = [Math.min(SAMPLES - 2, Math.floor(u)), Math.min(SAMPLES - 2, Math.floor(v))];
+  const [fu, fv] = [u - i, v - j];
+  const k = j * SAMPLES + i;
+  const low = heights[k] + (heights[k + 1] - heights[k]) * fu;
+  const high = heights[k + SAMPLES] + (heights[k + SAMPLES + 1] - heights[k + SAMPLES]) * fu;
+  return low + (high - low) * fv;
 }
 
 // The share of its height the cover keeps at a spot on a day whose ice may lie at `ponds`: the
@@ -120,12 +134,12 @@ function dry(x: number, z: number, ponds: Shift): number {
   return t * t * (3 - 2 * t);
 }
 
-// Chunk (cx, cz)'s cover as a mesh in world metres, each vertex as high as the cover lies there,
-// with those heights row by row, or null where none does: a loader's job, yielding after each row
-// of samples.
+// Chunk (cx, cz)'s cover on `slab` as a mesh, each vertex as high over the slab's floor as the
+// cover lies there, with those heights row by row, or null where none does: a loader's job,
+// yielding after each row of samples.
 function* coverChunk(
   cover: Cover,
-  ground: Ground,
+  slab: Slab,
   structures: Structures,
   cx: number,
   cz: number,
@@ -133,7 +147,7 @@ function* coverChunk(
   const at = (k: number, origin: number) => origin * CHUNK + (k - BORDER) * COVER_CELL;
   const open = new Uint8Array(SPAN * SPAN);
   for (let j = 0; j < SPAN; j++) {
-    for (let i = 0; i < SPAN; i++) open[j * SPAN + i] = isOpen(ground, structures, at(i, cx), at(j, cz)) ? 1 : 0;
+    for (let i = 0; i < SPAN; i++) open[j * SPAN + i] = isOpen(slab, structures, at(i, cx), at(j, cz)) ? 1 : 0;
     yield;
   }
   // How much of the cover a spot takes: none within a sample of anything that isn't open floor,
@@ -180,11 +194,11 @@ function* coverChunk(
   return { data: Object.assign(new VertexData(), { positions, indices }), heights };
 }
 
-// Whether (x, z) is open floor: inside the edge, off every road, with nothing built on it and
-// off every building's plot.
-function isOpen(ground: Ground, structures: Structures, x: number, z: number): boolean {
-  if (ground.edge(x, z) > -EDGE) return false;
-  if (offRoad(x, 0, z) < Infinity) return false;
-  if (!structures.fits(x, z, 0, CLEAR)) return false;
+// Whether (x, z) is open floor of `slab`: inside its edge, off every road, with nothing built on
+// it and off every building's plot.
+function isOpen(slab: Slab, structures: Structures, x: number, z: number): boolean {
+  if (slab.edge(x, z) > -EDGE) return false;
+  if (offRoad(x, slab.top, z) < Infinity) return false;
+  if (!structures.fits(x, z, slab.top, CLEAR)) return false;
   return fromPlots(PLOTS, x, z) > 0;
 }

@@ -235,6 +235,11 @@ export class Room {
         this.garage.park(seat.state, 'standard', at, yaw);
         return seat.state;
       },
+      stand: (player, at, yaw) => {
+        const seat = this.seats.get(player.id)!;
+        this.stand(seat, at, yaw);
+        return seat.state;
+      },
       haunt: (player) => {
         const seat = this.seats.get(player.id)!;
         const at = { ...player.pos };
@@ -464,10 +469,19 @@ export class Room {
     return seat.respawns || this.mode.revives(seat.state);
   }
 
-  // A dead person comes back, in a new body somewhere in RESPAWN_AREAS, the one they left buried.
+  // A dead person comes back, the body they left buried, in a new one where the room's game stands
+  // them, or else somewhere in RESPAWN_AREAS.
   private respawn(seat: Seat): void {
     this.buryBody(seat.state);
-    this.rebody(seat, this.spawnPoint(RESPAWN_AREAS));
+    const spot = this.mode.returns(seat.state);
+    if (spot) this.stand(seat, spot, spot.yaw);
+    else this.rebody(seat, this.spawnPoint(RESPAWN_AREAS));
+  }
+
+  // A new body for whoever has `seat`, on foot with its feet at `feet`, facing `yaw`.
+  private stand(seat: Seat, feet: Vec3, yaw: number): void {
+    this.rebody(seat, { ...feet, y: feet.y + EYE_HEIGHT });
+    seat.state.yaw = seat.state.facing = yaw;
   }
 
   // A new body for whoever has a seat (a person, or a bot of the game's own) at `at`, its eye

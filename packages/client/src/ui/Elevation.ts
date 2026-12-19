@@ -62,8 +62,10 @@ export class Elevation {
       const line = this.ctx.createImageData(width, 1);
       const z = this.z + (this.row + 0.5) * CELL;
       for (let i = 0; i < width; i++) {
-        const h = WORLD_STRUCTURES.groundAt(this.x + (i + 0.5) * CELL, z, Infinity);
-        if (onOutsideGround(h)) continue;
+        const x = this.x + (i + 0.5) * CELL;
+        const ground = WORLD_STRUCTURES.groundAt(x, z, Infinity);
+        if (onOutsideGround(ground)) continue;
+        const h = ground - WORLD_GROUND.height(x, z);
         this.heights[this.row * width + i] = h;
         // Even steps of colour are even steps of the height's root, so the few metres of a
         // road's bank read as clearly as the storeys of the tower.

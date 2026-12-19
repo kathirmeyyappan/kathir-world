@@ -1,6 +1,6 @@
 // The world's outline: the parts of the floor (ground.ts), in a module of their own so content can
 // place things relative to them without importing the structures, which import the content.
-import { Ground, type Bridge, type Disc, type Sector, type WorldPart } from './ground';
+import { Ground, type Bridge, type Disc, type Hexagon, type Sector, type WorldPart } from './ground';
 import {
   climb,
   grade,
@@ -404,7 +404,40 @@ export const BUILDINGS_OUTLINE: WorldPart[] = [
 // That floor with the Krusty Krab's road and the crossroads' island at its end: where people mostly are,
 // which the sky's objects float round (the client's SkyObject.ts).
 export const HOME_OUTLINE: WorldPart[] = [...BUILDINGS_OUTLINE, KRUSTY_KRAB_ROAD, ROAD_PLATEAU];
-export const WORLD_OUTLINE: WorldPart[] = [...HOME_OUTLINE, ...ISLANDS, ...ROADS.flatMap((road) => road.floor)];
+
+// The podiums a game's winners are shown off on (content/podiums.ts): hexagons of floor PODIUM.drop
+// under the world's own, each alone in a bay between the buildings' grounds with a gap to every
+// other floor. `faces` is the yaw looked along from a podium's back to its front, where the
+// winners stand, with something worth seeing behind them.
+export const PODIUM = { r: 14, drop: 5 };
+export interface PodiumSite {
+  x: number;
+  z: number;
+  faces: number;
+}
+const degrees = (deg: number) => (deg * Math.PI) / 180;
+export const PODIUM_SITES: PodiumSite[] = [
+  { x: -113, z: 60, faces: degrees(75) }, // Building 2 and the stair up to the terrace
+  { x: 95, z: -85, faces: degrees(-28) }, // Building 4 and its stair, the tower off to the right
+  { x: -113, z: -60, faces: degrees(12) }, // the Krusty Krab
+  { x: 112, z: 82, faces: degrees(-64) }, // SpongeBob's house
+];
+// A side of each lies square across the way it faces.
+export const PODIUM_FLOORS: Hexagon[] = PODIUM_SITES.map(({ x, z, faces }) => ({
+  kind: 'hexagon',
+  x,
+  z,
+  r: PODIUM.r,
+  turn: Math.PI / 2 - faces + Math.PI / 6,
+  y: -PODIUM.drop,
+}));
+
+export const WORLD_OUTLINE: WorldPart[] = [
+  ...HOME_OUTLINE,
+  ...ISLANDS,
+  ...ROADS.flatMap((road) => road.floor),
+  ...PODIUM_FLOORS,
+];
 
 export const HOME_GROUND = new Ground(HOME_OUTLINE);
 export const WORLD_GROUND = new Ground(WORLD_OUTLINE);

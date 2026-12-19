@@ -33,7 +33,7 @@ const NONE: Showing = { line: null, scores: null, board: null, preview: null, st
 export function racingHud(game: GameState, at: Moment): Showing {
   if (!isRacing(game) || !game.round) return NONE;
   const round = game.round;
-  if (round.over !== null) return { ...NONE, board: boardOf(game, round, at.tick) };
+  if (round.over !== null) return { ...NONE, board: boardOf(game, round, at.me, at.tick) };
   const places = placesOf(round, game.racers, alongOf(round, at.karts));
   // The place of someone racing or over the line; null for anyone else (out, or watching).
   const placed = !round.out.includes(at.me) && places.includes(at.me) ? places.indexOf(at.me) + 1 : null;
@@ -115,7 +115,7 @@ function lineOf(
 
 // A run race's leaderboard: every racer by their points in the game so far, with what this race
 // gave them, until the next begins. Nobody on it has won: that's the game's results to say.
-function boardOf(game: RacingState, round: Round, tick: number): Leaderboard {
+function boardOf(game: RacingState, round: Round, me: string, tick: number): Leaderboard {
   const last = round.number + 1 >= game.races;
   return {
     title: `RACE ${round.number + 1} OF ${game.races}`,
@@ -125,12 +125,14 @@ function boardOf(game: RacingState, round: Round, tick: number): Leaderboard {
         const place = round.finished.indexOf(racer.id) + 1;
         const who = { avatar: racer.avatar, color: racer.colour };
         return {
+          place: 1 + game.points.filter((points) => points > game.points[i]).length,
           name: racer.name,
           colour: nameColour(who),
           emblem: who,
           note: place > 0 ? `+${pointsFor(place, game.racers.length)}` : 'OUT',
           points: game.points[i],
           won: false,
+          mine: racer.id === me,
         };
       })
       .sort((a, b) => b.points - a.points),

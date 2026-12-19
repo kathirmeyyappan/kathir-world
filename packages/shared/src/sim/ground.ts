@@ -1,16 +1,23 @@
-// The world's ground: a slab whose top is the floor the outline draws (discs, straight bridges,
-// bends and pie slices, all unioned, authored in outline.ts), whose sides drop to the ground past
-// the edge, OUTSIDE_HEIGHT down, and all of it solid. A body stands on the floor, walks off its
-// edge, falls down the drop's face (a wall to anything below the floor) and lands on the ground
-// beyond, which bleeds its hearts while it stands there (room.ts). Everything that cares where the
-// floor ends asks this: the sim (server and client alike, through Structures.ground), the
-// renderers, the sky objects, the bots' map and every map.
+// The world's ground: slabs of floor, each a union of the parts the outline draws (discs, straight
+// bridges, bends, pie slices and hexagons, authored in outline.ts) with its top, the floor, at a
+// height of its own, whose sides drop to the ground past the edge, OUTSIDE_HEIGHT down from the
+// world's own floor, and all of it solid. A body stands on a floor, walks off its edge, falls down
+// the drop's face (a wall to anything below that floor) and lands on the ground beyond, which
+// bleeds its hearts while it stands there (room.ts). Everything that cares where a floor ends asks
+// this: the sim (server and client alike, through Structures.ground), the renderers, the sky
+// objects, the bots' map and every map.
 //
-// The parts are indexed by CHUNK-metre square, each square listing every part within NEAR of it,
-// so a question about a spot looks only at the few parts near it, however many the world has.
+// Each slab's parts are indexed by CHUNK-metre square, each square listing every part within NEAR
+// of it, so a question about a spot looks only at the few parts near it, however many the world has.
 import type { Vec3 } from './types';
 
-export interface Disc {
+// What every part has: the height its floor stands at, the world's own (0) unless given. Parts at
+// one height that touch are one floor; parts at different heights are kept clear of each other.
+interface Floored {
+  y?: number;
+}
+
+export interface Disc extends Floored {
   kind: 'disc';
   x: number;
   z: number;
@@ -20,7 +27,7 @@ export interface Disc {
 // A straight corridor between two points. Its ends are round, so they should sit inside the discs
 // it joins, unless it's `square`: cut straight across at both points, as a road is where it stops
 // at a gap or carries on into a bend.
-export interface Bridge {
+export interface Bridge extends Floored {
   kind: 'bridge';
   ax: number;
   az: number;
@@ -33,7 +40,7 @@ export interface Bridge {
 // A corridor round a bend: everything within halfWidth of the arc of radius r about (x, z) from
 // bearing `from` round to `to` (radians from +x toward +z, `to` past `from` by less than a whole
 // turn), cut straight across at both ends. r is more than halfWidth.
-export interface Bend {
+export interface Bend extends Floored {
   kind: 'bend';
   x: number;
   z: number;
@@ -45,7 +52,7 @@ export interface Bend {
 
 // A pie slice: everything within r of (x, z) from bearing `from` round to `to` (radians from +x
 // toward +z, `to` past `from`), its two straight sides running out from (x, z).
-export interface Sector {
+export interface Sector extends Floored {
   kind: 'sector';
   x: number;
   z: number;
@@ -54,7 +61,20 @@ export interface Sector {
   to: number;
 }
 
-export type WorldPart = Disc | Bridge | Bend | Sector;
+// A regular hexagon: its six corners r from (x, z), the first at bearing `turn` (radians from +x
+// toward +z).
+export interface Hexagon extends Floored {
+  kind: 'hexagon';
+  x: number;
+  z: number;
+  r: number;
+  turn: number;
+}
+
+export type WorldPart = Disc | Bridge | Bend | Sector | Hexagon;
+
+// The height a part's floor stands at.
+export const topOf = (part: WorldPart): number => part.y ?? 0;
 
 export interface Bounds {
   minX: number;
@@ -63,8 +83,9 @@ export interface Bounds {
   maxZ: number;
 }
 
-// Metres the ground past the world's edge stands above the floor: below it, so the edge drops to it
-// and where the floor ends reads from afar (render/Environment.ts).
+// Metres the ground past the world's edge stands above the world's own floor: below it and every
+// other, so each floor's edge drops to it and where a floor ends reads from afar
+// (render/Environment.ts).
 export const OUTSIDE_HEIGHT = -10;
 
 // Whether feet at height `y` are down on the ground past the edge: out of bounds.
@@ -80,12 +101,16 @@ export const CHUNK = 48;
 // the edge, and past it says only that a spot is at least this far in or out.
 const NEAR = CHUNK;
 
-export class Ground {
+// The parts whose floor is at one height, `top`, as the slab under them.
+export class Slab {
   readonly bounds: Bounds;
   private readonly chunks = new Map<number, WorldPart[]>();
   private readonly boxes = new Map<WorldPart, Bounds>(); // each part's, worked out once
 
-  constructor(readonly parts: readonly WorldPart[]) {
+  constructor(
+    readonly top: number,
+    readonly parts: readonly WorldPart[],
+  ) {
     this.bounds = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity };
     for (const part of parts) {
       const b = partBounds(part);
@@ -104,7 +129,7 @@ export class Ground {
     }
   }
 
-  // Signed metres from (x, z) to the floor's edge, negative inside: exact within NEAR of the edge,
+  // Signed metres from (x, z) to its floor's edge, negative inside: exact within NEAR of the edge,
   // and further off at least NEAR either way.
   edge(x: number, z: number): number {
     let d = NEAR;
@@ -116,39 +141,21 @@ export class Ground {
     return this.near(x, z).some((part) => partDistance(x, z, part) < 0);
   }
 
-  // The height of the ground at (x, z): the floor inside the edge, the ground past it.
-  height(x: number, z: number): number {
-    return this.inside(x, z) ? 0 : OUTSIDE_HEIGHT;
-  }
-
-  // Pushes a circle of `radius` at `pos` out of the slab's footprint, as the drop's face is a wall
-  // to a body below the floor: straight out from the nearest stretch of edge.
-  pushOut(pos: Vec3, radius: number): void {
-    const e = this.edge(pos.x, pos.z);
-    if (e >= radius) return;
-    const h = 0.01;
-    const gx = this.edge(pos.x + h, pos.z) - this.edge(pos.x - h, pos.z);
-    const gz = this.edge(pos.x, pos.z + h) - this.edge(pos.x, pos.z - h);
-    const g = Math.hypot(gx, gz);
-    if (g < 1e-9) return;
-    pos.x += (gx / g) * (radius - e);
-    pos.z += (gz / g) * (radius - e);
-  }
-
-  // Where the unit ray (o, d) first meets the slab within maxT: the floor where it comes down onto
-  // it (`top`), the drop's face where it runs into it from past the edge, or the ground beyond;
-  // null if it meets none of it. Below the floor, past the edge, it's traced across by the edge's
-  // distance, which is never more than the way to the slab.
-  slab(o: Vec3, d: Vec3, maxT: number): { t: number; top: boolean } | null {
+  // Where the unit ray (o, d) first meets the slab within maxT: its floor where the ray comes down
+  // onto it (`top`), or the drop's face where it runs into it from past the edge; null if it meets
+  // neither. Below the floor, past the edge, it's traced across by the edge's distance, which is
+  // never more than the way to the slab.
+  meets(o: Vec3, d: Vec3, maxT: number): { t: number; top: boolean } | null {
+    const over = o.y - this.top;
     let t = 0;
-    if (o.y >= 0) {
+    if (over >= 0) {
       if (d.y >= 0) return null;
-      t = -o.y / d.y;
+      t = -over / d.y;
       if (t > maxT) return null;
       if (this.inside(o.x + d.x * t, o.z + d.z * t)) return { t, top: true };
     } else if (this.inside(o.x, o.z)) return { t: 0, top: false };
     const ground = d.y < 0 ? (OUTSIDE_HEIGHT - o.y) / d.y : Infinity;
-    const up = d.y > 0 ? -o.y / d.y : Infinity; // back above the floor, past its edge
+    const up = d.y > 0 ? -over / d.y : Infinity; // back above the floor, past its edge
     const end = Math.min(maxT, ground, up);
     const flat = Math.hypot(d.x, d.z);
     while (flat > 1e-9 && t < end) {
@@ -156,10 +163,10 @@ export class Ground {
       if (e <= 1e-3) return { t, top: false };
       t += Math.max(e, 0.05) / flat;
     }
-    return ground <= Math.min(maxT, up) ? { t: ground, top: false } : null;
+    return null;
   }
 
-  // The parts of the floor that reach into the box, each once.
+  // Its parts that reach into the box, each once.
   partsIn(box: Bounds): WorldPart[] {
     const found = new Set<WorldPart>();
     for (let cx = chunkOf(box.minX); cx <= chunkOf(box.maxX); cx++)
@@ -171,14 +178,111 @@ export class Ground {
     return [...found];
   }
 
-  // Keeps `pos` at least `padding` inside the floor. Finds the part the point is deepest in (or
+  // The parts listed for the chunk (x, z) is in: every one within NEAR of it. Off the index, none,
+  // so a spot far from the floor is as far out as `edge` measures.
+  near(x: number, z: number): readonly WorldPart[] {
+    return this.chunks.get(chunkKey(chunkOf(x), chunkOf(z))) ?? [];
+  }
+}
+
+export class Ground {
+  readonly bounds: Bounds;
+  readonly slabs: readonly Slab[]; // a slab to each height a part's floor is at, the highest first
+
+  constructor(readonly parts: readonly WorldPart[]) {
+    const tops = [...new Set(parts.map(topOf))].sort((a, b) => b - a);
+    this.slabs = tops.map(
+      (top) =>
+        new Slab(
+          top,
+          parts.filter((part) => topOf(part) === top),
+        ),
+    );
+    this.bounds = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity };
+    for (const { bounds } of this.slabs) {
+      this.bounds.minX = Math.min(this.bounds.minX, bounds.minX);
+      this.bounds.maxX = Math.max(this.bounds.maxX, bounds.maxX);
+      this.bounds.minZ = Math.min(this.bounds.minZ, bounds.minZ);
+      this.bounds.maxZ = Math.max(this.bounds.maxZ, bounds.maxZ);
+    }
+  }
+
+  // Signed metres from (x, z) to the edge of the floors higher than `above` (every floor, unless
+  // given), negative inside one: exact within NEAR of the edge, and further off at least NEAR
+  // either way. A slab is a wall to whatever is below its floor, so with a body's feet for `above`
+  // it's how far off the nearest drop's face is.
+  edge(x: number, z: number, above = -Infinity): number {
+    let d = NEAR;
+    for (const slab of this.slabs) if (slab.top > above + 1e-6) d = Math.min(d, slab.edge(x, z));
+    return d;
+  }
+
+  inside(x: number, z: number): boolean {
+    return this.slabs.some((slab) => slab.inside(x, z));
+  }
+
+  // The height of the ground at (x, z): the floor's inside an edge, the ground's past them all.
+  height(x: number, z: number): number {
+    return this.over(x, z)?.top ?? OUTSIDE_HEIGHT;
+  }
+
+  // The slab whose floor (x, z) is on, or null past every edge.
+  over(x: number, z: number): Slab | null {
+    return this.slabs.find((slab) => slab.inside(x, z)) ?? null;
+  }
+
+  // The slab with a floor higher than `above` whose edge is nearest (x, z), or null with none
+  // within NEAR.
+  nearest(x: number, z: number, above = -Infinity): Slab | null {
+    let best: Slab | null = null;
+    let d = NEAR;
+    for (const slab of this.slabs) {
+      if (slab.top <= above + 1e-6) continue;
+      const e = slab.edge(x, z);
+      if (e < d) [best, d] = [slab, e];
+    }
+    return best;
+  }
+
+  // Pushes a circle of `radius` at `pos` out of the footprint of the slabs whose floor is higher
+  // than `above`, as the drop's face is a wall to a body below the floor: straight out from the
+  // nearest stretch of edge.
+  pushOut(pos: Vec3, radius: number, above: number): void {
+    const e = this.edge(pos.x, pos.z, above);
+    if (e >= radius) return;
+    const h = 0.01;
+    const gx = this.edge(pos.x + h, pos.z, above) - this.edge(pos.x - h, pos.z, above);
+    const gz = this.edge(pos.x, pos.z + h, above) - this.edge(pos.x, pos.z - h, above);
+    const g = Math.hypot(gx, gz);
+    if (g < 1e-9) return;
+    pos.x += (gx / g) * (radius - e);
+    pos.z += (gz / g) * (radius - e);
+  }
+
+  // Where the unit ray (o, d) first meets the ground within maxT: a floor where it comes down onto
+  // one (`top`), a drop's face where it runs into one from past the edge, or the ground beyond;
+  // null if it meets none of it.
+  meets(o: Vec3, d: Vec3, maxT: number): { t: number; top: boolean } | null {
+    let best: { t: number; top: boolean } | null = null;
+    for (const slab of this.slabs) best = slab.meets(o, d, best ? best.t : maxT) ?? best;
+    if (best) return best;
+    const ground = d.y < 0 ? (OUTSIDE_HEIGHT - o.y) / d.y : Infinity;
+    return ground <= maxT ? { t: ground, top: false } : null;
+  }
+
+  // The parts of the floors that reach into the box, each once.
+  partsIn(box: Bounds): WorldPart[] {
+    return this.slabs.flatMap((slab) => slab.partsIn(box));
+  }
+
+  // Keeps `pos` at least `padding` inside a floor. Finds the part the point is deepest in (or
   // nearest to) and pushes the point back onto that part's inset edge, which slides along the edge
   // and passes from a disc into a bridge without a seam.
   clamp(pos: Vec3, padding: number): void {
     let best: WorldPart | null = null;
     let bestD = Infinity;
     // Off the index (a walker turned back from a dragon far out), the nearest of all of them.
-    const near = this.near(pos.x, pos.z);
+    const near = this.slabs.flatMap((slab) => slab.near(pos.x, pos.z));
     for (const part of near.length > 0 ? near : this.parts) {
       const d = partDistance(pos.x, pos.z, part);
       if (d < bestD) {
@@ -222,6 +326,13 @@ export class Ground {
       pos.z = best.az + f.uz * u + f.ux * v;
       return;
     }
+    if (best.kind === 'hexagon') {
+      // Onto the nearest point of the hexagon `padding` inside its sides.
+      const q = closestOnRing(pos.x, pos.z, hexagonCorners(best, padding));
+      pos.x = q.x;
+      pos.z = q.z;
+      return;
+    }
     let cx: number;
     let cz: number;
     let radius: number;
@@ -242,12 +353,6 @@ export class Ground {
     pos.x = cx + (dx / dist) * radius;
     pos.z = cz + (dz / dist) * radius;
   }
-
-  // The parts listed for the chunk (x, z) is in: every one within NEAR of it. Off the index, none,
-  // so a spot far from the floor is as far out as `edge` measures.
-  private near(x: number, z: number): readonly WorldPart[] {
-    return this.chunks.get(chunkKey(chunkOf(x), chunkOf(z))) ?? [];
-  }
 }
 
 // Signed distance from (x, z) to one part's edge: negative inside.
@@ -258,6 +363,7 @@ export function partDistance(x: number, z: number, part: WorldPart): number {
     return (inSector(x, z, part) ? -1 : 1) * Math.hypot(x - q.x, z - q.z);
   }
   if (part.kind === 'bend') return bendDistance(x, z, part);
+  if (part.kind === 'hexagon') return hexagonDistance(x, z, part);
   if (part.square) {
     // A rectangle's: outside, to its nearest side or corner; inside, to its nearest side.
     const f = frameOf(part);
@@ -294,6 +400,39 @@ function bendDistance(x: number, z: number, b: Bend): number {
     return Math.hypot(x - q.x, z - q.z);
   };
   return Math.min(cut(b.from), cut(b.to));
+}
+
+// A hexagon's corners, round it from its first, each `inset` metres inside its sides.
+export function hexagonCorners(h: Hexagon, inset = 0): [number, number][] {
+  const r = h.r - inset / Math.cos(Math.PI / 6);
+  return Array.from({ length: 6 }, (_, k) => {
+    const a = h.turn + (k * Math.PI) / 3;
+    return [h.x + r * Math.cos(a), h.z + r * Math.sin(a)];
+  });
+}
+
+// A hexagon's: inside, to its nearest side; outside, to its nearest side or corner.
+function hexagonDistance(x: number, z: number, h: Hexagon): number {
+  const apothem = h.r * Math.cos(Math.PI / 6);
+  let past = -Infinity; // metres past the line of the side it's furthest out over
+  for (let k = 0; k < 6; k++) {
+    const a = h.turn + ((k + 0.5) * Math.PI) / 3;
+    past = Math.max(past, (x - h.x) * Math.cos(a) + (z - h.z) * Math.sin(a) - apothem);
+  }
+  if (past <= 0) return past;
+  const q = closestOnRing(x, z, hexagonCorners(h));
+  return Math.hypot(x - q.x, z - q.z);
+}
+
+// The nearest point to (x, z) on the closed line through `corners`.
+function closestOnRing(x: number, z: number, corners: [number, number][]): { x: number; z: number } {
+  let best = { x: corners[0][0], z: corners[0][1] };
+  corners.forEach(([ax, az], k) => {
+    const [bx, bz] = corners[(k + 1) % corners.length];
+    const q = closestOnSegment(x, z, { ax, az, bx, bz });
+    if (Math.hypot(x - q.x, z - q.z) < Math.hypot(x - best.x, z - best.z)) best = q;
+  });
+  return best;
 }
 
 // A bridge's own frame: the unit way along it from a to b, its length, and a point's metres along
@@ -344,9 +483,10 @@ function partBounds(part: WorldPart): Bounds {
   return b;
 }
 
-// Points round the edge of a part with corners: a square bridge's four, and a slice's or a bend's
-// with its round sides sampled, close enough to cover it.
-function rimOf(part: Bridge | Bend | Sector): [number, number][] {
+// Points round the edge of a part with corners: a square bridge's four, a hexagon's six, and a
+// slice's or a bend's with its round sides sampled, close enough to cover it.
+function rimOf(part: Bridge | Bend | Sector | Hexagon): [number, number][] {
+  if (part.kind === 'hexagon') return hexagonCorners(part);
   if (part.kind === 'bridge') {
     const f = frameOf(part);
     const w = part.halfWidth;

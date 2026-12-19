@@ -19,7 +19,7 @@ from . import once, read
 
 CELL = 8.0  # metres per side of the grid that pieces and the floor's parts are looked up in
 RAY_STEP = 0.05  # metres between samples where a sight line crosses a sloped top (collision.ts)
-OUTSIDE_HEIGHT = -10.0  # metres the ground past the floor's edge stands above it (ground.ts)
+OUTSIDE_HEIGHT = -10.0  # metres the ground past every floor's edge stands above the world's own floor (ground.ts)
 
 
 @dataclass(frozen=True, slots=True)
@@ -83,12 +83,13 @@ class Solids:
             r = math.hypot(p.hw, p.hd)
             for key in cells_over(p.x - r, p.z - r, p.x + r, p.z + r):
                 self._cells.setdefault(key, []).append(i)
-        # Each part of the floor as whether a spot is on it, by the cells its box covers.
-        self._floor: dict[tuple[int, int], list[Callable[[float, float], bool]]] = {}
+        # Each part of the floor as whether a spot is on it and the height its floor stands at, by
+        # the cells its box covers.
+        self._floor: dict[tuple[int, int], list[tuple[Callable[[float, float], bool], float]]] = {}
         for part in solids["floor"]:
             box, inside = _part(part)
             for key in cells_over(*box):
-                self._floor.setdefault(key, []).append(inside)
+                self._floor.setdefault(key, []).append((inside, float(part.get("y", 0.0))))
 
     def clear(self, a: Vec3, b: Vec3) -> bool:
         """Whether nothing stands between ``a`` and ``b``: a shot from one reaches the other."""
@@ -99,14 +100,19 @@ class Solids:
         return all(not self.pieces[i].hit(a, d, length) for i in self._along(a, b))
 
     def on_floor(self, x: float, z: float) -> bool:
-        """Whether (x, z) is over the floor: inside the world's edge (``Ground.inside``)."""
-        return any(inside(x, z) for inside in self._floor.get(_cell(x, z), ()))
+        """Whether (x, z) is over a floor: inside an edge (``Ground.inside``)."""
+        return any(inside(x, z) for inside, _ in self._floor.get(_cell(x, z), ()))
+
+    def floor_at(self, x: float, z: float) -> float:
+        """The height of the ground at (x, z): the floor's inside an edge, and past them all the
+        ground's, down at OUTSIDE_HEIGHT (``Ground.height``)."""
+        return max((top for inside, top in self._floor.get(_cell(x, z), ()) if inside(x, z)), default=OUTSIDE_HEIGHT)
 
     def ground_at(self, x: float, z: float, reach: float) -> float:
         """The height of the highest surface under (x, z) that is no higher than ``reach``, as far
-        up as feet there step: a structure's top, the floor at 0, or past the floor's edge the
-        ground down at OUTSIDE_HEIGHT."""
-        best = 0.0 if self.on_floor(x, z) else OUTSIDE_HEIGHT
+        up as feet there step: a structure's top, the floor, or past every floor's edge the ground
+        down at OUTSIDE_HEIGHT."""
+        best = self.floor_at(x, z)
         for i in self._cells.get(_cell(x, z), ()):
             p = self.pieces[i]
             lx, lz = p.local(x, z)
@@ -211,6 +217,17 @@ def _part(p: Mapping[str, Any]) -> tuple[Box, Callable[[float, float], bool]]:
     x0, z0, r = float(p["x"]), float(p["z"]), float(p["r"])
     if kind == "disc":
         return (x0 - r, z0 - r, x0 + r, z0 + r), lambda x, z: math.hypot(x - x0, z - z0) < r
+    if kind == "hexagon":
+        # Inside the line of each of its six sides, the middle of the first a twelfth of a turn
+        # round from its first corner.
+        apothem = r * math.cos(math.pi / 6)
+        ways = [float(p["turn"]) + (k + 0.5) * math.pi / 3 for k in range(6)]
+        sides = [(math.cos(a), math.sin(a)) for a in ways]
+
+        def on_hexagon(x: float, z: float) -> bool:
+            return all((x - x0) * ux + (z - z0) * uz < apothem for ux, uz in sides)
+
+        return (x0 - r, z0 - r, x0 + r, z0 + r), on_hexagon
     # A pie slice, or a corridor round a bend: between two bearings from (x0, z0), a slice from
     # there out to r and a bend within its half width of r.
     start, span = float(p["from"]), float(p["to"]) - float(p["from"])
