@@ -10,3 +10,15 @@ export interface Level {
 export function gainOf(level: Level): number {
   return level.muted ? 0 : level.of / DEFAULT_LEVEL;
 }
+
+export function createLimiter(ctx: BaseAudioContext) {
+  const limiter = new DynamicsCompressorNode(ctx, {
+    threshold: -12,
+    knee: 6,
+    ratio: 12,
+    attack: 0.002,
+    release: 0.15,
+  });
+  limiter.connect(ctx.destination);
+  return limiter;
+}
