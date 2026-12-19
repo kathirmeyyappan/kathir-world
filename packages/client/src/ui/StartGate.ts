@@ -20,7 +20,7 @@ export class StartGate {
       const mic = document.createElement('button');
       mic.className = 'start-mic';
       const refresh = () => {
-        mic.textContent = voice.startWithMic ? 'PROXIMITY MIC ON' : 'PROXIMITY MIC OFF';
+        mic.textContent = voice.startWithMic ? 'MIC ON' : 'MIC OFF';
         mic.setAttribute('aria-pressed', String(voice.startWithMic));
       };
       mic.onclick = (event) => {
