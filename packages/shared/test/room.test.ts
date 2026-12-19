@@ -5,6 +5,7 @@ import {
   CUBE_IDS,
   CUBE_SIZE,
   EYE_HEIGHT,
+  PODIUMS,
   TELEPORT_USAGE,
   OUTSIDE_HEIGHT,
   HEADSHOT_MULTIPLIER,
@@ -311,6 +312,7 @@ test("a room has a master: whoever made it, told to everyone, whose leaving ends
       mode: 'freeplay',
       master: idd,
       phase: null,
+      podium: null,
       until: null,
       bots: [],
       botSkins: 'all',
@@ -733,6 +735,14 @@ test("a shootout: the teams start apart indoors in their colours; a kill of the 
   snipe(idb, ida);
   assert.deepEqual(game().points, [1, 1], 'nothing scores once it is over');
   while (game().phase === 'results') room.step();
+  assert.equal(game().phase, 'ceremony');
+  const stage = PODIUMS[game().podium!];
+  assert.equal(stage.kind, 'platform');
+  assert.ok(
+    [ida, idb, idc, idd].every((id) => Math.abs(player(id).pos.y - EYE_HEIGHT - stage.y) < 0.01),
+    'level, so nobody is up on it: everyone is in the crowd, on its floor',
+  );
+  while (game().phase === 'ceremony') room.step();
   assert.equal(game().phase, 'lobby');
   assert.deepEqual(
     [ida, idb, idc, idd].map((id) => player(id).color),
@@ -828,6 +838,15 @@ test("a race: racers start held on the grid in karts there's no getting out of; 
       ['carol', 3, false],
       ['bob', 0, false],
     ],
+  );
+  while (game().phase === 'results') room.step();
+  const stage = PODIUMS[game().podium!];
+  const up = (id: string) => Math.round((player(id).pos.y - EYE_HEIGHT - stage.y) * 10) / 10;
+  const heights = stage.blocks.map((block) => block.h);
+  assert.deepEqual(
+    [game().phase, stage.kind, up(ida), up(idc), player(idc).ghost],
+    ['ceremony', 'steps', heights[0], heights[1], false],
+    'the winners are shown off: each on the step of their place, in a body',
   );
 });
 

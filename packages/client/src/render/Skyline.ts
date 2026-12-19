@@ -6,7 +6,15 @@
 // real thing, which covers it wherever that's loaded, and far enough off to be let go the real
 // thing is the fog's colour too, so nothing shows where one takes over from the other.
 import { Color3, Mesh, StandardMaterial, VertexData, type Scene } from '@babylonjs/core';
-import { CHUNK, OUTSIDE_HEIGHT, type Raised, type Structure, type WorldPart } from '@world/shared';
+import {
+  CHUNK,
+  OUTSIDE_HEIGHT,
+  hexagonCorners,
+  topOf,
+  type Raised,
+  type Structure,
+  type WorldPart,
+} from '@world/shared';
 import type { Engine } from './Engine';
 import type { Loader } from './Loader';
 import { perScene } from './perScene';
@@ -141,7 +149,7 @@ function within(r: Raised): Raised {
 
 function middleOf(p: WorldPart): [number, number] {
   if (p.kind === 'bridge') return [(p.ax + p.bx) / 2, (p.az + p.bz) / 2];
-  if (p.kind === 'disc') return [p.x, p.z];
+  if (p.kind === 'disc' || p.kind === 'hexagon') return [p.x, p.z];
   const [r, mid] = [p.kind === 'bend' ? p.r : p.r / 2, (p.from + p.to) / 2];
   return [p.x + r * Math.cos(mid), p.z + r * Math.sin(mid)];
 }
@@ -150,7 +158,7 @@ function middleOf(p: WorldPart): [number, number] {
 // past the edge.
 function slab(p: WorldPart): Shape {
   const shape: Shape = { positions: [], indices: [] };
-  const [top, foot] = [-INSIDE, OUTSIDE_HEIGHT];
+  const [top, foot] = [topOf(p) - INSIDE, OUTSIDE_HEIGHT];
   // The slab under a run of edges, each from its left end to its right as the part runs: a top
   // between each and the next, and a wall down from the line of the lefts and of the rights.
   const ribbon = (edges: [left: [number, number], right: [number, number]][]) => {
@@ -196,6 +204,9 @@ function slab(p: WorldPart): Shape {
     const [inner, outer] = [p.r - p.halfWidth + INSIDE, p.r + p.halfWidth - INSIDE];
     const outside = round(p.x, p.z, outer, p.from, p.to, outer);
     ribbon(round(p.x, p.z, inner, p.from, p.to, outer).map((left, k) => [left, outside[k]]));
+  } else if (p.kind === 'hexagon') {
+    const corners = hexagonCorners(p, INSIDE);
+    ribbon([...corners, corners[0]].map((corner) => [[p.x, p.z], corner]));
   } else {
     // A disc, or a slice of one: a fan out from its middle to its rim.
     const [from, to] = p.kind === 'disc' ? [0, 2 * Math.PI] : [p.from, p.to];

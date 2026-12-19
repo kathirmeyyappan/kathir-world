@@ -58,7 +58,7 @@ body {
 /* The bare view (ui/bareView.ts): all that's laid over the world is put away but what the player
    opens themselves, and the chat for as long as it's being typed in. Out of sight only, so whatever
    measures itself against the HUD still can. */
-#app.bare
+#app:is(.bare, .ceremony)
   > :not(
     #renderCanvas,
     #crisp-panels,
@@ -81,6 +81,20 @@ body {
 }
 #app.bare #chat:has(#chat-input:not(.hidden)) {
   visibility: visible;
+}
+/* While a game's winners are shown off (its ceremony, docs/game-modes.md) the picture is theirs:
+   the same is put away, and the crosshair with it, but for the results, the names over heads, the
+   chat and what a touch screen is played by. */
+#app.ceremony > #crosshair {
+  visibility: hidden;
+}
+#app.ceremony:not(.bare) :is(#results, #name-tags, #chat) {
+  visibility: visible;
+}
+@media (pointer: coarse) {
+  #app.ceremony :is(#menu-button, #pad, #jump-button, #action-button, #pound-button, #chat-button, #commands-button) {
+    visibility: visible;
+  }
 }
 
 /* Anything that scrolls (each of the menu's tabs, the commands' body, the cube card's body under its bar)
@@ -2374,6 +2388,19 @@ body {
   z-index: 1400;
   pointer-events: none;
 }
+#results,
+#results .card {
+  transition:
+    opacity 0.6s,
+    background-color 0.6s;
+}
+/* Seen through, for what goes on under it. */
+#results.faint {
+  background-color: transparent;
+}
+#results.faint .card {
+  opacity: 0.4;
+}
 #results .card {
   text-align: center;
   max-width: 520px;
@@ -2394,6 +2421,20 @@ body {
   color: var(--side);
   border: 2px solid var(--side);
   opacity: 0.7;
+}
+/* The side of whoever is looking. */
+#results li.mine {
+  opacity: 1;
+  background: color-mix(in srgb, var(--side) 30%, transparent);
+  box-shadow: 0 0 0 2px #fff;
+}
+#results .place {
+  min-width: 1.6em;
+  text-align: left;
+  opacity: 0.75;
+}
+#results .count:empty {
+  display: none;
 }
 /* Whoever won: big, crowned, and set apart from the rest. */
 #results li.won {

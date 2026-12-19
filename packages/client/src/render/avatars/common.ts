@@ -38,7 +38,7 @@ export interface Avatar {
   act?(action: ItemAction): void; // did one of its class's own actions (a dragon's roar)
 }
 
-const BARE_FLOOR = 0.05; // metres up, under which a surface is the world's floor
+const BARE_FLOOR = 0.05; // metres over the floor, under which a surface is the floor
 const GAIT_EASE = 0.1; // seconds the stride takes to follow a change of speed
 const GHOST_VISIBILITY = 0.35; // how much of a ghost is there to see (sim/types.ts `ghost`)
 
@@ -143,7 +143,8 @@ export function createShadowBlob(engine: Engine, name: string, diameter: number)
 // on top of whatever the day has heaped on the bare floor there.
 export function placeShadow(shadow: Mesh, p: RemotePlayer, feetY: number): void {
   const height = p.grounded ? 0 : feetY - WORLD_STRUCTURES.groundAt(p.x, p.z, feetY);
-  const heaped = feetY - height < BARE_FLOOR ? (environmentOf(shadow.getScene())?.heaped(p.x, p.z) ?? 0) : 0;
+  const onFloor = feetY - height - WORLD_STRUCTURES.ground.height(p.x, p.z) < BARE_FLOOR;
+  const heaped = onFloor ? (environmentOf(shadow.getScene())?.heaped(p.x, p.z) ?? 0) : 0;
   shadow.position.y = 0.02 - height + heaped;
   shadow.scaling.setAll(Math.max(0.5, 1 - height * 0.15));
 }

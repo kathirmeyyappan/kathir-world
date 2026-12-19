@@ -1,11 +1,12 @@
-// The ground's slab as meshes, a CHUNK square at a time (sim/ground.ts): the floor's top, and along
-// its edge the kerb, its face dropping to the ground past the edge with a toe at its foot. Each
-// chunk's edge is traced from the ground's distance to it, sampled on one grid for the whole world
+// A slab of the ground as meshes, a CHUNK square at a time (sim/ground.ts): the floor's top, and
+// along its edge the kerb, its face dropping to the ground past the edge with a toe at its foot,
+// all in metres over the slab's own floor, so a chunk's mesh stands at its slab's height. Each
+// chunk's edge is traced from the slab's distance to it, sampled on one grid for the whole world
 // (CELL metres), so the chunks' meshes meet along their sides without a seam. The ground past the
-// edge is one plane under everything (Environment.ts), hidden by the slab wherever the floor is.
+// edge is one plane under everything (Environment.ts), hidden by a slab wherever its floor is.
 // The floor's top leaves out where a keep stands (`KEEP_PLOTS`), under its own ground floor.
 import { VertexData } from '@babylonjs/core';
-import { CHUNK, KEEP_PLOTS, OUTSIDE_HEIGHT, fromPlots, type Ground } from '@world/shared';
+import { CHUNK, KEEP_PLOTS, OUTSIDE_HEIGHT, fromPlots, type Slab } from '@world/shared';
 
 // Metres between samples of the ground's edge: the length of a stretch of kerb, which on the
 // tightest curve there is (a plateau of 20 m) leaves the edge a few millimetres off the circle.
@@ -31,15 +32,15 @@ type Point = { x: number; z: number };
 export const FLOOR_SIDE = 0;
 export const KERB_SIDE = 2;
 
-// Chunk (cx, cz)'s floor and kerb as one mesh, in world metres, or null where it has neither: a loader's job
+// Chunk (cx, cz)'s floor and kerb of `slab` as one mesh, or null where it has neither: a loader's job
 // (Loader.ts), yielding after each row of samples and each row of the kerb's cells, a few hundred
 // microseconds of work apiece.
-export function* floorChunk(ground: Ground, cx: number, cz: number): Generator<void, VertexData | null> {
+export function* floorChunk(slab: Slab, cx: number, cz: number): Generator<void, VertexData | null> {
   const x0 = cx * CHUNK;
   const z0 = cz * CHUNK;
   const edge = new Float64Array(SAMPLES * SAMPLES);
   for (let j = 0; j < SAMPLES; j++) {
-    for (let i = 0; i < SAMPLES; i++) edge[j * SAMPLES + i] = ground.edge(x0 + i * CELL, z0 + j * CELL);
+    for (let i = 0; i < SAMPLES; i++) edge[j * SAMPLES + i] = slab.edge(x0 + i * CELL, z0 + j * CELL);
     yield;
   }
   // Where the floor's top is, less than 0 inside it: inside the edge by half the kerb (so it stops
@@ -50,7 +51,7 @@ export function* floorChunk(ground: Ground, cx: number, cz: number): Generator<v
   });
   const floor = floorOf(top, x0, z0);
   yield;
-  const kerb = yield* kerbOf(ground, edge, x0, z0);
+  const kerb = yield* kerbOf(slab, edge, x0, z0);
   const parts = [floor, kerb].filter((d): d is VertexData => d !== null);
   return parts.length === 0 ? null : parts[0].merge(parts.slice(1), true);
 }
@@ -107,14 +108,15 @@ function floorOf(field: Float64Array, x0: number, z0: number): VertexData | null
 // stretches, in this chunk or the next, share their ends exactly. Across it, at each end: its
 // inner face (uv.x 1, drawn as the grid's rim), its top, its face down the drop, and the toe at
 // its foot, KERB_WIDTH out over the ground past the edge and KERB_HEIGHT up from it.
-function* kerbOf(ground: Ground, edge: Float64Array, x0: number, z0: number): Generator<void, VertexData | null> {
+function* kerbOf(slab: Slab, edge: Float64Array, x0: number, z0: number): Generator<void, VertexData | null> {
   const positions: number[] = [];
   const normals: number[] = [];
   const uvs: number[] = [];
   const indices: number[] = [];
-  const foot = OUTSIDE_HEIGHT + KERB_HEIGHT;
+  const ground = OUTSIDE_HEIGHT - slab.top;
+  const foot = ground + KERB_HEIGHT;
   const ring = (p: Point): void => {
-    const n = outward(ground, p);
+    const n = outward(slab, p);
     const at = (d: number): [number, number] => [p.x + n.x * d, p.z + n.z * d];
     const [ix, iz] = at(-KERB_WIDTH);
     const [tx, tz] = at(KERB_WIDTH);
@@ -125,7 +127,7 @@ function* kerbOf(ground: Ground, edge: Float64Array, x0: number, z0: number): Ge
       [p.x, KERB_HEIGHT, p.z, 0],
       [p.x, foot, p.z, 0],
       [tx, foot, tz, 0],
-      [tx, OUTSIDE_HEIGHT, tz, 0],
+      [tx, ground, tz, 0],
     ];
     for (const [x, y, z, rim] of across) {
       positions.push(x, y, z);
@@ -203,10 +205,10 @@ function crossingsOf(corners: Corner[]): Point[] {
 }
 
 // The way out of the floor square to its edge at `p`, a unit vector: the slope of the distance.
-function outward(ground: Ground, p: Point): Point {
+function outward(slab: Slab, p: Point): Point {
   const e = 0.01;
-  const dx = ground.edge(p.x + e, p.z) - ground.edge(p.x - e, p.z);
-  const dz = ground.edge(p.x, p.z + e) - ground.edge(p.x, p.z - e);
+  const dx = slab.edge(p.x + e, p.z) - slab.edge(p.x - e, p.z);
+  const dz = slab.edge(p.x, p.z + e) - slab.edge(p.x, p.z - e);
   const len = Math.hypot(dx, dz) || 1;
   return { x: dx / len, z: dz / len };
 }

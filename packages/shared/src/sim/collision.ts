@@ -224,7 +224,7 @@ export class Structures {
   // overlap (the helpers' joints, a model's hidden floor over the dune's sand), and a spray lands
   // on whichever of them a ray meets first, so ice on any of them is underfoot.
   private frostedAt(x: number, z: number, y: number): boolean {
-    if (Math.abs(y) < 1e-3 && this.frost.has(FLOOR, 0, ...cellOf(x, z))) return true;
+    if (this.frost.has(FLOOR, 0, ...cellOf(x, z)) && Math.abs(y - this.ground.height(x, z)) < 1e-3) return true;
     for (const i of this.nearIndices(x, z, x, z, y, y)) {
       const p = this.placed[i];
       const [lx, lz] = local(p, x, z);
@@ -283,7 +283,7 @@ export class Structures {
   // with `reach` (its radius) a body that wide, clear at every spot that far round it too:
   // anything there tops out at or below its feet (ground) or starts above its head.
   fits(x: number, z: number, feet: number, height: number, reach = 0): boolean {
-    if (feet < -1e-6 && this.ground.edge(x, z) < reach) return false; // in the slab
+    if (this.ground.edge(x, z, feet) < reach) return false; // in a slab
     const probes = reach > 0 ? PROBES.length : 1;
     for (let k = 0; k < probes; k++) {
       const px = x + PROBES[k][0] * reach;
@@ -424,7 +424,7 @@ export class Structures {
   // pass through a thin wall.
   move(pos: Vec3, dx: number, dz: number, body: Body): void {
     const r = body.radius;
-    const slab = body.reach < 0 && this.ground.edge(pos.x + dx / 2, pos.z + dz / 2) < r + Math.hypot(dx, dz);
+    const slab = this.ground.edge(pos.x + dx / 2, pos.z + dz / 2, body.reach) < r + Math.hypot(dx, dz);
     const near = this.near(
       Math.min(pos.x, pos.x + dx) - r,
       Math.min(pos.z, pos.z + dz) - r,
@@ -445,7 +445,7 @@ export class Structures {
       pos.x += dx / steps;
       pos.z += dz / steps;
       for (const p of near) pushOut(p, pos, body);
-      if (slab) this.ground.pushOut(pos, r);
+      if (slab) this.ground.pushOut(pos, r, body.reach);
       if (near.some((p) => inside(p, pos.x, pos.z, body))) {
         pos.x = fromX;
         pos.z = fromZ;
@@ -457,7 +457,7 @@ export class Structures {
   // Whether any structure that is a wall to `body` comes within its radius of (x, z).
   touches(x: number, z: number, body: Body): boolean {
     const r = body.radius;
-    if (body.reach < 0 && this.ground.edge(x, z) < r - 1e-6) return true; // the slab's side
+    if (this.ground.edge(x, z, body.reach) < r - 1e-6) return true; // a slab's side
     for (const p of this.near(x - r, z - r, x + r, z + r, body.reach, body.head)) {
       const [lx, lz] = local(p, x, z);
       const qx = Math.max(-p.hw, Math.min(p.hw, lx));
@@ -481,7 +481,7 @@ export class Structures {
   // stretch it lies in has been tried, since every piece it could be on has a cell in that stretch's box.
   private cast(o: Vec3, d: Vec3, maxT: number): Touch | null {
     // The slab first (its top the floor's face 0, the floor's frost lying there), then any piece nearer.
-    const slab = this.ground.slab(o, d, maxT);
+    const slab = this.ground.meets(o, d, maxT);
     let best: Touch | null = slab && {
       t: slab.t,
       piece: FLOOR,

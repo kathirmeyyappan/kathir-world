@@ -38,6 +38,8 @@ export interface ModeRoom {
   // A new body for `player` sat in a kart of their own that stands at `at` on the ground, its
   // nose along `yaw`. Returns them in it.
   seat(player: PlayerState, at: Vec3, yaw: number): PlayerState;
+  // A new body for `player` on foot, their feet at `at`, facing `yaw`. Returns them in it.
+  stand(player: PlayerState, at: Vec3, yaw: number): PlayerState;
   // A new body for `player` where they are, as a ghost (sim/types.ts): out of the game, and of
   // whatever they drove, which goes with them. Returns them in it.
   haunt(player: PlayerState): PlayerState;
@@ -106,6 +108,7 @@ export class GameMode {
       bots: [],
       botSkins: 'all',
       soundtrack: null,
+      podium: null,
       theme: { ...this.theme },
       scenery: { ...this.scenery },
     };
@@ -132,6 +135,12 @@ export class GameMode {
   // while and its seat is dropped, which ends its run.
   revives(player: PlayerState): boolean {
     return !player.bot;
+  }
+
+  // Where someone back from the dead is stood, their feet and the way they face, or null:
+  // somewhere in RESPAWN_AREAS, as anyone is.
+  returns(_player: PlayerState): (Vec3 & { yaw: number }) | null {
+    return null;
   }
 
   // A player asked something of the game (a `game` message).

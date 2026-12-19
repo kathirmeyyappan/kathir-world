@@ -14,9 +14,9 @@ import type { RoomScenery, SceneryPick } from './scenery';
 import type { Soundtrack, Theme } from './soundtracks';
 
 export * from './bots';
-export { RESULTS_SECONDS, START_SECONDS, type Phase } from './game';
+export { CEREMONY_SECONDS, RESULTS_SECONDS, START_SECONDS, type Phase } from './game';
 export { MASTER_LEFT, type GameMode, type Joining, type ModeRoom } from './mode';
-export { FREEPLAY_DYING } from './rules';
+export { FREEPLAY_DYING, placeOf, placings } from './rules';
 export type { Dying, Rules, Side, Sight, Standing } from './rules';
 export * from './racing/state';
 export * from './shootout/state';
@@ -114,6 +114,8 @@ export interface GameState {
   bots: GameBot[]; // the bots its game brings (bots.ts), as set: the first is bot 1. None in freeplay
   botSkins: BotSkins; // the skins they're drawn from (bots.ts)
   soundtrack: Soundtrack | null; // the music its game is played to (soundtracks.ts); null in freeplay
+  // The podium its ceremony is on (game.ts), by its place among PODIUMS; null but through one
+  podium: number | null;
   theme: Theme; // the room's theme (soundtracks.ts), heard among the world's others
   scenery: RoomScenery; // what the world is seen in (scenery.ts)
 }

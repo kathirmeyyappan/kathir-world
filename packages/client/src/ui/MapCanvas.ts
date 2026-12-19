@@ -25,6 +25,7 @@ import {
   HIGH_UP,
   LANDMARKS,
   WORLD_GROUND,
+  hexagonCorners,
   type KrustyKrabMark,
   type Landmark,
   type Pad,
@@ -799,6 +800,11 @@ function partPath(p: WorldPart | Footprint): Path2D {
   if (p.kind === 'sector') {
     path.moveTo(p.x, p.z);
     path.arc(p.x, p.z, p.r, p.from, p.to);
+    path.closePath();
+    return path;
+  }
+  if (p.kind === 'hexagon') {
+    hexagonCorners(p).forEach(([x, z], k) => (k === 0 ? path.moveTo(x, z) : path.lineTo(x, z)));
     path.closePath();
     return path;
   }

@@ -46,8 +46,12 @@ export interface Falloff {
 // A building's theme, flat over its grounds and gone a way past its walls.
 export const THEME = { plays: -42.6, heard: { half: 15, reach: 45 }, swell: 2.5, fade: 2.5 } satisfies Playing;
 
-// What plays over a game's results: none yet, so the world's own music plays there.
-export const RESULTS_MUSIC: { music: MusicId; how: Playing } | null = null;
+// What plays while a game's winners are shown off, to whoever is up with them and to everyone in
+// the crowd: none yet, so the world's own music plays there.
+export const CEREMONY_MUSIC: Record<'winner' | 'crowd', { music: MusicId; how: Playing } | null> = {
+  winner: null,
+  crowd: null,
+};
 
 // The music volume as this page reaches it: the room host's own (which puts the lobby's address in
 // the page) and Vite in dev serve it under /music, and anywhere else (the guide on the launcher)

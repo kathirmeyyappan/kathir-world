@@ -665,6 +665,13 @@ class Fighter:
         if me.body != self._body:
             self._body = me.body
             self._live()
+        if state.game.get("phase") == "ceremony":
+            # Its game's winners are being shown off: it stands where it was put.
+            controls.stop()
+            controls.shoot(False)
+            controls.scope(False)
+            controls.run(False)
+            return []
         if me.eaten in ("mouth", "egg"):
             # Its keys do nothing but break an egg, which one with the wits holds them for.
             controls.move(forward=1 if me.eaten == "egg" and self._sharp else 0)

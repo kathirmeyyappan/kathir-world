@@ -1,6 +1,6 @@
 // Racing's rules (docs/game-modes.md), which the Room enforces and the client shows.
 import { trackOf } from '../../sim/tracks';
-import { gameRules } from '../game';
+import { begun, gameRules } from '../game';
 import type { Rules } from '../rules';
 import { MIN_RACERS, isRacing, type RacingState } from './state';
 
@@ -36,6 +36,7 @@ export const RACING_RULES: Rules = {
     return game.racers
       .map((racer, i) => ({
         side: { name: racer.name, colour: racer.colour, avatar: racer.avatar },
+        players: [racer.id],
         points: game.points[i],
         won: game.points[i] === most,
       }))
@@ -62,5 +63,5 @@ export const RACING_RULES: Rules = {
 
 // Whether its game is being raced, or has just been: the points stand only then.
 function raced(game: RacingState): boolean {
-  return game.phase === 'playing' || game.phase === 'results';
+  return begun(game.phase);
 }

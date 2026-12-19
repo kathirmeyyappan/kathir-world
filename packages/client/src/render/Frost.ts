@@ -6,7 +6,7 @@
 // so a spray's spread costs a few small rebuilds a second. The shader does its own fog, the
 // scene's, since a shader material gets none.
 import { Effect, Mesh, ShaderMaterial, Vector3, VertexData } from '@babylonjs/core';
-import { FLOOR, FROST_CELL, frostQuad, type FrostCell, type Structure } from '@world/shared';
+import { FLOOR, FROST_CELL, frostQuad, type FrostCell, type Ground, type Structure } from '@world/shared';
 import type { Engine } from './Engine';
 
 const REGION = 48; // metres: cells in the same REGION × REGION square share a mesh
@@ -88,6 +88,7 @@ export class FrostLayer {
   constructor(
     private readonly engine: Engine,
     private readonly structures: readonly Structure[],
+    private readonly ground: Ground,
   ) {
     const scene = engine.scene;
     Effect.ShadersStore['frostVertexShader'] = VERTEX;
@@ -144,7 +145,7 @@ export class FrostLayer {
     const indices: number[] = [];
     for (const [piece, face, i, j] of region.cells.values()) {
       const s = piece === FLOOR ? null : this.structures[piece];
-      const quad = frostQuad(s, piece, face, i, j);
+      const quad = frostQuad(s, piece, face, i, j, this.ground);
       if (!quad) continue;
       const base = positions.length / 3;
       // Each face's crystals are laid out from its own corner; a step between faces keeps two

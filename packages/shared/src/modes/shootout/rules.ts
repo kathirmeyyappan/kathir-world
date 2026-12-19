@@ -1,5 +1,5 @@
 // Shootout's rules (docs/game-modes.md), which the Room enforces and the client shows.
-import { gameRules } from '../game';
+import { begun, gameRules } from '../game';
 import { FREEPLAY_DYING, type Rules } from '../rules';
 import { isShootout, memberOf, teamAt, type ShootoutState } from './state';
 
@@ -46,7 +46,12 @@ export const SHOOTOUT_RULES: Rules = {
     if (!isShootout(game) || !fought(game)) return [];
     const most = Math.max(...game.points);
     return game.teams
-      .map((_, team) => ({ side: teamAt(game, team), points: game.points[team], won: game.points[team] === most }))
+      .map((members, team) => ({
+        side: teamAt(game, team),
+        players: members.map((member) => game.bots.find((bot) => bot.key === member)?.id ?? member),
+        points: game.points[team],
+        won: game.points[team] === most,
+      }))
       .sort((a, b) => b.points - a.points);
   },
 
@@ -60,5 +65,5 @@ export const SHOOTOUT_RULES: Rules = {
 
 // Whether its game is being fought, or has just been: the teams are sides only then.
 function fought(game: ShootoutState): boolean {
-  return game.phase === 'playing' || game.phase === 'results';
+  return begun(game.phase);
 }

@@ -179,36 +179,39 @@ export class Environment {
     return outside;
   }
 
-  // The slab a chunk at a time: each chunk's floor and kerb, built when the loader gets to it.
+  // Each slab a chunk at a time: a chunk's floor and kerb, built when the loader gets to it and
+  // stood at its slab's height.
   private createGround(loader: Loader): void {
     const scene = this.engine.scene;
     const slabMat = this.groundMaterial('slab', SIDE_PER_VERTEX);
-    const b = this.bounds;
-    for (let cx = Math.floor(b.minX / CHUNK); cx <= Math.floor(b.maxX / CHUNK); cx++)
-      for (let cz = Math.floor(b.minZ / CHUNK); cz <= Math.floor(b.maxZ / CHUNK); cz++) {
-        const box = { minX: cx * CHUNK, maxX: (cx + 1) * CHUNK, minZ: cz * CHUNK, maxZ: (cz + 1) * CHUNK };
-        if (this.ground.partsIn(box).length === 0) continue;
-        const ground = this.ground;
-        let mesh: Mesh | null = null;
-        loader.add({
-          x: (cx + 0.5) * CHUNK,
-          z: (cz + 0.5) * CHUNK,
-          r: (CHUNK * Math.SQRT2) / 2,
-          load: function* () {
-            const data = yield* floorChunk(ground, cx, cz);
-            if (!data) return;
-            mesh = new Mesh(`slab-${cx},${cz}`, scene);
-            data.applyToMesh(mesh);
-            mesh.isPickable = false;
-            mesh.material = slabMat;
-            mesh.freezeWorldMatrix();
-          },
-          unload: () => {
-            mesh?.dispose();
-            mesh = null;
-          },
-        });
-      }
+    for (const slab of this.ground.slabs) {
+      const b = slab.bounds;
+      for (let cx = Math.floor(b.minX / CHUNK); cx <= Math.floor(b.maxX / CHUNK); cx++)
+        for (let cz = Math.floor(b.minZ / CHUNK); cz <= Math.floor(b.maxZ / CHUNK); cz++) {
+          const box = { minX: cx * CHUNK, maxX: (cx + 1) * CHUNK, minZ: cz * CHUNK, maxZ: (cz + 1) * CHUNK };
+          if (slab.partsIn(box).length === 0) continue;
+          let mesh: Mesh | null = null;
+          loader.add({
+            x: (cx + 0.5) * CHUNK,
+            z: (cz + 0.5) * CHUNK,
+            r: (CHUNK * Math.SQRT2) / 2,
+            load: function* () {
+              const data = yield* floorChunk(slab, cx, cz);
+              if (!data) return;
+              mesh = new Mesh(`slab-${slab.top}-${cx},${cz}`, scene);
+              data.applyToMesh(mesh);
+              mesh.position.y = slab.top;
+              mesh.isPickable = false;
+              mesh.material = slabMat;
+              mesh.freezeWorldMatrix();
+            },
+            unload: () => {
+              mesh?.dispose();
+              mesh = null;
+            },
+          });
+        }
+    }
   }
 
   // The lengths of road that are the floor risen, each road's one mesh in the floor's look, built
@@ -283,9 +286,10 @@ export class Environment {
   trodden(feet: Vec3): Cover | null {
     const { x, z } = feet;
     const cover = this.cover;
-    if (!cover?.covers(x, z) || offRoad(x, 0, z) < Infinity) return null;
+    const floor = this.ground.height(x, z);
+    if (!cover?.covers(x, z) || offRoad(x, floor, z) < Infinity) return null;
     const footing = this.structures.footing(x, z, feet.y + STEP_UP);
-    const bare = footing.piece === null && Math.abs(footing.y) < BARE_FLOOR && footing.surface === 'hard';
+    const bare = footing.piece === null && Math.abs(footing.y - floor) < BARE_FLOOR && footing.surface === 'hard';
     return bare ? cover : null;
   }
 

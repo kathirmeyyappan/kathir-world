@@ -185,9 +185,16 @@ export const MATERIALS: Record<StructureMaterial, MaterialSpec> = {
 
 // One material's texture as canvas pixels, deterministic for a given material.
 export function paintMaterial(ctx: CanvasRenderingContext2D, material: StructureMaterial): void {
-  const rng = createRng(hashSeed(material));
-  MATERIALS[material].paint((x, y, color) => {
-    ctx.fillStyle = color;
-    ctx.fillRect(x, y, 1, 1);
-  }, rng);
+  paintPixels(ctx, material, MATERIALS[material].paint);
+}
+
+// A painter's pixels on a canvas, its dice seeded by `seed`, so it paints the same every time.
+export function paintPixels(ctx: CanvasRenderingContext2D, seed: string, paint: MaterialSpec['paint']): void {
+  paint(
+    (x, y, color) => {
+      ctx.fillStyle = color;
+      ctx.fillRect(x, y, 1, 1);
+    },
+    createRng(hashSeed(seed)),
+  );
 }

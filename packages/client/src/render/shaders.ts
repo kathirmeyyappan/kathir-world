@@ -181,19 +181,21 @@ varying vec3 vWorld;
 varying vec3 vNormal;
 varying float vRim;
 varying float vSide;
+varying float vOver;
 void main() {
   vec4 wp = world * vec4(position, 1.0);
   vWorld = wp.xyz;
   vNormal = mat3(world) * normal;
   vRim = uv.x;
   vSide = uv.y;
+  vOver = position.y;
   gl_Position = worldViewProjection * vec4(position, 1.0);
 }
 `;
 
-// A day's cover (scenery/Cover.ts): the ground's own vertices, each as high as the cover lies there
-// (its y), sunk a hair so its foot is under the floor, flat wherever an icy day's ice may come to
-// lie (`ponds`), and never as high as the camera.
+// A day's cover (scenery/Cover.ts): the ground's own vertices, each as high over its mesh's floor
+// as the cover lies there (its y), sunk a hair so its foot is under the floor, flat wherever an icy
+// day's ice may come to lie (`ponds`), and never as high as the camera.
 export const COVER_VERTEX = `
 precision highp float;
 attribute vec3 position;
@@ -205,6 +207,7 @@ varying vec3 vWorld;
 varying vec3 vNormal;
 varying float vRim;
 varying float vSide;
+varying float vOver;
 ${LATTICE_NOISE}
 void main() {
   float dry = 1.0;
@@ -212,12 +215,13 @@ void main() {
     float off = ${COVER_PONDS.reach.toFixed(3)} - latticeNoise(position.xz / ${ICE.land.scale.toFixed(1)}, ponds.yz).x;
     dry = smoothstep(${COVER_PONDS.shore[0].toFixed(3)}, ${COVER_PONDS.shore[1].toFixed(3)}, off);
   }
-  float height = min(position.y * dry, max(cameraPos.y - ${COVER_UNDER_EYE.toFixed(3)}, 0.0));
+  float height = min(position.y * dry, max(cameraPos.y - world[3].y - ${COVER_UNDER_EYE.toFixed(3)}, 0.0));
   vec4 local = vec4(position.x, height - ${COVER_SUNK.toFixed(3)}, position.z, 1.0);
   vWorld = (world * local).xyz;
   vNormal = vec3(0.0, 1.0, 0.0);
   vRim = 0.0;
   vSide = ${FLOOR_SIDE.toFixed(1)};
+  vOver = 0.0;
   gl_Position = worldViewProjection * local;
 }
 `;
@@ -245,8 +249,10 @@ varying vec3 vWorld;
 varying vec3 vNormal;
 varying float vRim;
 varying float vSide;
+// Metres over its mesh's own origin: for a slab's (Floor.ts), over that slab's floor.
+varying float vOver;
 // 0 the floor, 1 the ground past the edge, 2 the kerb, 3 a risen road; below 0 each vertex's own
-// (vSide, the slab's meshes carrying the floor and the kerb both, Floor.ts).
+// (vSide, a slab's meshes carrying the floor and the kerb both, Floor.ts).
 uniform float sideOf;
 uniform vec3 cameraPos;
 uniform vec3 fogColor;
@@ -346,14 +352,14 @@ void main() {
     lit = 1.0 - smoothstep(${KERB_WIDTH.toFixed(3)} - soft, ${KERB_WIDTH.toFixed(3)} + soft, edge);
   } else if (side > 1.5) {
     rim = vRim;
-    lit = (1.0 - rim) * max(step(${-KERB_WIDTH / 2}, vWorld.y), step(vWorld.y, ${(OUTSIDE_HEIGHT + KERB_HEIGHT + KERB_WIDTH / 2).toFixed(3)}));
+    lit = (1.0 - rim) * max(step(${-KERB_WIDTH / 2}, vOver), step(vWorld.y, ${(OUTSIDE_HEIGHT + KERB_HEIGHT + KERB_WIDTH / 2).toFixed(3)}));
   }
   // Off the track in play, what would be floor is as the ground past the edge, and just inside the
   // track's edge runs a bold line: on what faces up alone (the floor, the kerb's top, a risen
   // road's), never down the drop under the track's edge.
   float offTrack = 0.0;
   float border = 0.0;
-  bool kerbTop = side > 1.5 && !risen && vWorld.y > ${(KERB_HEIGHT - 0.001).toFixed(3)};
+  bool kerbTop = side > 1.5 && !risen && vOver > ${(KERB_HEIGHT - 0.001).toFixed(3)};
   bool up = side < 0.5 || top || kerbTop;
   if (trackOn > 0.5 && up) {
     float reading = trackReading();

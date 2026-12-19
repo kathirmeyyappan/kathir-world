@@ -81,10 +81,14 @@ which is null in freeplay, where there's no game to be anywhere in).
    game!" stands over the lobby's banner for a moment, and goes.
 4. **Results.** Who won, on one screen every mode fills in (`ui/Results.ts`, from the mode's
    `Rules.standings`): the winner big at the top with a crown, or every side level on the most
-   under "it's a tie", and the rest small under them in their order. It stands for ten seconds
-   (`RESULTS_SECONDS`), the world going on under it with nothing left to score. A game whose mode gives it a length (`Game.runs`) comes here as its clock
-   runs out; one without is its master's to end.
-5. Back to the **lobby**: everyone gets a new body in `RESPAWN_AREAS`, as after a death, ghosts are
+   under "it's a tie", and the rest small under them in their order, every side numbered with its
+   place (sides level on points share one, `placeOf`) and the player's own picked out. It stands
+   for three seconds (`RESULTS_SECONDS`), the world going on under it with nothing left to score. A
+   game whose mode gives it a length (`Game.runs`) comes here as its clock runs out; one without is
+   its master's to end.
+5. **Ceremony.** The winners are shown off on a podium (The ceremony, below) for fifteen seconds
+   (`CEREMONY_SECONDS`), the results standing faintly over it with the seconds left.
+6. Back to the **lobby**: everyone gets a new body in `RESPAWN_AREAS`, as after a death, ghosts are
    players again, the world is cleared, the game's own bots go with it, and the lobby's bots don't
    come back.
 
@@ -93,12 +97,47 @@ who joins through the countdown is in the game it's counting down to.
 
 What a game does to its room it does through `ModeRoom` (`modes/mode.ts`): a new body for a player
 somewhere (`embody`, the Room's `rebody`, which is also what brings the dead back, and counts
-`PlayerState.body` up so every client knows the body for a new one), the world cleared (`clear`,
+`PlayerState.body` up so every client knows the body for a new one; `stand`, the same on a spot
+facing a way), the world cleared (`clear`,
 with the seats of the bots dead for good), the bots dropped dead (`dropBots`), a bot of its own
 asked of the host (`call`), and everyone it's played with (`everyone`: all but the bots dead for
 good, which once a game has begun is those in it). The master asks for the start and the end with a `game`
 message (`GameAction`), which the Room hands its mode (`asked`); the mode is stepped with the room
 (`step`) and says what a join is made: a player, a ghost, or turned away (`joining`).
+
+### The ceremony
+
+A game's end is a scene: its winners up on a podium and everyone else in a crowd before them, seen
+by everyone from one camera that stands still, the world's landmarks behind.
+
+- **The podiums** (`content/podiums.ts`, `PODIUMS`) are four small islands off the buildings'
+  floor, each a hexagon of floor 14 m out to its corners, sunk 5 m under the world's (`PODIUM_SITES`,
+  `sim/outline.ts`): floor like any, in bounds, with the drop round it, there in every room and
+  mode, freeplay too, where a jetpack reaches one. Two are `steps`, a block each for first, second
+  and third, and two a `platform`, one wide block for a whole side. A mode's game says which kind
+  its winners stand on (`Game.stands`: a race's the steps, a shootout's the platform), and one of
+  that kind is dealt each game (`GameState.podium`).
+- **Who stands where** is worked out from the standings alone (`placings`, `modes/rules.ts`), so a
+  mode with standings has a ceremony with nothing to add: everyone on a side is placed as it is,
+  sides level on points sharing a place and the next one down skipped (10, 10, 9, 9, 9 is two in
+  first and three in third), and nobody placed where every side is level. Whoever's place the
+  podium has a block for stands on it (`blockOf`), shoulder to shoulder in rows facing the camera,
+  and everyone else, the ghosts too, is scattered over the floor behind, facing the blocks
+  (`podiumSpot`). Everyone gets a new body for it, as at a game's start, so nobody is a ghost.
+- **What goes on** is a lobby with different commands (`CEREMONY_ALLOWS`, `modes/game.ts`: weapons,
+  gear and looks on foot; no dragon, kart, teleport, bot or change of colour). Nothing scores.
+  Whoever dies lies the lobby's three seconds and comes back in the crowd (`GameMode.returns`). A
+  game's bots stand where they're put: a racer does nothing out of a kart, and a fighter is told
+  (`fighter_bot.py`).
+- **The view** is the podium's (`podiumCamera`), for every player, their own body drawn
+  (`Game.ceremonyShot`, the film's camera path). Only the camera is held: the mouse turns the body
+  and the keys walk it as ever, the look sent being the mouse's own, since no crosshair says
+  where the camera's would land. No scope. The HUD is put away but for the results, the names
+  over heads and the chat (`#app.ceremony`, styles.css).
+- **Music** is two slots, one for whoever is up on a block and one for the crowd
+  (`CEREMONY_MUSIC`, `audio/music.ts`; neither has a piece yet, so the world's own plays).
+
+The master's END GAME ends it as it ends anything, straight to the lobby.
 
 ### The ROOM tab
 
@@ -166,7 +205,8 @@ commands are refused in every game. A new command doesn't build until every mode
 game allows it.
 
 It's a rule of the mode's (`Rules.refuses`, `modes/rules.ts`), holding from a game's start until
-its lobby is back. A command is of a kind (`CommandKind`, `kindOf`: a weapon, gear, a look on
+its lobby is back, through its ceremony by a table of the ceremony's own (The ceremony, above). A
+command is of a kind (`CommandKind`, `kindOf`: a weapon, gear, a look on
 foot, a dragon, a bot's), and a game says of every kind whether it allows it (`Playing.allows`, an
 `Allowed`: a table, made rules by `gameRules` in `modes/game.ts`), so a new kind is a compile error
 until each game has said. The Room asks before anything else about a command (`runCommand`), and the
@@ -432,7 +472,7 @@ packages/shared/src/modes/
   mode.ts       GameMode: what the Room tells a mode and asks it, with freeplay's answers; the master, the room's theme and its scenery
   soundtracks.ts a game's soundtrack and a room's theme as set, and dealing one by what fits
   scenery.ts    a room's scenery: its master's pick, the clock, and dealing a pick
-  game.ts       Game: what every mode with a game shares: settings, the soundtrack and scenery dealt, the phases, start and end, its bots
+  game.ts       Game: what every mode with a game shares: settings, the soundtrack and scenery dealt, the phases, start and end, the ceremony, its bots
   bots.ts       a game's bots: their levels, looks and names, and the changes its master makes to them
   shootout/     its state (state.ts), rules (rules.ts) and referee (referee.ts): teams, spawn sites, points
   racing/       its state (state.ts), rules (rules.ts) and referee (referee.ts): the series, a race's clocks, places
@@ -462,7 +502,8 @@ everything else, and it will change as modes and features are added (`CLAUDE.md`
 | May this player do this (a command, getting out)? | yes                                    | `runCommand`, a kart's exit; the commands card      | `Rules.refuses`, `Rules.seated` |
 | Is this player's kart held where it stands?       | no                                     | the Room's drive; the driver's prediction           | `Rules.held`                    |
 | What does no hearts mean here?                    | lie 10 s, the death screen, a new body | the Room's respawn; `ui/Death.ts`                   | `Rules.dying`                   |
-| Where is this body put?                           | `SPAWN_AREAS`, `RESPAWN_AREAS`         | joining, a game's start, coming back, a spectator   | `Game.place`, at a start        |
+| Where is this body put?                           | `SPAWN_AREAS`, `RESPAWN_AREAS`         | joining, a game's start, coming back, a spectator   | `Game.place`, at a start; `GameMode.returns` |
+| Which podium are its winners shown off on?        | there's no game to win                 | the ceremony                                        | `Game.stands`                   |
 | What floor is in play?                            | the whole world's                      | a kart's rescue, the red box, the maps, the floor   | `Rules.track`                   |
 | What did this kill or death score?                | nothing                                | the Room's `damage`                                 | `GameMode.died`                 |
 | Whose side is this player on?                     | nobody's                               | friendly fire's kill line; names and marks (to come)| `Rules.side`                    |

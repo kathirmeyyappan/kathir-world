@@ -51,6 +51,7 @@ export * from './content/structures';
 export * from './content/areas';
 export * from './content/landmarks';
 export * from './content/regions';
+export * from './content/podiums';
 export * from './content/pickups';
 export * from './content/towerFrames';
 export * from './content/eaves';

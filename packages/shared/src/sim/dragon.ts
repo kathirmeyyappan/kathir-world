@@ -229,13 +229,13 @@ function fly(
   const floor = ground + MIN_ALTITUDE;
   if (head.y < floor) head.y = Math.min(floor, Math.max(head.y, from.y) + CLIMB_SPEED * dt);
   structures.move(head, dir.x * step, dir.z * step, headBody(head.y, r));
-  // Down in the drop past the edge, the floor's rim is a wall the head climbs at CLIMB_SPEED, held
-  // off it, until it's MIN_ALTITUDE over the floor and can come in.
-  const inward = from.y < MIN_ALTITUDE ? structures.ground.edge(head.x, head.z) : Infinity;
-  if (inward < r && inward < structures.ground.edge(from.x, from.z)) {
+  // Down in the drop past an edge, the floor's rim is a wall the head climbs at CLIMB_SPEED, held
+  // off it, until it's MIN_ALTITUDE over that floor and can come in.
+  const rim = structures.ground.nearest(head.x, head.z, from.y - MIN_ALTITUDE);
+  if (rim && rim.edge(head.x, head.z) < Math.min(r, rim.edge(from.x, from.z))) {
     head.x = from.x;
     head.z = from.z;
-    head.y = Math.min(MIN_ALTITUDE, Math.max(head.y, from.y) + CLIMB_SPEED * dt);
+    head.y = Math.min(rim.top + MIN_ALTITUDE, Math.max(head.y, from.y) + CLIMB_SPEED * dt);
   }
   if (structures.touches(head.x, head.z, headBody(head.y, r))) {
     head.x = from.x;

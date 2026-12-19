@@ -77,7 +77,10 @@ import {
   type ToyId,
   type Track,
   type Vec3,
+  type Podium,
   EYE_HEIGHT,
+  PODIUMS,
+  podiumCamera,
   KARTS,
   KART_ACTIONS,
   SEATED,
@@ -149,6 +152,7 @@ import { Loader } from '../render/Loader';
 import { Models } from '../render/models/Models';
 import { buildBoostPads } from '../render/BoostPads';
 import { buildSkyline } from '../render/Skyline';
+import { PodiumsView } from '../render/Podiums';
 import { buildStructures } from '../render/Structures';
 import { Pickups } from '../render/Pickups';
 import { blast } from '../render/Blast';
@@ -339,6 +343,7 @@ export class Game {
     mode: FREEPLAY,
     master: null,
     phase: null,
+    podium: null,
     until: null,
     bots: [],
     botSkins: 'all',
@@ -352,6 +357,7 @@ export class Game {
   // place, for a film or a check.
   private daytime: Daytime | null = null;
   private readonly lighting = new Lighting();
+  private readonly podiums: PodiumsView;
   private staged: Scenery | null = null;
   private readonly banner = new GameBanner();
   private readonly results = new Results();
@@ -441,8 +447,9 @@ export class Game {
     this.finishLine = new FinishLine(this.engine.scene);
     buildStructures(this.engine, WORLD_STRUCTURES, this.loader);
     buildBoostPads(this.engine, ROAD_PADS, this.loader);
+    this.podiums = new PodiumsView(this.engine, this.loader);
     buildSkyline(this.engine, WORLD_OUTLINE, ROAD_RAISED.flat(), WORLD_STRUCTURES.list, this.loader);
-    this.frost = new FrostLayer(this.engine, WORLD_STRUCTURES.list);
+    this.frost = new FrostLayer(this.engine, WORLD_STRUCTURES.list, WORLD_GROUND);
     this.propsView = new PropsView(this.engine, this.props);
     this.interiors = new Interiors(INTERIOR_BUILDINGS, (door) => this.models.ajar(door));
     this.models = new Models(this.engine, this.loader, this.interiors);
@@ -702,7 +709,7 @@ export class Game {
 
   // Aim down the scope: narrow the camera, slow the look, swap the viewmodel for the overlay.
   private setScoped(on: boolean): void {
-    const can = !!this.held && 'scope' in ITEMS[this.held.id].actions;
+    const can = !!this.held && 'scope' in ITEMS[this.held.id].actions && !this.podium;
     on = on && can;
     if (on === this.scoped) return;
     this.scoped = on;
@@ -1002,6 +1009,7 @@ export class Game {
       this.environment.setTrack(track);
       this.finishLine.set(track);
     }
+    document.getElementById('app')!.classList.toggle('ceremony', this.podium !== null);
     this.hud.setMaster(game.master);
     this.hud.sided = rulesOf(game).standings(game).length > 0;
     this.commandsMenu.refresh();
@@ -1403,6 +1411,7 @@ export class Game {
   private frame(dt: number): void {
     if (!this.prediction) return;
     this.syncBlocked();
+    const podium = this.podium;
     this.input.update();
     this.padCursor.update();
     this.holdLook(dt);
@@ -1411,15 +1420,17 @@ export class Game {
     // turn) is the eyes' at what the crosshair is on, from where the camera was last frame. A
     // rider's look is the body's they ride (sim/mounts.ts), which the crosshair is never on.
     const ridden = this.prediction.steed;
-    this.aim = this.view.aim(
-      eyeOf(ridden ?? this.prediction.state),
-      this.camera.position,
-      this.input.yaw,
-      this.input.pitch,
-      this.myId,
-      targets(seated(sampled.players, this.shownKarts).filter((rp) => rp.id !== ridden?.id)),
-      WORLD_STRUCTURES,
-    );
+    this.aim = podium
+      ? { yaw: this.input.yaw, pitch: this.input.pitch }
+      : this.view.aim(
+          eyeOf(ridden ?? this.prediction.state),
+          this.camera.position,
+          this.input.yaw,
+          this.input.pitch,
+          this.myId,
+          targets(seated(sampled.players, this.shownKarts).filter((rp) => rp.id !== ridden?.id)),
+          WORLD_STRUCTURES,
+        );
 
     // After a long frame the ticks it covered are all sent, up to as many as the server waits for
     // (each stepped in its own place there); time past that is let go, and the server has stepped on.
@@ -1537,7 +1548,7 @@ export class Game {
       ((BOB * this.stature * this.bobbing) / 2) * (1 + Math.cos(2 * Math.PI * this.footsteps.phase(this.myId)));
     const room = above > 0 ? Math.max(eye.y, WORLD_STRUCTURES.ceilingAt(eye.x, eye.z, eye.y) - CEILING_GAP) : Infinity;
     const eyes = new Vector3(eye.x, Math.min(eye.y + above, room), eye.z);
-    this.view.watching = this.lying || captive(self) || paired(self);
+    this.view.watching = this.lying || captive(self) || paired(self) || !!podium;
     this.view.place(
       this.camera,
       eyes,
@@ -1552,8 +1563,9 @@ export class Game {
     this.kick *= Math.pow(0.5, dt / KICK_HALF_LIFE);
     if (this.kick < 1e-4) this.kick = 0;
     this.camera.rotation.set(this.input.pitch - this.kick, this.input.yaw + this.swing, 0);
-    const shot = this.direction?.(sampled.players) ?? null;
-    this.filmed = !!shot;
+    const directed = this.direction?.(sampled.players) ?? null;
+    this.filmed = !!directed;
+    const shot = directed ?? (podium && this.ceremonyShot(podium));
     if (shot) this.film(shot);
     const atEyes = this.view.atEyes && !shot;
     const centre = shot ? this.camera.position : eye;
@@ -1565,6 +1577,7 @@ export class Game {
       this.environment.light(
         this.lighting.set(this.daytime.day, this.daytime.light, this.daytime.sun, this.daytime.moon),
       );
+      this.podiums.show(this.lighting.kind);
       // Ice is underfoot as the room has it, and drawn once the ground is the day it lies on.
       WORLD_STRUCTURES.ice = iceAt(this.game.scenery, this.tick);
       const day = dayAt(scenery, this.tick);
@@ -1586,7 +1599,7 @@ export class Game {
     this.interiors.update(this.camera, this.scoped ? this.scopeCone() : null);
     this.wallFrames.update(this.camera);
     const held = this.held;
-    if (!held) this.setScoped(false);
+    if (!held || podium) this.setScoped(false);
     this.viewmodel.show(held && !this.scoped && !this.dead && atEyes ? held.id : null, self.avatar);
     this.viewmodel.setFiring(self.firing);
     this.viewmodel.setGhost(self.ghost);
@@ -1671,14 +1684,13 @@ export class Game {
     const moves =
       self.riding || pair || this.startGate.up || (IS_TOUCH && line) ? [] : movesHelp(self.avatar, device());
     this.hud.setMoveHint(self.avatar.toUpperCase(), moves);
+    // A game's results stand whole until its winners are shown off, then faintly over them, with
+    // the seconds left of that.
+    const over = this.game.phase === 'results' || this.game.phase === 'ceremony';
+    const left = podium && this.game.until !== null ? secondsUntil(this.game.until, this.tick) : null;
     this.results.set(
-      this.game.phase === 'results' && this.game.until !== null
-        ? resultsOf(
-            rulesOf(this.game).standings(this.game),
-            rulesOf(this.game).side(this.game, self.id),
-            secondsUntil(this.game.until, this.tick),
-          )
-        : showing.board,
+      over ? resultsOf(rulesOf(this.game).standings(this.game), self.id, left) : showing.board,
+      !!podium,
     );
     this.scores.set(showing.scores);
     // Everyone else the player is shown, as the game has it: a mode can hide some from others.
@@ -2038,6 +2050,18 @@ export class Game {
   direct(direction: Direction | null): void {
     this.direction = direction;
     this.engine.everyTick = !!direction;
+  }
+
+  // The podium the room's game is showing its winners off on, or null: everyone watches it from
+  // its one camera for as long as it does.
+  private get podium(): Podium | null {
+    const { phase, podium } = this.game;
+    return phase === 'ceremony' && podium !== null ? PODIUMS[podium] : null;
+  }
+
+  private ceremonyShot(podium: Podium): Shot {
+    const { from, at, fov } = podiumCamera(podium);
+    return { from, to: at, fov: screenFov((fov * Math.PI) / 180, this.aspect()), sight: SIGHT };
   }
 
   private film(shot: Shot): void {
