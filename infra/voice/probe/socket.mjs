@@ -1,66 +1,56 @@
 import { createDecoder, createEncoder } from './node_modules/libopus-wasm/dist/index.js';
 
-export async function socketAudio(audio, analyser, frequency, socket, fail) {
+export async function socketAudio(audio, analyser, source, socket, fail) {
+  if (audio.sampleRate !== 48000) throw new Error('WebSocket audio requires a 48 kHz audio context');
+  await audio.audioWorklet.addModule('./duplex.mjs');
+  const node = new AudioWorkletNode(audio, 'voice-duplex', {
+    channelCount: 1,
+    channelCountMode: 'explicit',
+    outputChannelCount: [1],
+  });
   const encoder = await createEncoder({ channels: 1, bitrate: 24000, frameSize: 960 });
   const decoder = await createDecoder({ channels: 1 });
-  const samples = new Float32Array(960);
-  const stats = { packets: 0, gaps: 0, skipped: 0, dropped: 0, worstGap: 0 };
-  let offset = 0;
-  let next = 0;
+  const stats = { packets: 0, sent: 0, gaps: 0, skipped: 0, dropped: 0, worstGap: 0, bufferMs: 60 };
   let last = 0;
-  let timer;
 
-  function send() {
+  node.onprocessorerror = () => fail(new Error('Audio processing stopped'));
+  node.port.onmessage = ({ data }) => {
+    stats.gaps = data.gaps;
+    stats.dropped = data.dropped;
+    stats.bufferMs = data.bufferMs;
     if (socket.readyState !== WebSocket.OPEN) return;
-    // At 24 kbps, 300 bytes is roughly five frames of unsent speech.
-    if (socket.bufferedAmount > 300) {
+    // Bound latency when the main thread stalls or the network backs up.
+    if (audio.currentTime - data.at > 0.1 || socket.bufferedAmount > 300) {
       stats.skipped++;
       return;
     }
-    for (let i = 0; i < samples.length; i++) {
-      samples[i] = 0.4 * Math.sin((2 * Math.PI * frequency * (offset + i)) / 48000);
-    }
-    offset += samples.length;
     try {
-      socket.send(encoder.encodeFloat(samples));
+      socket.send(encoder.encodeFloat(data.samples));
+      stats.sent++;
     } catch (err) {
       fail(err);
     }
-  }
-
-  function receive(data) {
-    if (data.byteLength === 0) return;
-    const pcm = decoder.decodeFloat(new Uint8Array(data));
-    const now = audio.currentTime;
-    stats.packets++;
-    if (last) stats.worstGap = Math.max(stats.worstGap, now - last);
-    last = now;
-    if (next < now) {
-      if (next) stats.gaps++;
-      next = now + 0.06;
-    }
-    if (next - now > 0.12) {
-      stats.dropped++;
-      return;
-    }
-    const buffer = audio.createBuffer(1, pcm.length, 48000);
-    buffer.copyToChannel(pcm, 0);
-    const source = audio.createBufferSource();
-    source.buffer = buffer;
-    source.connect(analyser);
-    source.start(next);
-    next += buffer.duration;
-  }
+  };
 
   return {
     stats,
-    receive,
+    receive(data) {
+      if (!data.byteLength) return;
+      const pcm = decoder.decodeFloat(new Uint8Array(data));
+      const now = audio.currentTime;
+      stats.packets++;
+      if (last) stats.worstGap = Math.max(stats.worstGap, now - last);
+      last = now;
+      node.port.postMessage(pcm, [pcm.buffer]);
+    },
     start() {
       socket.send('websocket');
-      timer = setInterval(send, 20);
+      source.connect(node).connect(analyser);
     },
     close() {
-      clearInterval(timer);
+      node.port.onmessage = null;
+      node.port.close();
+      node.disconnect();
       encoder.free();
       decoder.free();
     },

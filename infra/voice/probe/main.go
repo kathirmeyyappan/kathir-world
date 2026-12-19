@@ -18,7 +18,7 @@ import (
 	"github.com/pion/webrtc/v4/pkg/media"
 )
 
-//go:embed index.html socket.mjs
+//go:embed index.html socket.mjs duplex.mjs
 //go:embed node_modules/libopus-wasm/dist/index.js node_modules/libopus-wasm/dist/generated/*.mjs
 //go:embed node_modules/libopus-wasm/LICENSE node_modules/libopus-wasm/THIRD_PARTY_NOTICES.md
 var files embed.FS
@@ -120,9 +120,7 @@ func (p *probe) negotiate(ctx context.Context, r *pair, seat int, offer webrtc.S
 		pc.Close()
 		return nil, nil, err
 	}
-	gather, done := context.WithTimeout(ctx, 8*time.Second)
-	defer done()
-	answer, err := voice.Answer(gather, pc, offer, forward, track)
+	answer, err := voice.Answer(ctx, pc, offer, forward, track)
 	if err != nil {
 		pc.Close()
 		return nil, nil, err
@@ -140,6 +138,10 @@ func (p *probe) connect(w http.ResponseWriter, req *http.Request) {
 	}
 	defer ws.CloseNow()
 	room := req.Header.Get("x-modal-server-session-id")
+	mic := req.URL.Query().Get("source") == "mic"
+	if mic {
+		room += "/mic"
+	}
 	r, seat, err := p.join(room)
 	if err != nil {
 		ws.Close(websocket.StatusPolicyViolation, err.Error())
@@ -152,6 +154,7 @@ func (p *probe) connect(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 
+	autoDeadline := time.Now().Add(3 * time.Second)
 	var pc *webrtc.PeerConnection
 	defer func() {
 		if pc != nil {
@@ -177,13 +180,13 @@ func (p *probe) connect(w http.ResponseWriter, req *http.Request) {
 		case kind == websocket.MessageText && (socketMode || pc != nil) && string(data) != "websocket":
 			// Only log numeric counters and booleans supplied by the browser.
 			var report struct {
-				Heard, Fallback                      bool
-				Packets, RTT, Gaps, Dropped, Skipped int
+				Heard, Fallback                                      bool
+				Packets, Sent, RTT, Gaps, Dropped, Skipped, BufferMs int
 			}
 			if json.Unmarshal(data, &report) != nil {
 				return
 			}
-			log.Printf("seat %d: websocket=%t %+v", seat, socketMode, report)
+			log.Printf("seat %d: websocket=%t mic=%t %+v", seat, socketMode, mic, report)
 		case kind == websocket.MessageText && string(data) == "websocket" && !socketMode:
 			if pc != nil {
 				pc.Close()
@@ -205,7 +208,13 @@ func (p *probe) connect(w http.ResponseWriter, req *http.Request) {
 				return
 			}
 			var answer *webrtc.SessionDescription
-			pc, answer, err = p.negotiate(ctx, r, seat, offer, forward)
+			deadline := time.Now().Add(8 * time.Second)
+			if req.URL.Query().Get("mode") == "auto" {
+				deadline = autoDeadline
+			}
+			gather, done := context.WithDeadline(ctx, deadline)
+			pc, answer, err = p.negotiate(gather, r, seat, offer, forward)
+			done()
 			if err != nil {
 				log.Printf("seat %d: WebRTC setup failed", seat)
 				if ws.Write(ctx, websocket.MessageText, []byte("failed")) != nil {

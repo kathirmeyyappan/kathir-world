@@ -18,7 +18,7 @@ async function open(browser) {
 
 async function check(page, mode, expected) {
   await page.selectOption('select', mode);
-  await page.getByRole('button', { name: 'Start test' }).click();
+  await page.locator('#start').click();
   const output = page.locator('output');
   try {
     await page.locator('output:is([data-state="passed"], [data-state="stopped"])').waitFor({ timeout: 35000 });
@@ -61,6 +61,32 @@ try {
   });
   await check(b, 'auto', 'ws');
   await a.locator('output[data-state="passed"][data-transport="rtc"]').waitFor();
+  await Promise.all([stop(a), stop(b)]);
+
+  // Use local audio tracks so the automated call never requests a real microphone.
+  for (const page of [a, b]) {
+    await page.evaluate(() => {
+      navigator.mediaDevices.getUserMedia = async () => {
+        const audio = new AudioContext();
+        const destination = audio.createMediaStreamDestination();
+        const tone = audio.createOscillator();
+        tone.connect(destination);
+        tone.start();
+        window.testTrack = destination.stream.getAudioTracks()[0];
+        return destination.stream;
+      };
+    });
+    await page.getByLabel('Voice call').check();
+  }
+  await Promise.all([check(a, 'rtc', 'rtc'), check(b, 'ws', 'ws')]);
+  await b.getByRole('button', { name: 'Mute mic', exact: true }).click();
+  await a.getByText(/Quiet/).waitFor();
+  await b.getByRole('button', { name: 'Unmute mic' }).click();
+  await a.getByText(/Incoming audio/).waitFor();
+  for (const page of [a, b]) {
+    await page.getByRole('button', { name: 'Leave call' }).click();
+    assert.equal(await page.evaluate(() => window.testTrack.readyState), 'ended');
+  }
 } finally {
   await Promise.all(browsers.map((browser) => browser.close()));
 }

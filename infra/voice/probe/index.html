@@ -6,7 +6,7 @@
     <title>Voice test · Kathir World</title>
     <style>
       body {
-        margin: 10vh auto;
+        margin: clamp(1.5rem, 6vh, 4rem) auto;
         max-width: 28rem;
         padding: 0 1rem;
         font: 1rem/1.5 system-ui;
@@ -16,6 +16,42 @@
       h1 {
         margin: 0;
         font-size: 1.6rem;
+      }
+      fieldset {
+        display: flex;
+        padding: 0.25rem;
+        margin: 1.25rem 0 0;
+        background: #e2ebe6;
+        border: none;
+        border-radius: 0.7rem;
+      }
+      fieldset label {
+        flex: 1;
+        text-align: center;
+        padding: 0.5rem;
+        cursor: pointer;
+        border-radius: 0.5rem;
+      }
+      fieldset label:has(:checked) {
+        background: white;
+        box-shadow: 0 1px 4px #17363222;
+        font-weight: 600;
+      }
+      fieldset input {
+        position: absolute;
+        opacity: 0;
+      }
+      fieldset label:has(:focus-visible) {
+        outline: 2px solid #176453;
+      }
+      #mute {
+        background: #e2ebe6;
+        color: inherit;
+        margin-left: 0.5rem;
+      }
+      #mute[aria-pressed='true'] {
+        background: #ffe2d1;
+        color: #8c310d;
       }
       select {
         display: block;
@@ -41,28 +77,43 @@
         display: block;
         margin-top: 1.5rem;
         white-space: pre-wrap;
-        font: 1rem/1.7 monospace;
+        font: 0.94rem/1.65 monospace;
       }
     </style>
   </head>
   <body>
     <h1>Kathir World · Voice test</h1>
-    <p>
-      Start on both devices. Each sends a different tone and checks the one it receives. No microphone or speakers
-      needed.
-    </p>
+    <fieldset aria-label="Test type">
+      <label><input type="radio" name="source" value="tone" checked />Silent tones</label>
+      <label><input type="radio" name="source" value="mic" />Voice call</label>
+    </fieldset>
+    <p id="hint"></p>
     <label for="mode">Connection</label>
     <select id="mode">
       <option value="auto">Auto · try WebRTC first</option>
       <option value="ws">WebSocket only</option>
       <option value="rtc">WebRTC only</option>
     </select>
-    <button>Start test</button>
+    <button id="start">Start test</button>
+    <button id="mute" hidden aria-pressed="false">Mute mic</button>
     <output>Ready</output>
-    <audio autoplay muted></audio>
+    <audio autoplay muted playsinline></audio>
     <script type="module">
       history.replaceState(null, '', '/');
-      const button = document.querySelector('button');
+      const button = document.querySelector('#start');
+      const mute = document.querySelector('#mute');
+      const choices = document.querySelector('fieldset');
+      const micSelected = () => document.querySelector('[name=source]:checked').value === 'mic';
+      function reset() {
+        button.textContent = micSelected() ? 'Join voice call' : 'Start test';
+        document.querySelector('#hint').textContent = micSelected()
+          ? 'Choose Voice call on both devices. Joining shares your mic with the other person on this link. Use headphones to avoid feedback.'
+          : 'Start on both devices to check for the other tone. No microphone or speakers needed.';
+      }
+      choices.onchange = () => {
+        reset();
+        output.textContent = 'Ready';
+      };
       const output = document.querySelector('output');
       const sink = document.querySelector('audio');
       const mode = document.querySelector('#mode');
@@ -81,29 +132,36 @@
         return [...types].join(', ') || 'none';
       }
 
-      function start() {
-        const audio = new AudioContext();
-        const url = new URL('/voice', location.href);
-        url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
-        const socket = new WebSocket(url);
-        socket.binaryType = 'arraybuffer';
+      async function start() {
+        const live = micSelected();
+        let audio;
+        try {
+          audio = new AudioContext({ sampleRate: 48000 });
+        } catch (err) {
+          output.textContent = 'Could not start audio. ' + err.message;
+          output.dataset.state = 'stopped';
+          return;
+        }
+        choices.disabled = true;
         mode.disabled = true;
-        const started = performance.now();
+        let socket, started, guard, microphone, source, remote;
         let pc, seat, setup, interval, heartbeat, stream, pingAt, roundTrip;
         let lastHeard,
           lastReport = 0;
         let fallback = '';
         let usingSocket = false;
-        let guard = setTimeout(() => stop('Signal connection timed out'), 30000);
         let stopped = false;
         const stunErrors = new Set();
         const analyser = audio.createAnalyser();
         analyser.smoothingTimeConstant = 0.25;
         const bins = new Float32Array(analyser.frequencyBinCount);
-        const mute = audio.createGain();
-        mute.gain.value = 0;
-        analyser.connect(mute).connect(audio.destination);
-        audio.resume().catch(fail);
+        const playback = audio.createGain();
+        playback.gain.value = live ? 1 : 0;
+        analyser.connect(playback).connect(audio.destination);
+
+        function leave() {
+          stop('Stopped');
+        }
 
         function stop(reason) {
           if (stopped) return;
@@ -111,7 +169,12 @@
           clearTimeout(guard);
           clearInterval(interval);
           clearInterval(heartbeat);
+          window.removeEventListener('pagehide', leave);
+          microphone?.getTracks().forEach((track) => track.stop());
           stream?.close();
+          mute.hidden = true;
+          mute.onclick = null;
+          choices.disabled = false;
           mode.disabled = false;
           const lines = [reason];
           if (pc && reason !== 'Stopped') {
@@ -123,26 +186,28 @@
             );
             if (stunErrors.size) lines.push('STUN errors · ' + [...stunErrors].join(', '));
           }
-          socket.close();
+          socket?.close();
           pc?.close();
           sink.srcObject = null;
           audio.close();
           output.dataset.state = 'stopped';
           output.textContent = lines.join('\n');
-          button.textContent = 'Start test';
+          reset();
           button.onclick = start;
         }
 
         async function report() {
-          let route, packets, quality, rtt;
+          let route, packets, sent, quality, rtt;
           if (stream) {
             const stats = stream.stats;
             route = 'WebSocket · TCP';
             packets = stats.packets;
+            sent = stats.sent;
             rtt = roundTrip;
             quality = [
-              'Playback gaps ' + stats.gaps + ' · Max interval ' + ms(stats.worstGap),
-              'Send skips ' + stats.skipped + ' · Playback drops ' + stats.dropped,
+              'Buffer target ' + stats.bufferMs + ' ms · Gaps ' + stats.gaps,
+              'Max interval ' + ms(stats.worstGap) + ' · Drops ' + stats.dropped,
+              'Send skips ' + stats.skipped,
             ];
           } else {
             const stats = await pc.getStats();
@@ -157,13 +222,14 @@
             route = local ? local.protocol + ' · ' + local.candidateType + ' to ' + remote?.candidateType : 'pending';
             rtt = pair?.currentRoundTripTime;
             packets = incoming?.packetsReceived ?? 0;
+            sent = rows.find((s) => s.type === 'outbound-rtp' && s.kind === 'audio')?.packetsSent ?? 0;
             quality = ['Lost ' + (incoming?.packetsLost ?? 0)];
           }
           analyser.getFloatFrequencyData(bins);
           const peak = Math.max(...bins);
           const hz = Math.round((bins.indexOf(peak) * audio.sampleRate) / analyser.fftSize);
-          const heard = peak > -55 && Math.abs(hz - tones[1 - seat]) < 30;
-          if (heard !== lastHeard || performance.now() - lastReport >= 10000) {
+          const heard = peak > -55 && (live || Math.abs(hz - tones[1 - seat]) < 30);
+          if (lastHeard === undefined || (!live && heard !== lastHeard) || performance.now() - lastReport >= 10000) {
             lastHeard = heard;
             lastReport = performance.now();
             socket.send(
@@ -171,6 +237,8 @@
                 heard,
                 fallback: !!fallback,
                 packets,
+                sent,
+                bufferMs: stream?.stats.bufferMs,
                 rtt: Math.round((rtt ?? 0) * 1000),
                 gaps: stream?.stats.gaps,
                 dropped: stream?.stats.dropped,
@@ -180,12 +248,19 @@
           }
           output.dataset.state = heard && packets >= 50 && (stream || route.startsWith('udp')) ? 'passed' : 'running';
           output.textContent = [
-            heard ? 'Receiving the other tone' : 'Waiting for the other tone',
-            'Sending ' + tones[seat] + ' Hz · Receiving ' + (peak > -55 ? hz + ' Hz' : '—'),
+            ...(live
+              ? [
+                  microphone.getAudioTracks()[0].enabled ? 'Mic on' : 'Mic muted',
+                  heard ? 'Incoming audio' : packets ? 'Quiet' : 'Waiting for the other person',
+                ]
+              : [
+                  heard ? 'Receiving the other tone' : 'Waiting for the other tone',
+                  'Sending ' + tones[seat] + ' Hz · Receiving ' + (peak > -55 ? hz + ' Hz' : '—'),
+                ]),
             'Route ' + route,
             ...(fallback ? ['Fallback · ' + fallback] : []),
             'Setup ' + ms(setup) + ' · Round trip ' + ms(rtt),
-            'Packets ' + packets,
+            'Packets ' + packets + ' in · ' + sent + ' out',
             ...quality,
           ].join('\n');
         }
@@ -208,11 +283,13 @@
           guard = setTimeout(() => stop('WebSocket audio timed out'), 15000);
           pc?.close();
           pc = null;
+          remote?.disconnect();
           sink.srcObject = null;
           output.textContent = reason ? reason + ' · Switching to WebSocket…' : 'Starting WebSocket audio…';
           try {
             const { socketAudio } = await import('./socket.mjs');
-            const codec = await socketAudio(audio, analyser, tones[seat], socket, fail);
+            if (stopped) return;
+            const codec = await socketAudio(audio, analyser, source, socket, fail);
             if (stopped) return codec.close();
             stream = codec;
             stream.start();
@@ -238,15 +315,16 @@
             const stream = new MediaStream([track]);
             // Chromium needs a media element to start decoding remote audio.
             sink.srcObject = stream;
-            const source = audio.createMediaStreamSource(stream);
-            source.connect(analyser);
+            remote = audio.createMediaStreamSource(stream);
+            remote.connect(analyser);
           };
-          const mic = audio.createMediaStreamDestination();
-          const tone = audio.createOscillator();
-          tone.frequency.value = tones[seat];
-          tone.connect(mic);
-          tone.start();
-          pc.addTrack(mic.stream.getAudioTracks()[0], mic.stream);
+          if (microphone) {
+            pc.addTrack(microphone.getAudioTracks()[0], microphone);
+          } else {
+            const destination = audio.createMediaStreamDestination();
+            source.connect(destination);
+            pc.addTrack(destination.stream.getAudioTracks()[0], destination.stream);
+          }
           pc.onicecandidate = ({ candidate }) => {
             if (candidate || stopped || usingSocket) return;
             if (!pc.localDescription.sdp.includes('a=candidate:')) {
@@ -261,6 +339,49 @@
         function fail(err) {
           stop(err.message);
         }
+        button.textContent = live ? 'Leave call' : 'Stop test';
+        button.onclick = leave;
+        window.addEventListener('pagehide', leave);
+        delete output.dataset.transport;
+        output.dataset.state = 'running';
+        output.textContent = live ? 'Waiting for microphone access…' : 'Connecting…';
+        audio.resume().catch(fail);
+        try {
+          if (live) {
+            if (!navigator.mediaDevices?.getUserMedia) throw new Error('Microphone access needs HTTPS or localhost.');
+            microphone = await navigator.mediaDevices.getUserMedia({
+              audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
+            });
+            const track = microphone.getAudioTracks()[0];
+            if (stopped) return track.stop();
+            track.onended = () => stop('Microphone disconnected');
+            source = audio.createMediaStreamSource(microphone);
+            mute.hidden = false;
+            mute.setAttribute('aria-pressed', 'false');
+            mute.textContent = 'Mute mic';
+            mute.onclick = () => {
+              track.enabled = !track.enabled;
+              mute.setAttribute('aria-pressed', String(!track.enabled));
+              mute.textContent = track.enabled ? 'Mute mic' : 'Unmute mic';
+            };
+          }
+          const url = new URL('/voice', location.href);
+          url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+          url.searchParams.set('mode', mode.value);
+          if (live) url.searchParams.set('source', 'mic');
+          socket = new WebSocket(url);
+          socket.binaryType = 'arraybuffer';
+        } catch (err) {
+          stop(
+            err.name === 'NotAllowedError'
+              ? 'Microphone access denied. Allow it in your browser or select Silent tones.'
+              : err.message,
+          );
+          return;
+        }
+        started = performance.now();
+        guard = setTimeout(() => stop('Signal connection timed out'), 30000);
+        output.textContent = 'Connecting…';
         socket.onmessage = async ({ data }) => {
           if (stopped) return;
           if (data === 'pong') {
@@ -282,6 +403,14 @@
           try {
             if (pc) return await pc.setRemoteDescription(message);
             seat = message.seat;
+            if (!live) {
+              const tone = audio.createOscillator();
+              tone.frequency.value = tones[seat];
+              source = audio.createGain();
+              source.gain.value = 0.4;
+              tone.connect(source);
+              tone.start();
+            }
             clearTimeout(guard);
             heartbeat = setInterval(() => {
               if (pingAt !== undefined) {
@@ -292,7 +421,7 @@
               socket.send('ping');
             }, 1000);
             if (mode.value === 'ws') return useSocket('');
-            guard = setTimeout(() => useSocket('WebRTC timed out'), mode.value === 'auto' ? 10000 : 30000);
+            guard = setTimeout(() => useSocket('WebRTC timed out'), mode.value === 'auto' ? 3000 : 30000);
             output.textContent = 'Trying WebRTC…';
             await offer(message.stun);
           } catch (err) {
@@ -300,12 +429,8 @@
           }
         };
         socket.onclose = (e) => stop(e.reason || 'Signal connection closed (' + e.code + ')');
-        button.textContent = 'Stop test';
-        button.onclick = () => stop('Stopped');
-        delete output.dataset.transport;
-        output.dataset.state = 'running';
-        output.textContent = 'Connecting…';
       }
+      reset();
       button.onclick = start;
     </script>
   </body>
