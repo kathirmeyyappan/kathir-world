@@ -88,6 +88,7 @@ export class Results {
         const name = span('name', '');
         if (line.won) name.append(pixelSvg(CROWN, 'crown'));
         name.append(...named(line.name, line.emblem));
+        if (line.mine) name.append(span('you', '(YOU)'));
         li.append(
           span('place', String(line.place)),
           name,

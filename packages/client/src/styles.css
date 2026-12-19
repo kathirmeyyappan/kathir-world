@@ -2433,6 +2433,9 @@ body {
   text-align: left;
   opacity: 0.75;
 }
+#results .you {
+  margin-left: 0.5em;
+}
 #results .count:empty {
   display: none;
 }
@@ -2442,7 +2445,6 @@ body {
   font-size: 36px;
   border-width: 3px;
   opacity: 1;
-  background: rgba(255, 255, 255, 0.08);
 }
 #results li.won + li:not(.won) {
   margin-top: 18px;
