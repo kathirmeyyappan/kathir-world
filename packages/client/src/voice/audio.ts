@@ -19,6 +19,8 @@ function release(node: AudioWorkletNode) {
 
 export function call(url: URL, ticket: string, status: (route: string) => void, fail: (reason: string) => void) {
   const audio = new AudioContext({ sampleRate: 48000 });
+  const output = audio.createGain();
+  output.connect(audio.destination);
   const speakers = new Map<string, Speaker>();
   let listening = false;
   let stopped = false;
@@ -64,7 +66,7 @@ export function call(url: URL, ticket: string, status: (route: string) => void, 
       const decoder = await createDecoder({ channels: 1, maxFrameSize: 960 });
       if (stopped || !listening || speakers.has(id)) return decoder.free();
       const node = new AudioWorkletNode(audio, 'playback', { numberOfInputs: 0, outputChannelCount: [1] });
-      node.connect(audio.destination);
+      node.connect(output);
       const newSpeaker = { decoder, node, last: 0, heard: -Infinity };
       node.port.onmessage = () => {
         newSpeaker.heard = performance.now();
@@ -121,9 +123,12 @@ export function call(url: URL, ticket: string, status: (route: string) => void, 
       const last = id === undefined ? micAt : speakers.get(id)?.heard;
       return last !== undefined && performance.now() - last < 260;
     },
-    listen(enabled: boolean) {
+    listen(gain: number) {
+      output.gain.setTargetAtTime(gain, audio.currentTime, 0.01);
+      const enabled = gain > 0;
+      if (listening === enabled) return;
       listening = enabled;
-      if (!enabled) for (const id of speakers.keys()) forget(id);
+      if (!listening) for (const id of speakers.keys()) forget(id);
       wire.settings(!!detach, listening);
     },
     async speak() {

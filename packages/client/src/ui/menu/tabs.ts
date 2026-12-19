@@ -321,11 +321,11 @@ function sound({ sfx, conductor, voice }: MenuHooks): Section {
   if (voice)
     rows.push(
       {
-        kind: 'toggle',
-        label: 'HEAR PLAYERS',
-        value: () => (voice.listening ? 'ON' : 'OFF'),
-        press: () => voice.toggleListening(),
-        can: () => voice.ready,
+        kind: 'slider',
+        label: 'PLAYER VOICES',
+        value: () => voice.level.of,
+        muted: () => voice.level.muted,
+        set: (of, muted) => voice.setLevel({ of, muted }),
       },
       {
         kind: 'toggle',
