@@ -1,8 +1,9 @@
 // The podiums' blocks as they're drawn (the shared package's content/podiums.ts, where the sim has
 // them as hidden boxes): each podium one mesh of its blocks, painted in a look of the scenery the
-// world is drawn in, and one of the marks on their faces (1, 2 and 3, or a crown), a plate each a
-// hair off the face. Both come and go through the loader, share their materials, and are built as
-// the structures are, so a podium costs two draws of a few dozen triangles while it's in view.
+// world is drawn in, one of the marks on their faces (1, 2 and 3, or a crown), a plate each a
+// hair off the face, and one of the rails along their edges, drawn in a look that has them. All
+// come and go through the loader, share their materials, and are built as the structures are, so
+// a podium costs two or three draws of a few hundred triangles while it's in view.
 import {
   Color3,
   DynamicTexture,
@@ -24,7 +25,7 @@ import {
 } from '@world/shared';
 import type { Engine } from './Engine';
 import type { Loader } from './Loader';
-import { paintedMaterial, placed } from './Structures';
+import { paintedMaterial, placed, structureMaterial } from './Structures';
 import { TEXELS, paintPixels, type MaterialSpec } from './structureMaterials';
 
 type Paint = MaterialSpec['paint'];
@@ -84,10 +85,10 @@ const ice: Paint = (px, rng) => {
   }
 };
 
-// Night's: plates of obsidian a metre square, polished like metal: each bevelled, lit along its top
-// and left and dark along the others, with a glint slanting across it.
+// Night's: plates of black obsidian a metre square, each bevelled, lit along its top and left and
+// dark along the others, with a glint slanting across it.
 const obsidian: Paint = (px, rng) => {
-  const shades = ['#3a3654', '#35314d', '#3f3b5b'];
+  const shades = ['#121019', '#0e0c14', '#16131f'];
   const plate = TEXELS / 4;
   for (let row = 0; row < TEXELS / plate; row++)
     for (let col = 0; col < TEXELS / plate; col++) {
@@ -96,16 +97,23 @@ const obsidian: Paint = (px, rng) => {
       for (let j = 0; j < plate; j++)
         for (let i = 0; i < plate; i++) {
           const [x, y] = [col * plate + i, row * plate + j];
-          if (j === plate - 1 || i === plate - 1) px(x, y, '#191624');
-          else if (j === 0 || i === 0) px(x, y, '#8d88b6');
-          else if (i + j === glint) px(x, y, '#6f69a0');
-          else if (i + j === glint + 1) px(x, y, '#4d4874');
+          if (j === plate - 1 || i === plate - 1) px(x, y, '#060509');
+          else if (j === 0 || i === 0) px(x, y, '#2b2740');
+          else if (i + j === glint) px(x, y, '#423c66');
+          else if (i + j === glint + 1) px(x, y, '#221f33');
           else px(x, y, color);
         }
     }
 };
 
-const LOOKS: Record<SceneryKind, Paint> = { night: obsidian, grassland: planks, tundra: ice, desert: rock };
+// A scenery's look: what the blocks are painted in, and the colour of the rails along their edges
+// (null: none).
+const LOOKS: Record<SceneryKind, { paint: Paint; rails: string | null }> = {
+  night: { paint: obsidian, rails: '#aab2c8' },
+  grassland: { paint: planks, rails: null },
+  tundra: { paint: ice, rails: null },
+  desert: { paint: rock, rails: null },
+};
 
 // The marks, each a picture GLYPH texels square in one strip: `#` its figure, on a plate of its own
 // colour with a darker rim.
@@ -192,10 +200,40 @@ function plates(podium: Podium): VertexData {
   return data;
 }
 
+const RAIL = { wide: 0.12, proud: 0.03 }; // metres: a rail's side, and how far it stands off the faces it runs along
+
+// A podium's rails as one mesh's vertices: one along every edge of every block.
+function rails(podium: Podium): VertexData {
+  const { wide, proud } = RAIL;
+  const parts: VertexData[] = [];
+  for (const block of podium.blocks) {
+    const rail = (across: number, along: number, up: number, w: number, h: number, d: number) => {
+      const { x, y, z } = onPodium(podium, block.across + across, block.along + along, up);
+      parts.push(placed({ kind: 'box', x, y, z, w, h, d, yaw: podium.faces }));
+    };
+    // A rail's middle, out from the block's.
+    const [x, z] = [block.w / 2 + proud - wide / 2, block.d / 2 + proud - wide / 2];
+    for (const side of [-1, 1]) {
+      for (const end of [-1, 1]) rail(side * x, end * z, 0, wide, block.h + proud, wide);
+      for (const up of [0, block.h + proud - wide]) {
+        rail(0, side * z, up, block.w + 2 * proud, wide, wide);
+        rail(side * x, 0, up, wide, wide, block.d + 2 * proud);
+      }
+    }
+  }
+  const [first, ...rest] = parts;
+  return first.merge(rest, true);
+}
+
+interface Drawn {
+  blocks: Mesh;
+  rails: Mesh;
+}
+
 export class PodiumsView {
   private readonly scene: Scene;
   private readonly looks = new Map<SceneryKind, Material>();
-  private readonly blocks = new Set<Mesh>();
+  private readonly drawn = new Set<Drawn>();
   private kind: SceneryKind = 'night';
 
   constructor(engine: Engine, loader: Loader) {
@@ -205,6 +243,7 @@ export class PodiumsView {
     for (const podium of PODIUMS) {
       const boxes = PODIUM_BLOCKS.filter((box) => Math.hypot(box.x - podium.x, box.z - podium.z) < PODIUM.r);
       let meshes: Mesh[] = [];
+      let drawn: Drawn | null = null;
       loader.add({
         x: podium.x,
         z: podium.z,
@@ -213,24 +252,27 @@ export class PodiumsView {
           const [first, ...rest] = boxes.map((box) => placed(box));
           const blocks = new Mesh('podium', this.scene);
           first.merge(rest, true).applyToMesh(blocks);
-          blocks.material = this.lookOf(this.kind);
-          this.blocks.add(blocks);
+          yield;
+          const railed = new Mesh('podium-rails', this.scene);
+          rails(podium).applyToMesh(railed);
           yield;
           const plated = new Mesh('podium-marks', this.scene);
           plates(podium).applyToMesh(plated);
           plated.material = marked();
-          meshes = [blocks, plated];
+          meshes = [blocks, railed, plated];
+          drawn = { blocks, rails: railed };
+          this.drawn.add(drawn);
+          this.dress(drawn);
           for (const mesh of meshes) {
             mesh.isPickable = false;
             mesh.freezeWorldMatrix();
           }
         }.bind(this),
         unload: () => {
-          for (const mesh of meshes) {
-            this.blocks.delete(mesh);
-            mesh.dispose();
-          }
+          if (drawn) this.drawn.delete(drawn);
+          for (const mesh of meshes) mesh.dispose();
           meshes = [];
+          drawn = null;
         },
       });
     }
@@ -240,13 +282,22 @@ export class PodiumsView {
   show(kind: SceneryKind): void {
     if (kind === this.kind) return;
     this.kind = kind;
-    for (const mesh of this.blocks) mesh.material = this.lookOf(kind);
+    for (const drawn of this.drawn) this.dress(drawn);
+  }
+
+  private dress({ blocks, rails }: Drawn): void {
+    const colour = LOOKS[this.kind].rails;
+    blocks.material = this.lookOf(this.kind);
+    rails.setEnabled(colour !== null);
+    if (colour !== null) rails.material = structureMaterial(this.scene, colour);
   }
 
   private lookOf(kind: SceneryKind): Material {
     let look = this.looks.get(kind);
     if (!look) {
-      look = paintedMaterial(this.scene, `podium-${kind}`, (ctx) => paintPixels(ctx, `podium-${kind}`, LOOKS[kind]));
+      look = paintedMaterial(this.scene, `podium-${kind}`, (ctx) =>
+        paintPixels(ctx, `podium-${kind}`, LOOKS[kind].paint),
+      );
       this.looks.set(kind, look);
     }
     return look;
