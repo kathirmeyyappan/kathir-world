@@ -41,10 +41,22 @@ try {
   await Promise.all([check(a, 'auto', 'rtc'), check(b, 'rtc', 'rtc')]);
   await stop(b);
   await a.getByText(/Waiting for the other tone/).waitFor();
-  // Reject the answer after signaling to exercise the same-seat fallback.
   await b.evaluate(() => {
+    // Reject the answer after signaling to exercise the same-seat fallback.
     RTCPeerConnection.prototype.setRemoteDescription = async () => {
       throw new Error('Simulated failure');
+    };
+    // Insert one empty binary message between real Opus packets.
+    window.WebSocket = class extends WebSocket {
+      constructor(url) {
+        super(url);
+        let packets = 0;
+        this.addEventListener('message', ({ data }) => {
+          if (data instanceof ArrayBuffer && ++packets === 10) {
+            this.dispatchEvent(new MessageEvent('message', { data: new ArrayBuffer(0) }));
+          }
+        });
+      }
     };
   });
   await check(b, 'auto', 'ws');

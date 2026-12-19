@@ -64,6 +64,10 @@ func (p *probe) leave(room string, seat int) {
 }
 
 func (p *probe) forward(r *pair, seat int, frame []byte) {
+	// Padding-only RTP packets carry no Opus data and consume no playback time.
+	if len(frame) == 0 {
+		return
+	}
 	p.mu.Lock()
 	target := r[1-seat]
 	if target == nil {
@@ -193,7 +197,7 @@ func (p *probe) connect(w http.ResponseWriter, req *http.Request) {
 			p.mu.Unlock()
 			go writeFrames(ctx, ws, queue)
 			log.Printf("seat %d: WebSocket audio", seat)
-		case kind == websocket.MessageBinary && socketMode && len(data) > 0:
+		case kind == websocket.MessageBinary && socketMode:
 			forward(data)
 		case kind == websocket.MessageText && pc == nil && !socketMode:
 			var offer webrtc.SessionDescription

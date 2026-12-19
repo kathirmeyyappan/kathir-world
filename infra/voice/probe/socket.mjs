@@ -29,6 +29,7 @@ export async function socketAudio(audio, analyser, frequency, socket, fail) {
   }
 
   function receive(data) {
+    if (data.byteLength === 0) return;
     const pcm = decoder.decodeFloat(new Uint8Array(data));
     const now = audio.currentTime;
     stats.packets++;
