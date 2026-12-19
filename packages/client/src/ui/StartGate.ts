@@ -4,6 +4,7 @@
 // a browser gives only to a press, so moving the mouse turns the view from then on. Pressing
 // anywhere on it pushes the button in. No key gets past it: Enter would open the chat behind it,
 // and the typing then holds the focus the press needs.
+import type { Voice } from '../voice/Voice';
 import { IS_TOUCH } from '../input/touch';
 
 const FADE_MS = 200; // matches #start's transition
@@ -12,10 +13,35 @@ export class StartGate {
   private readonly gate = document.getElementById('start')!;
   private readonly keys = (e: KeyboardEvent) => e.stopPropagation();
 
-  constructor(canvas: HTMLCanvasElement) {
+  constructor(canvas: HTMLCanvasElement, voice?: Voice) {
     const gate = this.gate;
     gate.querySelector('.label')!.textContent = IS_TOUCH ? 'TAP TO PLAY' : 'CLICK TO PLAY';
-    gate.addEventListener('pointerdown', () => gate.classList.add('pressed'));
+    if (voice) {
+      const mic = document.createElement('button');
+      mic.className = 'start-mic';
+      const refresh = () => {
+        mic.textContent = voice.startWithMic ? 'ROOM MIC ON' : 'ROOM MIC OFF';
+        mic.setAttribute('aria-pressed', String(voice.startWithMic));
+      };
+      mic.onclick = (event) => {
+        event.stopPropagation();
+        voice.startWithMic = !voice.startWithMic;
+        refresh();
+      };
+      refresh();
+      gate.append(mic);
+      gate.addEventListener(
+        'click',
+        () => {
+          mic.remove();
+          voice.join();
+        },
+        { once: true },
+      );
+    }
+    gate.addEventListener('pointerdown', (event) => {
+      if (!(event.target instanceof HTMLButtonElement)) gate.classList.add('pressed');
+    });
     for (const up of ['pointerup', 'pointercancel', 'pointerleave'])
       gate.addEventListener(up, () => gate.classList.remove('pressed'));
     gate.addEventListener('click', () => {

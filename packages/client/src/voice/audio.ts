@@ -1,5 +1,6 @@
 /// <reference types="vite/client" />
 import { createDecoder, createEncoder, isOpusError, type OpusDecoderHandle } from 'libopus-wasm';
+import { record } from '../audio/session';
 import worklet from './worklet.js?worker&url';
 import { transport } from './transport';
 
@@ -7,6 +8,7 @@ interface Speaker {
   decoder: OpusDecoderHandle;
   node: AudioWorkletNode;
   last: number;
+  heard: number;
 }
 
 function release(node: AudioWorkletNode) {
@@ -23,6 +25,9 @@ export function call(url: URL, ticket: string, status: (route: string) => void, 
   let mic: MediaStream | undefined;
   let detach: (() => void) | undefined;
   let attempt = 0;
+  let micAt = -Infinity;
+  let requesting = false;
+  let restoreSession: (() => void) | undefined;
   if (!audio.audioWorklet || audio.sampleRate !== 48000) {
     void audio.close();
     throw new Error('Voice needs a 48 kHz audio worklet');
@@ -60,7 +65,11 @@ export function call(url: URL, ticket: string, status: (route: string) => void, 
       if (stopped || !listening || speakers.has(id)) return decoder.free();
       const node = new AudioWorkletNode(audio, 'playback', { numberOfInputs: 0, outputChannelCount: [1] });
       node.connect(audio.destination);
-      speaker = { decoder, node, last: 0 };
+      const newSpeaker = { decoder, node, last: 0, heard: -Infinity };
+      node.port.onmessage = () => {
+        newSpeaker.heard = performance.now();
+      };
+      speaker = newSpeaker;
       speakers.set(id, speaker);
     }
     speaker.last = performance.now();
@@ -75,6 +84,7 @@ export function call(url: URL, ticket: string, status: (route: string) => void, 
     const now = performance.now();
     for (const [id, speaker] of speakers) if (now - speaker.last > 2000) forget(id);
     // A mobile browser can leave the graph marked running with its render clock frozen.
+    if (requesting) return;
     const stalled = clock === audio.currentTime || (detach && now - lastFrame > 1500);
     clock = audio.currentTime;
     if (!stalled) recovering = false;
@@ -94,14 +104,23 @@ export function call(url: URL, ticket: string, status: (route: string) => void, 
 
   function mute() {
     attempt++;
+    requesting = false;
+    micAt = -Infinity;
     mic?.getTracks().forEach((track) => track.stop());
     mic = undefined;
+    restoreSession?.();
+    restoreSession = undefined;
     detach?.();
     detach = undefined;
     wire.settings(false, listening);
   }
 
   return {
+    speaking(id?: string) {
+      if (audio.state !== 'running') return false;
+      const last = id === undefined ? micAt : speakers.get(id)?.heard;
+      return last !== undefined && performance.now() - last < 260;
+    },
     listen(enabled: boolean) {
       listening = enabled;
       if (!enabled) for (const id of speakers.keys()) forget(id);
@@ -109,6 +128,8 @@ export function call(url: URL, ticket: string, status: (route: string) => void, 
     },
     async speak() {
       const current = ++attempt;
+      requesting = true;
+      restoreSession = record();
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
       });
@@ -120,6 +141,7 @@ export function call(url: URL, ticket: string, status: (route: string) => void, 
       stream.getAudioTracks()[0].onended = () => {
         if (current === attempt) fail('Mic disconnected');
       };
+      await audio.resume();
       await ready;
       const encoder = await createEncoder({ channels: 1, bitrate: 24000, frameSize: 960 });
       if (current !== attempt) return encoder.free();
@@ -129,10 +151,13 @@ export function call(url: URL, ticket: string, status: (route: string) => void, 
         channelCountMode: 'explicit',
         outputChannelCount: [1],
       });
+      requesting = false;
       lastFrame = performance.now();
       node.port.onmessage = ({ data }) => {
         lastFrame = performance.now();
-        if (current === attempt && audio.currentTime - data.at < 0.1) wire.send(encoder.encodeFloat(data.samples));
+        if (current !== attempt || audio.currentTime - data.at >= 0.1) return;
+        if (data.loud) micAt = lastFrame;
+        wire.send(encoder.encodeFloat(data.samples));
       };
       detach = () => {
         source.disconnect();

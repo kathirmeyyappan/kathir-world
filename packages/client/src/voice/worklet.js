@@ -1,6 +1,13 @@
 // Mono Opus frames are 20 ms at 48 kHz. Render blocks need not line up with them.
 const frame = 960;
 
+// Ignore background noise below -40 dB RMS.
+function loud(samples) {
+  let energy = 0;
+  for (let i = 0; i < samples.length; i++) energy += samples[i] * samples[i];
+  return energy > samples.length * 0.0001;
+}
+
 class Capture extends AudioWorkletProcessor {
   constructor() {
     super();
@@ -19,7 +26,7 @@ class Capture extends AudioWorkletProcessor {
       this.samples[this.used++] = input[i];
       if (this.used === frame) {
         const samples = this.samples;
-        this.port.postMessage({ samples, at: currentTime }, [samples.buffer]);
+        this.port.postMessage({ samples, loud: loud(samples), at: currentTime }, [samples.buffer]);
         this.samples = new Float32Array(frame);
         this.used = 0;
       }
@@ -40,6 +47,7 @@ class Playback extends AudioWorkletProcessor {
     this.read = 0;
     this.write = 0;
     this.playing = false;
+    this.lastSignal = -Infinity;
     this.target = minimum;
     this.stable = 0;
     this.port.onmessage = ({ data }) => {
@@ -78,6 +86,10 @@ class Playback extends AudioWorkletProcessor {
       const b = this.ring[(index + 1) % this.ring.length];
       output[i] = a + (b - a) * (this.read - index);
       this.read += rate;
+    }
+    if (currentTime - this.lastSignal >= 0.08 && loud(output)) {
+      this.lastSignal = currentTime;
+      this.port.postMessage(true);
     }
     this.stable += output.length;
     if (this.stable >= 10 * sampleRate) {

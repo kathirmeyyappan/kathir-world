@@ -27,13 +27,7 @@ import {
 } from '@world/shared';
 import { bytesOf, Streams, THEME, type Wanted } from './music';
 import { audioSpace, distance, falloff, glide, place } from './space';
-
-// Safari's Audio Session API (iOS 17 and on), not yet in TypeScript's DOM types.
-declare global {
-  interface Navigator {
-    audioSession?: { type: 'auto' | 'playback' | 'transient' | 'transient-solo' | 'ambient' | 'play-and-record' };
-  }
-}
+import { playback } from './session';
 
 export type Channel = 'music' | 'effects';
 
@@ -1052,7 +1046,7 @@ let auditionCtx: AudioContext | null = null;
 // iOS otherwise files a page's sound with alerts, silenced by the ring switch; the game's sound is
 // media, like a video's, which plays whatever the switch says.
 function mediaContext(): AudioContext {
-  if (navigator.audioSession) navigator.audioSession.type = 'playback';
+  playback();
   return new AudioContext();
 }
 

@@ -466,7 +466,7 @@ export class Game {
     this.viewmodel = new Viewmodel(this.engine, this.camera);
     this.pickups = new Pickups(this.engine);
 
-    this.startGate = new StartGate(canvas);
+    this.startGate = new StartGate(canvas, conn.voice);
     nameControls(document);
     this.input = new InputManager(canvas);
     this.input.onPress = (control) => this.pressed(control);
@@ -483,7 +483,7 @@ export class Game {
       onChat: () => this.hud.openChat(),
       onCommands: () => this.commandsMenu.toggle(),
     });
-    this.hud = new Hud(roomId);
+    this.hud = new Hud(roomId, conn.voice?.speaking);
     this.hud.onChat = (text) => {
       this.wantCommand(text, true);
       conn.send({ t: 'chat', text });
@@ -1804,7 +1804,7 @@ export class Game {
     if (astride(self)) own();
     for (const [id, avatar] of this.avatars) if (!seen.has(id)) avatar.hide();
     this.pins.update(shown, this.camera, this.canvasEl);
-    this.nameTags.update(shown, this.camera, this.canvasEl);
+    this.nameTags.update(shown, this.camera, this.canvasEl, this.conn.voice?.speaking);
     this.bubble.update(this.camera, this.canvasEl);
     this.frameBubble.update(this.camera, this.canvasEl);
     this.areaTitle.update(p);

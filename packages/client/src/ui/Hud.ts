@@ -14,7 +14,7 @@ import {
   type PropKind,
 } from '@world/shared';
 import { lifeIcon } from './Hearts';
-import { CROWN, GHOST, KNIFE, ROBOT, SKULL, pixelSvg } from './pixelIcons';
+import { CROWN, GHOST, KNIFE, ROBOT, SKULL, pixelSvg, showSpeaker } from './pixelIcons';
 
 import { cap, capped, isKey } from '../input/controls';
 import { IS_TOUCH } from '../input/touch';
@@ -102,7 +102,10 @@ export class Hud {
   refused: ((row: Row) => string | null) | null = null;
   onChatOpenChange: ((open: boolean) => void) | null = null;
 
-  constructor(roomId: string) {
+  constructor(
+    roomId: string,
+    private readonly speaking?: (id?: string) => boolean,
+  ) {
     // On a touch screen the hints stand in the middle of a small view, and take a tap there
     // (styles.css): one puts the hint away, until the next thing it has to say. On the click, the
     // last event of a tap: gone any sooner, the hint would leave the tap's click to the world under it.
@@ -318,6 +321,10 @@ export class Hud {
     for (const p of list) {
       const e = this.players.get(p.id);
       if (!e) continue;
+      if (this.speaking && e.badge) {
+        e.speaking = this.speaking(p.id === this.myId ? undefined : p.id);
+        showSpeaker(e.badge, e.speaking);
+      }
       e.appearance = { avatar: p.avatar, color: p.color };
       const life = lifeOf(p.avatar);
       const colour = p.colour;
@@ -620,6 +627,8 @@ function rosterRow(p: RosterEntry, mine: boolean, master: boolean): HTMLLIElemen
   li.classList.toggle('dead', p.dead); // dimmed, with no hearts to show
   li.classList.toggle('ghost', p.ghost); // a ghost's mark where its hearts would be: it has none
   const badge = emblemBadge(p.appearance);
+  p.badge = badge;
+  if (p.speaking) showSpeaker(badge, true);
   badge.style.color = p.color; // its ring
   li.append(badge);
   if (p.bot) li.append(pixelSvg(ROBOT, 'robot'));
@@ -656,6 +665,8 @@ interface RosterPlayer {
 }
 
 interface RosterEntry {
+  badge?: HTMLElement;
+  speaking?: boolean;
   name: string;
   appearance: Appearance; // the look they wear and their own colour
   color: string; // the one they go by (liveries.ts `nameColour`)
