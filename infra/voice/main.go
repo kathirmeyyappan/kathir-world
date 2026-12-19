@@ -31,6 +31,7 @@ type packet struct {
 type peer struct {
 	room, id              string
 	mic, listen, fallback bool
+	muted                 map[string]bool
 	channel               *webrtc.DataChannel
 	queue                 chan packet
 	limit                 *rate.Limiter
@@ -70,7 +71,7 @@ func (s *relay) forward(p *peer, fallback bool, opus []byte) {
 	frame := append([]byte(p.id+"\x00"), opus...)
 	for id := range s.routes[p.room][p.id] {
 		listener := room[id]
-		if listener == nil || listener == p || !listener.listen {
+		if listener == nil || listener == p || !listener.listen || listener.muted[p.id] {
 			continue
 		}
 		select {
@@ -89,7 +90,7 @@ func (s *relay) send(ctx context.Context, p *peer, ws *websocket.Conn) {
 			s.mu.Lock()
 			dc, fallback := p.channel, p.fallback
 			from := item.from
-			listen := p.listen && from.mic && s.rooms[p.room][from.id] == from && s.routes[p.room][from.id][p.id]
+			listen := p.listen && !p.muted[from.id] && from.mic && s.rooms[p.room][from.id] == from && s.routes[p.room][from.id][p.id]
 			s.mu.Unlock()
 			if !listen {
 				continue
@@ -196,6 +197,7 @@ func (s *relay) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 			Type        string
 			SDP         string
 			Mic, Listen bool
+			Muted       []string
 		}
 		if json.Unmarshal(data, &msg) != nil {
 			return
@@ -206,7 +208,12 @@ func (s *relay) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 				return
 			}
 		case "settings":
+			muted := make(map[string]bool, len(msg.Muted))
+			for _, id := range msg.Muted {
+				muted[id] = true
+			}
 			s.mu.Lock()
+			p.muted = muted
 			p.mic, p.listen = msg.Mic, msg.Listen
 			s.mu.Unlock()
 		case "offer":

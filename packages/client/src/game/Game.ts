@@ -901,6 +901,7 @@ export class Game {
         this.strikes.delete(m.id);
         this.steeds.delete(m.id);
         this.hud.removePlayer(m.id, m.name);
+        this.conn.voice?.leave(m.id);
         return;
       }
       case 'chat':
@@ -1804,6 +1805,7 @@ export class Game {
     if (astride(self)) own();
     for (const [id, avatar] of this.avatars) if (!seen.has(id)) avatar.hide();
     this.pins.update(shown, this.camera, this.canvasEl);
+    this.conn.voice?.update(p, this.input.yaw, sampled.players);
     this.nameTags.update(shown, this.camera, this.canvasEl, this.conn.voice?.speaking);
     this.bubble.update(this.camera, this.canvasEl);
     this.frameBubble.update(this.camera, this.canvasEl);

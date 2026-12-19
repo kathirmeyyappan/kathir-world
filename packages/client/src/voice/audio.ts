@@ -1,5 +1,7 @@
 /// <reference types="vite/client" />
 import { createDecoder, createEncoder, isOpusError, type OpusDecoderHandle } from 'libopus-wasm';
+import type { Vec3 } from '@world/shared';
+import { spatial } from './spatial';
 import { record } from '../audio/session';
 import worklet from './worklet.js?worker&url';
 import { transport } from './transport';
@@ -9,6 +11,8 @@ interface Speaker {
   node: AudioWorkletNode;
   last: number;
   heard: number;
+  mix: ReturnType<typeof spatial>;
+  audible: boolean;
 }
 
 function release(node: AudioWorkletNode) {
@@ -17,7 +21,13 @@ function release(node: AudioWorkletNode) {
   node.disconnect();
 }
 
-export function call(url: URL, ticket: string, status: (route: string) => void, fail: (reason: string) => void) {
+export function call(
+  url: URL,
+  ticket: string,
+  muted: ReadonlySet<string>,
+  status: (route: string) => void,
+  fail: (reason: string) => void,
+) {
   const audio = new AudioContext({ sampleRate: 48000 });
   const output = audio.createGain();
   output.connect(audio.destination);
@@ -37,6 +47,7 @@ export function call(url: URL, ticket: string, status: (route: string) => void, 
   const wire = transport(
     url,
     ticket,
+    muted,
     (id, frame) => {
       void receive(id, frame).catch((err) => {
         if (!stopped && !isOpusError(err)) fail('Playback failed');
@@ -55,21 +66,22 @@ export function call(url: URL, ticket: string, status: (route: string) => void, 
     if (!speaker) return;
     speakers.delete(id);
     release(speaker.node);
+    speaker.mix.disconnect();
     speaker.decoder.free();
   }
 
   async function receive(id: string, frame: Uint8Array) {
-    if (!listening || audio.state !== 'running') return;
+    if (!listening || muted.has(id) || audio.state !== 'running') return;
     let speaker = speakers.get(id);
     if (!speaker) {
       await ready;
       const decoder = await createDecoder({ channels: 1, maxFrameSize: 960 });
-      if (stopped || !listening || speakers.has(id)) return decoder.free();
+      if (stopped || !listening || muted.has(id) || speakers.has(id)) return decoder.free();
       const node = new AudioWorkletNode(audio, 'playback', { numberOfInputs: 0, outputChannelCount: [1] });
-      node.connect(output);
-      const newSpeaker = { decoder, node, last: 0, heard: -Infinity };
+      const mix = spatial(audio, node, output);
+      const newSpeaker: Speaker = { decoder, node, mix, last: 0, heard: -Infinity, audible: false };
       node.port.onmessage = () => {
-        newSpeaker.heard = performance.now();
+        if (newSpeaker.audible) newSpeaker.heard = performance.now();
       };
       speaker = newSpeaker;
       speakers.set(id, speaker);
@@ -118,6 +130,21 @@ export function call(url: URL, ticket: string, status: (route: string) => void, 
   }
 
   return {
+    update(me: Vec3, yaw: number, players: readonly (Vec3 & { id: string })[]) {
+      if (!speakers.size) return;
+      for (const [id, speaker] of speakers) {
+        const at = players.find((p) => p.id === id);
+        if (!at) forget(id);
+        else {
+          speaker.audible = speaker.mix.update(me, yaw, at);
+          if (!speaker.audible) speaker.heard = -Infinity;
+        }
+      }
+    },
+    updateMutes() {
+      for (const id of muted) forget(id);
+      wire.settings(!!detach, listening);
+    },
     speaking(id?: string) {
       if (audio.state !== 'running') return false;
       const last = id === undefined ? micAt : speakers.get(id)?.heard;
@@ -136,7 +163,7 @@ export function call(url: URL, ticket: string, status: (route: string) => void, 
       requesting = true;
       restoreSession = record();
       const stream = await navigator.mediaDevices.getUserMedia({
-        audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
+        audio: { channelCount: 1, autoGainControl: true, echoCancellation: true, noiseSuppression: true },
       });
       if (current !== attempt) {
         stream.getTracks().forEach((track) => track.stop());

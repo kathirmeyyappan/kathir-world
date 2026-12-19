@@ -1,3 +1,5 @@
+import type { Vec3 } from '@world/shared';
+import type { RemotePlayer } from '../net/Interpolation';
 import { DEFAULT_LEVEL, gainOf, type Level } from '../audio/level';
 import type { call } from './audio';
 
@@ -33,6 +35,9 @@ function savedVolume() {
 
 export class Voice {
   private joined = false;
+  private muted = new Set<string>();
+  players: readonly RemotePlayer[] = [];
+
   private wantsMic = preference(MIC);
   level: Level = { of: savedVolume(), muted: !preference(LISTEN) };
   private listening = false;
@@ -42,6 +47,24 @@ export class Voice {
   private start?: () => ReturnType<typeof call>;
   private active?: ReturnType<typeof call>;
   private request = 0;
+
+  update(me: Vec3, yaw: number, players: readonly RemotePlayer[]) {
+    this.players = players;
+    this.active?.update(me, yaw, players);
+  }
+
+  isMuted(id: string) {
+    return this.muted.has(id);
+  }
+
+  toggleMute(id: string) {
+    if (!this.muted.delete(id)) this.muted.add(id);
+    this.active?.updateMutes();
+  }
+
+  leave(id: string) {
+    if (this.muted.delete(id)) this.active?.updateMutes();
+  }
 
   get startWithMic() {
     return this.wantsMic;
@@ -65,7 +88,7 @@ export class Voice {
     if (this.mic === 'CANCEL') return 'Waiting for mic permission…';
     if (this.micError) return this.micError;
     if (!this.ready || (!this.active && this.route)) return this.route;
-    return ['Room-wide voice', this.route].filter(Boolean).join(' · ');
+    return ['Proximity voice', this.route].filter(Boolean).join(' · ');
   }
 
   get ready() {
@@ -81,6 +104,7 @@ export class Voice {
       call(
         url,
         ticket,
+        this.muted,
         (route) => {
           this.route = route;
         },

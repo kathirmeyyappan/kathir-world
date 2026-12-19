@@ -21,6 +21,9 @@ func TestRoomRouting(t *testing.T) {
 	s.forward(speaker, false, []byte("before routing"))
 	table.update(map[string][]string{"p1": {"p2", "p3"}, "p2": {"p1"}, "p3": {"p1", "p2"}})
 	s.forward(listener, false, []byte("muted"))
+	listener.muted = map[string]bool{"p1": true}
+	s.forward(speaker, false, []byte("blocked"))
+	listener.muted = nil
 	s.forward(speaker, false, []byte("first"))
 	s.forward(quiet, false, []byte("second"))
 	table.update(map[string][]string{"p1": {}})

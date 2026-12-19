@@ -2,6 +2,7 @@
 export function transport(
   url: URL,
   ticket: string,
+  muted: ReadonlySet<string>,
   receive: (id: string, opus: Uint8Array) => void,
   status: (label: string) => void,
   disconnected: () => void,
@@ -12,10 +13,14 @@ export function transport(
   let channel: RTCDataChannel | undefined;
   let fallback = false;
   let timer: number | undefined;
-  let settings = { type: 'settings', mic: false, listen: false };
+  const settings = { type: 'settings', mic: false, listen: false };
   const decoder = new TextDecoder();
   function signal(message: object) {
     if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
+  }
+
+  function sendSettings() {
+    signal({ ...settings, muted: [...muted] });
   }
 
   function useSocket() {
@@ -57,7 +62,7 @@ export function transport(
     await pc.setLocalDescription(await pc.createOffer());
   }
 
-  socket.onopen = () => signal(settings);
+  socket.onopen = sendSettings;
   socket.onmessage = (e) => {
     if (typeof e.data !== 'string') {
       if (fallback) audio(e.data);
@@ -73,8 +78,9 @@ export function transport(
   socket.onclose = disconnected;
   return {
     settings(mic: boolean, listen: boolean) {
-      settings = { type: 'settings', mic, listen };
-      signal(settings);
+      settings.mic = mic;
+      settings.listen = listen;
+      sendSettings();
     },
     send(frame: Uint8Array) {
       if (fallback) {

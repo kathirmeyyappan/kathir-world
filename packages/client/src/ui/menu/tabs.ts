@@ -300,7 +300,7 @@ function go(code: string, me: Me): void {
   switchRoom(code, { name: me.name, ...skinOf(skinChoice(me)) });
 }
 
-function sound({ sfx, conductor, voice }: MenuHooks): Section {
+function sound({ sfx, conductor, voice, listed }: MenuHooks): Section {
   const volume = (label: string, c: Channel): Row => ({
     kind: 'slider',
     label,
@@ -335,6 +335,12 @@ function sound({ sfx, conductor, voice }: MenuHooks): Section {
         can: () => voice.ready,
       },
       { kind: 'words', text: () => voice.status },
+      {
+        kind: 'mutes',
+        players: () => voice.players.filter((p) => !p.bot).map((p) => listed(p.id)),
+        muted: (id) => voice.isMuted(id),
+        toggle: (id) => voice.toggleMute(id),
+      },
     );
   rows.push(stereo);
   return { title: 'SOUND', rows };
