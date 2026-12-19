@@ -84,21 +84,28 @@ const ice: Paint = (px, rng) => {
   }
 };
 
-// Night's: dark panels two metres square, a line of light along each one's edges.
-const neon: Paint = (px, rng) => {
-  const panel = TEXELS / 2;
-  for (let y = 0; y < TEXELS; y++)
-    for (let x = 0; x < TEXELS; x++) {
-      const [u, v] = [x % panel, y % panel];
-      if (v === 0) px(x, y, '#3df2c8');
-      else if (u === 0) px(x, y, '#e455ff');
-      else if (v === 1 || v === panel - 1) px(x, y, '#17494a');
-      else if (u === 1 || u === panel - 1) px(x, y, '#3f1c52');
-      else px(x, y, rng() < 0.05 ? '#1b1830' : '#12101f');
+// Night's: plates of obsidian a metre square, polished like metal: each bevelled, lit along its top
+// and left and dark along the others, with a glint slanting across it.
+const obsidian: Paint = (px, rng) => {
+  const shades = ['#3a3654', '#35314d', '#3f3b5b'];
+  const plate = TEXELS / 4;
+  for (let row = 0; row < TEXELS / plate; row++)
+    for (let col = 0; col < TEXELS / plate; col++) {
+      const color = pick(rng, shades);
+      const glint = 3 + Math.floor(rng() * 6);
+      for (let j = 0; j < plate; j++)
+        for (let i = 0; i < plate; i++) {
+          const [x, y] = [col * plate + i, row * plate + j];
+          if (j === plate - 1 || i === plate - 1) px(x, y, '#191624');
+          else if (j === 0 || i === 0) px(x, y, '#8d88b6');
+          else if (i + j === glint) px(x, y, '#6f69a0');
+          else if (i + j === glint + 1) px(x, y, '#4d4874');
+          else px(x, y, color);
+        }
     }
 };
 
-const LOOKS: Record<SceneryKind, Paint> = { night: neon, grassland: planks, tundra: ice, desert: rock };
+const LOOKS: Record<SceneryKind, Paint> = { night: obsidian, grassland: planks, tundra: ice, desert: rock };
 
 // The marks, each a picture GLYPH texels square in one strip: `#` its figure, on a plate of its own
 // colour with a darker rim.
