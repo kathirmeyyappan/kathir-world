@@ -51,6 +51,18 @@
       const tones = [440, 880];
       const ms = (seconds) => (seconds == null ? '—' : Math.round(seconds * 1000) + ' ms');
 
+      function routes(description) {
+        if (!description) return 'pending';
+        const types = new Set();
+        for (const line of description.sdp.split(/\r?\n/)) {
+          if (!line.startsWith('a=candidate:')) continue;
+          const [, , protocol, , address, , , type] = line.split(' ');
+          const family = address.endsWith('.local') ? 'mDNS' : address.includes(':') ? 'IPv6' : 'IPv4';
+          types.add(protocol.toLowerCase() + ' ' + type + ' ' + family);
+        }
+        return [...types].join(', ') || 'none';
+      }
+
       function start() {
         const audio = new AudioContext();
         const url = new URL('/voice', location.href);
@@ -59,6 +71,7 @@
         const started = performance.now();
         let pc, seat, setup, interval;
         let stopped = false;
+        const stunErrors = new Set();
         const analyser = audio.createAnalyser();
         const bins = new Float32Array(analyser.frequencyBinCount);
         const guard = setTimeout(() => stop('Connection timed out'), 30000);
@@ -68,12 +81,22 @@
           stopped = true;
           clearTimeout(guard);
           clearInterval(interval);
+          const lines = [reason];
+          if (pc && reason !== 'Stopped') {
+            const dtls = pc.getSenders()[0]?.transport?.state ?? 'unknown';
+            lines.push(
+              'ICE ' + pc.iceConnectionState + ' · DTLS ' + dtls,
+              'Browser routes · ' + routes(pc.localDescription),
+              'Server routes · ' + routes(pc.remoteDescription),
+            );
+            if (stunErrors.size) lines.push('STUN errors · ' + [...stunErrors].join(', '));
+          }
           socket.close();
           pc?.close();
           sink.srcObject = null;
           audio.close();
           output.dataset.state = 'stopped';
-          output.textContent = reason;
+          output.textContent = lines.join('\n');
           button.textContent = 'Start test';
           button.onclick = start;
         }
@@ -108,6 +131,7 @@
         async function offer({ seat: index, stun }) {
           seat = index;
           pc = new RTCPeerConnection({ iceServers: stun ? [{ urls: stun }] : [] });
+          pc.onicecandidateerror = (event) => stunErrors.add(event.errorCode);
           pc.onconnectionstatechange = () => {
             if (pc.connectionState === 'failed') stop('WebRTC failed');
             if (pc.connectionState !== 'connected' || interval) return;
@@ -146,7 +170,7 @@
           const message = JSON.parse(data);
           (pc ? pc.setRemoteDescription(message) : offer(message)).catch(fail);
         };
-        socket.onclose = (e) => stop(e.reason || 'Signal connection closed');
+        socket.onclose = (e) => stop(e.reason || 'Signal connection closed (' + e.code + ')');
         button.textContent = 'Stop test';
         button.onclick = () => stop('Stopped');
         output.dataset.state = 'running';

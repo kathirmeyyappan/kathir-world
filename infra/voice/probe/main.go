@@ -87,6 +87,9 @@ func (p *probe) connect(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 	defer pc.Close()
+	pc.OnConnectionStateChange(func(state webrtc.PeerConnectionState) {
+		log.Printf("seat %d: WebRTC %s, ICE %s", seat, state, pc.ICEConnectionState())
+	})
 	ctx, cancel := context.WithTimeout(req.Context(), 25*time.Second)
 	defer cancel()
 	if err := wsjson.Write(ctx, ws, map[string]any{"seat": seat, "stun": p.stun}); err != nil {
@@ -105,7 +108,22 @@ func (p *probe) connect(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 	cancel()
-	<-ws.CloseRead(req.Context()).Done()
+	live := ws.CloseRead(req.Context())
+	ticker := time.NewTicker(15 * time.Second)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-live.Done():
+			return
+		case <-ticker.C:
+			ctx, cancel := context.WithTimeout(live, 10*time.Second)
+			err := ws.Ping(ctx)
+			cancel()
+			if err != nil {
+				return
+			}
+		}
+	}
 }
 
 func handler(stun string) http.Handler {
