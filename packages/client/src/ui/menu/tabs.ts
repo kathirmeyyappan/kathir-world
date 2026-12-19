@@ -100,7 +100,7 @@ export function menuTabs(hooks: MenuHooks, me: Me): Tab[] {
       shown: () => hooks.game().master !== null,
       first: () => hooks.master() && hooks.game().phase !== null,
     },
-    { title: 'SETTINGS', sections: [sound(hooks), seeing(hooks.view), picture(hooks.picture)] },
+    { title: 'SETTINGS', sections: [sound(hooks), picture(hooks.picture), seeing(hooks.view)] },
   ];
 }
 
