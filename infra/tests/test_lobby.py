@@ -61,9 +61,16 @@ def test_join_starts_a_room_only_when_asked(monkeypatch: pytest.MonkeyPatch, tmp
     async def live_session(room_id: str, room_url: str) -> dict[str, str] | None:
         return sessions.get(room_id)
 
-    async def start_session(room_id: str, game: str, public: str, scenery: str) -> dict[str, str]:
+    async def start_session(room_id: str, game: str, public: str, scenery: str, hour: str) -> dict[str, str]:
         started.append(room_id)
-        sessions[room_id] = {"session_id": "sd-1", "token": "tok", "game": game, "public": public, "scenery": scenery}
+        sessions[room_id] = {
+            "session_id": "sd-1",
+            "token": "tok",
+            "game": game,
+            "public": public,
+            "scenery": scenery,
+            "hour": hour,
+        }
         return sessions[room_id]
 
     monkeypatch.setattr(lobby, "room_server", lambda: Server())
@@ -106,10 +113,10 @@ def test_join_starts_a_room_only_when_asked(monkeypatch: pytest.MonkeyPatch, tmp
             assert "made=1" in made.headers["location"] and "made" not in joined.headers["location"]
             # A room is public, and in a scenery, if its creator said so, which every join is handed;
             # global never is.
-            await client.get("/join/open", params={"mode": "create", "public": "1", "scenery": "night"})
+            await client.get("/join/open", params={"mode": "create", "public": "1", "scenery": "night", "hour": "3"})
             joined = await client.get("/join/open", params={"mode": "join"})
             said = parse_qs(urlparse(joined.headers["location"]).query)
-            assert said["public"] == ["1"] and said["scenery"] == ["night"]
+            assert said["public"] == ["1"] and said["scenery"] == ["night"] and said["hour"] == ["3"]
             assert not sessions["derby"]["public"] and not sessions["global"]["public"]
 
             first = (await client.get("/logins", params={"limit": 4})).json()

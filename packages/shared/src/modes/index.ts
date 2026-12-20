@@ -10,7 +10,7 @@ import { Racing } from './racing/referee';
 import { RACING_RULES } from './racing/rules';
 import { Shootout } from './shootout/referee';
 import { SHOOTOUT_RULES } from './shootout/rules';
-import type { RoomScenery, SceneryPick } from './scenery';
+import type { RoomScenery, SceneryChange } from './scenery';
 import type { Soundtrack, Theme } from './soundtracks';
 
 export * from './bots';
@@ -72,7 +72,7 @@ export function isGameModeId(v: unknown): v is GameModeId {
 }
 
 // What makes each mode's game, and its rules.
-const GAMES: Record<GameModeId, new (id: GameModeId, scenery: SceneryPick, room: ModeRoom) => GameMode> = {
+const GAMES: Record<GameModeId, new (id: GameModeId, scenery: SceneryChange, room: ModeRoom) => GameMode> = {
   freeplay: GameMode,
   racing: Racing,
   shootout: Shootout,
@@ -84,7 +84,7 @@ const RULES: Record<GameModeId, Rules> = {
 };
 
 // A room's game in mode `id`, its scenery set to `scenery`.
-export function makeMode(id: GameModeId, scenery: SceneryPick, room: ModeRoom): GameMode {
+export function makeMode(id: GameModeId, scenery: SceneryChange, room: ModeRoom): GameMode {
   return new GAMES[id](id, scenery, room);
 }
 
