@@ -481,17 +481,20 @@ body {
 /* A held scenery's hour between the buttons that step it. */
 .home-steps {
   display: flex;
-  align-items: center;
-  gap: 10px;
+  justify-content: center;
+  gap: 6px;
 }
 .home-steps span {
-  flex: 1;
+  width: 160px;
+  padding: 8px 0;
   text-align: center;
   font: 22px var(--mono);
+  background: #05070c;
+  border: 2px solid rgba(var(--accent-rgb), 0.5);
 }
 .card .home-steps button {
   width: 48px;
-  box-shadow: none;
+  box-shadow: 2px 2px 0 #000;
 }
 .home-steps:has(button:disabled) span {
   opacity: 0.5;
