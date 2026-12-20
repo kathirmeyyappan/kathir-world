@@ -3,7 +3,8 @@
 // of it is the client's alone; the one thing of it the sim reads is the ice an icy day lays
 // (sim/ice.ts).
 // A room's is set to one of the SCENERY_PICKS, its master's to change: `dynamic`, a clock that
-// turns from night to a day of some kind and back, or held at night or at one kind's full day.
+// turns from night to a day of some kind and back, or held at night or at one kind of day, at an
+// hour of the master's choosing.
 import { TICK_RATE } from '../sim/constants';
 import { createRng } from '../sim/rng';
 
@@ -26,8 +27,8 @@ const SEEDS = 2 ** 20; // how many seeds a scenery is dealt one of
 const SUN_UP = HOURS.dawn + HOURS.day + HOURS.dusk;
 const MOON_UP = HOURS.dusk + HOURS.night + HOURS.dawn;
 
-// What time it is: on a clock whose turn began at tick `from`, or held at night or at full day.
-export type Time = { from: number } | 'night' | 'day';
+// What time it is: on a clock whose turn began at tick `from`, or held `at` seconds into a turn.
+export type Time = { from: number } | { at: number };
 
 export interface Scenery {
   day: DayId; // the kind of day it's held at, or of a clock's first
@@ -60,13 +61,58 @@ export function isSceneryPick(v: unknown): v is SceneryPick {
   return SCENERY_PICKS.some((pick) => pick === v);
 }
 
-// A change its room master makes: what the room's scenery is set to.
+// What a room's scenery is set to, as its master changes it: a pick, and the whole hour a held one
+// is held at (unread for `dynamic`), night's hours for night and a day's for a day.
 export interface SceneryChange {
   scenery: SceneryPick;
+  hour: number;
 }
 
 export function isSceneryChange(v: unknown): v is SceneryChange {
-  return typeof v === 'object' && v !== null && 'scenery' in v && isSceneryPick(v.scenery);
+  if (typeof v !== 'object' || v === null || !('scenery' in v) || !('hour' in v)) return false;
+  const { scenery, hour } = v;
+  if (!isSceneryPick(scenery) || typeof hour !== 'number' || !Number.isInteger(hour) || hour < 0 || hour >= 24)
+    return false;
+  return scenery === 'dynamic' || nightAt(hour) === (scenery === 'night');
+}
+
+// What a link's `?scenery=` and `?hour=` set a room's scenery to, or null for none.
+export function sceneryIn(get: (key: string) => string | null): SceneryChange | null {
+  const [scenery, hour] = [get('scenery'), get('hour')];
+  if (!isSceneryPick(scenery)) return null;
+  const change = hour === null ? picked(scenery) : { scenery, hour: Number(hour) };
+  return isSceneryChange(change) ? change : null;
+}
+
+// What a room's scenery is set to.
+export function settingOf({ pick, time }: RoomScenery): SceneryChange {
+  return 'at' in time ? { scenery: pick, hour: Math.round(NIGHTFALL + time.at / HOUR) % 24 } : picked(pick);
+}
+
+// A pick as it's first picked: night held at midnight, a day at noon.
+export function picked(scenery: SceneryPick): SceneryChange {
+  return { scenery, hour: scenery === 'night' ? 0 : 12 };
+}
+
+// A held scenery `by` hours on, round the clock: night once the hour is night's, and the first
+// kind of day once it's out of it.
+export function stepHour({ scenery, hour }: SceneryChange, by: number): SceneryChange {
+  const next = (((hour + by) % 24) + 24) % 24;
+  if (nightAt(next)) return { scenery: 'night', hour: next };
+  return { scenery: scenery === 'night' ? DAY_IDS[0] : scenery, hour: next };
+}
+
+// The light a day is drawn past: at or under it the world is night.
+export const DAYBREAK = 0.5;
+
+// Whether a clock held at `hour` is night.
+function nightAt(hour: number): boolean {
+  return daylightAt({ day: DAY_IDS[0], time: heldAt(hour), seed: 0 }, 0).light <= DAYBREAK;
+}
+
+// A clock held at `hour`.
+export function heldAt(hour: number): Time {
+  return { at: ((((hour - NIGHTFALL) % 24) + 24) % 24) * HOUR };
 }
 
 // How the world is lit at a moment: `light` from 0, night, to 1, full day; `sun`, how far through
@@ -80,13 +126,8 @@ export interface Daylight {
   moon: number;
 }
 
-const NIGHT: Daylight = { light: 0, sun: 0, moon: 0.5 };
-const NOON: Daylight = { light: 1, sun: 0.5, moon: 0 };
-
 export function daylightAt({ time }: Scenery, tick: number): Daylight {
-  if (time === 'night') return NIGHT;
-  if (time === 'day') return NOON;
-  const into = turned(time.from, tick);
+  const into = intoAt(time, tick);
   const sun = risen(into - HOURS.night);
   const light = sun < SUN_UP ? Math.min(1, sun / HOURS.dawn, (SUN_UP - sun) / HOURS.dusk) : 0;
   return { light, sun: through(sun, SUN_UP), moon: through(risen(into + HOURS.dusk), MOON_UP) };
@@ -97,13 +138,13 @@ export function daylightAt({ time }: Scenery, tick: number): Daylight {
 // nightfall, so the kind changes while no day shows.
 export function dayAt({ day, time }: Scenery, tick: number): DayId {
   const turn = turnAt(time, tick);
-  if (typeof time === 'string' || turn <= 0) return day;
+  if ('at' in time || turn <= 0) return day;
   return DAY_IDS[Math.floor(createRng(time.from + turn)() * DAY_IDS.length)];
 }
 
 // Which turn of its clock a time is in at `tick`, its first 0: always 0 for one that's held.
 export function turnAt(time: Time, tick: number): number {
-  return typeof time === 'string' ? 0 : Math.floor((tick - time.from) / (CYCLE * TICK_RATE));
+  return 'at' in time ? 0 : Math.floor((tick - time.from) / (CYCLE * TICK_RATE));
 }
 
 // Seconds since one of them last rose, `since` seconds after a rising of its own.
@@ -116,12 +157,9 @@ function through(risen: number, up: number): number {
   return risen < up ? risen / up : 0;
 }
 
-// The hour on the clock, from 0, midnight, up to 24: midnight where it's held at night, and noon
-// at day.
+// The hour on the clock, from 0, midnight, up to 24.
 export function hourAt({ time }: Scenery, tick: number): number {
-  if (time === 'night') return 0;
-  if (time === 'day') return 12;
-  return (NIGHTFALL + turned(time.from, tick) / HOUR) % 24;
+  return (NIGHTFALL + intoAt(time, tick) / HOUR) % 24;
 }
 
 // Weather that comes and goes by the clock's hours, the same for everyone in a room and never
@@ -149,9 +187,9 @@ export function spellAt(
   return { run: into * HOUR, left: (lasts - into) * HOUR, hard: dice() < hard };
 }
 
-// Seconds into its turn a clock begun at tick `from` is.
-function turned(from: number, tick: number): number {
-  return ((tick - from) / TICK_RATE) % CYCLE;
+// Seconds into its turn a time is at `tick`.
+function intoAt(time: Time, tick: number): number {
+  return 'at' in time ? time.at : ((tick - time.from) / TICK_RATE) % CYCLE;
 }
 
 // The time on a clock that is `seconds` into its turn at `tick`, night's first second being 0:
@@ -160,12 +198,11 @@ export function clockAt(seconds: number, tick: number): Time {
   return { from: tick - Math.round(seconds * TICK_RATE) };
 }
 
-// What `pick` comes to at `tick`, by `random` (0 up to 1): held as it says, or for `dynamic` a
-// clock that's anywhere in its turn, its first day of any kind.
-export function dealScenery(pick: SceneryPick, tick: number, random: () => number): Scenery {
+// What a scenery set as `change` comes to at `tick`, by `random` (0 up to 1): held as it says, or
+// for `dynamic` a clock that's anywhere in its turn, its first day of any kind.
+export function dealScenery({ scenery: pick, hour }: SceneryChange, tick: number, random: () => number): Scenery {
   const seed = Math.floor(random() * SEEDS);
-  if (pick === 'night') return { day: DAY_IDS[0], time: 'night', seed };
-  if (pick !== 'dynamic') return { day: pick, time: 'day', seed };
+  if (pick !== 'dynamic') return { day: pick === 'night' ? DAY_IDS[0] : pick, time: heldAt(hour), seed };
   const day = DAY_IDS[Math.floor(random() * DAY_IDS.length)];
   return { day, time: clockAt(random() * CYCLE, tick), seed };
 }

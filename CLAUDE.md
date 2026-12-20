@@ -1042,31 +1042,35 @@ scenery the room is in and never off what's drawn: an icy day's ice (below) is t
 **What a room is in** is its game's to say, as its music is (`GameState.scenery`, a
 `RoomScenery`): the `pick` its master set (`SCENERY_PICKS`: `dynamic`, `night` or a day by name)
 and what that was dealt as, a `day`, a `seed` (a number of its own, which whatever a day lays
-over the world is placed by) and a `time`, which is held at `night` or `day` (noon) or is a
-clock (`{ from }`, the tick its night began). The clock's day is 24 hours, a turn of ten minutes,
+over the world is placed by) and a `time`, which is held (`{ at }`, the seconds into a turn it's
+held at) or is a clock (`{ from }`, the tick its night began). The clock's day is 24 hours, a turn of ten minutes,
 25 s to the hour (`HOURS`: night from 7pm to 5am, dawn to 7am, day to 5pm, dusk to 7pm), and
 `daylightAt(scenery, tick)` is the one reading of its light, for the Room, the client and anything
 to come: `light` from 0 at night to 1 by day, and `sun` and `moon`, how far through its time up
 each is (0 rising to 1 setting, and 0 while it's down). The two are half a turn of the clock apart
 and each is up through both twilights, the sun from 5am to 7pm and the moon from 5pm to 7am, so at
 twilight one is going down in the west as the other is as far up in the east;
-`hourAt(scenery, tick)` is the hour on it, midnight where it's held at night and noon at day,
-which the client shows to the quarter hour beside a sun or a moon (`ui/RoomClock.ts`: in the
+`hourAt(scenery, tick)` is the hour on it, which the client shows to the quarter hour beside a sun or a moon (`ui/RoomClock.ts`: in the
 menu's head, and on a mouse device in the corner over the music playing). `clockAt(seconds, tick)` is the clock that
 reads that many seconds into its turn now, which is how a time is set. `dealScenery` deals a
-pick: `dynamic` a moment of the clock at random and a kind of day for its first, anything else
-itself, held, by the Room's `stagingRandom`: dice apart from the room's own, so a deal changes
+`SceneryChange` (a pick and the whole hour a held one is held at): `dynamic` a moment of the clock
+at random and a kind of day for its first, anything else itself, held at its hour, by the Room's `stagingRandom`: dice apart from the room's own, so a deal changes
 nothing else that's thrown for, and seeded as they are, since a scenery can move the world. A clock's days are each of
 a kind of its own: `dayAt(scenery, tick)` is the kind of the day it's at or next comes to, the
 one it was dealt through its first turn and one the clock picks each turn after, changed at
 nightfall, when no day shows. It's dealt as the room is made, as its master
-picks another (the ROOM tab's SCENERY, under every mode's own settings, `modes/scenery.ts` in the
-client; in a game only in its lobby), and as a game begins and each of its rounds does
+picks another (the ROOM tab's SCENERY and the TIME under it, under every mode's own settings,
+`modes/scenery.ts` in the client; in a game only in its lobby), and as a game begins and each of its rounds does
 (`Game.stage`, with the soundtrack), so every game and every race of a series has a time of its
 own, the lobby after it carrying on with that clock, and a room fixed to one scenery stays in it.
-A freeplay room's is picked as it's created too (the home screen's SCENERY, there for the modes
-whose `GameModeSpec.setup` names it; `?scenery=`, kept by the lobby and handed on as the game mode
-is, `RoomOptions.scenery`); `global` is always `dynamic`.
+A held pick's hour is the master's: night is picked at midnight and a day at noon (`picked`), and
+the TIME's < and > step it an hour round the clock (`stepHour`), greyed under `dynamic`, a step
+into the day's hours turning night into the first kind of day and one out of them turning a day
+into night, by where the world is drawn as night (`DAYBREAK`: from 6pm to 6am held), which
+`isSceneryChange` holds every change to. A freeplay room's is picked as it's created too (the home
+screen's SCENERY and TIME, there for the modes whose `GameModeSpec.setup` names it; `?scenery=`
+and `?hour=`, `sceneryIn`, kept by the lobby and handed on as the game mode is,
+`RoomOptions.scenery`); `global` is always `dynamic`.
 
 **Drawing it** is `render/scenery/` on the client. `Daytime` follows the room's scenery no faster
 than the eye takes: a clock's dawn and dusk as they come, a change all at once (a game beginning)
@@ -2351,8 +2355,8 @@ to come and go, to be greyed, and to warn of what it does and go at a second pre
 (`ui/pressTwice.ts`, as every way out of a room warns its room master that leaving closes it); and
 `menu.css` is its look. Its tabs are PLAY, COMMANDS (the commands card's buttons, below, each group a `commands` row,
 pressed as the card's are, `Game.useCommand`), SETTINGS and, in a room with a room master, ROOM. A tab can come and go (`Tab.shown`) and be the one the menu opens on
-(`Tab.first`): the ROOM tab is there in a room with a room master, and their menu opens on it in
-a room with a game (see Game modes). A section can come and go too (`Section.shown`): each mode's
+(`Tab.first`): the ROOM tab is there in a room with a room master, and their menu opens on it
+(see Game modes). A section can come and go too (`Section.shown`): each mode's
 settings are a section of the ROOM tab (`modes/index.ts` `MODE_SETTINGS`, the mode's own rows,
 there in a room of that mode, with the room's scenery and then its music under them, which every mode's settings end with (`modes/scenery.ts`, see Scenery; `modes/music.ts`). What a mode's game has on the HUD while it's played is its to say the same way
 (`MODE_HUD`: the line over the view, the top right, a leaderboard, the track's map before a race),

@@ -8,12 +8,13 @@ import {
   BOT_LEVELS,
   FREEPLAY,
   makeMode,
+  picked,
   refusal,
   rulesOf,
   type Dying,
   type GameMode,
   type GameModeId,
-  type SceneryPick,
+  type SceneryChange,
 } from './modes';
 import {
   isClientMessage,
@@ -155,7 +156,7 @@ export type BotSpawner = (request: BotRequest) => Promise<void>;
 
 export interface RoomOptions {
   mode?: GameModeId; // the game it's created in (modes/); freeplay unless given
-  scenery?: SceneryPick; // what its scenery is set to as it's made (modes/scenery.ts); dynamic unless given
+  scenery?: SceneryChange; // what its scenery is set to as it's made (modes/scenery.ts); dynamic unless given
   seed?: number;
   structures?: Structures;
   onEmpty?: () => void;
@@ -200,7 +201,7 @@ export class Room {
   constructor(id: string, opts: RoomOptions = {}) {
     this.id = id;
     this.stagingRng = createRng(((opts.seed ?? Math.random() * 2 ** 32) ^ STAGING) >>> 0);
-    this.mode = makeMode(opts.mode ?? FREEPLAY, opts.scenery ?? 'dynamic', {
+    this.mode = makeMode(opts.mode ?? FREEPLAY, opts.scenery ?? picked('dynamic'), {
       tick: () => this.tick,
       random: () => this.rng(),
       stagingRandom: () => this.stagingRng(),

@@ -24,7 +24,7 @@ import {
 import type { GameAction, GameState } from './index';
 import { GameMode, type Joiner, type Joining } from './mode';
 import { kindOf, placings, type Allowed, type Dying, type Rules } from './rules';
-import { isSceneryChange } from './scenery';
+import { isSceneryChange, settingOf } from './scenery';
 import { deal, isMusicChange, type Soundtrack } from './soundtracks';
 
 // Seconds from the master's START to the game, counted down for everyone.
@@ -196,7 +196,7 @@ export abstract class Game extends GameMode {
   // bots, as every game's are, and its mode's own.
   override changed(player: PlayerState, change: unknown): void {
     if (player.id !== this.master || this.phase !== 'lobby') return;
-    if (isSceneryChange(change)) this.scenery = this.staged(change.scenery);
+    if (isSceneryChange(change)) this.scenery = this.staged(change);
     else if (isMusicChange(change)) {
       if (!('soundtrack' in change)) return;
       this.soundtrack.pick = change.soundtrack;
@@ -366,7 +366,7 @@ export abstract class Game extends GameMode {
   // What it's played in and to from here, as it begins and in a game of rounds as each does: its
   // scenery dealt afresh (a `dynamic` one's day and time are each round's own) and its soundtrack.
   protected stage(): void {
-    this.scenery = this.staged(this.scenery.pick);
+    this.scenery = this.staged(settingOf(this.scenery));
     this.soundtrack.on = this.hear(deal(this.soundtrack.pick, this.id, this.heard, () => this.room.stagingRandom()));
   }
 

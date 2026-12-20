@@ -7,12 +7,12 @@ import {
   Room,
   hashSeed,
   isGameModeId,
-  isSceneryPick,
+  sceneryIn,
   placementFromQuery,
   type ClientLink,
   type GameModeId,
   type RoomListing,
-  type SceneryPick,
+  type SceneryChange,
   type ServerMessage,
 } from '@world/shared';
 import { createBotSpawner } from './bots';
@@ -43,7 +43,7 @@ function log(msg: string): void {
 
 // The room under `key`, made in `mode` with its scenery set to `scenery` if this is the join that
 // makes it, and listed under `code` if that join says it's public.
-function roomFor(key: string, mode: GameModeId, code: string | null, scenery?: SceneryPick): Room {
+function roomFor(key: string, mode: GameModeId, code: string | null, scenery?: SceneryChange): Room {
   const pending = emptyTimers.get(key);
   if (pending) {
     clearTimeout(pending);
@@ -101,11 +101,10 @@ function gameOf(url: URL): GameModeId {
   return isGameModeId(game) && url.searchParams.get('room') !== GLOBAL_ROOM ? game : FREEPLAY;
 }
 
-// What a join says its room's scenery is set to (?scenery=), handed on as its game mode is; the
-// global room's is its own.
-function sceneryOf(url: URL): SceneryPick | undefined {
-  const scenery = url.searchParams.get('scenery');
-  return isSceneryPick(scenery) && url.searchParams.get('room') !== GLOBAL_ROOM ? scenery : undefined;
+// What a join says its room's scenery is set to (?scenery= and ?hour=), handed on as its game mode
+// is; the global room's is its own.
+function sceneryOf(url: URL): SceneryChange | undefined {
+  return (url.searchParams.get('room') !== GLOBAL_ROOM && sceneryIn((key) => url.searchParams.get(key))) || undefined;
 }
 
 // The code a join says its room is listed under (?public=1 beside ?room=), or null: what the room's

@@ -478,6 +478,24 @@ body {
 .home-tab-panel .home-create {
   margin-bottom: 18px;
 }
+/* A held scenery's hour between the buttons that step it. */
+.home-steps {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.home-steps span {
+  flex: 1;
+  text-align: center;
+  font: 22px var(--mono);
+}
+.card .home-steps button {
+  width: 48px;
+  box-shadow: none;
+}
+.home-steps:has(button:disabled) span {
+  opacity: 0.5;
+}
 .card #home-open button.on[data-value='public'] {
   background: #5fd08a;
   border-color: #5fd08a;
