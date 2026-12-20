@@ -106,7 +106,7 @@ export abstract class Game extends GameMode {
   private keys = 0; // how many bots it has ever had, for the next one's key
   private readonly soundtrack: Soundtrack = { pick: 'random', on: null };
   private readonly heard: MusicId[] = []; // every piece dealt, oldest first
-  private podium: number | null = null; // the podium its ceremony is on, by its place among PODIUMS
+  private podium: number | null = null; // the podium its ceremony is on, by its place among PODIUMS, picked as its results stand
 
   // Its mode's rules, the bot that plays its game, the looks its bots are never drawn in, and the
   // kind of podium its winners are shown off on.
@@ -309,6 +309,8 @@ export abstract class Game extends GameMode {
 
   // The game is over, by its clock or by its mode's own rule: its results stand, then its ceremony.
   protected finish(): void {
+    const ofKind = PODIUMS.flatMap((podium, i) => (podium.kind === this.stands ? [i] : []));
+    this.podium = ofKind[Math.floor(this.room.stagingRandom() * ofKind.length)];
     this.to('results', this.room.tick() + RESULTS_SECONDS * TICK_RATE);
   }
 
@@ -317,8 +319,7 @@ export abstract class Game extends GameMode {
   // for on that block, and the rest, those who watched the game among them, in the crowd before
   // the blocks.
   private celebrate(): void {
-    const ofKind = PODIUMS.flatMap((podium, i) => (podium.kind === this.stands ? [i] : []));
-    this.podium = ofKind[Math.floor(this.room.stagingRandom() * ofKind.length)];
+    if (this.podium === null) return this.toLobby();
     const podium = PODIUMS[this.podium];
     const placed = placings(this.rules.standings(this.state));
     this.room.clear();

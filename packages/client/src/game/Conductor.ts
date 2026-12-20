@@ -1,5 +1,5 @@
 // What music the player hears, one piece at a time, by tier: nothing while their look's death plays;
-// the piece on their stereo, if they've put one on; while a game's winners are shown off, its ceremony's;
+// the piece on their stereo, if they've put one on; from a game's results until its lobby is back, its results';
 // while a game is played, its soundtrack; their own look's theme; and otherwise the nearest of
 // what's round them: a dragon's theme from its head, a building's from its walls (the only one
 // heard inside them) and the room's theme as though a way off, so either of the others near enough
@@ -10,6 +10,7 @@ import { Vector3 } from '@babylonjs/core';
 import {
   MUSIC,
   PODIUMS,
+  begun,
   blockOf,
   placings,
   rulesOf,
@@ -19,7 +20,7 @@ import {
   type MusicId,
   type Vec3,
 } from '@world/shared';
-import { CEREMONY_MUSIC, THEME, type Playing, type Wanted } from '../audio/music';
+import { RESULTS_MUSIC, THEME, type Playing, type Wanted } from '../audio/music';
 import { falloff } from '../audio/space';
 import { PLACE_THEMES, type Sfx } from '../audio/Sfx';
 import { VOICES } from '../audio/voices';
@@ -50,12 +51,12 @@ interface Contender extends Wanted {
   holder: string;
 }
 
-// What `me` hears while the room's game shows its winners off: one piece up on a block with them,
-// another in the crowd.
-function ceremonyMusic(game: GameState, me: string): (typeof CEREMONY_MUSIC)['winner'] {
-  if (game.phase !== 'ceremony' || game.podium === null) return null;
+// What `me` hears from the room's game's results until its lobby is back: one piece for whoever
+// took a place on its podium, another for everyone else.
+function resultsMusic(game: GameState, me: string): (typeof RESULTS_MUSIC)['winner'] | null {
+  if (game.podium === null) return null;
   const place = placings(rulesOf(game).standings(game)).get(me);
-  return CEREMONY_MUSIC[blockOf(PODIUMS[game.podium], place) === null ? 'crowd' : 'winner'];
+  return RESULTS_MUSIC[blockOf(PODIUMS[game.podium], place) === null ? 'crowd' : 'winner'];
 }
 
 export class Conductor {
@@ -130,10 +131,10 @@ export class Conductor {
       const id = this.stereo;
       return this.hold({ key: 'stereo', id, at: null, elapsed: clock(`stereo:${id}`, id), how: STEREO, share: 1 });
     }
-    const fanfare = ceremonyMusic(game, me);
-    if (fanfare) {
-      const { music: id, how } = fanfare;
-      return this.hold({ key: 'ceremony', id, at: null, elapsed: clock(`ceremony:${id}`, id), how, share: 1 });
+    const results = resultsMusic(game, me);
+    if (results) {
+      const { music: id, how } = results;
+      return this.hold({ key: 'results', id, at: null, elapsed: clock(`results:${id}`, id), how, share: 1 });
     }
     if (soundtrack && music) {
       const how: Playing = { plays: music.plays, fade: THEME.fade };
@@ -201,12 +202,12 @@ export class Conductor {
     return piece;
   }
 
-  // Sends for the stereo's piece as it's put on, and the soundtrack and the room's theme as soon as
-  // they're dealt.
+  // Sends for the stereo's piece as it's put on, the soundtrack and the room's theme as soon as
+  // they're dealt, and both of a game's results' pieces as it's played, so whichever the player
+  // hears is here as the results come up.
   private fetchAhead(game: GameState): void {
-    const over = game.phase === 'results' || game.phase === 'ceremony';
-    const fanfares = over ? Object.values(CEREMONY_MUSIC).map((piece) => piece?.music) : [];
-    for (const id of [this.stereo, game.soundtrack?.on, game.theme.on, ...fanfares]) {
+    const results = begun(game.phase) ? Object.values(RESULTS_MUSIC).map((piece) => piece.music) : [];
+    for (const id of [this.stereo, game.soundtrack?.on, game.theme.on, ...results]) {
       if (!id || this.wanted.has(id)) continue;
       this.wanted.add(id);
       this.sfx.wantMusic(id);

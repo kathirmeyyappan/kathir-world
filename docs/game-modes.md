@@ -137,8 +137,10 @@ by everyone from one camera that stands still, the world's landmarks behind.
   body faces it empty-handed too (`InputFrame.faceLook`), so its player sees where they're
   pointed. No scope. The HUD is put away but for the results, the banner,
   the names over heads and the chat (`#app.ceremony`, styles.css).
-- **Music** is two slots, one for whoever is up on a block and one for the crowd
-  (`CEREMONY_MUSIC`, `audio/music.ts`; neither has a piece yet, so the world's own plays).
+- **Music** is two pieces, one for whoever takes a place on the podium and one for everyone else
+  (`RESULTS_MUSIC`, `audio/music.ts`), each from its first note as the results come up until the
+  lobby is back, so the podium is picked as the results stand (`Game.finish`). Both are sent for as
+  the game is played.
 
 The master's END GAME ends it as it ends anything, straight to the lobby.
 

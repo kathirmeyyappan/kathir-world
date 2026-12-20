@@ -46,11 +46,12 @@ export interface Falloff {
 // A building's theme, flat over its grounds and gone a way past its walls.
 export const THEME = { plays: -42.6, heard: { half: 15, reach: 45 }, swell: 2.5, fade: 2.5 } satisfies Playing;
 
-// What plays while a game's winners are shown off, to whoever is up with them and to everyone in
-// the crowd: none yet, so the world's own music plays there.
-export const CEREMONY_MUSIC: Record<'winner' | 'crowd', { music: MusicId; how: Playing } | null> = {
-  winner: null,
-  crowd: null,
+// What plays from a game's results until its lobby is back, to whoever took a place on its podium
+// and to everyone else, from its first note as the results come up.
+const RESULTS: Playing = { plays: -36, fade: 1.5 };
+export const RESULTS_MUSIC: Record<'winner' | 'crowd', { music: MusicId; how: Playing }> = {
+  winner: { music: 'results-victory', how: RESULTS },
+  crowd: { music: 'results-loss', how: RESULTS },
 };
 
 // The music volume as this page reaches it: the room host's own (which puts the lobby's address in
