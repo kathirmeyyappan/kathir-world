@@ -349,6 +349,7 @@ export class Game {
     bots: [],
     botSkins: 'all',
     soundtrack: null,
+    audibility: 'proximity',
     theme: { pick: 'shuffle', on: null, paused: false },
     scenery: { pick: 'night', day: 'grassland', time: heldAt(0), seed: 0 },
   };
@@ -1004,6 +1005,15 @@ export class Game {
   // its lobby with no results shown was ended by its room master.
   private setGame(game: GameState): void {
     const ended = (this.game.phase === 'starting' || this.game.phase === 'playing') && game.phase === 'lobby';
+    const voice = this.conn.voice;
+    if (voice && voice.audibility !== game.audibility) {
+      voice.audibility = game.audibility;
+      this.hud.system(
+        game.audibility === 'static'
+          ? 'voice chat now reaches the whole room'
+          : 'voice chat now reaches nearby players only',
+      );
+    }
     this.game = game;
     const track = rulesOf(game).track(game);
     if (track !== this.track) {

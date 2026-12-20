@@ -29,8 +29,8 @@ no banner, and in `global` no room master and no ROOM tab: it is the game as it 
 - Whoever created a room is its room master, for as long as the room lasts, with a crown by their
   name on the roster. `global`, which nobody creates, has none. "Room master" is the name, in what
   players read and in the code: never "game master".
-- Only the master changes the game's settings, starts it and ends it; in a freeplay room, the
-  room's music, all it has to set.
+- Only the master changes the game's settings, starts it and ends it. In Freeplay the master
+  controls the room's scenery, music and voice chat.
 - When the master leaves, the room closes for everyone, who get the disconnected page saying the
   room master ended the room. Any way of leaving counts: the LEAVE ROOM button, a closed tab, a
   lost connection, a reloaded page. A master whose page comes back after one of those is told the
@@ -161,6 +161,14 @@ own `set` reads it). Last of every mode's settings is its music (`modes/music.ts
 rows are the menu's own kinds with the few new ones the modes need (a
 board of players in columns, `Board` in `ui/menu/rows.ts`), and it has to stay clean and easy on a
 phone: a player is dragged to a team, or tapped and then the team.
+
+### Voice chat
+
+Freeplay rooms with voice and a master have a **Voice chat** section under **Room**.
+The master can switch **Player audibility** between **Proximity** (default) and **Static**.
+Players see the change in chat. The choice stays with the room, including for late arrivals.
+In Static everyone who listens can hear unmuted speakers anywhere in the room.
+In global and every phase of Racing and Shootout, [voice stays proximity based](voice.md).
 
 ### Music
 

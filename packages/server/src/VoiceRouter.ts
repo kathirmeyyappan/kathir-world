@@ -1,12 +1,17 @@
 import { randomUUID } from 'node:crypto';
 import type { Duplex } from 'node:stream';
 import WebSocket from 'ws';
-import { VOICE_RANGE, type PlayerState, type Room } from '@world/shared';
+import { VOICE_RANGE, type Audibility, type PlayerState, type Room } from '@world/shared';
 
 type Roles = Record<string, { mic: boolean; listen: boolean }>;
 type Routes = Record<string, Set<string>>;
 
-export function nearby(players: Pick<PlayerState, 'id' | 'pos' | 'bot'>[], roles: Roles, previous: Routes): Routes {
+export function voiceRoutes(
+  players: Pick<PlayerState, 'id' | 'pos' | 'bot'>[],
+  roles: Roles,
+  previous: Routes,
+  audibility: Audibility,
+): Routes {
   const people = players.filter((p) => !p.bot && roles[p.id]);
   const listeners = people.filter((p) => roles[p.id].listen);
   const routes: Routes = {};
@@ -17,7 +22,10 @@ export function nearby(players: Pick<PlayerState, 'id' | 'pos' | 'bot'>[], roles
       if (id === other.id) continue;
       // A metre of hysteresis keeps the link stable at the edge.
       const range = previous[id]?.has(other.id) ? VOICE_RANGE : VOICE_RANGE - 1;
-      if ((pos.x - other.pos.x) ** 2 + (pos.y - other.pos.y) ** 2 + (pos.z - other.pos.z) ** 2 < range ** 2)
+      if (
+        audibility === 'static' ||
+        (pos.x - other.pos.x) ** 2 + (pos.y - other.pos.y) ** 2 + (pos.z - other.pos.z) ** 2 < range ** 2
+      )
         heardBy.add(other.id);
     }
     if (heardBy.size) routes[id] = heardBy;
@@ -45,7 +53,7 @@ export class VoiceRouter {
       } catch {
         return control.terminate();
       }
-      const routes = nearby(room.players, roles, previous);
+      const routes = voiceRoutes(room.players, roles, previous, room.audibility);
       const changes: Record<string, string[]> = {};
       for (const [id, ids] of Object.entries(routes)) {
         const last = previous[id];

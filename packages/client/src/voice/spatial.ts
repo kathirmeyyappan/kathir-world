@@ -1,4 +1,5 @@
-import { VOICE_RANGE, type Vec3 } from '@world/shared';
+import { VOICE_RANGE, type Audibility, type Vec3 } from '@world/shared';
+import { createLimiter } from '../audio/level';
 import { distance } from '../audio/space';
 
 const FULL = 15;
@@ -8,15 +9,24 @@ export function voiceLevel(d: number) {
   return 1 - t * t * (3 - 2 * t);
 }
 
+export function voiceOutput(audio: BaseAudioContext) {
+  const volume = audio.createGain();
+  const lowCut = new BiquadFilterNode(audio, { type: 'highpass', frequency: 100, Q: -3 });
+  const presence = new BiquadFilterNode(audio, { type: 'peaking', frequency: 3000, Q: 0.8, gain: 3 });
+  const boost = new GainNode(audio, { gain: 2.5 });
+  volume.connect(lowCut).connect(presence).connect(boost).connect(createLimiter(audio));
+  return volume;
+}
+
 export function spatial(audio: AudioContext, source: AudioNode, output: AudioNode) {
   const gain = new GainNode(audio, { gain: 0 });
   const pan = audio.createStereoPanner();
   source.connect(gain).connect(pan).connect(output);
   return {
-    update(me: Vec3, yaw: number, at: Vec3) {
-      const d = distance(me, at);
+    update(me: Vec3, yaw: number, at: Vec3, audibility: Audibility) {
+      const d = audibility === 'static' ? 0 : distance(me, at);
       const level = voiceLevel(d);
-      const right = (at.x - me.x) * Math.cos(yaw) - (at.z - me.z) * Math.sin(yaw);
+      const right = d ? (at.x - me.x) * Math.cos(yaw) - (at.z - me.z) * Math.sin(yaw) : 0;
       const time = audio.currentTime;
       gain.gain.setTargetAtTime(level, time, 0.015);
       pan.pan.setTargetAtTime(right / Math.max(1, d), time, 0.015);

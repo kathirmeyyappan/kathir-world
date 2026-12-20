@@ -7,7 +7,7 @@ import type { SpawnArea } from '../content/regions';
 import type { Worn } from '../sim/avatars';
 import type { PlayerState, Vec3 } from '../sim/types';
 import type { Plays } from './bots';
-import type { GameAction, GameModeId, GameState } from './index';
+import type { Audibility, GameAction, GameModeId, GameState } from './index';
 import type { MusicId } from '../content/music';
 import { TICK_RATE } from '../sim/constants';
 import { iceAt, type Ice } from '../sim/ice';
@@ -68,6 +68,7 @@ export class GameMode {
   // a room nobody made (global), and until its maker is in it: someone they told the code to can be
   // seated first, and isn't its master for that.
   protected master: string | null = null;
+  audibility: Audibility = 'proximity';
   protected readonly theme: Theme = { pick: 'shuffle', on: null, paused: false }; // the room's theme (soundtracks.ts), its master's to set
   private order: MusicId[] = []; // the shuffle's pieces, dealt at the room's first step
   private turn = 0; // how many of them the shuffle has been on
@@ -109,6 +110,7 @@ export class GameMode {
       botSkins: 'all',
       soundtrack: null,
       podium: null,
+      audibility: this.audibility,
       theme: { ...this.theme },
       scenery: { ...this.scenery },
     };
@@ -150,10 +152,16 @@ export class GameMode {
   // ground past the edge, a crash).
   died(_victim: PlayerState, _killer: PlayerState | null): void {}
 
-  // A player asked for a change to the game's settings (a `settings` message): the room's scenery
-  // and its theme, its master's to set.
+  // Freeplay settings are the room master's to change at any time.
   changed(player: PlayerState, change: unknown): void {
     if (player.id !== this.master) return;
+    if (change && typeof change === 'object' && 'audibility' in change) {
+      const { audibility } = change;
+      if (audibility !== 'proximity' && audibility !== 'static') return;
+      if (audibility === this.audibility) return;
+      this.audibility = audibility;
+      return this.room.publish();
+    }
     if (isSceneryChange(change)) {
       this.scenery = this.staged(change);
       return this.room.publish();

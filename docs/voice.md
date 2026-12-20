@@ -1,6 +1,6 @@
-# Proximity voice
+# Voice chat
 
-Node decides who is close enough to hear a speaker. A Go process alongside Node forwards the
+Node decides who can hear a speaker. A Go process alongside Node forwards the
 speaker's compressed audio to those listeners. Each listener's browser sets the volume and stereo
 direction as the players move. [Run it locally](development.md#proximity-voice).
 
@@ -10,6 +10,12 @@ choice across rooms. The browser asks for mic access when you press
 play if permission is needed. Choose **MIC OFF** on the join screen to listen only. Under
 **Settings → Sound**, you can change your mic, adjust **Player voices** or mute individual
 players.
+
+In a hosted Freeplay room, the room master can change **Room → Voice chat → Player audibility**
+at any time. **Proximity** is the default in every room. **Static** lets listeners hear
+speakers across the room, centered at full distance gain. Changing modes leaves mic, volume
+and mute choices alone. Static can send more copies of each speaker's audio in spread-out rooms.
+The global room, Racing and Shootout always use proximity.
 
 ![The game connection supplies a ticket. Voice uses a separate socket, with audio going directly to the Go relay over WebRTC when possible.](voice-flow.png)
 
@@ -34,7 +40,7 @@ connections from Node. Each room gets its own routing table.
 
 ## Following one speaker
 
-Suppose Alice speaks and Bob is 20 m away with his mic off and listening on.
+In Proximity, suppose Alice speaks and Bob is 20 m away with his mic off and listening on.
 
 - Every 200 ms, [Go](../infra/voice/routes.go) sends Node the mic and listening flags for each
   voice connection in this room. [Node](../packages/server/src/VoiceRouter.ts) checks distances
@@ -52,6 +58,11 @@ Suppose Alice speaks and Bob is 20 m away with his mic off and listening on.
   15 m and fades smoothly to zero at 80 m. Node removes the route at 80 m and requires a
   distance under 79 m to open it again, so a player near the edge doesn't keep switching
   in and out. Ghosts use the same rules as living players.
+
+In Static, Node skips the distance test and the browser skips panning and distance falloff.
+The same relay still enforces each listener's mutes. The room sends its choice in `welcome.game`
+and subsequent `game` messages. Both modes use one output chain per listener to reduce rumble,
+bring out consonants and raise quiet speech before the limiter.
 
 ## What leaves the container?
 

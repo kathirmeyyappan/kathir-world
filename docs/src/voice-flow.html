@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Proximity voice in Kathir World</title>
+<title>Voice chat in Kathir World</title>
 <style>
   body { margin: 0; background: #0f1117; font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif }
   svg { display: block }
@@ -30,7 +30,7 @@
     <marker id="green" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto-start-reverse"><path d="M0 0 L7 3.5 L0 7 Z" fill="#5ee6a8"/></marker>
     <marker id="purple" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto-start-reverse"><path d="M0 0 L7 3.5 L0 7 Z" fill="#c5a2ff"/></marker>
   </defs>
-  <text id="title" x="48" y="52" class="title">How proximity voice reaches a nearby player</text>
+  <text id="title" x="48" y="52" class="title">How voice chat reaches other players</text>
   <text x="48" y="84" class="left dim">Each player connects to the relay. The game server decides who can hear them.</text>
   <rect x="602" y="108" width="910" height="705" rx="20" fill="#151b26" stroke="#1b2230"/>
   <text x="1057" y="139" class="label dim">ONE MODAL ROOM CONTAINER</text>
@@ -40,7 +40,7 @@
   <text x="216" y="197" class="name">Browser</text>
   <text x="216" y="226" class="dim">Capture, volume and stereo</text>
   <text x="806" y="197" class="name">Node game server</text>
-  <text x="806" y="226" class="dim">Player identity and distance</text>
+  <text x="806" y="226" class="dim">Player identity and audibility</text>
   <text x="1308" y="197" class="name">Go voice relay</text>
   <text x="1308" y="226" class="dim">Forward one stream per speaker</text>
   <path class="life" d="M216 250 V780 M806 250 V582 M806 677 V780 M1308 250 V780"/>
@@ -57,8 +57,8 @@
   </g>
   <g class="route">
     <text x="48" y="471" class="left label route">ROUTING</text>
-    <text x="511" y="469">Five times a second, Node checks distance</text>
-    <text x="511" y="497" class="dim">using the positions already in the game.</text>
+    <text x="511" y="469">Node updates listeners five times a second.</text>
+    <text x="511" y="497" class="dim">Proximity uses distance. Static includes the whole room.</text>
     <text x="511" y="532" class="dim">Only IDs and flags cross the local routing socket.</text>
     <text x="1057" y="453">Mic and listening flags by player ID</text>
     <path class="line" d="M1300 468 H814"/>
