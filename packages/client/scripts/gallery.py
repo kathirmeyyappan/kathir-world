@@ -3,7 +3,7 @@ public/assets/guide/), filmed from the game and kept on the repo's `gallery` rel
 git, since every version of a file committed is in every clone for good.
 
     python packages/client/scripts/gallery.py clip <id> <film.mp4> --still S [--keep-source | --from S --to S]
-    python packages/client/scripts/gallery.py upload [photos.zip]   (npm run gallery:upload [-- photos.zip])
+    npm run gallery:upload -- [photos.zip] [--delete FILE ...]
     python packages/client/scripts/gallery.py pull
 
 `clip` writes a video into the gallery folder (<id>.mp4, 1600 x 900) with its three stills: <id>.jpg,
@@ -14,17 +14,21 @@ and crops only the thumbnails to fill the gallery tiles. A photo is
 <id>.jpg at 1600 x 900 and its 480 x 270 <id>-thumb.jpg. The id then goes in GALLERY
 (guide/content.ts), with `video: true` for a video, and in the README, linked where Pages serves it.
 
-`upload` puts every file in the folders that the release doesn't have, or has another size of, on
-it, making it if it isn't there (gh, logged in with push access), unpacking a zip over them first if
-it's given one (what a cloud session hands over: a folder of the guide's to each of its top
-folders), and `pull` fetches whatever of the release isn't here yet or differs: `npm run dev` runs
-it first, and the deploy before it builds the site. A release is one flat list, so a file is on it
-as `<folder>.<file>`.
+`upload` unpacks an optional ZIP and uploads new and resized local files to the gallery release using gh.
+A ZIP contains paths like gallery/duel.jpg. With --delete, only files from the ZIP are uploaded,
+then the named files are removed. Omit the ZIP for deletion alone. Cached copies are moved to a
+temporary directory so a later upload won't restore them. For example,
+
+    npm run gallery:upload -- photos.zip --delete gallery/old.jpg gallery/old-thumb.jpg
+
+`pull` fetches missing and resized assets before dev and deploy. Each release asset is named
+`<folder>.<file>`.
 """
 
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -90,29 +94,81 @@ def clip(args: argparse.Namespace) -> None:
     print(f"gallery: {out.name}, {out.stat().st_size / 1e6:.1f} MB, and its stills")
 
 
+def asset_name(value: str) -> str:
+    folder, _, name = value.partition("/" if "/" in value else ".")
+    if (
+        folder not in FOLDERS
+        or not re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9_.-]*", name)
+        or Path(name).suffix not in KINDS
+    ):
+        raise argparse.ArgumentTypeError(f"expected an exact guide asset like gallery/duel.jpg, got {value!r}")
+    return f"{folder}.{name}"
+
+
+def unpack(path: str, remove: set[str]) -> set[str]:
+    with zipfile.ZipFile(path) as archive:
+        if not remove:
+            archive.extractall(GUIDE)
+            return set()
+        members = {}
+        for entry in archive.infolist():
+            name = entry.filename
+            if entry.is_dir() or name.startswith("__MACOSX/") or Path(name).name == ".DS_Store":
+                continue
+            if "/" not in name:
+                sys.exit(f"expected a folder in ZIP path {name!r}")
+            try:
+                members[asset_name(name)] = entry
+            except argparse.ArgumentTypeError as e:
+                sys.exit(str(e))
+        if not members:
+            sys.exit("gallery: no assets in ZIP")
+        if conflict := remove.intersection(members):
+            sys.exit(f"gallery: cannot upload and delete {', '.join(sorted(conflict))}")
+        archive.extractall(GUIDE, members=members.values())
+        return set(members)
+
+
 def upload(args: argparse.Namespace) -> None:
-    if args.zip:
-        with zipfile.ZipFile(args.zip) as files:
-            files.extractall(GUIDE)
-    if subprocess.run(["gh", "release", "view", RELEASE, "-R", REPO], capture_output=True, check=False).returncode != 0:
+    remove = set(args.delete)
+    incoming = unpack(args.zip, remove) if args.zip else set()
+    view = ["gh", "release", "view", RELEASE, "-R", REPO, "--json", "assets"]
+    listed = subprocess.run(view, capture_output=True, text=True, check=False)
+    if listed.returncode:
+        if remove:
+            sys.exit(listed.stderr.strip() or "gallery: could not read the release")
         notes = "The guide's gallery (packages/client/scripts/gallery.py)."
         subprocess.run(
             ["gh", "release", "create", RELEASE, "-R", REPO, "--title", "Gallery", "--notes", notes], check=True
         )
-    listed = subprocess.run(
-        ["gh", "release", "view", RELEASE, "-R", REPO, "--json", "assets"], capture_output=True, text=True, check=True
-    )
+        listed = subprocess.run(view, capture_output=True, text=True, check=True)
     there = {a["name"]: a["size"] for a in json.loads(listed.stdout)["assets"]}
     here = {f"{folder}.{p.name}": p for folder in FOLDERS for p in sorted((GUIDE / folder).glob("*"))}
-    files = {name: p for name, p in here.items() if p.suffix in KINDS and there.get(name) != p.stat().st_size}
-    if not files:
+    files = {
+        name: p
+        for name, p in here.items()
+        if (not remove or name in incoming) and p.suffix in KINDS and there.get(name) != p.stat().st_size
+    }
+    if files:
+        with tempfile.TemporaryDirectory() as tmp:
+            named = [shutil.copy(p, Path(tmp) / name) for name, p in files.items()]
+            subprocess.run(["gh", "release", "upload", RELEASE, "-R", REPO, "--clobber", *named], check=True)
+        print(f"gallery: uploaded {', '.join(files)}")
+    elif not remove:
         print("gallery: the release has every file here")
-        return
-    # gh names an asset after its file, so each goes up from a copy under the name it has there.
-    with tempfile.TemporaryDirectory() as tmp:
-        named = [shutil.copy(p, Path(tmp) / name) for name, p in files.items()]
-        subprocess.run(["gh", "release", "upload", RELEASE, "-R", REPO, "--clobber", *map(str, named)], check=True)
-    print(f"gallery: uploaded {', '.join(files)}")
+
+    backup = None
+    for name in sorted(remove):
+        if name in there:
+            subprocess.run(["gh", "release", "delete-asset", RELEASE, name, "-R", REPO, "--yes"], check=True)
+            print(f"gallery: deleted {name}")
+        else:
+            print(f"gallery: already absent: {name}")
+        if name in here and here[name].is_file():
+            if backup is None:
+                backup = Path(tempfile.mkdtemp(prefix="gallery-removed-"))
+                print(f"gallery: saving removed local files in {backup}")
+            shutil.move(here[name], backup / name)
 
 
 def pull(_: argparse.Namespace) -> None:
@@ -152,6 +208,15 @@ def main() -> None:
     c.set_defaults(run=clip)
     u = sub.add_parser("upload")
     u.add_argument("zip", nargs="?", help="a zip of the guide's photo folders to unpack over them first")
+    u.add_argument(
+        "--delete",
+        nargs="+",
+        action="extend",
+        type=asset_name,
+        default=[],
+        metavar="FILE",
+        help="remove exact paths (gallery/duel.jpg or gallery.duel.jpg) after upload, or alone without a ZIP",
+    )
     u.set_defaults(run=upload)
     sub.add_parser("pull").set_defaults(run=pull)
     args = parser.parse_args()
