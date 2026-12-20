@@ -4,7 +4,7 @@
 // (night.ts), the world's own look. Everything else that's drawn knows nothing of this: whatever fades into
 // the distance reads the scene's own fog colour, and what's lit is lit by the scene's lights.
 import { Color3, Vector3 } from '@babylonjs/core';
-import type { DayId, Footfall, SceneryKind, Spells } from '@world/shared';
+import { DAYBREAK, type DayId, type Footfall, type SceneryKind, type Spells } from '@world/shared';
 import { DESERT } from './desert';
 import { GRASSLAND } from './grassland';
 import { NIGHT } from './night';
@@ -165,7 +165,7 @@ export class Lighting {
 
   // What the world reads as: its day once the day's ground shows (shaders.ts), and night until then.
   get kind(): SceneryKind {
-    return this.light > 0.5 ? this.day : 'night';
+    return this.light > DAYBREAK ? this.day : 'night';
   }
 
   // How much of the day's ground shows, as the ground's shader has it (`dark`, shaders.ts): what

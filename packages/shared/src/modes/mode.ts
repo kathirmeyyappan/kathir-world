@@ -12,7 +12,7 @@ import type { MusicId } from '../content/music';
 import { TICK_RATE } from '../sim/constants';
 import { iceAt, type Ice } from '../sim/ice';
 import { growthAt, type Growth } from '../sim/props';
-import { dealScenery, isSceneryChange, type RoomScenery, type SceneryPick } from './scenery';
+import { dealScenery, isSceneryChange, type RoomScenery, type SceneryChange } from './scenery';
 import { isMusicChange, SHUFFLE_SECONDS, lobbyShuffle, type Theme, type ThemeControl } from './soundtracks';
 
 // What everyone is told as the room closes behind its master.
@@ -78,15 +78,15 @@ export class GameMode {
 
   constructor(
     readonly id: GameModeId,
-    scenery: SceneryPick,
+    scenery: SceneryChange,
     protected readonly room: ModeRoom,
   ) {
     this.scenery = this.staged(scenery);
   }
 
-  // The room's scenery set to `pick` and dealt afresh: a new day and a new time for `dynamic`.
-  protected staged(pick: SceneryPick): RoomScenery {
-    return { pick, ...dealScenery(pick, this.room.tick(), () => this.room.stagingRandom()) };
+  // The room's scenery set as `change` says and dealt afresh: a new day and a new time for `dynamic`.
+  protected staged(change: SceneryChange): RoomScenery {
+    return { pick: change.scenery, ...dealScenery(change, this.room.tick(), () => this.room.stagingRandom()) };
   }
 
   // The ice the room's day has laid over the ground at `tick` (sim/ice.ts), or null with none.
@@ -163,7 +163,7 @@ export class GameMode {
       return this.room.publish();
     }
     if (isSceneryChange(change)) {
-      this.scenery = this.staged(change.scenery);
+      this.scenery = this.staged(change);
       return this.room.publish();
     }
     if (!isMusicChange(change) || 'soundtrack' in change) return;

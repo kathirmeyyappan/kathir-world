@@ -144,8 +144,8 @@ The master's END GAME ends it as it ends anything, straight to the lobby.
 
 ### The ROOM tab
 
-The menu's fourth tab, there in a room with a master, and the one the master's menu opens on in a
-room with a game (`Tab.shown` and `Tab.first`, `ui/menu/rows.ts`; `theGame` in `ui/menu/tabs.ts`).
+The menu's fourth tab, there in a room with a master, and the one the master's menu opens on
+(`Tab.shown` and `Tab.first`, `ui/menu/rows.ts`; `theGame` in `ui/menu/tabs.ts`).
 In a game it names the mode,
 and has START GAME in the lobby and END GAME in a game, the master's to press and greyed for
 everyone else; the menu goes as either is pressed. START is there to press once the game is set up
@@ -191,7 +191,7 @@ none or a track (MUSIC), under which they can pause it and, on the shuffle, skip
 A room is in a scenery (`GameState.scenery`, `modes/scenery.ts`; Scenery in CLAUDE.md is how it's
 drawn): night, or one of the kinds of day, by a clock that turns from one to the other or held at
 one. Its master's SCENERY, under every mode's own settings, is `dynamic` (a clock, each of its
-days a kind dealt at random), `night` or a day by name, held; in a game it's set in the lobby, in freeplay
+days a kind dealt at random), `night` or a day by name, held at the hour the TIME under it says; in a game it's set in the lobby, in freeplay
 whenever, and a freeplay room can be made in one (`GameModeSpec.setup`, the home screen's field).
 It's dealt where the soundtrack is (`Game.stage`): as a game begins, and in a game of rounds as
 each does, so under `dynamic` every game and every race starts at a time of day of its own, on a
@@ -490,7 +490,7 @@ packages/shared/src/modes/
 packages/client/src/modes/
   index.ts      what each mode adds to the client, by mode: its settings' rows, what its game has on the HUD
   bots.ts       the rows every game's settings have for its bots: how many, and one on a board with its level
-  scenery.ts    the row every mode's settings start with: the room's scenery
+  scenery.ts    the rows every mode's settings have for the room's scenery and its time
   music.ts      the row each mode's own settings start with: a game's soundtrack, or a freeplay room's theme
   shootout/     its settings (settings.ts: the board of teams, the clock) and its HUD (hud.ts: points and clock)
   racing/       its settings (settings.ts: how many races, the racers) and its HUD (hud.ts: the grid's

@@ -2,7 +2,7 @@
 // the clock that says when there's any and where it lies (modes/scenery.ts), what a kart's tires
 // hold on it, and a few of the sim's own answers, which the Python reading of the rule
 // (modal-bots/common/map/ice.py) is held to by a test. Built at once.
-import { DAY_IDS, HOURS, ICY, type Scenery, type Time } from '../../modes/scenery';
+import { DAY_IDS, HOURS, ICY, heldAt, type Scenery, type Time } from '../../modes/scenery';
 import { TICK_RATE } from '../constants';
 import { ICE, iceAt, iced, type Ice } from '../ice';
 import { LATTICE } from '../lattice';
@@ -35,7 +35,7 @@ export function buildIceMap(): IceMap {
   const times: IceMap['times'] = [];
   const iceTimes: Ice[] = [];
   while (times.length < CHECKS) {
-    const time: Time = rng() < 0.2 ? pick(['night', 'day'] as const) : { from: -Math.floor(rng() * turn) };
+    const time: Time = rng() < 0.2 ? heldAt(Math.floor(rng() * 24)) : { from: -Math.floor(rng() * turn) };
     const scenery: Scenery = { day: rng() < 0.5 ? 'tundra' : pick(DAY_IDS), time, seed: Math.floor(rng() * 2 ** 20) };
     const tick = Math.floor(rng() * 4 * turn);
     const ice = iceAt(scenery, tick);

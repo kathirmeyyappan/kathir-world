@@ -39,6 +39,7 @@ import {
   lifeOf,
   createRng,
   clockAt,
+  heldAt,
   dayAt,
   hashSeed,
   isGrounded,
@@ -350,7 +351,7 @@ export class Game {
     soundtrack: null,
     audibility: 'proximity',
     theme: { pick: 'shuffle', on: null, paused: false },
-    scenery: { pick: 'night', day: 'grassland', time: 'night', seed: 0 },
+    scenery: { pick: 'night', day: 'grassland', time: heldAt(0), seed: 0 },
   };
   private tick = 0;
   // The time of day the world is drawn at (render/scenery), following the room's scenery from its
@@ -2052,7 +2053,8 @@ export class Game {
   // Holds the world in a `day` at an hour whatever the room says: night, full day, or `at` seconds
   // into the clock's turn, from where it runs on.
   stage(day: DayId, at: 'night' | 'day' | number): void {
-    this.staged = { day, time: typeof at === 'number' ? clockAt(at, this.tick) : at, seed: 0 };
+    const time = typeof at === 'number' ? clockAt(at, this.tick) : heldAt(at === 'night' ? 0 : 12);
+    this.staged = { day, time, seed: 0 };
     this.daytime = new Daytime(this.staged, this.tick);
   }
 
