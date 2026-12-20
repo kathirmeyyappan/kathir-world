@@ -213,22 +213,26 @@ export function reach<T extends Target>(
 }
 
 // Where the ray first enters the shape within maxT, and what part that is: a capsule's head band
-// or body, the sphere that is the head, a weak point's sphere (passed through unless the ray is
-// coming up from below), or the body.
+// or body; or of spheres, a weak point's (reached only by a ray coming up from below, and taken
+// before the head and body spheres, which reach well under the underside it's set in), else the
+// nearest of the head and the body.
 function rayShape(o: Vec3, d: Vec3, shape: HitShape, maxT: number): { t: number; part: HitPart } | null {
   if (shape.kind === 'capsule') {
     const t = rayCapsule(o, d, shape.eye, shape.box, maxT);
     return t === null ? null : { t, part: isHeadshot(o.y + d.y * t, shape.eye.y, shape.box) ? 'head' : 'body' };
   }
-  let best: { t: number; sphere: Sphere } | null = null;
-  for (const s of shape.spheres) {
-    if (s.weak !== undefined && d.y <= 0) continue;
-    const t = raySphere(o, d, s, s.r);
-    if (t !== null && t <= maxT && (best === null || t < best.t)) best = { t, sphere: s };
-  }
-  if (!best) return null;
-  const { sphere } = best;
-  return { t: best.t, part: sphere.weak !== undefined ? sphere.weak : sphere.head ? 'head' : 'body' };
+  const nearest = (spheres: Sphere[]) => {
+    let best: { t: number; sphere: Sphere } | null = null;
+    for (const s of spheres) {
+      const t = raySphere(o, d, s, s.r);
+      if (t !== null && t <= maxT && (best === null || t < best.t)) best = { t, sphere: s };
+    }
+    return best;
+  };
+  const weak = d.y > 0 ? nearest(shape.spheres.filter((s) => s.weak !== undefined)) : null;
+  if (weak?.sphere.weak !== undefined) return { t: weak.t, part: weak.sphere.weak };
+  const best = nearest(shape.spheres.filter((s) => s.weak === undefined));
+  return best && { t: best.t, part: best.sphere.head ? 'head' : 'body' };
 }
 
 // Distance along the ray to the hitbox of a player whose eyes are at `eye`, or null. Checks the ray

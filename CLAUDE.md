@@ -1854,7 +1854,8 @@ go with it, so a dragon grows or shrinks by that one number (and the bots' bodie
 hitboxes). A weak point (`WeakPoint`: the link it's under, how far `below` the link's middle, its
 radius) is a sphere hung under a link, there only while the link lies flat enough to have an
 underside (`weakPointAt`), and a shot reaches it only from below (`combat.ts` keeps it out of a
-shot coming down); a look with any is hurt through them alone (`hurt`: a whole heart a crystal,
+shot coming down), but from below before the head's and body's spheres, which reach well under the
+underside it's set in; a look with any is hurt through them alone (`hurt`: a whole heart a crystal,
 the bullet that reaches one shattering it, a spray washing over it (`ItemSpec.shatters`),
 `DragonState.shattered` over the wire, and nothing for a hit anywhere else or on one already
 gone), so Colgera's three rings are three crystal hearts.

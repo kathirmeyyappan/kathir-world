@@ -60,6 +60,7 @@ import {
   wall,
   ramp,
   dragonShape,
+  weakPointAt,
   PINEAPPLE_DOOR,
   PINEAPPLE_HORN,
   middleOf,
@@ -2088,7 +2089,13 @@ test('/colgera: a crystal heart a ring, shattered by a bullet up into its unders
   assert.equal(alice.hearts, 2, 'a spray shatters nothing');
   assert.deepEqual(alice.dragon!.shattered, [0]);
   room.receive(idb, { t: 'chat', text: '/gun' });
-  under(6);
+  // A shot up at the crystal at a slant from back along the body: the body's sphere behind it,
+  // which reaches far under the ring, doesn't stand in its way.
+  const crystal = weakPointAt(alice.pos, alice.dragon!.spine, shape.weak[1])!;
+  bob.pos = { x: crystal.x - 12, y: EYE_HEIGHT, z: 0 };
+  reload();
+  press(room, idb, -Math.atan2(crystal.y - EYE_HEIGHT, 12), false, Math.PI / 2);
+  assert.deepEqual(alice.dragon!.shattered, [0, 1], 'shot at a slant');
   under(16);
   assert.equal(alice.hearts, 0);
   assert.ok(alice.dead, 'the third crystal was the last');
