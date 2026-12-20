@@ -547,6 +547,14 @@
 #menu .steps.off .reading {
   border-color: rgba(255, 255, 255, 0.2);
 }
+#menu .steps:not(:has(.step:enabled)) {
+  opacity: 0.4;
+  filter: grayscale(1);
+  box-shadow: none;
+}
+#menu .steps:not(:has(.step:enabled)) .step:disabled {
+  opacity: 1;
+}
 #menu .stepper .hint {
   margin-top: 2px;
   font-size: 15px;
