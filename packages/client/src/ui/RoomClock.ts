@@ -24,7 +24,13 @@ export class RoomClock {
     const minutes = Math.floor((hour * 60) / STEP) * STEP;
     if (minutes === this.shown) return;
     this.shown = minutes;
-    const h = Math.floor(minutes / 60);
-    this.time.textContent = `${((h + 11) % 12) + 1}:${String(minutes % 60).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+    this.time.textContent = clockText(hour);
   }
+}
+
+// An hour on the clock as it reads, to the quarter hour: 12:00 AM up to 11:45 PM.
+export function clockText(hour: number): string {
+  const minutes = Math.floor((hour * 60) / STEP) * STEP;
+  const h = Math.floor(minutes / 60);
+  return `${((h + 11) % 12) + 1}:${String(minutes % 60).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
 }

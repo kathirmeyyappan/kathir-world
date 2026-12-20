@@ -29,6 +29,9 @@ import {
   HOURS,
   daylightAt,
   hourAt,
+  heldAt,
+  picked,
+  stepHour,
   spellAt,
   type Scenery,
   iceAt,
@@ -338,25 +341,39 @@ test("a room has a master: whoever made it, told to everyone, whose leaving ends
   assert.equal(told(e).theme.pick, 'shuffle', "the theme is its master's to set");
   free.receive(idd, { t: 'settings', change: { theme: 'rake-hornpipe' } });
   assert.deepEqual(told(e).theme, { pick: 'rake-hornpipe', on: 'rake-hornpipe', paused: false });
-  free.receive(ide, { t: 'settings', change: { scenery: 'night' } });
+  free.receive(ide, { t: 'settings', change: picked('night') });
   assert.equal(told(e).scenery.pick, 'dynamic', 'as its scenery is');
-  free.receive(idd, { t: 'settings', change: { scenery: 'grassland' } });
+  free.receive(idd, { t: 'settings', change: picked('tundra') });
   const { seed, ...held } = told(e).scenery;
-  assert.deepEqual(held, { pick: 'grassland', day: 'grassland', time: 'day' }, 'held at that day');
+  assert.deepEqual(held, { pick: 'tundra', day: 'tundra', time: heldAt(12) }, 'held at that day, at noon');
   assert.ok(Number.isInteger(seed), 'with a seed of its own');
+  free.receive(idd, { t: 'settings', change: { scenery: 'night', hour: 12 } });
+  assert.equal(told(e).scenery.pick, 'tundra', 'never night at noon');
+  const hours = (from: Parameters<typeof stepHour>[0], by: number) =>
+    Array.from({ length: 4 }, (_, i) => stepHour(from, by * (i + 1)));
+  assert.deepEqual(
+    hours(picked('tundra'), 2).map(({ scenery, hour }) => `${scenery} ${hour}`),
+    ['tundra 14', 'tundra 16', 'night 18', 'night 20'],
+    'an hour stepped into the evening is night',
+  );
+  assert.deepEqual(
+    hours({ scenery: 'night', hour: 23 }, 2).map(({ scenery, hour }) => `${scenery} ${hour}`),
+    ['night 1', 'night 3', 'night 5', 'grassland 7'],
+    'round midnight, and out of the night into the first day',
+  );
   free.leave(idd);
   assert.deepEqual(ends, [MASTER_LEFT, MASTER_LEFT], 'and ends with its master leaving');
 
-  const global = new Room('global', { seed: 1, scenery: 'night' });
+  const global = new Room('global', { seed: 1, scenery: picked('night') });
   const f = link();
   global.join('frank', f);
   assert.equal(told(f).master, null, 'nobody made global');
-  assert.equal(told(f).scenery.time, 'night', 'in the scenery it was made in');
+  assert.deepEqual(told(f).scenery.time, heldAt(0), 'in the scenery it was made in');
 });
 
 test('an icy day hangs icicles under an eave: touching one, with nothing between, breaks it off for everyone and costs a heart, and it grows back', () => {
   const deck: Structure = { kind: 'box', x: 0, z: 0, y: 6, w: 10, d: 10, h: 0.3 };
-  const room = new Room('icicles', { seed: 1, scenery: 'tundra', structures: new Structures([deck]) });
+  const room = new Room('icicles', { seed: 1, scenery: picked('tundra'), structures: new Structures([deck]) });
   const a = link();
   const ida = room.join('alice', a)!;
   const alice = room.players.find((p) => p.id === ida)!;
@@ -393,8 +410,8 @@ test('an icy day hangs icicles under an eave: touching one, with nothing between
 });
 
 test("an icy day lays ice while it's light, along a road's sides far more than down its middle, and it's ice underfoot", () => {
-  const day = { day: 'tundra', time: 'day', seed: 7 } as const;
-  assert.equal(iceAt({ ...day, time: 'night' }, 0), null, 'none by night');
+  const day: Scenery = { day: 'tundra', time: heldAt(12), seed: 7 };
+  assert.equal(iceAt({ ...day, time: heldAt(0) }, 0), null, 'none by night');
   assert.equal(iceAt({ ...day, day: 'grassland' }, 0), null, 'nor on a day that lays none');
   const ice = iceAt(day, 0);
   assert.ok(ice);
@@ -413,7 +430,7 @@ test("an icy day lays ice while it's light, along a road's sides far more than d
 });
 
 test("weather's spells: one of its length somewhere in every stretch of the clock's hours, by the scenery's seed, a share of them hard", () => {
-  const scenery = { day: 'tundra', time: 'day', seed: 7 } as const;
+  const scenery: Scenery = { day: 'tundra', time: heldAt(12), seed: 7 };
   const stretch = 6 * (HOURS.dawn / 2); // seconds in six of the clock's hours
   const seconds = (from: number, of: Scenery) =>
     Array.from({ length: stretch }, (_, s) => spellAt({ every: 6, lasts: 3, hard: 0.25 }, of, (from + s) * TICK_RATE));

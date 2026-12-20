@@ -27,7 +27,7 @@ import type { Conductor } from '../../game/Conductor';
 import type { View } from '../../game/View';
 import { MODE_SETTINGS } from '../../modes';
 import { musicRows, TRACKS } from '../../modes/music';
-import { sceneryRow } from '../../modes/scenery';
+import { sceneryRows } from '../../modes/scenery';
 import { commandSections, type Row as Command } from '../commands';
 import { GLOBAL_ROOM, SERVED_BY_ROOM_HOST, leaveRoom, roomLink, switchRoom } from '../../net/lobby';
 import type { Picture } from '../../render/Picture';
@@ -98,7 +98,7 @@ export function menuTabs(hooks: MenuHooks, me: Me): Tab[] {
       title: 'ROOM',
       sections: [theGame(hooks), ...settings(hooks)],
       shown: () => hooks.game().master !== null,
-      first: () => hooks.master() && hooks.game().phase !== null,
+      first: () => hooks.master(),
     },
     { title: 'SETTINGS', sections: [sound(hooks), picture(hooks.picture), seeing(hooks.view)] },
   ];
@@ -127,7 +127,7 @@ function commands(hooks: MenuHooks): Section[] {
 function settings(hooks: MenuHooks): Section[] {
   return GAME_MODE_IDS.map((mode) => ({
     title: 'SETTINGS',
-    rows: [...MODE_SETTINGS[mode](hooks), sceneryRow(hooks), ...musicRows(hooks, mode)],
+    rows: [...MODE_SETTINGS[mode](hooks), ...sceneryRows(hooks, () => hooks.time().hour), ...musicRows(hooks, mode)],
     shown: () => hooks.game().mode === mode,
     wide: true,
   }));

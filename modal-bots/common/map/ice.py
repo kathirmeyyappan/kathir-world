@@ -58,10 +58,11 @@ class Icing:
     def at(self, scenery: Mapping[str, Any], tick: int) -> Ice | None:
         """The day's ice for a room's ``scenery`` (as the game sends it) at ``tick``, or None with
         none: by night, at twilight and on any day that isn't icy."""
-        time = scenery.get("time")
-        turn = 0 if not isinstance(time, Mapping) else math.floor((tick - time["from"]) / (self.cycle * self.rate))
+        time: Mapping[str, Any] = scenery["time"]
+        clock = "from" in time
+        turn = math.floor((tick - time["from"]) / (self.cycle * self.rate)) if clock else 0
         day = scenery.get("day")
-        if isinstance(time, Mapping) and turn > 0:
+        if clock and turn > 0:
             day = self.days[math.floor(_mulberry(int(time["from"]) + turn) * len(self.days))]
         if day not in self.days or not self.icy[self.days.index(day)]:
             return None
@@ -86,13 +87,9 @@ class Icing:
         turn = ice.time / self.breath + self.paces * self._noise(u, v, ice.shift, True)
         return over > sway * (abs(math.fmod(turn, 1) * 2 - 1) * 2 - 1)
 
-    def _light(self, time: Any, tick: int) -> float:
+    def _light(self, time: Mapping[str, Any], tick: int) -> float:
         """How light it is, from 0 at night to 1 by day (modes/scenery.ts ``daylightAt``)."""
-        if time == "night":
-            return 0.0
-        if not isinstance(time, Mapping):
-            return 1.0
-        into = math.fmod((tick - time["from"]) / self.rate, self.cycle)
+        into = math.fmod((tick - time["from"]) / self.rate, self.cycle) if "from" in time else float(time["at"])
         sun = math.fmod(math.fmod(into - self.night, self.cycle) + self.cycle, self.cycle)
         up = self.dawn + self.day + self.dusk
         return min(1.0, sun / self.dawn, (up - sun) / self.dusk) if sun < up else 0.0

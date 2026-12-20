@@ -12,6 +12,8 @@ import {
   colourCalled,
   isAvatarId,
   isSceneryPick,
+  picked,
+  stepHour,
   isValidRoomId,
   sanitizeName,
   type AvatarId,
@@ -46,6 +48,7 @@ import { nameColour } from '../render/liveries';
 import { BOOK, GITHUB, pixelSvg } from '../ui/pixelIcons';
 import { Choice } from './Choice';
 import { SCENERY_CHOICES } from '../modes/scenery';
+import { clockText } from '../ui/RoomClock';
 import { Picker } from './Picker';
 import { choiceOf, skinChoices, skinOf } from './skins';
 
@@ -110,7 +113,28 @@ export function showHome(): Promise<HomeResult> {
     },
     null,
   );
-  const scenery = new Picker(document.getElementById('home-scenery')!, SCENERY_CHOICES);
+  // The scenery a create sets, and the hour a held one is held at, stepped as the menu's TIME is.
+  let setting = picked('dynamic');
+  const [earlier, hour, later] = document.getElementById('home-hour')!.children;
+  const showSetting = () => {
+    scenery.choose(setting.scenery);
+    hour.textContent = clockText(setting.hour);
+    for (const step of [earlier, later]) (step as HTMLButtonElement).disabled = setting.scenery === 'dynamic';
+  };
+  const scenery = new Picker(document.getElementById('home-scenery')!, SCENERY_CHOICES, (value) => {
+    if (isSceneryPick(value)) setting = picked(value);
+    showSetting();
+  });
+  for (const [step, by] of [
+    [earlier, -1],
+    [later, 1],
+  ] as const) {
+    step.addEventListener('click', () => {
+      setting = stepHour(setting, by);
+      showSetting();
+    });
+  }
+  showSetting();
   const open = new Choice(document.getElementById('home-open')!, [
     { value: 'public', label: 'PUBLIC' },
     { value: 'private', label: 'PRIVATE' },
@@ -118,14 +142,15 @@ export function showHome(): Promise<HomeResult> {
   const making = (id: GameModeId): Making => ({
     game: id,
     public: open.value === 'public',
-    scenery: GAME_MODES[id].setup.includes('scenery') && isSceneryPick(scenery.value) ? scenery.value : 'dynamic',
+    scenery: GAME_MODES[id].setup.includes('scenery') ? setting : picked('dynamic'),
   });
   // A create turned away comes back with what it would have made.
   if (params.get('tab') === 'create' && params.has('game')) {
     const made = madeOf(params);
     game.choose(made.game);
     open.choose(made.public ? 'public' : 'private');
-    scenery.choose(made.scenery);
+    setting = made.scenery;
+    showSetting();
   }
 
   const globalRow = document.getElementById('home-global-row')!;
