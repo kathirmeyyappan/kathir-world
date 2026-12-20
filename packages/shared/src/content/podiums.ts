@@ -66,23 +66,27 @@ export const PODIUM_BLOCKS: Box[] = PODIUMS.flatMap((podium) =>
   }),
 );
 
-const SHOULDER = 1.1; // metres between two stood side by side on a block
+// Metres between two stood side by side on a block: `apart` with room to spare, down to `shoulder`
+// as it fills.
+const BESIDE = { apart: 3, shoulder: 1.1 };
 // The crowd's ground, in a podium's frame: from `back` to `front` along it, and across it as wide
 // as the floor is there less a `margin`.
 const CROWD = { back: -8, front: 0.5, margin: 1.5 };
 
-// The `n`th of a row's places, counted from its middle out to either side by turns.
-const fromMiddle = (n: number) => (n % 2 ? 1 : -1) * Math.ceil(n / 2);
-
-// Where the `n`th to be stood on a block stands on it, in the podium's frame: in rows across it,
-// the row nearest the crowd first, each filled from its middle.
-function onBlock(block: Block, n: number): { across: number; along: number } {
-  const columns = Math.max(1, Math.floor((block.w - SHOULDER) / SHOULDER) + 1);
-  const rows = Math.max(1, Math.floor((block.d - SHOULDER) / SHOULDER) + 1);
-  const row = Math.floor(n / columns) % rows;
+// Where the `n`th of the `of` stood on a block stands on it, in the podium's frame: spread across
+// it about its middle, in one row along its front while they fit shoulder to shoulder, and in as
+// few rows behind that as take them all.
+function onBlock(block: Block, n: number, of: number): { across: number; along: number } {
+  const { apart, shoulder } = BESIDE;
+  const fits = (span: number) => Math.max(1, Math.floor(span / shoulder));
+  const rows = Math.min(fits(block.d), Math.ceil(of / fits(block.w)));
+  const columns = Math.ceil(of / rows);
+  const row = Math.floor(n / columns);
+  const inRow = Math.min(columns, of - row * columns);
+  const gap = Math.min(apart, block.w / inRow);
   return {
-    across: block.across + fromMiddle(n % columns) * SHOULDER,
-    along: block.along - block.d / 2 + SHOULDER / 2 + row * SHOULDER,
+    across: block.across + ((n % columns) - (inRow - 1) / 2) * gap,
+    along: block.along - block.d / 2 + shoulder / 2 + row * shoulder,
   };
 }
 
@@ -98,13 +102,13 @@ function inCrowd(n: number): { across: number; along: number } {
   return { across: (2 * share(1 / PLASTIC) - 1) * (half - CROWD.margin), along };
 }
 
-// Where the `n`th to take `place` on `podium` stands, their feet and the way they face: on its
-// block for that place, looking back at the crowd; or, with no block for it (null: no place
-// taken), the `n`th of the crowd, looking at the blocks' middle.
-export function podiumSpot(podium: Podium, place: number | null, n: number): Vec3 & { yaw: number } {
+// Where the `n`th of the `of` who took `place` on `podium` stands, their feet and the way they
+// face: on its block for that place, looking back at the crowd; or, with no block for it (null: no
+// place taken), the `n`th of the crowd, looking at the blocks' middle.
+export function podiumSpot(podium: Podium, place: number | null, n: number, of: number): Vec3 & { yaw: number } {
   const block = podium.blocks.find((b) => b.place === place);
   if (block) {
-    const { across, along } = onBlock(block, n);
+    const { across, along } = onBlock(block, n, of);
     return { ...onPodium(podium, across, along, block.h), yaw: podium.faces + Math.PI };
   }
   const { across, along } = inCrowd(n);

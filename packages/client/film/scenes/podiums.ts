@@ -16,11 +16,11 @@ export default async function podiums(take: Take): Promise<void> {
     for (const [n, place] of places.entries()) {
       const k = counts.get(place) ?? 0;
       counts.set(place, k + 1);
-      const spot = podiumSpot(podium, place, k);
+      const spot = podiumSpot(podium, place, k, places.filter((p) => p === place).length);
       cast.push(await take.cast(`w${i}-${n}`, { color: COLOURS[n % COLOURS.length] }, spot, spot.yaw));
     }
     for (let n = 0; n < CROWD; n++) {
-      const spot = podiumSpot(podium, null, n);
+      const spot = podiumSpot(podium, null, n, CROWD);
       cast.push(await take.cast(`c${i}-${n}`, { color: COLOURS[(n + 5) % COLOURS.length] }, spot, spot.yaw));
     }
     const { from, at, fov } = podiumCamera(podium);
