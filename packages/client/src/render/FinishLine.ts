@@ -1,9 +1,10 @@
 // The line a track ends at (sim/tracks.ts `Track.finish`): squares of black and white across the
-// road, lying a hair over it wherever it rises and falls, under a checkered banner on two posts.
+// road, lying a hair over it wherever it rises and falls, and a vast screen of them standing
+// across it, seen through, driven through, and only near the eye.
 import {
-  Color3,
-  MeshBuilder,
+  Effect,
   RawTexture,
+  ShaderMaterial,
   StandardMaterial,
   Texture,
   TransformNode,
@@ -18,14 +19,48 @@ const SQUARE = 2; // metres across a square of the line
 const ROWS = 2; // rows of squares along the road
 const STEP = 1; // metres between the line's vertices along the road, each laid on the road's top
 const LIFT = 0.03; // metres over the road it lies: a mesh laid in a surface flickers against it
-const CLEAR = 6; // metres from the road up to the banner's foot: over a kart flying off a bump
-const FLAG = 1.25; // metres across a square of the banner, two rows of them
-const POST = 0.5; // metres across a post
+// The screen standing across the finish, in metres: out either side of the road's middle, and
+// under and over its top there. It's seen only within `NEAR` to `FAR` of the eye.
+const SCREEN = { wide: 150, under: 40, over: 90 };
+
+Effect.ShadersStore['finishScreenVertexShader'] = `
+precision highp float;
+attribute vec3 position;
+attribute vec2 uv;
+uniform mat4 worldViewProjection;
+varying vec3 vPos;
+varying vec2 vAt;
+void main() {
+  vPos = position;
+  vAt = uv;
+  gl_Position = worldViewProjection * vec4(position, 1.0);
+}
+`;
+
+Effect.ShadersStore['finishScreenFragmentShader'] = `
+precision highp float;
+uniform vec3 cameraPosition;
+varying vec3 vPos;
+varying vec2 vAt;
+const float SQUARE = ${SQUARE.toFixed(1)};
+const float NEAR = 8.0;
+const float FAR = 30.0;
+const float OPACITY = 0.5;
+void main() {
+  float shown = 1.0 - smoothstep(NEAR, FAR, distance(vPos, cameraPosition));
+  if (shown <= 0.0) discard;
+  vec2 cell = floor(vAt / SQUARE);
+  float dark = mod(cell.x + cell.y, 2.0);
+  vec2 edge = abs(fract(vAt / SQUARE) - 0.5);
+  float rule = smoothstep(0.44, 0.5, max(edge.x, edge.y));
+  vec3 colour = mix(vec3(0.96), vec3(0.05), dark);
+  gl_FragColor = vec4(mix(colour, vec3(1.0), rule * 0.6), OPACITY * shown * (0.7 + 0.3 * rule));
+}
+`;
 
 interface Materials {
   line: StandardMaterial;
-  banner: StandardMaterial;
-  post: StandardMaterial;
+  screen: ShaderMaterial;
 }
 
 export class FinishLine {
@@ -39,7 +74,7 @@ export class FinishLine {
     this.root?.dispose();
     this.root = null;
     if (!track) return;
-    const { line: lineLook, banner: bannerLook, post } = (this.materials ??= this.made());
+    const { line: lineLook, screen: screenLook } = (this.materials ??= this.made());
     const root = (this.root = new TransformNode('finish', this.scene));
     const across = ROAD_WIDTH / 2;
     const near = spotAt(track, track.finish);
@@ -72,28 +107,41 @@ export class FinishLine {
     line.applyToMesh(lineMesh);
     lineMesh.material = lineLook;
 
-    const [left, right] = [onRoad(near, -across), onRoad(near, across)];
-    const foot = Math.max(left.y, right.y, onRoad(near, 0).y) + CLEAR;
-    const banner = new VertexData();
-    const top = foot + 2 * FLAG;
-    banner.positions = [left.x, foot, left.z, right.x, foot, right.z, left.x, top, left.z, right.x, top, right.z];
-    banner.indices = [0, 2, 1, 1, 2, 3];
-    const flags = ROAD_WIDTH / FLAG / 2;
-    banner.uvs = [0, 0, flags, 0, 0, 1, flags, 1];
-    banner.normals = [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1];
-    const bannerMesh = new Mesh('finish-banner', this.scene);
-    banner.applyToMesh(bannerMesh);
-    bannerMesh.material = bannerLook;
+    const middle = onRoad(near, 0);
+    const [ax, az] = [Math.cos(near.yaw) * SCREEN.wide, -Math.sin(near.yaw) * SCREEN.wide];
+    const [low, high] = [middle.y - SCREEN.under, middle.y + SCREEN.over];
+    const screen = new VertexData();
+    screen.positions = [
+      middle.x - ax,
+      low,
+      middle.z - az,
+      middle.x + ax,
+      low,
+      middle.z + az,
+      middle.x - ax,
+      high,
+      middle.z - az,
+      middle.x + ax,
+      high,
+      middle.z + az,
+    ];
+    screen.uvs = [
+      -SCREEN.wide,
+      -SCREEN.under,
+      SCREEN.wide,
+      -SCREEN.under,
+      -SCREEN.wide,
+      SCREEN.over,
+      SCREEN.wide,
+      SCREEN.over,
+    ];
+    screen.indices = [0, 2, 1, 1, 2, 3];
+    const screenMesh = new Mesh('finish-screen', this.scene);
+    screen.applyToMesh(screenMesh);
+    screenMesh.material = screenLook;
+    screenMesh.alwaysSelectAsActiveMesh = true;
 
-    const posts = [left, right].map((p) => {
-      const height = top - p.y;
-      const mesh = MeshBuilder.CreateBox('finish-post', { width: POST, depth: POST, height }, this.scene);
-      mesh.position.set(p.x, p.y + height / 2, p.z);
-      mesh.rotation.y = near.yaw;
-      mesh.material = post;
-      return mesh;
-    });
-    for (const mesh of [lineMesh, bannerMesh, ...posts]) {
+    for (const mesh of [lineMesh, screenMesh]) {
       mesh.isPickable = false;
       mesh.parent = root;
     }
@@ -123,9 +171,13 @@ export class FinishLine {
     };
     const line = checkers('finish-line');
     nudge(line, true);
-    const post = new StandardMaterial('finish-post', this.scene);
-    post.emissiveColor = new Color3(0.22, 0.22, 0.25);
-    post.disableLighting = true;
-    return { line, banner: checkers('finish-banner'), post };
+    const screen = new ShaderMaterial('finish-screen', this.scene, 'finishScreen', {
+      attributes: ['position', 'uv'],
+      uniforms: ['worldViewProjection', 'cameraPosition'],
+      needAlphaBlending: true,
+    });
+    screen.backFaceCulling = false;
+    screen.disableDepthWrite = true;
+    return { line, screen };
   }
 }
