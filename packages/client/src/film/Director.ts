@@ -77,6 +77,7 @@ interface Actor {
 export interface Stage {
   direct(direction: Direction | null): void;
   stage(day: DayId, at: 'night' | 'day' | number): void;
+  showSkyObjects(visible: boolean): void;
   redraw(): void;
   readonly loaded: boolean;
 }
@@ -137,6 +138,22 @@ export class Director {
   dismiss(id: string): void {
     this.actor(id).seat.leave();
     this.actors.delete(id);
+  }
+
+  showSkyObjects(visible: boolean): void {
+    this.stage.showSkyObjects(visible);
+  }
+
+  drive(id: string, at: Vec3, yaw: number, speed = 0) {
+    const kart = this.actor(id).seat.drive(at, yaw);
+    kart.vel = { x: speed * Math.sin(yaw), y: 0, z: speed * Math.cos(yaw) };
+  }
+
+  // The live body for staging a shot, before the next snapshot.
+  body(id: string): PlayerState {
+    const p = this.actor(id).seat.body();
+    if (!p) throw new Error('Actor has left the room');
+    return p;
   }
 
   // Sets the actor's hearts, so the next hit kills it or doesn't.

@@ -20,7 +20,6 @@ MUSIC = CLIENT / "public" / "music"
 CUTS = json.loads((CLIENT / "src" / "audio" / "cuts.json").read_text())
 MUSIC_URL = "https://kathirmey--kathir-world-lobby.modal.run/music"
 RATE = 48000
-FPS = 30
 MUSIC_LEVEL = -20.0  # dB a piece is heard at unless its row says
 CRY_GAP = 0.6  # seconds a voice keeps quiet after its last cry
 LOUDNESS = -14  # LUFS the cut is levelled to, as video sites play it
@@ -155,11 +154,10 @@ def duration(video: Path) -> float:
             "ffprobe",
             "-v",
             "error",
-            "-count_frames",
             "-select_streams",
             "v",
             "-show_entries",
-            "stream=nb_read_frames",
+            "stream=duration",
             "-of",
             "csv=p=0",
             str(video),
@@ -168,7 +166,7 @@ def duration(video: Path) -> float:
         text=True,
         check=True,
     ).stdout
-    return int(out.strip()) / FPS
+    return float(out.strip())
 
 
 def main() -> None:
