@@ -335,5 +335,21 @@
       441000, 441000, 441000, 441000, 55857
     ],
     "loudness": -16.2
+  },
+  "results-victory": {
+    "cut": "results-victory-c6d250f4",
+    "rate": 44100,
+    "overlap": 3528,
+    "intro": [441000, 441000, 237157],
+    "loop": [441000, 441000, 427323],
+    "loudness": -14.1
+  },
+  "results-loss": {
+    "cut": "results-loss-5d4a00ab",
+    "rate": 44100,
+    "overlap": 3528,
+    "intro": [441000, 235974],
+    "loop": [441000, 441000, 420890],
+    "loudness": -13.3
   }
 }

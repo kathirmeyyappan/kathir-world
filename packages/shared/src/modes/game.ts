@@ -106,7 +106,7 @@ export abstract class Game extends GameMode {
   private keys = 0; // how many bots it has ever had, for the next one's key
   private readonly soundtrack: Soundtrack = { pick: 'random', on: null };
   private readonly heard: MusicId[] = []; // every piece dealt, oldest first
-  private podium: number | null = null; // the podium its ceremony is on, by its place among PODIUMS
+  private podium: number | null = null; // the podium its ceremony is on, by its place among PODIUMS, picked as its results stand
 
   // Its mode's rules, the bot that plays its game, the looks its bots are never drawn in, and the
   // kind of podium its winners are shown off on.
@@ -309,6 +309,8 @@ export abstract class Game extends GameMode {
 
   // The game is over, by its clock or by its mode's own rule: its results stand, then its ceremony.
   protected finish(): void {
+    const ofKind = PODIUMS.flatMap((podium, i) => (podium.kind === this.stands ? [i] : []));
+    this.podium = ofKind[Math.floor(this.room.stagingRandom() * ofKind.length)];
     this.to('results', this.room.tick() + RESULTS_SECONDS * TICK_RATE);
   }
 
@@ -317,17 +319,16 @@ export abstract class Game extends GameMode {
   // for on that block, and the rest, those who watched the game among them, in the crowd before
   // the blocks.
   private celebrate(): void {
-    const ofKind = PODIUMS.flatMap((podium, i) => (podium.kind === this.stands ? [i] : []));
-    this.podium = ofKind[Math.floor(this.room.stagingRandom() * ofKind.length)];
+    if (this.podium === null) return this.toLobby();
     const podium = PODIUMS[this.podium];
     const placed = placings(this.rules.standings(this.state));
-    const stood = new Map<number | null, number>();
     this.room.clear();
-    for (const player of this.room.everyone()) {
-      const place = blockOf(podium, placed.get(player.id));
+    const taking = this.room.everyone().map((player) => ({ player, place: blockOf(podium, placed.get(player.id)) }));
+    const stood = new Map<number | null, number>();
+    for (const { player, place } of taking) {
       const n = stood.get(place) ?? 0;
       stood.set(place, n + 1);
-      const spot = podiumSpot(podium, place, n);
+      const spot = podiumSpot(podium, place, n, taking.filter((taker) => taker.place === place).length);
       this.room.stand(player, spot, spot.yaw);
     }
     this.to('ceremony', this.room.tick() + CEREMONY_SECONDS * TICK_RATE);
@@ -336,7 +337,7 @@ export abstract class Game extends GameMode {
   // Whoever dies at the ceremony comes back in its crowd.
   override returns(player: PlayerState): (Vec3 & { yaw: number }) | null {
     if (this.phase !== 'ceremony' || this.podium === null) return super.returns(player);
-    return podiumSpot(PODIUMS[this.podium], null, Math.floor(this.room.random() * CROWD));
+    return podiumSpot(PODIUMS[this.podium], null, Math.floor(this.room.random() * CROWD), CROWD);
   }
 
   // Whether the game is being played: what comes of a death counts only while it is.

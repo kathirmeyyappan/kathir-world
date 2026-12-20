@@ -191,5 +191,15 @@
     "title": "Rosalina in the Observatory",
     "from": "Mario Kart World",
     "fit": ["lobby"]
+  },
+  "results-victory": {
+    "title": "Race Results (Victory)",
+    "from": "Mario Kart Wii",
+    "fit": []
+  },
+  "results-loss": {
+    "title": "Race Results (Loss)",
+    "from": "Mario Kart Wii",
+    "fit": []
   }
 }

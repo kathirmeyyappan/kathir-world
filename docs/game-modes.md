@@ -122,8 +122,8 @@ by everyone from one camera that stands still, the world's landmarks behind.
   mode with standings has a ceremony with nothing to add: everyone on a side is placed as it is,
   sides level on points sharing a place and the next one down skipped (10, 10, 9, 9, 9 is two in
   first and three in third), and nobody placed where every side is level. Whoever's place the
-  podium has a block for stands on it (`blockOf`), shoulder to shoulder in rows facing the camera,
-  and everyone else, the ghosts too, is scattered over the floor behind, facing the blocks
+  podium has a block for stands on it (`blockOf`), facing the camera, those on one block spread
+  across it and closing up shoulder to shoulder and into rows as it fills, and everyone else, the ghosts too, is scattered over the floor behind, facing the blocks
   (`podiumSpot`). Everyone gets a new body for it, as at a game's start, so nobody is a ghost.
 - **What goes on** is a lobby with different commands (`CEREMONY_ALLOWS`, `modes/game.ts`: weapons,
   gear and looks on foot; no dragon, kart, teleport, bot or change of colour). Nothing scores.
@@ -137,8 +137,10 @@ by everyone from one camera that stands still, the world's landmarks behind.
   body faces it empty-handed too (`InputFrame.faceLook`), so its player sees where they're
   pointed. No scope. The HUD is put away but for the results, the banner,
   the names over heads and the chat (`#app.ceremony`, styles.css).
-- **Music** is two slots, one for whoever is up on a block and one for the crowd
-  (`CEREMONY_MUSIC`, `audio/music.ts`; neither has a piece yet, so the world's own plays).
+- **Music** is two pieces, one for whoever takes a place on the podium and one for everyone else
+  (`RESULTS_MUSIC`, `audio/music.ts`), each from its first note as the results come up until the
+  lobby is back, so the podium is picked as the results stand (`Game.finish`). Both are sent for as
+  the game is played.
 
 The master's END GAME ends it as it ends anything, straight to the lobby.
 

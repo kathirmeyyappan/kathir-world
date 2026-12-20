@@ -1951,8 +1951,9 @@ faded, so music costs memory by the segment however long or many the pieces are
 (`game/Conductor.ts`): nothing while their look's death plays (see Avatars), the playing piece
 gone as it starts and the one above coming back after; the piece on their stereo, if they've put
 one on (SETTINGS, for as long as the page is open: any piece in the catalogue, in place of every tier under
-it); over a game's final results its
-`RESULTS_MUSIC`; while a game is played (its phase `playing`, so from everyone's new body at its
+it); from a game's results until its lobby is back its `RESULTS_MUSIC` (`audio/music.ts`: one
+piece to whoever took a place on its podium, another to everyone else, from its first note as the
+results come up); while a game is played (its phase `playing`, so from everyone's new body at its
 start) its soundtrack (`GameState.soundtrack`, see Game modes), whatever they wear; a look's own
 theme (`VOICES`' `theme`), to whoever wears it; and otherwise the nearest of what's round them. Its
 `heardBy` says who else hears a look's theme: `everyone` round the wearer, from where they are (a
@@ -1969,7 +1970,7 @@ either of the others near enough plays over it; kept until another is `THEME_HYS
 one crossing into the next over the pieces' `swell` and `fade`. Each runs on from the first frame
 its opening is here for as long as it could be heard (a building's for the rest of the visit), so
 one taken up again is heard from where it has got to. A soundtrack and a room's theme are sent for
-as they're dealt; a look's theme as its player takes it or it's first seen worn (`Game.wantVoice`). What's playing
+as they're dealt; a game's results' two pieces as it's played; a look's theme as its player takes it or it's first seen worn (`Game.wantVoice`). What's playing
 is credited beside a spinning disc (`ui/NowPlaying.ts`) in the menu's head and, on a mouse device,
 under the corner's buttons. Anything that should one day carry music of its own (a power-up, say)
 is one more tier in the conductor. A looping sound is cut on exact samples and encoded
