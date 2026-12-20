@@ -83,3 +83,25 @@ export function whipPan({
     ...lens(options, u),
   });
 }
+
+// Each row is a frame number followed by the camera parameters at that frame.
+export function spline(path: number[][], n: number) {
+  if (path.length < 2) throw new Error('A spline needs at least two keyframes');
+  n = Math.max(path[0][0], Math.min(n, path[path.length - 1][0]));
+  let i = 0;
+  while (i < path.length - 2 && path[i + 1][0] < n) i++;
+  const a = path[Math.max(0, i - 1)],
+    b = path[i],
+    c = path[i + 1],
+    d = path[Math.min(path.length - 1, i + 2)];
+  const span = c[0] - b[0],
+    u = (n - b[0]) / span;
+  return b
+    .map(
+      (v, j) =>
+        v +
+        (c[j] - v) * u * u * (3 - 2 * u) +
+        span * u * (1 - u) * (((1 - u) * (c[j] - a[j])) / (c[0] - a[0]) - (u * (d[j] - v)) / (d[0] - b[0])),
+    )
+    .slice(1);
+}

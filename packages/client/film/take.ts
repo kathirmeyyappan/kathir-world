@@ -116,15 +116,20 @@ export class Take {
     const yaw = typeof facing === 'number' ? facing : yawTo(at, facing);
     // Put in a tick's walk back, to step forward into its place: a body turns only the way it walks.
     const spawn = ahead(at, yaw, -walkSpeedOf(look.avatar ?? 'standard') / TICK_RATE);
+    const actor = await this.place(name, look, spawn, yaw);
+    await this.wait(0.5);
+    await actor.face(yaw);
+    return actor;
+  }
+
+  // Place a cast together without advancing the clock between actors.
+  async place(name: string, look: { avatar?: AvatarId; color?: string }, spawn: Vec3, yaw = 0) {
     const id = await this.page.evaluate(([name, placement, yaw]) => window.__film!.cast(name, placement, yaw), [
       name,
       { ...look, spawn },
       yaw,
     ] as const);
-    const actor = new Actor(this, id);
-    await this.wait(0.5);
-    await actor.face(yaw);
-    return actor;
+    return new Actor(this, id);
   }
 
   async camera(camera: Camera | null): Promise<void> {
@@ -213,18 +218,19 @@ export class Take {
     return path;
   }
 
-  // A video, written to `<name>.mp4`: `seconds` of the world, a frame every STEP, with cues or
+  // A video, written to `<name>.mp4`: `seconds` of the world, at the chosen frame rate, with cues or
   // a callback before each frame to move the actors and the camera. What was heard
   // meanwhile goes in `<name>.json`, each at its seconds in, for the edit's sound. At a `speed`
-  // (1 unless given, or a function of the seconds in, for a ramp) each frame is that share of STEP
+  // (1 unless given, or a function of the seconds in, for a ramp) each frame is that share of a frame
   // of the world, so half is slow motion at twice the frames, every one of them drawn whole; a
   // roll's sounds are at the world's seconds, whatever its speed, each with the frame it's in.
   async roll(
     name: string,
     seconds: number,
     script: ((t: number) => Promise<void>) | readonly FilmCue[],
-    { speed = 1 }: { speed?: number | ((t: number) => number) } = {},
+    { speed = 1, fps = 30 }: { speed?: number | ((t: number) => number); fps?: number } = {},
   ): Promise<string> {
+    if (!Number.isFinite(fps) || fps <= 0) throw new Error('A roll needs a positive frame rate');
     const dir = join(this.out, `${name}-frames`);
     mkdirSync(dir, { recursive: true });
     const start = await this.heard();
@@ -237,18 +243,30 @@ export class Take {
       const events = listen ? (await this.heard(start.at)).events : [];
       log.push(...events);
       await frame(ms / 1000, events);
-      const step = STEP * Math.max(0.01, pace(ms / 1000));
+      const step = (1000 / fps) * Math.max(0.01, pace(ms / 1000));
       await this.step(step);
       writeFileSync(join(dir, `${String(began.length).padStart(5, '0')}.png`), await this.page.screenshot());
       began.push(ms / 1000);
       ms += step;
     }
     const path = join(this.out, `${name}.mp4`);
-    const input = ['-framerate', String(1000 / STEP), '-i', join(dir, '%05d.png')];
-    const output = ['-c:v', 'libx264', '-preset', 'slow', '-crf', '16', '-pix_fmt', 'yuv420p', path];
+    const input = ['-framerate', String(fps), '-i', join(dir, '%05d.png')];
+    const output = [
+      '-frames:v',
+      String(began.length),
+      '-c:v',
+      'libx264',
+      '-preset',
+      'slow',
+      '-crf',
+      '16',
+      '-pix_fmt',
+      'yuv420p',
+      path,
+    ];
     execFileSync('ffmpeg', ['-y', '-loglevel', 'error', ...input, ...output], { stdio: 'inherit' });
     rmSync(dir, { recursive: true });
-    // Each with the frame it fell in, which at another speed than 1 isn't its seconds times 30.
+    // Each with the frame it fell in, which at another speed than 1 isn't its seconds times fps.
     log.push(...(await this.heard(start.at)).events);
     const heard = log
       .filter((h) => h.at <= seconds)

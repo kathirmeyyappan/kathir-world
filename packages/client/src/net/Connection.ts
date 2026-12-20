@@ -6,6 +6,8 @@ import {
   type BotPlacement,
   type ClientMessage,
   type PlayerState,
+  type Kart,
+  type Vec3,
   type RoomOptions,
   type ServerMessage,
 } from '@world/shared';
@@ -24,6 +26,7 @@ export interface Seat {
   id: string;
   send(msg: ClientMessage): void;
   leave(): void;
+  drive(at: Vec3, yaw: number): Kart;
   body(): PlayerState | null; // the room's own state of it, live
 }
 
@@ -128,7 +131,8 @@ export class LocalConnection implements Connection {
     const id = this.room.join(name, { send: hear }, { ...placement, bot: true });
     if (id === null) return null;
     const body = () => this.room.players.find((p) => p.id === id) ?? null;
-    return { id, send: (msg) => this.room.receive(id, msg), leave: () => this.room.leave(id), body };
+    const drive = (at: Vec3, yaw: number) => this.room.garage.park(body()!, 'standard', at, yaw);
+    return { id, drive, send: (msg) => this.room.receive(id, msg), leave: () => this.room.leave(id), body };
   }
 
   private deliver(msg: ServerMessage): void {

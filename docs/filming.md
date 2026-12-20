@@ -61,6 +61,8 @@ table behind them, and Mr. Krabs talking with SpongeBob in the corner.
   metre) the way it's to face, or it says it couldn't turn. `face`, `walk`, `stop`, `walkTo`, `jump` (`jump(true)`, a short hop), `tap` (one
   tick of an action: `pound`, `tongue`, `strike`...), `hold` (keys and actions held: `run`,
   `crouch`, `shoot`), `say` (a chat line, or a command: `/flamethrower`, `/kart`), `where`.
+  To place a group without advancing the clock between actors, use `take.place(name, look, feet, yaw)`.
+  For a rolling start, `window.__film.drive(id, feet, yaw, speed)` seats an actor in a kart.
 - **Camera.** `{ from, at }` (each a spot, `{ actor, up }`, an actor's eyes, or `{ between, up }`,
   halfway between two actors') or `{ follow, back, up, right, at }` (behind an actor as it faces,
   or with `facing` behind it along that yaw, so the camera keeps its side of an actor that
@@ -80,14 +82,15 @@ table behind them, and Mr. Krabs talking with SpongeBob in the corner.
   frame looks, so nothing is matched and no seam shows.
 - **Video.** `take.roll(name, seconds, frame)` steps the world a frame at a time, calling `frame`
   with the seconds in before each (to drive the actors and move the camera, so a cut is a change of
-  camera between two frames), and joins the frames into `<name>.mp4` with ffmpeg at 30 fps. Film
-  it at 1x (`--size 1920x1080 --scale 1`); `race-clip` is one. What the room said happened
+  camera between two frames), and joins the frames into `<name>.mp4` with ffmpeg at 30 fps
+  by default. Pass `{ fps: 60 }` as the fourth argument to draw and encode 60 frames per second
+  at normal speed. Film at 1x (`--size 1920x1080 --scale 1`); `race-clip` is one. What the room said happened
   meanwhile (shots, hits, kills, a pound, a spray starting and stopping, a corpse's poof, each with
   where its players were and where the camera stood) goes in `<name>.json`. `take.scope(true)` draws a sniper's
   scope over the view until `take.scope(false)`, for a shot down one, and `take.black(true)` cuts
   to black. With `{ speed }` (a number, or a function of the world's seconds in) each frame is that
-  share of a frame of the world, so 0.3 is slow motion filmed slow, with a frame for every thirtieth
-  of a second of the video; each event in the json carries the `frame` it fell in, for cutting to.
+  share of a frame of the world, so 0.3 gives slow motion at the chosen output frame rate.
+  Each event in the JSON carries the `frame` it fell in, for cutting to.
   `take.size(width, height)` changes the picture's shape between rolls (a strip across a face, say),
   and `alongRoad(road, lengths)` (`film/road.ts`) follows a road through the lengths of its middle
   named, which is how one strand of a split is driven. `duo` is one: every shot a roll of its own,
@@ -131,9 +134,26 @@ await take.roll('chase', 2, [
 - A move takes progress from 0 to 1 and returns a camera. `track` rides with an actor,
   `orbit` circles a centre by yaw in radians, `dolly` goes from one spot to another, `crane`
   lifts by metres and `whipPan` swings between two yaws from one spot. A curve (like `back`
-  above) takes a constant, a pair of endpoints or a function of progress. See `film/moves.ts`.
+  above) takes a constant, a pair of endpoints or a function of progress. For longer moves,
+  `spline(rows, frame)` interpolates camera parameters between keyframes. Put the frame number
+  first in each row, then the parameters in the same order throughout. See `film/moves.ts`.
 - FOV is vertical. To keep two people side by side across formats, use e.g.
   `fov: take.horizontalFov(48)` for 48 degrees across. Recompute after `take.size`.
+
+## Trailer 2
+
+Film at 1080×1920 and 60 fps. The edit needs FFmpeg, NumPy, OpenCV (`opencv-python`) and
+a local copy of Big Dawgs. It starts the song at 20.14 seconds and adds the animated end card.
+
+```sh
+npm run film -- trailer2 --size 1080x1920 --scale 1
+python3 packages/client/film/trailer2/cut.py /path/to/Big-Dawgs.mp3
+python3 packages/client/scripts/gallery.py clip trailer2 packages/client/film/out/trailer2/trailer2.mp4 --still 20.1 --keep-source
+```
+
+To reshoot part of the edit, prefix the film command with `SHOTS=dragon,pound` or another
+subset of `opening,run,dragon,pound,bridge,race,ramp`. The gallery command keeps the finished
+MP4 and portrait poster at full size and crops the two landscape thumbnails.
 
 ## End card
 

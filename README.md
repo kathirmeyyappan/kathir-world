@@ -8,6 +8,7 @@ Visit [world.kathirm.com](https://world.kathirm.com) to give it a shot. And read
 
 <p>
   <a href="https://world.kathirm.com/assets/guide/gallery/trailer.mp4"><img src="https://world.kathirm.com/assets/guide/gallery/trailer-play.jpg" width="32%" alt="Kathir World Trailer 1 (video)" /></a>
+  <a href="https://world.kathirm.com/assets/guide/gallery/trailer2.mp4"><img src="https://world.kathirm.com/assets/guide/gallery/trailer2-play.jpg" width="32%" alt="Kathir World Trailer 2 (video)" /></a>
 </p>
 
 <p>

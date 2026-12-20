@@ -2,13 +2,15 @@
 public/assets/guide/), filmed from the game and kept on the repo's `gallery` release rather than in
 git, since every version of a file committed is in every clone for good.
 
-    python packages/client/scripts/gallery.py clip <id> <film.mp4> --still S [--from S --to S]
+    python packages/client/scripts/gallery.py clip <id> <film.mp4> --still S [--keep-source | --from S --to S]
     python packages/client/scripts/gallery.py upload [photos.zip]   (npm run gallery:upload [-- photos.zip])
     python packages/client/scripts/gallery.py pull
 
 `clip` writes a video into the gallery folder (<id>.mp4, 1600 x 900) with its three stills: <id>.jpg,
 the frame at `--still` seconds that the lightbox opens on; <id>-thumb.jpg, the gallery's; and
-<id>-play.jpg, the thumb with the gallery's play button on it, which the README shows. A photo is
+<id>-play.jpg, the thumb with the gallery's play button on it, which the README shows.
+Use --keep-source for a finished video. It keeps the original file and poster dimensions
+and crops only the thumbnails to fill the gallery tiles. A photo is
 <id>.jpg at 1600 x 900 and its 480 x 270 <id>-thumb.jpg. The id then goes in GALLERY
 (guide/content.ts), with `video: true` for a video, and in the README, linked where Pages serves it.
 
@@ -46,18 +48,24 @@ ARROW = [1, 2, 3, 4, 5, 4, 3, 2, 1]  # cells lit in each row, from the third col
 
 
 def clip(args: argparse.Namespace) -> None:
-    from PIL import Image, ImageDraw
+    from PIL import Image, ImageDraw, ImageOps
 
     span = (["-ss", str(args.start)] if args.start else []) + (["-to", str(args.end)] if args.end else [])
     scale = f"scale={SIZE[0]}:{SIZE[1]}:flags=lanczos"
     GALLERY.mkdir(parents=True, exist_ok=True)
     out = GALLERY / f"{args.id}.mp4"
-    subprocess.run(
-        ["ffmpeg", "-v", "error", "-y", *span, "-i", args.source, "-vf", scale]
-        + ["-c:v", "libx264", "-crf", str(CRF), "-preset", "slow", "-pix_fmt", "yuv420p"]
-        + ["-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", str(out)],
-        check=True,
-    )
+    if args.keep_source:
+        if args.start is not None or args.end is not None:
+            raise SystemExit("--keep-source cannot trim a clip")
+        if Path(args.source).resolve() != out.resolve():
+            shutil.copyfile(args.source, out)
+    else:
+        subprocess.run(
+            ["ffmpeg", "-v", "error", "-y", *span, "-i", args.source, "-vf", scale]
+            + ["-c:v", "libx264", "-crf", str(CRF), "-preset", "slow", "-pix_fmt", "yuv420p"]
+            + ["-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", str(out)],
+            check=True,
+        )
     with tempfile.TemporaryDirectory() as tmp:
         frame = Path(tmp) / "still.png"
         subprocess.run(
@@ -66,7 +74,7 @@ def clip(args: argparse.Namespace) -> None:
         )
         still = Image.open(frame).convert("RGB")
     still.save(GALLERY / f"{args.id}.jpg", quality=85)
-    thumb = still.resize(THUMB, Image.LANCZOS)
+    thumb = ImageOps.fit(still, THUMB, method=Image.Resampling.LANCZOS)
     thumb.save(GALLERY / f"{args.id}-thumb.jpg", quality=85)
     left, top = (THUMB[0] - BUTTON) // 2, (THUMB[1] - BUTTON) // 2
     draw = ImageDraw.Draw(thumb)
@@ -138,6 +146,7 @@ def main() -> None:
     c.add_argument("id")
     c.add_argument("source")
     c.add_argument("--still", type=float, required=True, help="seconds into the clip of the frame it opens on")
+    c.add_argument("--keep-source", action="store_true", help="copy a finished MP4 without re-encoding")
     c.add_argument("--from", dest="start", type=float, help="seconds into the source the clip starts")
     c.add_argument("--to", dest="end", type=float, help="seconds into the source the clip ends")
     c.set_defaults(run=clip)
