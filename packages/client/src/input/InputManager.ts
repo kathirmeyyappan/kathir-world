@@ -30,9 +30,20 @@ const PAD_LOOK_SPEED = 3.2; // rad/s the view turns with the right stick full ov
 // and brake with its wheel on the steering.
 export type Steering = 'walk' | 'fly' | 'drive';
 
+// From a fixed camera, a push of the movement keys that weakens to under this share of what it
+// was (one key of two let go) points the look only once it has lasted this many ticks: two keys are
+// never let go on the same tick, and letting go of a diagonal should leave the look on it.
+const LET_GO = { share: 0.8, ticks: 3 };
+
 export class InputManager {
   yaw = 0;
   pitch = 0;
+  // The yaw of a camera that stands still while its player watches their body from it, or null:
+  // the view is the look's own. From such a camera the look is the way the movement keys point
+  // across its picture, level, kept while none is held, and nothing else turns it.
+  fixedCamera: number | null = null;
+  private push = 0; // how hard the movement keys pushed as they last pointed the look from one
+  private weaker = 0; // ticks they've pushed less hard than that since
   lookScale = 1; // <1 while scoped
   joystick = { x: 0, y: 0 };
   pointerLocked = false;
@@ -187,9 +198,11 @@ export class InputManager {
     const dt = Math.min(0.1, (now - this.lastUpdate) / 1000);
     this.lastUpdate = now;
     this.readPad(dt);
-    const k = LOOK_SENSITIVITY * this.lookScale;
-    this.yaw += this.lookDx * k;
-    this.pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, this.pitch + this.lookDy * k));
+    if (this.fixedCamera === null) {
+      const k = LOOK_SENSITIVITY * this.lookScale;
+      this.yaw += this.lookDx * k;
+      this.pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, this.pitch + this.lookDy * k));
+    }
     this.lookDx = this.lookDy = 0;
   }
 
@@ -248,6 +261,18 @@ export class InputManager {
     } else if (len > 1) {
       mx /= len;
       my /= len;
+    }
+    if (this.fixedCamera !== null) {
+      this.weaker = len > 0 && len < LET_GO.share * this.push ? this.weaker + 1 : 0;
+      if (len === 0) this.push = 0;
+      else if (this.weaker === 0 || this.weaker > LET_GO.ticks) {
+        this.yaw = this.fixedCamera + Math.atan2(mx, my);
+        this.push = len;
+        this.weaker = 0;
+      }
+      this.pitch = 0;
+      my = Math.hypot(mx, my);
+      mx = 0;
     }
     const jump = this.wasPressed('jump');
     // A key held repeats its press, so a tap is timed from the press that found it up.

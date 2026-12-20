@@ -1427,6 +1427,7 @@ export class Game {
     if (!this.prediction) return;
     this.syncBlocked();
     const locked = this.lockedCamera;
+    this.input.fixedCamera = locked && Math.atan2(locked.to.x - locked.from.x, locked.to.z - locked.from.z);
     this.input.update();
     this.padCursor.update();
     this.holdLook(dt);
@@ -1459,9 +1460,10 @@ export class Game {
         this.interp.viewTick,
         this.prediction.state.riding ? 'drive' : classOf(this.prediction.state.avatar).keysApart ? 'fly' : 'walk',
       );
-      frame.yaw = this.aim.yaw;
-      frame.pitch = this.aim.pitch;
-      if (locked) frame.faceLook = true;
+      if (!locked) {
+        frame.yaw = this.aim.yaw;
+        frame.pitch = this.aim.pitch;
+      }
       frame.use = this.use;
       this.use = null;
       this.prediction.apply(frame);
@@ -2083,9 +2085,8 @@ export class Game {
   }
 
   // The shot the player's camera is locked to, or null: free, their own to turn. While it's locked
-  // the look still turns and aims the body, which faces it whatever it holds
-  // (`InputFrame.faceLook`), their own drawn for them to see it by, and nothing is scoped. Only a
-  // ceremony locks it.
+  // the keys walk and turn the body across its picture (`InputManager.fixedCamera`), their own
+  // drawn for them to see it by, and nothing is scoped. Only a ceremony locks it.
   private get lockedCamera(): Shot | null {
     const podium = this.podium;
     return podium && this.ceremonyShot(podium);

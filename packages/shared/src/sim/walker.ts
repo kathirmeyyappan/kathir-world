@@ -60,7 +60,7 @@ export const WALKER: ClassSpec = {
   step(p, input, dt, structures) {
     const from = { x: p.pos.x, z: p.pos.z };
     const landing = stepWalker(p, input, dt, structures);
-    turnBody(p, from, !!input?.faceLook, dt, structures);
+    turnBody(p, from, dt, structures);
     return landing;
   },
   aim: (p) => lookDirection(p.yaw, p.pitch),
@@ -88,18 +88,12 @@ export function placeWalker(p: PlayerState, eye: Vec3): void {
 export const GOING = 0.4;
 
 // Turns the body for this tick (PlayerState.facing), having moved from `from`: to its look with
-// something to aim or when its player asks (`faceLook`), to the ladder on one, the way it went
-// when it went somewhere, and as it was when dead or standing.
-function turnBody(
-  p: PlayerState,
-  from: { x: number; z: number },
-  faceLook: boolean,
-  dt: number,
-  structures: Structures,
-): void {
+// something to aim, to the ladder on one, the way it went when it went somewhere, and as it was
+// when dead or standing.
+function turnBody(p: PlayerState, from: { x: number; z: number }, dt: number, structures: Structures): void {
   if (p.dead) return;
   if (p.climb) p.facing = structures.ladderFacing(p.climb.piece, p.climb.side);
-  else if (p.item || faceLook) p.facing = p.yaw;
+  else if (p.item) p.facing = p.yaw;
   else {
     const dx = p.pos.x - from.x;
     const dz = p.pos.z - from.z;
