@@ -2526,6 +2526,15 @@ on the repo's `gallery` release, each file there as `<folder>.<file>` (`npm run 
 from a zip a cloud session hands over with those folders in it), which `npm run dev` and the deploy
 pull into them. A picture the game itself draws (a texture, an emblem, a wall frame's) stays in git.
 
+When changing guide media, give Kathir a ZIP of just the new or changed files under their guide
+folders and one copy-paste command with the actual ZIP name and every obsolete path, e.g.
+`npm run gallery:upload -- ~/Downloads/photos.zip --delete gallery/old.jpg gallery/old-thumb.jpg`.
+Check the `gallery` release against the changed guide and README references first. For a removed
+photo include its still and thumb, and for a removed video also include its MP4 and play thumb.
+List only files that are no longer used. Never infer deletions from a partial checkout or ZIP.
+Omit `--delete` for additions and same-name replacements, or omit the ZIP for deletions alone.
+Leave release changes to Kathir unless he explicitly asks you to publish them.
+
 A diagram in the guide (each bot's page has one but the dumb bot's, `guide/botDiagrams.ts`, keyed
 by `BotId` so a new bot doesn't build until it has one or a null) shows what something does, seen from above, and is built from the
 marks of `guide/diagram.ts` alone (`Diagram`: the subject, people, other bots, walls, rings, the
