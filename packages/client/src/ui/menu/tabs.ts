@@ -96,7 +96,7 @@ export function menuTabs(hooks: MenuHooks, me: Me): Tab[] {
     { title: 'COMMANDS', sections: commands(hooks) },
     {
       title: 'ROOM',
-      sections: [theGame(hooks), ...settings(hooks)],
+      sections: [theGame(hooks), ...settings(hooks), voiceChat(hooks)],
       shown: () => hooks.game().master !== null,
       first: () => hooks.master() && hooks.game().phase !== null,
     },
@@ -131,6 +131,31 @@ function settings(hooks: MenuHooks): Section[] {
     shown: () => hooks.game().mode === mode,
     wide: true,
   }));
+}
+
+function voiceChat(hooks: MenuHooks): Section {
+  const audibility = () => hooks.game().audibility;
+  return {
+    title: 'VOICE CHAT',
+    wide: true,
+    shown: () => !!hooks.voice && hooks.game().phase === null,
+    rows: [
+      {
+        kind: 'toggle',
+        label: 'PLAYER AUDIBILITY',
+        value: () => audibility().toUpperCase(),
+        press: () => hooks.set({ audibility: audibility() === 'static' ? 'proximity' : 'static' }),
+        can: hooks.master,
+      },
+      {
+        kind: 'words',
+        text: () =>
+          audibility() === 'static'
+            ? 'Everyone in the room hears you at any distance.'
+            : 'Nearby players hear you. Your voice fades with distance.',
+      },
+    ],
+  };
 }
 
 // The room's game (docs/game-modes.md): what it is, and the START that begins it from its lobby and

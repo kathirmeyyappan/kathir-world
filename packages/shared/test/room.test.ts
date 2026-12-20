@@ -290,6 +290,8 @@ test("a room has a master: whoever made it, told to everyone, whose leaving ends
   assert.deepEqual([told(b).mode, told(b).master], ['racing', null]);
   const ida = room.join('alice', a, { made: true })!;
   assert.deepEqual([told(a).master, told(b).master], [ida, ida]);
+  room.receive(ida, { t: 'settings', change: { audibility: 'static' } });
+  assert.equal(told(b).audibility, 'proximity', 'games always use proximity');
   room.join('carol', c, { made: true });
   assert.equal(told(c).master, ida, 'the room has its master: nobody takes it over');
 
@@ -317,6 +319,7 @@ test("a room has a master: whoever made it, told to everyone, whose leaving ends
       bots: [],
       botSkins: 'all',
       soundtrack: null,
+      audibility: 'proximity',
       theme: { pick: 'shuffle', on: null, paused: false },
     },
     'a master, the shuffle and no game',
@@ -344,6 +347,16 @@ test("a room has a master: whoever made it, told to everyone, whose leaving ends
   const { seed, ...held } = told(e).scenery;
   assert.deepEqual(held, { pick: 'grassland', day: 'grassland', time: 'day' }, 'held at that day');
   assert.ok(Number.isInteger(seed), 'with a seed of its own');
+  free.receive(ide, { t: 'settings', change: { audibility: 'static' } });
+  free.receive(idd, { t: 'settings', change: { audibility: 'invalid' } });
+  assert.equal(free.audibility, 'proximity');
+  free.receive(idd, { t: 'settings', change: { audibility: 'static' } });
+  assert.equal(told(e).audibility, 'static');
+  const late = link();
+  free.join('late', late);
+  assert.equal(told(late).audibility, 'static');
+  free.receive(idd, { t: 'settings', change: { audibility: 'proximity' } });
+  assert.equal(told(late).audibility, 'proximity');
   free.leave(idd);
   assert.deepEqual(ends, [MASTER_LEFT, MASTER_LEFT], 'and ends with its master leaving');
 
