@@ -25,6 +25,7 @@ export * from './soundtracks';
 
 export const GAME_MODE_IDS = ['freeplay', 'racing', 'shootout'] as const;
 export type GameModeId = (typeof GAME_MODE_IDS)[number];
+export type Audibility = 'proximity' | 'static';
 export const FREEPLAY: GameModeId = 'freeplay';
 
 // What a room's creator can set as they make it, each a field of the create form.
@@ -116,6 +117,7 @@ export interface GameState {
   soundtrack: Soundtrack | null; // the music its game is played to (soundtracks.ts); null in freeplay
   // The podium its ceremony is on (game.ts), by its place among PODIUMS; null but through one
   podium: number | null;
+  audibility: Audibility;
   theme: Theme; // the room's theme (soundtracks.ts), heard among the world's others
   scenery: RoomScenery; // what the world is seen in (scenery.ts)
 }

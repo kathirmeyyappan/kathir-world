@@ -1,4 +1,4 @@
-import type { Vec3 } from '@world/shared';
+import type { Audibility, Vec3 } from '@world/shared';
 import type { RemotePlayer } from '../net/Interpolation';
 import { DEFAULT_LEVEL, gainOf, type Level } from '../audio/level';
 import type { call } from './audio';
@@ -36,6 +36,7 @@ export class Voice {
   private joined = false;
   private muted = new Set<string>();
   players: readonly RemotePlayer[] = [];
+  audibility: Audibility = 'proximity';
 
   private wantsMic = savedMic();
   level: Level = { of: savedVolume(), muted: false };
@@ -49,7 +50,7 @@ export class Voice {
 
   update(me: Vec3, yaw: number, players: readonly RemotePlayer[]) {
     this.players = players;
-    this.active?.update(me, yaw, players);
+    this.active?.update(me, yaw, players, this.audibility);
   }
 
   isMuted(id: string) {
@@ -87,7 +88,7 @@ export class Voice {
     if (this.mic === 'CANCEL') return 'Waiting for mic permission…';
     if (this.micError) return this.micError;
     if (!this.ready || (!this.active && this.route)) return this.route;
-    return ['Proximity voice', this.route].filter(Boolean).join(' · ');
+    return [this.audibility === 'static' ? 'Static voice' : 'Proximity voice', this.route].filter(Boolean).join(' · ');
   }
 
   get ready() {

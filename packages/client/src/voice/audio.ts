@@ -1,8 +1,7 @@
 /// <reference types="vite/client" />
 import { createDecoder, createEncoder, isOpusError, type OpusDecoderHandle } from 'libopus-wasm';
-import type { Vec3 } from '@world/shared';
-import { spatial } from './spatial';
-import { createLimiter } from '../audio/level';
+import type { Audibility, Vec3 } from '@world/shared';
+import { spatial, voiceOutput } from './spatial';
 import { record } from '../audio/session';
 import worklet from './worklet.js?worker&url';
 import { transport } from './transport';
@@ -31,8 +30,7 @@ export function call(
   onOutage: () => void,
 ) {
   const audio = new AudioContext({ sampleRate: 48000 });
-  const output = audio.createGain();
-  output.connect(createLimiter(audio));
+  const output = voiceOutput(audio);
   const speakers = new Map<string, Speaker>();
   let listening = false;
   let stopped = false;
@@ -132,13 +130,13 @@ export function call(
   }
 
   return {
-    update(me: Vec3, yaw: number, players: readonly (Vec3 & { id: string })[]) {
+    update(me: Vec3, yaw: number, players: readonly (Vec3 & { id: string })[], audibility: Audibility) {
       if (!speakers.size) return;
       for (const [id, speaker] of speakers) {
         const at = players.find((p) => p.id === id);
         if (!at) forget(id);
         else {
-          speaker.audible = speaker.mix.update(me, yaw, at);
+          speaker.audible = speaker.mix.update(me, yaw, at, audibility);
           if (!speaker.audible) speaker.heard = -Infinity;
         }
       }

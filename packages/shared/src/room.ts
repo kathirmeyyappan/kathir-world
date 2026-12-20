@@ -290,6 +290,10 @@ export class Room {
     return this.seats.size - this.humanCount;
   }
 
+  get audibility() {
+    return this.mode.audibility;
+  }
+
   get players(): PlayerState[] {
     return [...this.seats.values()].map((s) => s.state);
   }
