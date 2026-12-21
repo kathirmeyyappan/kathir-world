@@ -131,11 +131,12 @@ by everyone from one camera that stands still, the world's landmarks behind.
   game's bots stand where they're put: a racer does nothing out of a kart, and a fighter is told
   (`fighter_bot.py`).
 - **The view** is the podium's (`podiumCamera`), for every player, their own body drawn
-  (`Game.ceremonyShot`, the film's camera path). Only the camera is locked (`Game.lockedCamera`,
-  which a ceremony alone does): the mouse turns the look and the keys walk the body as ever, the
-  look sent being the mouse's own, since no crosshair says where the camera's would land, and the
-  body faces it empty-handed too (`InputFrame.faceLook`), so its player sees where they're
-  pointed. No scope. The HUD is put away but for the results, the banner,
+  (`Game.ceremonyShot`, the film's camera path). The camera is locked (`Game.lockedCamera`, which
+  a ceremony alone does), and the body is steered across its picture (`InputManager.fixedCamera`):
+  the movement keys point the look, level, the way they point on screen (forward away from the
+  camera, back toward it) and walk the body that way, so it faces and aims where it goes, and
+  nothing else turns the look, which is kept while no key is held and through one key of two
+  let go a moment before the other (`LET_GO`). To the Room they're frames like any. No scope. The HUD is put away but for the results, the banner,
   the names over heads and the chat (`#app.ceremony`, styles.css).
 - **Music** is two pieces, one for whoever takes a place on the podium and one for everyone else
   (`RESULTS_MUSIC`, `audio/music.ts`), each from its first note as the results come up until the
