@@ -13,7 +13,7 @@ import {
   isAvatarId,
   isSceneryPick,
   picked,
-  stepHour,
+  stepTime,
   isValidRoomId,
   sanitizeName,
   type AvatarId,
@@ -130,7 +130,7 @@ export function showHome(): Promise<HomeResult> {
     [later, 1],
   ] as const) {
     step.addEventListener('click', () => {
-      setting = stepHour(setting, by);
+      setting = stepTime(setting, by);
       showSetting();
     });
   }
