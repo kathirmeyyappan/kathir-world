@@ -616,7 +616,7 @@
   margin-top: 6px;
 }
 #menu .choosing .choices button {
-  flex: 1;
+  flex: 1 1 0;
   padding: 10px 6px;
   font-size: 14px;
 }
