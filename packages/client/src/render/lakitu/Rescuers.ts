@@ -3,7 +3,7 @@
 // facing its driver, his hook taking it by the nose; stays there, bobbing on his cloud, while
 // the sim hoists it, carries it across and lowers it; and once it's let go, goes back up the way
 // he came and is gone. His files are sent for as a driver is first seen stranded, which is
-// RESCUE.wait before he's needed; a rescue never waits on them, and with none he isn't drawn.
+// RESCUE.stranded before he's needed; a rescue never waits on them, and with none he isn't drawn.
 import type { Scene } from '@babylonjs/core';
 import { RESCUE, SCOPED_SIGHT, bodyOf, noseOf, stranded, type Kart, type Vec3 } from '@world/shared';
 import { Lakitu, wantLakitu } from './Lakitu';

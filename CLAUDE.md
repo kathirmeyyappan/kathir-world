@@ -219,7 +219,7 @@ anything that can wait off the path everyone pays:
   its files are here, and a fetch that fails is tried again by the next frame that wants it
   (`render/fetchOnce.ts`, as a look's is).
 - Lakitu's files (his body with his rod, his hook and their picture, about 80 KB) are fetched the
-  first time a driver is seen stranded within `SCOPED_SIGHT`, two seconds before he comes
+  first time a driver is seen stranded within `SCOPED_SIGHT`, a second before he comes
   (`wantLakitu` in `render/lakitu/Lakitu.ts`). A rescue never waits on them: until they're here
   the kart is hoisted and set down with nobody holding it. The starting lights he hangs at a
   race's start (a part and its picture, about 75 KB) are fetched with him as he first comes to
@@ -2206,7 +2206,8 @@ A kart stranded on the ground past the edge is fished back by Lakitu (`sim/vehic
 a feature apart from the rest of driving: the kart's step hands a kart in a rescue to it
 (`stepKart`, `KartState.rescue`, there only while one runs), the garage keeps its watch
 (`Garage.drive`) and the Room lets nobody out of his hands, and that's all the sim knows of it.
-Once a driver has sat stranded `RESCUE.wait` (2 s, hops not counted) the Room begins their kart's
+Once a driver has sat stranded `RESCUE.stranded` (1 s, hops not counted), or strayed `STRAY` (10
+m) or more past the edge of the course they're held to `RESCUE.strayed` (2 s), the Room begins their kart's
 rescue, a timeline (`RESCUE`) the kart is held along whatever its keys (`carried`): still while he
 comes, hoisted `RESCUE.height`, hung while its driver's view closes, carried across in the
 dark, lowered as the view opens again, and let go at rest, about 4 s in all. Nothing else about it
