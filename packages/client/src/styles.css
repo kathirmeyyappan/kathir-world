@@ -347,7 +347,7 @@ body {
   outline: none;
   color: var(--accent);
 }
-/* The guide, the gallery and the source, side by side under the title: thick pixel buttons with
+/* The guide, the source and the gallery, side by side under the title: thick pixel buttons with
    an icon over the words, a gap before the way into a room. */
 .home-links {
   display: grid;
