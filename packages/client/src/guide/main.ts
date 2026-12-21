@@ -60,7 +60,6 @@ import {
   CHARACTERS,
   CONTROL_SHEETS,
   GEAR_TEXT,
-  GALLERY,
   INTRO,
   KART_TEXT,
   PICKUP_TEXT,
@@ -70,7 +69,6 @@ import {
   SPEEDY,
   ITEM_TEXT,
   type Entry,
-  type Photo,
   type Place,
   MODES,
   MODE_ORDER,
@@ -78,6 +76,7 @@ import {
 } from './content';
 import { audition } from '../audio/Sfx';
 import { botDiagram } from './botDiagrams';
+import { el, gallery, galleryWall, Lightbox } from './photos';
 import { linesOf, type Line } from './sounds';
 import { cubeThing, gearThing, itemThing, kartThing, pickupThing } from './things';
 import {
@@ -274,13 +273,6 @@ function titleCase(name: string): string {
 // A registry's one-line blurb ("circles the nearest player.") as a sentence.
 function sentence(blurb: string): string {
   return `${blurb[0].toUpperCase()}${blurb.slice(1)}`;
-}
-
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = ''): HTMLElementTagNameMap[K] {
-  const e = document.createElement(tag);
-  if (className) e.className = className;
-  if (text) e.textContent = text;
-  return e;
 }
 
 function heading(title: string, badge?: Appearance): HTMLElement {
@@ -515,98 +507,6 @@ function placeStats(place: Place): Stat[] {
   }
 }
 
-// Where the guide's photos are, a folder to an album: each photo full size, with a `-thumb` for its gallery.
-const PHOTOS = '/assets/guide';
-type Album = 'places' | 'gallery' | 'modes';
-
-// One photo at a time over the page, big, with its caption: arrows (or the keys) step through the
-// gallery it came from, and Esc, the X or a click beside it closes it.
-class Lightbox {
-  private readonly el = el('div', 'lightbox hidden');
-  private readonly img = el('img');
-  private readonly video = el('video');
-  private readonly caption = el('p', 'caption');
-  private album: Album = 'places';
-  private photos: Photo[] = [];
-  private at = 0;
-
-  constructor() {
-    const close = el('button', 'close', '✕');
-    const prev = el('button', 'step prev', '‹');
-    const next = el('button', 'step next', '›');
-    close.addEventListener('click', () => this.close());
-    prev.addEventListener('click', () => this.step(-1));
-    next.addEventListener('click', () => this.step(1));
-    this.el.addEventListener('click', (e) => e.target === this.el && this.close());
-    Object.assign(this.video, { controls: true, loop: true, muted: true, playsInline: true });
-    const frame = el('figure');
-    frame.append(this.img, this.video, this.caption);
-    this.el.append(frame, prev, next, close);
-    document.body.append(this.el);
-    window.addEventListener('keydown', (e) => {
-      if (this.el.classList.contains('hidden')) return;
-      if (e.key === 'Escape') this.close();
-      else if (e.key === 'ArrowLeft') this.step(-1);
-      else if (e.key === 'ArrowRight') this.step(1);
-    });
-  }
-
-  open(album: Album, photos: Photo[], at: number): void {
-    this.album = album;
-    this.photos = photos;
-    this.at = at;
-    this.show();
-    this.el.classList.remove('hidden');
-  }
-
-  private step(by: number): void {
-    this.at = (this.at + by + this.photos.length) % this.photos.length;
-    this.show();
-  }
-
-  private show(): void {
-    const photo = this.photos[this.at];
-    const file = `${PHOTOS}/${this.album}/${photo.file}`;
-    this.img.classList.toggle('hidden', !!photo.video);
-    this.video.classList.toggle('hidden', !photo.video);
-    if (photo.video) {
-      this.video.poster = `${file}.jpg`;
-      this.video.src = `${file}.mp4`;
-      void this.video.play().catch(() => {});
-    } else {
-      this.video.removeAttribute('src');
-      this.video.load();
-      this.img.src = `${file}.jpg`;
-      this.img.alt = photo.caption;
-    }
-    this.caption.textContent = `${photo.caption} (${this.at + 1} of ${this.photos.length})`;
-    this.el.classList.toggle('single', this.photos.length < 2);
-  }
-
-  private close(): void {
-    this.el.classList.add('hidden');
-    this.video.pause();
-  }
-}
-
-// A row of photos, each opening big at a click; with `lead`, the first of them big across the row.
-function gallery(album: Album, photos: Photo[], lightbox: Lightbox, { lead = false } = {}): HTMLElement {
-  const row = el('div', lead ? 'gallery lead' : 'gallery');
-  photos.forEach((photo, i) => {
-    const b = el('button');
-    const img = el('img');
-    img.src = `${PHOTOS}/${album}/${photo.file}${lead && i === 0 ? '' : '-thumb'}.jpg`;
-    img.alt = photo.caption;
-    img.loading = 'lazy';
-    b.title = photo.caption;
-    b.classList.toggle('video', !!photo.video);
-    b.append(img);
-    b.addEventListener('click', () => lightbox.open(album, photos, i));
-    row.append(b);
-  });
-  return row;
-}
-
 // Where each place is on the map, to name it under the pointer and pick it with a click: its
 // grounds, and while the map shows heights, the terrace's deck over them all.
 interface PlaceSpot {
@@ -776,13 +676,6 @@ function worldPanel(lightbox: Lightbox): { panel: HTMLElement; map: WorldMap } {
   return { panel, map };
 }
 
-// The photo gallery: the game as it's played, three to a row.
-function galleryPanel(lightbox: Lightbox): HTMLElement {
-  const panel = gallery('gallery', GALLERY, lightbox);
-  panel.classList.add('wall');
-  return panel;
-}
-
 function botPage(id: BotId): HTMLElement {
   const bot = BOTS[id];
   const page = el('div');
@@ -911,7 +804,7 @@ function main(): void {
   panels.set('music', musicPanel());
   panels.set('bots', botsPanel());
   panels.set('commands', commandsPanel());
-  panels.set('gallery', galleryPanel(lightbox));
+  panels.set('gallery', galleryWall(lightbox));
   const buttons = new Map<string, HTMLButtonElement>();
   for (const [id, label] of tabs) {
     const b = el('button', '', label);
