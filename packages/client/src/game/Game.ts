@@ -42,7 +42,7 @@ import {
   heldAt,
   dayAt,
   hashSeed,
-  isGrounded,
+  stands,
   poundOf,
   poundPower,
   strikeOf,
@@ -662,7 +662,7 @@ export class Game {
     }
     if (this.input.isDown('run')) actions.push('run');
     // A crouch latched on by touch lasts until the feet leave the ground.
-    if (!self || !crouchOf(self.avatar) || !isGrounded(self)) this.input.hold('crouch', false);
+    if (!self || !crouchOf(self.avatar) || !stands(self)) this.input.hold('crouch', false);
     if (self && crouchOf(self.avatar) && this.input.isDown('crouch')) actions.push('crouch');
     if (self && floatOf(self.avatar) && this.input.isDown('float')) actions.push('float');
     if (self && poundOf(self.avatar) && this.input.wasPressed('pound')) actions.push('pound');
@@ -1216,7 +1216,7 @@ export class Game {
     if (strikeOf(self.avatar)) return { control: 'strike', on: false };
     if (tongueOf(self.avatar)) return { control: 'tongue', on: false };
     if (self.pound || self.climb) return null;
-    if (isGrounded(self)) return crouchOf(self.avatar) ? { control: 'crouch', on: self.crouch } : null;
+    if (stands(self)) return crouchOf(self.avatar) ? { control: 'crouch', on: self.crouch } : null;
     return poundOf(self.avatar) ? { control: 'pound', on: false } : null;
   }
 
@@ -1561,7 +1561,7 @@ export class Game {
     }
     this.lastPos = { x: p.x, z: p.z };
     const feet = p.y - EYE_HEIGHT;
-    const rides = cls === 'walker' && !this.dead && !self.climb && !self.riding && isGrounded(self);
+    const rides = cls === 'walker' && !this.dead && !self.climb && !self.riding && stands(self);
     const riding = rides ? rideGround(WORLD_STRUCTURES, p.x, p.z, this.walkDir, feet) - feet : null;
     if ((this.riding === null) !== (riding === null)) this.stepEase += (this.riding ?? 0) - (riding ?? 0);
     this.riding = riding;
@@ -1570,7 +1570,7 @@ export class Game {
     // The bob follows the feet's own walk, so it fades out against a wall and stops in the air,
     // down the scope and in death; its dip is deepest as each step lands.
     const walking =
-      !this.dead && !this.scoped && isGrounded(self) ? Math.sqrt(Math.min(1, self.walk / walkSpeedOf(self.avatar))) : 0;
+      !this.dead && !this.scoped && stands(self) ? Math.sqrt(Math.min(1, self.walk / walkSpeedOf(self.avatar))) : 0;
     this.bobbing += (walking - this.bobbing) * Math.min(1, dt / BOB_EASE);
     const dip =
       ((BOB * this.stature * this.bobbing) / 2) * (1 + Math.cos(2 * Math.PI * this.footsteps.phase(this.myId)));
@@ -1749,7 +1749,7 @@ export class Game {
           pos: self.pos,
           walk: self.walk,
           avatar: self.avatar,
-          grounded: !this.dead && isGrounded(self),
+          grounded: !this.dead && stands(self),
           leap: self.leap,
           hop: self.hop,
           backflip: self.backflip,
@@ -1966,7 +1966,7 @@ export class Game {
       yaw: this.aim.yaw,
       pitch: this.aim.pitch,
       item: held?.id ?? null,
-      grounded: isGrounded(self),
+      grounded: stands(self),
     });
     own.update(
       { ...(carried ?? predicted()), ...at, dead: this.dead },
