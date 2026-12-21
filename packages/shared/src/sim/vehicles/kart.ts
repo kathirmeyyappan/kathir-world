@@ -443,7 +443,7 @@ function drive(k: KartState, spec: KartSpec, gas: number, dt: number, structures
   }
   k.pad = pad;
   const accel = spec.speed / spec.acceleration;
-  const off = !k.turbo && !!structures.course?.left(k.pos);
+  const off = !k.turbo && !!structures.course && structures.course.past(k.pos) > 0;
   const top = spec.speed * (off ? OFF_COURSE : turboShare(k.turbo));
   // A boost pushes it up to its boosted speed over its rise and lets it down from there over its
   // fall, whatever its acceleration, so the boost is over when it says.

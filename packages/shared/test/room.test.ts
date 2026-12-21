@@ -93,6 +93,7 @@ import {
   KARTS,
   OFF_COURSE,
   RESCUE,
+  STRAY,
   SEATED,
   MUSIC,
   SHUFFLE_SECONDS,
@@ -2672,7 +2673,7 @@ test('a kart driven off the world is fished back onto the middle of the road it 
   for (let i = 0; i < 5 * TICK_RATE && !stranded(k); i++) driving(room, id, 1);
   assert.ok(stranded(k), 'down past the edge');
   const [wrenches, hearts] = [k.wrenches, me.hearts];
-  for (let i = 0; i < RESCUE.wait * TICK_RATE; i++) driving(room, id, 0);
+  for (let i = 0; i < RESCUE.stranded * TICK_RATE; i++) driving(room, id, 0);
   assert.ok(k.rescue, 'Lakitu has it');
   driving(room, id, 0, ['exit']);
   assert.equal(me.riding, k.id, "there's no getting out of his hands");
@@ -2687,7 +2688,7 @@ test('a kart driven off the world is fished back onto the middle of the road it 
   assert.deepEqual([k.wrenches, me.hearts], [wrenches, hearts], 'neither the worse for it');
 });
 
-test("a kart held to a course (a race's track) is slowed off it but for a boost, and fished back onto its middle", () => {
+test("a kart held to a course (a race's track) is slowed off it but for a boost, and fished back onto its middle once it strays", () => {
   const track = layTrack(routes()[0]);
   // On the island the track starts from, 10 m along it and 15 m off its middle: floor, and off it.
   const s = spotAt(track, 10);
@@ -2704,8 +2705,17 @@ test("a kart held to a course (a race's track) is slowed off it but for a boost,
   k.turbo = { hold: 1, t: 0, spark: null };
   for (let i = 0; i < 0.2 * TICK_RATE; i++) driving(room, ids[0], 1);
   assert.ok(speed() > slowed + 5, `carried on past it by a boost: ${speed()}`);
-  for (let i = 0; i < RESCUE.wait * TICK_RATE + 2; i++) driving(room, ids[0], 0);
-  assert.ok(k.rescue, 'Lakitu has it, though it never left the floor');
+  const aside = (m: number) => {
+    Object.assign(k.pos, { x: s.x + Math.cos(s.yaw) * m, z: s.z - Math.sin(s.yaw) * m });
+    k.vel.x = k.vel.z = 0;
+    k.turbo = null;
+  };
+  aside(15);
+  for (let i = 0; i < RESCUE.strayed * TICK_RATE + 2; i++) driving(room, ids[0], 0);
+  assert.ok(!k.rescue, `let be within ${STRAY} m of it`);
+  aside(25);
+  for (let i = 0; i < RESCUE.strayed * TICK_RATE + 2; i++) driving(room, ids[0], 0);
+  assert.ok(k.rescue, 'Lakitu has it past that, though it never left the floor');
   for (let i = 0; i < 10 * TICK_RATE && k.rescue; i++) driving(room, ids[0], 0);
   const on = onTrack(track, k.pos);
   assert.ok(on.off < 0.5 && Math.abs(on.at - 10) < SPACING_SLACK, `on its middle where it left: ${on.at}, ${on.off}`);
@@ -2719,7 +2729,7 @@ test('a kart dropped from out of bounds is fished back onto the road, not set do
   getIn(room, id);
   const k = room.garage.list[0];
   assert.ok(stranded(k), 'dropped out of bounds');
-  for (let i = 0; i < (RESCUE.wait + 10) * TICK_RATE; i++) driving(room, id, 0);
+  for (let i = 0; i < (RESCUE.stranded + 10) * TICK_RATE; i++) driving(room, id, 0);
   assert.ok(k.grounded && k.pos.y > 3, `back on top of the road: ${k.pos.y}`);
   const from = { ...k.pos };
   for (let i = 0; i < 2 * TICK_RATE; i++) driving(room, id, 1);

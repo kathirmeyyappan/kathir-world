@@ -1,5 +1,5 @@
 // A kart down on the ground past the world's edge is fished back by Lakitu (the client draws him,
-// render/lakitu/): once its driver has sat there RESCUE.wait he comes, hoists it RESCUE.height,
+// render/lakitu/): once its driver has sat there RESCUE.stranded he comes, hoists it RESCUE.height,
 // carries it, while its driver's view is closed, to the middle of the track where it left the
 // world, and lowers it there. To the sim that's a kart held wherever the seconds into its rescue
 // put it (`carried`, which stepKart hands a kart in one to, so the Room and its driver's own
@@ -12,11 +12,26 @@ import { ROAD_WIDTH } from '../outline';
 import type { Vec3 } from '../types';
 import { IDLE, type KartState, type KartStep } from './kart';
 
-// A rescue's parts, in seconds: the driver stranded before he comes; then, one after the next, him
-// coming down over the kart, the kart hoisted `height` metres, the driver's view closing to a
-// circle on them, the view shut as the kart is carried across, and the kart lowered onto the
-// track; with the view opening again from the moment the lowering begins.
-export const RESCUE = { wait: 2, come: 0.7, lift: 1, close: 0.5, dark: 0.2, lower: 1.4, open: 0.5, height: 2 };
+// A rescue's parts, in seconds: the driver stranded before he comes, or strayed past STRAY off
+// the course they're held to; then, one after the next, him coming down over the kart, the kart
+// hoisted `height` metres, the driver's view closing to a circle on them, the view shut as the
+// kart is carried across, and the kart lowered onto the track; with the view opening again from
+// the moment the lowering begins.
+export const RESCUE = {
+  stranded: 1,
+  strayed: 2,
+  come: 0.7,
+  lift: 1,
+  close: 0.5,
+  dark: 0.2,
+  lower: 1.4,
+  open: 0.5,
+  height: 2,
+};
+
+// Metres past the edge of the course it's held to that a kart may drive on floor at the course's
+// level (a race's track's island, the floor beside its road) before it counts as off it.
+export const STRAY = 10;
 
 // The seconds into a rescue each part after the first begins at, and it ends.
 const LIFT_AT = RESCUE.come;
@@ -65,19 +80,25 @@ export function carried(k: KartState, rescue: Rescue, dt: number): KartStep {
 }
 
 // The floor karts are held to where it's less than the world's (a race's track, sim/tracks.ts):
-// whether a kart standing at a spot has left it, and where one that last stood on it at `safe` is
-// set down again, with the way its nose points there.
+// how far past its edge a kart standing at a spot is (0 on it, exact out to STRAY and Infinity on
+// no level of it), and where one that last stood on it at `safe` is set down again, with the way
+// its nose points there.
 export interface Course {
-  left(pos: Vec3): boolean;
+  past(pos: Vec3): number;
   back(safe: Vec3): { to: Vec3; yaw: number };
 }
 
+// Whether a kart at `pos` has strayed off `course` far enough to be fished back.
+export function strayed(course: Course, pos: Vec3): boolean {
+  return course.past(pos) > STRAY;
+}
+
 // What the Room keeps of a driven kart to rescue it by: where it last stood on the world and the
-// way its nose pointed there, and the seconds it has now been stranded.
+// way its nose pointed there, and the seconds it has now been stranded or strayed.
 export interface Watch {
   safe: Vec3;
   yaw: number;
-  stranded: number;
+  off: number;
 }
 
 // Metres in from the edge that a watch starting out of bounds keeps as its safe spot.
@@ -92,26 +113,30 @@ export function watchFrom(feet: Vec3, yaw: number, structures: Structures): Watc
     structures.ground.clamp(safe, INLAND);
     safe.y = structures.groundAt(safe.x, safe.z, Infinity);
   }
-  return { safe, yaw, stranded: 0 };
+  return { safe, yaw, off: 0 };
 }
 
 // One tick of the watch over driven kart `k`: where it stands is kept while it's on the world, and
-// on the course it's held to where there's one (`Structures.course`), and once it has been off either RESCUE.wait in
-// all since (a hop off the ground past the edge is no way off it) its rescue begins, whatever it
-// was doing stopped: back onto the course, or with none, onto the road it left.
+// on the course it's held to where there's one (`Structures.course`). Once it has been stranded
+// RESCUE.stranded, or strayed off the course RESCUE.strayed, in all since (a hop off the ground
+// past the edge is no way off it), its rescue begins, whatever it was doing stopped: back onto the
+// course, or with none, onto the road it left. Within STRAY of the course it isn't counted off.
 export function watch(w: Watch, k: KartState, dt: number, structures: Structures): void {
   if (k.rescue || !k.grounded) return;
   const course = structures.course;
-  if (!stranded(k) && !course?.left(k.pos)) {
-    w.stranded = 0;
+  const down = stranded(k);
+  const past = down || !course ? 0 : course.past(k.pos);
+  if (!down && past <= STRAY) {
+    w.off = 0;
+    if (past > 0) return;
     w.safe.x = k.pos.x;
     w.safe.y = k.pos.y;
     w.safe.z = k.pos.z;
     w.yaw = k.yaw;
     return;
   }
-  if ((w.stranded += dt) < RESCUE.wait) return;
-  w.stranded = 0;
+  if ((w.off += dt) < (down ? RESCUE.stranded : RESCUE.strayed)) return;
+  w.off = 0;
   k.wheel = k.reel = 0;
   k.keys = IDLE;
   k.grounded = k.pad = false;

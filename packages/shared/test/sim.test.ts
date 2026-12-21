@@ -10,7 +10,7 @@ import {
   ROADS,
   TRACK_LENGTH,
   gridOf,
-  inPlay,
+  pastTrack,
   courseOf,
   layTrack,
   onTrack,
@@ -1028,7 +1028,10 @@ test('race tracks: every route runs from an island along the roads to somewhere 
     const last = track.spots[track.spots.length - 1];
     const aside = route.end.r - 2; // off its road, on the disc it ends on
     const corner = { x: last.x + Math.cos(last.yaw) * aside, y: last.y, z: last.z - Math.sin(last.yaw) * aside };
-    assert.ok(inPlay(track, corner) && !withinTrack(onTrack(track, corner)), 'all of the disc it ends on is in play');
+    assert.ok(
+      pastTrack(track, corner) === 0 && !withinTrack(onTrack(track, corner)),
+      'all of the disc it ends on is in play',
+    );
     const grid = gridOf(track, 8);
     for (const g of grid) {
       const on = onTrack(track, g);

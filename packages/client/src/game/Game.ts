@@ -55,6 +55,7 @@ import {
   resolveFire,
   rulesOf,
   courseOf,
+  strayed,
   FREEPLAY,
   type AvatarId,
   type Eaten,
@@ -146,7 +147,9 @@ import { Engine } from '../render/Engine';
 import { Environment } from '../render/Environment';
 import { Daytime } from '../render/scenery/Daytime';
 import { DAYS, Lighting, moonRoad } from '../render/scenery/days';
+import { Barrier } from '../render/Barrier';
 import { FinishLine } from '../render/FinishLine';
+import { strayLines } from '../render/strayLines';
 import { Interiors } from '../render/Interiors';
 import { FrostLayer } from '../render/Frost';
 import { Loader } from '../render/Loader';
@@ -285,6 +288,7 @@ export class Game {
   private readonly engine: Engine;
   private readonly environment: Environment;
   private readonly finishLine: FinishLine;
+  private readonly strayBarrier: Barrier;
   private track: Track | null = null; // the track in play, as the room's game has it (`Rules.track`)
   private readonly loader = new Loader(); // streams the world in round the player
   private direction: Direction | null = null; // a film's camera, in the player's place
@@ -447,6 +451,7 @@ export class Game {
     this.engine = new Engine(canvas, true);
     this.environment = new Environment(this.engine, WORLD_GROUND, WORLD_STRUCTURES, this.loader, ROADS);
     this.finishLine = new FinishLine(this.engine.scene);
+    this.strayBarrier = new Barrier(this.engine.scene, 'stray');
     buildStructures(this.engine, WORLD_STRUCTURES, this.loader);
     buildBoostPads(this.engine, ROAD_PADS, this.loader);
     this.podiums = new PodiumsView(this.engine, this.loader);
@@ -1021,6 +1026,7 @@ export class Game {
       WORLD_STRUCTURES.course = track && courseOf(track);
       this.environment.setTrack(track);
       this.finishLine.set(track);
+      this.strayBarrier.set(track && strayLines(track));
     }
     document.getElementById('app')!.classList.toggle('ceremony', this.podium !== null);
     this.hud.setMaster(game.master);
@@ -1613,6 +1619,7 @@ export class Game {
       this.clock.set(this.time);
     }
     this.environment.update(dt, centre);
+    this.strayBarrier.update(centre, this.environment.time);
     for (const object of this.sky) object.update(this.camera.position, this.lighting.clouds, this.environment.time);
     this.frost.update(dt, this.camera.position);
     this.interiors.update(this.camera, this.scoped ? this.scopeCone() : null);
@@ -1660,7 +1667,7 @@ export class Game {
       !!self.riding &&
       !!this.prediction.kart &&
       (stranded(this.prediction.kart) ||
-        (!!course && this.prediction.kart.grounded && course.left(this.prediction.kart.pos)));
+        (!!course && this.prediction.kart.grounded && strayed(course, this.prediction.kart.pos)));
     const outside =
       !this.dead && !self.ghost && !self.riding && cls === 'walker' && onOutsideGround(self.pos.y - EYE_HEIGHT);
     // A pickup touched at full health is left where it is (sim/pickups.ts), as a ghost leaves any.
