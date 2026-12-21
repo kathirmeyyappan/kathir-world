@@ -5,6 +5,7 @@
 // setting is a row here and nothing else has to know about it.
 import {
   GAME_MODES,
+  type Audibility,
   GAME_MODE_IDS,
   MAX_NAME_LENGTH,
   MAX_ROOM_ID_LENGTH,
@@ -133,27 +134,29 @@ function settings(hooks: MenuHooks): Section[] {
   }));
 }
 
+// How the room's voices can be heard, what each is called and what it means.
+const VOICES: Record<Audibility, { label: string; means: string }> = {
+  proximity: { label: 'PROXIMITY', means: 'Voices are heard based on proximity to a given player.' },
+  static: { label: 'STATIC', means: 'All unmuted players are heard regardless of distance.' },
+  team: { label: 'STATIC + TEAM ONLY', means: 'Only hear voices of your teammates.' },
+};
+
 function voiceChat(hooks: MenuHooks): Section {
   const audibility = () => hooks.game().audibility;
   return {
     title: 'VOICE CHAT',
     wide: true,
-    shown: () => !!hooks.voice && hooks.game().phase === null,
+    shown: () => !!hooks.voice,
     rows: [
       {
-        kind: 'toggle',
+        kind: 'choices',
         label: 'PLAYER AUDIBILITY',
-        value: () => audibility().toUpperCase(),
-        press: () => hooks.set({ audibility: audibility() === 'static' ? 'proximity' : 'static' }),
+        options: () => GAME_MODES[hooks.game().mode].voices.map((value) => ({ value, label: VOICES[value].label })),
+        value: audibility,
+        pick: (value) => hooks.set({ audibility: value }),
         can: hooks.master,
       },
-      {
-        kind: 'words',
-        text: () =>
-          audibility() === 'static'
-            ? 'Everyone in the room hears you at any distance.'
-            : 'Nearby players hear you. Your voice fades with distance.',
-      },
+      { kind: 'words', text: () => VOICES[audibility()].means },
     ],
   };
 }

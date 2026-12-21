@@ -95,6 +95,7 @@ import {
   growthAt,
   iceAt,
   iceShift,
+  type Audibility,
 } from '@world/shared';
 import { Footsteps } from '../audio/Footsteps';
 import { Conductor } from './Conductor';
@@ -211,6 +212,12 @@ import {
   type Boom,
 } from './View';
 
+// Who a room's voice chat reaches, as its master sets it.
+const REACHES: Record<Audibility, string> = {
+  proximity: 'nearby players only',
+  static: 'the whole room',
+  team: 'your team only',
+};
 const FINAL_COUNT = 10; // seconds of a game's clock counted down in the middle of the view
 const CORRECTION_HALF_LIFE = 0.06;
 // Seconds for the camera to catch up when it goes from riding the ground (ride.ts) to following the
@@ -1008,11 +1015,7 @@ export class Game {
     const voice = this.conn.voice;
     if (voice && voice.audibility !== game.audibility) {
       voice.audibility = game.audibility;
-      this.hud.system(
-        game.audibility === 'static'
-          ? 'voice chat now reaches the whole room'
-          : 'voice chat now reaches nearby players only',
-      );
+      this.hud.system(`voice chat now reaches ${REACHES[game.audibility]}`);
     }
     this.game = game;
     const track = rulesOf(game).track(game);

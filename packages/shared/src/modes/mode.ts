@@ -7,7 +7,7 @@ import type { SpawnArea } from '../content/regions';
 import type { Worn } from '../sim/avatars';
 import type { PlayerState, Vec3 } from '../sim/types';
 import type { Plays } from './bots';
-import type { Audibility, GameAction, GameModeId, GameState } from './index';
+import { GAME_MODES, type Audibility, type GameAction, type GameModeId, type GameState } from './index';
 import type { MusicId } from '../content/music';
 import { TICK_RATE } from '../sim/constants';
 import { iceAt, type Ice } from '../sim/ice';
@@ -152,16 +152,21 @@ export class GameMode {
   // ground past the edge, a crash).
   died(_victim: PlayerState, _killer: PlayerState | null): void {}
 
-  // Freeplay settings are the room master's to change at any time.
+  // The room's settings are its master's to change: how voices are heard at any time, and the rest
+  // as the mode allows.
   changed(player: PlayerState, change: unknown): void {
     if (player.id !== this.master) return;
     if (change && typeof change === 'object' && 'audibility' in change) {
-      const { audibility } = change;
-      if (audibility !== 'proximity' && audibility !== 'static') return;
-      if (audibility === this.audibility) return;
-      this.audibility = audibility;
+      const way = GAME_MODES[this.id].voices.find((offered) => offered === change.audibility);
+      if (!way || way === this.audibility) return;
+      this.audibility = way;
       return this.room.publish();
     }
+    this.settle(change);
+  }
+
+  // A change to any other setting, freeplay's at any time: its scenery and its theme.
+  protected settle(change: unknown): void {
     if (isSceneryChange(change)) {
       this.scenery = this.staged(change);
       return this.room.publish();

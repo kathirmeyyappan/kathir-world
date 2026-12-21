@@ -1917,7 +1917,8 @@ The helpers the model scripts share (reading a GLB, decimating, packing an atlas
 See [the voice flow](docs/voice.md) and [local setup](docs/development.md#proximity-voice).
 Keep voice optional. The game must work without `VOICE_PORT`, and players who deny mic access
 can still listen. Keep bots out of voice and keep personal audio settings out of `PlayerState`,
-snapshots and the sim. The Freeplay master's room-wide choice travels in `GameState.audibility`.
+snapshots and the sim. The room master's choice of how voices are heard travels in `GameState.audibility`, from the ways
+its mode offers (`GameModeSpec.voices`), and `voiceReach` is the rule it's routed by.
 
 - Bind voice identity to the live game connection in `packages/server/src/voice.ts`. Keep the
   ticket out of URLs and logs. Never take a speaker ID from a browser.

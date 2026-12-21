@@ -25,7 +25,7 @@ export interface Section {
 }
 
 export type Row =
-  Toggle | Mutes | Slider | Stepper | Field | Select | Buttons | Links | Share | Words | Board | Commands;
+  Toggle | Mutes | Slider | Stepper | Choices | Field | Select | Buttons | Links | Share | Words | Board | Commands;
 
 // A setting with a few values: its button reads the one it's on and moves it to the next.
 export interface Toggle {
@@ -56,6 +56,16 @@ export interface Stepper {
   can: (by: 1 | -1) => boolean; // whether there's a value that way
   auto?: { label: () => string; on: () => boolean; press: () => void };
   hint?: () => string | null; // a warning under it, while there's one to give
+}
+
+// A setting with a few values, all in view: its name over a row of them, the one it's on lit.
+export interface Choices {
+  kind: 'choices';
+  label: string;
+  options: () => { value: string; label: string }[];
+  value: () => string;
+  pick: (value: string) => void;
+  can?: () => boolean; // whether it can be changed now; always, unless said
 }
 
 // Something typed and sent, a name or a room code. `note` is what to say under it (an error, or how
@@ -200,6 +210,8 @@ export function draw(row: Row): Drawn {
       return slider(row);
     case 'stepper':
       return stepper(row);
+    case 'choices':
+      return choices(row);
     case 'field':
       return field(row);
     case 'select':
@@ -590,6 +602,34 @@ function select(row: Select): Drawn {
     if (now === shown) return;
     shown = now;
     picker.choose(now);
+  };
+  return { el, refresh };
+}
+
+// Its buttons made afresh whenever the values it offers change.
+function choices(row: Choices): Drawn {
+  const el = element('div', 'choosing');
+  const line = element('div', 'choices');
+  el.append(element('span', 'name', row.label), line);
+  let offered = '';
+  const refresh = () => {
+    const options = row.options();
+    if (JSON.stringify(options) !== offered) {
+      offered = JSON.stringify(options);
+      line.replaceChildren(
+        ...options.map(({ value, label }) => {
+          const button = element('button', '', label);
+          button.dataset.value = value;
+          button.addEventListener('click', () => row.pick(value));
+          return button;
+        }),
+      );
+    }
+    const can = row.can?.() ?? true;
+    for (const button of line.querySelectorAll('button')) {
+      button.classList.toggle('on', button.dataset.value === row.value());
+      button.disabled = !can;
+    }
   };
   return { el, refresh };
 }
