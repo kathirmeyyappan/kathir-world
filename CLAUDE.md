@@ -18,8 +18,10 @@ Babylon.js multiplayer 3D playground. `packages/shared` is the pure sim + protoc
 
 ## Filming
 
-For stills, skits, trailers and music edits, read [Filming](docs/filming.md) before planning shots.
-For a Reel or music edit, start with [Cutting to music](docs/filming.md#cutting-to-music).
+Read [Filming](docs/filming.md) before planning shots. For video, first decide
+[what drives the cut](docs/filming.md#what-drives-the-cut) from the brief. Follow the track
+for a music-led Instagram edit, the performance for a skit and the story for a film.
+A skit posted as a Reel still needs room for the joke.
 Script the actors and camera in `packages/client/film/scenes/` and use `npm run film -- <scene>`
 at 1x pixels on the stopped clock.
 

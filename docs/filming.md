@@ -1,7 +1,8 @@
 # Filming
 
 `npm run film -- <scene>` films a scene: a script in `packages/client/film/scenes/` that seats
-actors in the world, moves them, puts the camera and takes shots. The shots are full-quality stills,
+actors in the world, moves them, puts the camera and takes shots. For video, decide
+[what drives the cut](#what-drives-the-cut) before scripting. By default, stills are shot at
 1x pixels (1600 × 900, each doubled to 3200 × 1800 as a Retina screen shows it), with nothing drawn
 over the world, left in `packages/client/film/out/<scene>/` (not committed).
 
@@ -17,6 +18,23 @@ writes its shots to `film/out/<scene>-<day>-<hour>/`, so a scene filmed in each 
 all; a scene that sets a scenery of its own (`places`, `tour`, `scenery`) goes by its own. `--port`
 is Vite's, for two films at once. Don't edit anything under `packages/client` while one runs: Vite
 reloads the page, which ends the take.
+
+## What drives the cut
+
+Read the brief for the effect Kathir wants. Separate where the video will play from what
+sets its pace. A vertical skit and a music edit can share a screen and need very different
+shots. Consider the same kart jump three ways.
+
+| Project | What sets the timing | How to shoot the jump |
+| --- | --- | --- |
+| [Music-led Instagram edit](#cutting-to-music) | The groove, vocal phrasing and visual energy | Start alongside the kart in motion. Time the trick or the landing to the accent that feels strongest. |
+| Comedy skit | Setup, expectation, pause and reaction | Show the driver's confidence, let the kart miss the ramp and hold on the passenger's face until the joke lands. Try the pause a few frames longer and shorter. |
+| Narrative film | What the audience knows, whose perspective matters and what changes | Establish the gap and the pursuer. Keep travel direction clear across angles. Reveal whether the pursuer made it when the driver looks back. |
+
+For a performance-led scene, try a pass with just dialogue, action and room sound. Check
+that eyelines connect, lines can be heard and reactions have time to register. For a hybrid,
+decide by sequence. A trailer might hold through a spoken setup, then let the track take
+over for a chase. Choose the format for the destination and the timing for the scene.
 
 ## How it works
 
@@ -169,8 +187,8 @@ await take.roll('chase', 2, [
 
 ## Cutting to music
 
-For an Instagram edit, scout vertically (`--size 360x640 --scale 1`) and shoot native
-`--size 1080x1920 --scale 1` with `{ fps: 60 }`. Match the requested format for other work.
+For a music-led Instagram Reel, scout vertically (`--size 360x640 --scale 1`) and shoot native
+`--size 1080x1920 --scale 1` with `{ fps: 60 }` unless the brief calls for another format.
 Use [Trailer 2](#trailer-2) as a worked example. Choose the beats and choreography afresh for
 each song.
 
@@ -231,9 +249,9 @@ Use a brief flash on a major switch or a few frames of shake, blur or high contr
 Let the effect decay fast enough to see the landing. Watch once muted for framing, pop-in and
 motion continuity, then at phone size with sound for timing. Check the actual encoded MP4.
 
-Fade naturally into the [animated end card](#end-card) on the closing cue. Let the music
-continue under the readable logo and fade smoothly to silence. Check that Elizabeth keeps
-walking. Deliver a playable H.264/AAC MP4 (`yuv420p`, fast start), clearly labelled for posting.
+When the edit calls for the [animated end card](#end-card), bring it in on the closing cue.
+Let the music continue under the readable logo and fade smoothly to silence. Check that Elizabeth
+keeps walking. Deliver a playable H.264/AAC MP4 (`yuv420p`, fast start), clearly labelled for posting.
 
 ## Trailer 2
 
@@ -278,7 +296,8 @@ When Kathir asks for a scene, a skit, a music edit or a set of stills:
 
 1. **Treatment.** Write the shot list in the chat: who is in it (their looks), where, what
    happens, and each shot (what's in frame, from where, how wide). Get his yes before filming.
-   For [music edits](#cutting-to-music), include the audio window and which action lands on each key cue.
+   Say [what drives the cut](#what-drives-the-cut). For a music edit, include the audio window
+   and key accents. For a skit or film, identify the setup, reaction or reveal to protect.
 2. **Scout.** Find each spot from the content (the landmark's constants, `on`), [load the view](#before-recording)
    and film a small pass in the final aspect ratio. When which way someone faces is
    in doubt, a shot from straight above settles it.
