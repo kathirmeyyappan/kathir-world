@@ -1015,6 +1015,14 @@ of a road drawn under whatever stands on it, and
 with your feet past `HIGH_UP` (35 m) `HIGH_LANDMARKS` too: the terrace, the sky bridge and the
 staircases. List a landmark's there when it's worth navigating by.
 
+A named place is a row in `AREAS` (`content/areas.ts`), the one list of them: its `name`, its
+`grounds`, and its `arrival`, the region a teleport there lands in. The title across the screen as
+you move into it, its name on every map (`MapCanvas.drawNames`: tiny, in one line or two, and only
+while its grounds are drawn wide enough for it), its card in the guide and what `/teleport` calls it
+(`wordFor`: SpongeBob's House is `spongebobs-house`) all come from that row, so a place is renamed,
+moved or added there alone (a building's name is in `BUILDING_NAMES`). `/teleport` takes a player's
+whole name in any case, one at random of those sharing it, before a place's.
+
 ## Scenery
 
 What the world is drawn in is its scenery, two things apart: the time of day, and by day the kind
@@ -2400,10 +2408,15 @@ whose command does nothing without them (teleport) is greyed and at a press says
 the card staying up, so no button ever goes to the chat. One the room's game refuses (`refusedBy` in `ui/commands.ts`, which asks the mode's
 rules as the Room does, see Game modes) is greyed further, there and in the chat's completions, and
 at a press says why in the red box, the card staying up. The chat completes what's typed itself: the commands the text could be the start
-of (`completionsOf`, by name then by shortcut) stand up from the box's top over the log, the best
-nearest the box, Up picks from the bottom, Down goes back toward the text, Enter or Tab fills the
-box with the pick; with no completions the arrows recall what was sent, as ever. Nothing else
-completes anything.
+of (`completionsOf`, by name then by shortcut), and after one whose row `offers` something to give
+it (teleport's players and places), those, stand up from the box's top over the log, the best
+nearest the box; with none, whatever is a slip or two away does (`ui/suggest.ts`, which matches what's
+typed against any list of words and knows nothing of commands). Up picks from the bottom, Down goes
+back toward the text, Enter or Tab fills the box with the pick; with no completions the arrows
+recall what was sent, as ever. Enter on a command that isn't one as it stands but is close to one
+(`correctionOf`: `/snipr`, `/t spongebob-house`) puts it right in the box, and the next Enter sends
+it. Another command's options are completed by giving its row an `offers`. Nothing else completes
+anything.
 
 Whatever says something's wrong or can't be done says it in the red box over the view
 (`ui/Alert.ts`, `#alert`): `flash` for a moment (a command the Room refused, its reason in the chat

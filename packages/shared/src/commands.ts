@@ -30,8 +30,8 @@ export type Command =
   | { name: 'kill-bots' }
   | { name: 'yoshi-party'; count: number | null } // dumb bots in Yoshi's colours round them (sim/yoshiParty.ts). null: a bad --count
   | { name: 'kart'; kart: KartId } // drops one in front of them (sim/vehicles/garage.ts)
-  // Puts their feet at a spot (a walker's alone). null: the coordinates didn't parse.
-  | { name: 'teleport'; feet: Vec3 | null }
+  // Puts a walker's feet at a spot, or takes them to the player or the place of a name. null: neither given.
+  | { name: 'teleport'; to: Vec3 | string | null }
   | { name: 'unknown'; raw: string };
 
 export const COMMAND_SHORTCUTS: Readonly<
@@ -59,7 +59,8 @@ export function commandFor(word: string): string {
 export function parseCommand(text: string): Command | null {
   if (!text.startsWith('/')) return null;
 
-  const [raw, ...args] = text.slice(1).trim().split(/\s+/);
+  const typed = text.slice(1).trim();
+  const [raw, ...args] = typed.split(/\s+/);
   const normalized = commandFor(raw.toLowerCase());
 
   if (normalized === 'speedy') return { name: 'speedy' };
@@ -71,7 +72,7 @@ export function parseCommand(text: string): Command | null {
   if (Object.hasOwn(NAMED_COLORS, normalized)) return { name: 'color', color: normalized };
   if (normalized === 'kill-bots') return { name: 'kill-bots' };
   if (normalized === 'yoshi-party') return { name: 'yoshi-party', count: partySize(args) };
-  if (normalized === 'teleport') return { name: 'teleport', feet: teleportTo(args) };
+  if (normalized === 'teleport') return { name: 'teleport', to: teleportTo(typed.slice(raw.length).trim()) };
   const kart = KART_IDS.find((id) => KARTS[id].command === normalized);
   if (kart) return { name: 'kart', kart };
   const bot = botIdFor(normalized);
@@ -89,12 +90,12 @@ function partySize(args: string[]): number | null {
   return ok ? n : null;
 }
 
-export const TELEPORT_USAGE = 'usage: /teleport x y z (metres, y where your feet go)';
+export const TELEPORT_USAGE = 'usage: /teleport [player], [place] or x y z (metres, y where your feet go)';
 
-// "/teleport 120 0 -40": three numbers, nothing else.
-function teleportTo(args: string[]): Vec3 | null {
-  const n = args.map(Number);
-  return n.length === 3 && n.every(Number.isFinite) ? { x: n[0], y: n[1], z: n[2] } : null;
+// "/teleport 120 0 -40" is a spot, and anything else a name: "/teleport krusty-krab".
+function teleportTo(where: string): Vec3 | string | null {
+  const [x, y, z, ...rest] = where.split(/\s+/).map(Number);
+  return [x, y, z].every(Number.isFinite) && rest.length === 0 ? { x, y, z } : where || null;
 }
 
 // What a bot command asked for: how long the bot stays, what it's called (null: its own name), how

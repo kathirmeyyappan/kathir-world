@@ -9,10 +9,13 @@
 // and as the near view turns: the outline's parts (discs, bridges, bends and slices), landmarks grey
 // on the floor (SpongeBob's house and the Krusty Krab as themselves, a road's climbs as arrowheads
 // pointing up them and its boost pads as rainbows), and up past HIGH_UP the walkways up there too.
+// Over them go the places' names (content/areas.ts), tiny, each only while its grounds are drawn wide
+// enough for it, so they go as the map zooms out, and none while a track is in play.
 // Markers go on top: cubes as faint specks, people as smaller copies of your arrow pointing their
 // way, bots as squares, and anyone on another level (a floor above, a bridge below) faded. The
 // canvas can be any size and change it; each draw fits the view to the size it has.
 import {
+  AREAS,
   EYE_HEIGHT,
   ROADS,
   ROAD_WIDTH,
@@ -101,6 +104,10 @@ const SEAM = 'rgba(36, 24, 14, 0.9)';
 const ROAD_PARTS = new Set<WorldPart>(ROADS.flatMap((road) => road.floor));
 // A track's finish line: metres along the road it's drawn, and CSS pixels at the least.
 const FINISH = { m: 3, px: 2.5 };
+// A place's name: CSS pixels to a letter, across and down, and to a line, how much wider than its
+// grounds it can be, and how far under their middle it stands, as a share of their radius: clear of
+// what's built there.
+const NAME = { px: 6, line: 9, spill: 1.2, under: 0.65 };
 const OTHERS = 0.6; // other people's arrows, as a fraction of yours
 const BOT = 5; // CSS pixels across a bot's square, inside its light edge: still under a person's arrow
 const LEVEL = 3; // metres of height difference at which another player reads as above or below you
@@ -151,6 +158,7 @@ export class MapCanvas {
     const look = mapLook(frame.scenery);
     this.drawGround(t, y - EYE_HEIGHT > HIGH_UP ? [...LANDMARKS, ...HIGH_LANDMARKS] : LANDMARKS, heights, look);
     if (frame.track) this.drawTrack(t, frame.track, look);
+    else this.drawNames(t);
 
     const ctx = this.ctx;
     ctx.setTransform(RES, 0, 0, RES, 0, 0); // markers in CSS pixels
@@ -175,6 +183,7 @@ export class MapCanvas {
     if (!this.width) return;
     const t = this.transform({ x: 0, y: 0, z: 0, yaw: 0 }, 'world', framing);
     this.drawGround(t, LANDMARKS, heights, mapLook(scenery));
+    this.drawNames(t);
   }
 
   // The floor through `t` with `landmarks` on it, or with `heights` laid over it in their place:
@@ -188,6 +197,30 @@ export class MapCanvas {
     ctx.imageSmoothingEnabled = false; // a metre a pixel, each kept square
     ctx.drawImage(heights.canvas, heights.x, heights.z);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
+  }
+
+  // The places' names, upright whichever way the view is turned.
+  private drawNames(t: Transform): void {
+    const ctx = this.ctx;
+    ctx.setTransform(RES, 0, 0, RES, 0, 0);
+    ctx.font = `${NAME.px}px 'Press Start 2P', monospace`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = 'rgba(8, 10, 17, 0.85)';
+    ctx.fillStyle = '#fff';
+    for (const { name, grounds } of AREAS) {
+      const r = grounds.r / t.scale;
+      const letters = (2 * r * NAME.spill) / NAME.px;
+      const lines = linesOf(name.toUpperCase(), letters);
+      const [x, y] = this.toPixel(t, grounds.x, grounds.z);
+      lines.forEach((line, i) => {
+        const at = y + r * NAME.under + (i - (lines.length - 1) / 2) * NAME.line;
+        ctx.strokeText(line, x, at);
+        ctx.fillText(line, x, at);
+      });
+    }
   }
 
   // A track in play over what's drawn: everything off it dulled, the track itself lit, and its
@@ -601,6 +634,18 @@ export class MapCanvas {
 export function coordsOf(me: MinimapFrame['me']): string {
   const n = (v: number) => Math.round(v) || 0; // `|| 0` so a hair below zero reads 0, not -0
   return `${n(me.x)}, ${n(me.y - EYE_HEIGHT)}, ${n(me.z)}`;
+}
+
+// A name in one line of at most `letters`, or in the evenest two, or in none where neither fits.
+function linesOf(name: string, letters: number): string[] {
+  if (name.length <= letters) return [name];
+  const words = name.split(' ');
+  const longest = (lines: string[]) => Math.max(...lines.map((line) => line.length));
+  const [evenest] = words
+    .slice(1)
+    .map((_, i) => [words.slice(0, i + 1).join(' '), words.slice(i + 1).join(' ')])
+    .sort((a, b) => longest(a) - longest(b));
+  return evenest && longest(evenest) <= letters ? evenest : [];
 }
 
 function layer(): CanvasRenderingContext2D {

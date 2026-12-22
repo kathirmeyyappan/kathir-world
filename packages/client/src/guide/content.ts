@@ -3,12 +3,17 @@
 // stats.ts. The tables are keyed by the registries' ids, so a new skin or item doesn't build until
 // it has an entry. `facts` are shown under a thing's numbers when there are any.
 import {
+  ANNEX,
+  BUILDING_GROUNDS,
   KARTS,
+  KRUSTY_KRAB_GROUNDS,
+  MAIN_DISC,
   controlName,
   type AvatarId,
   type BotFlag,
   type BotId,
   type Control,
+  type Disc,
   type GearId,
   type ItemId,
   type KartId,
@@ -190,9 +195,9 @@ export const RESUME_CUBE: Entry = plain(
   'Clickable pieces of my resume. Fun fact: these used to be the only things in kathir world back in the day.',
 );
 
-export interface Place extends Entry {
+export interface Place extends Omit<Entry, 'title'> {
   id: 'pineapple' | 'krusty-krab' | 'welcome-building' | 'anime-building' | 'building4' | 'tower' | 'terrace';
-  building?: number; // a building's place, by its number less one: its title is the game's name for it (BUILDING_NAMES)
+  grounds: Disc; // its area's, whose name is its title (the shared package's content/areas.ts)
   photos: Photo[];
 }
 
@@ -212,7 +217,7 @@ export const WORLD_PHOTOS: Photo[] = [
 export const PLACES: Place[] = [
   {
     id: 'pineapple',
-    title: 'SpongeBob’s house',
+    grounds: BUILDING_GROUNDS[0],
     summary: 'SpongeBob’s house in as much of its glory as I could build.',
     facts: [],
     photos: [
@@ -229,7 +234,7 @@ export const PLACES: Place[] = [
   },
   {
     id: 'krusty-krab',
-    title: 'The Krusty Krab',
+    grounds: KRUSTY_KRAB_GROUNDS,
     summary: 'The Krusty Krab, with its dining room and the cashier’s boat inside.',
     facts: [],
     photos: [
@@ -241,8 +246,7 @@ export const PLACES: Place[] = [
   },
   {
     id: 'welcome-building',
-    building: 1,
-    title: '',
+    grounds: BUILDING_GROUNDS[1],
     summary: 'A room with some info about me and a live Spotify widget.',
     facts: [],
     photos: [
@@ -254,8 +258,7 @@ export const PLACES: Place[] = [
   },
   {
     id: 'anime-building',
-    building: 2,
-    title: '',
+    grounds: BUILDING_GROUNDS[2],
     summary: 'A room with some peak anime as well as a live tracker of my recently watched / read media.',
     facts: [],
     photos: [
@@ -267,8 +270,7 @@ export const PLACES: Place[] = [
   },
   {
     id: 'building4',
-    building: 3,
-    title: '',
+    grounds: BUILDING_GROUNDS[3],
     summary: 'Empty for now.',
     facts: [],
     photos: [
@@ -279,7 +281,7 @@ export const PLACES: Place[] = [
   },
   {
     id: 'tower',
-    title: 'Tung Tung Tower',
+    grounds: ANNEX,
     summary:
       'Tung Tung Tung Sahur’s abode. Some floors are clones of other standalone buildings’ interiors. Some floors have a stalker bot positioned in the middle.',
     facts: [],
@@ -295,7 +297,7 @@ export const PLACES: Place[] = [
   },
   {
     id: 'terrace',
-    title: 'Terrace',
+    grounds: MAIN_DISC,
     summary:
       'A brick terrace above the middle of the world, reached by staircases from the roofs of the Welcome Building, the Anime Building and Building 4, and by the bridge from the tower.',
     facts: [],

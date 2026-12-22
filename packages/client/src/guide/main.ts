@@ -5,14 +5,12 @@
 // (#characters/gary), so a link goes straight to one.
 import { reloadOnStaleChunks } from '../staleBuild';
 import {
+  AREAS,
   AVATARS,
   AVATAR_IDS,
   BOTS,
   BOT_IDS,
-  ANNEX,
-  BUILDING_GROUNDS,
   BUILDING_LEVELS,
-  BUILDING_NAMES,
   CUBES,
   DUNE_HEIGHT,
   GEAR_IDS,
@@ -20,7 +18,6 @@ import {
   ITEM_IDS,
   KART_IDS,
   KRUSTY_KRAB_FLOOR,
-  KRUSTY_KRAB_GROUNDS,
   KRUSTY_KRAB_PROFILE,
   PICKUP_AREAS,
   PINEAPPLE_LEVELS,
@@ -492,8 +489,8 @@ function placeStats(place: Place): Stat[] {
     case 'welcome-building':
     case 'anime-building':
     case 'building4': {
-      const ground = BUILDING_GROUNDS[place.building ?? 0];
-      const levels = BUILDING_LEVELS.filter((r) => Math.hypot(r.x - ground.x, r.z - ground.z) < 1);
+      const { x, z } = place.grounds;
+      const levels = BUILDING_LEVELS.filter((r) => Math.hypot(r.x - x, r.z - z) < 1);
       return [topOf(levels), { label: 'Heart pickups', value: `${heartsIn(levels)}` }];
     }
     case 'tower':
@@ -519,18 +516,12 @@ interface PlaceSpot {
 }
 
 function placeSpots(): PlaceSpot[] {
-  const spots: PlaceSpot[] = [];
-  if (TERRACE.kind === 'ring') spots.push({ id: 'terrace', ...TERRACE, raised: true });
-  spots.push({ id: 'tower', ...ANNEX }, { id: 'krusty-krab', ...KRUSTY_KRAB_GROUNDS });
-  for (const place of PLACES) {
-    const n = place.id === 'pineapple' ? 0 : place.building;
-    if (n !== undefined) spots.push({ id: place.id, ...BUILDING_GROUNDS[n] });
-  }
-  return spots;
+  const onFloor = PLACES.filter((place) => place.id !== 'terrace').map(({ id, grounds }) => ({ id, ...grounds }));
+  return TERRACE.kind === 'ring' ? [{ id: 'terrace', ...TERRACE, raised: true }, ...onFloor] : onFloor;
 }
 
 function placeTitle(place: Place): string {
-  return place.building === undefined ? place.title : titleCase(BUILDING_NAMES[place.building]);
+  return AREAS.find((area) => area.grounds === place.grounds)?.name ?? '';
 }
 
 const CLICK_SLOP = 5; // CSS pixels a press may move and still be a click rather than a drag

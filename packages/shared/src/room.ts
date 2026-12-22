@@ -2,6 +2,7 @@
 // Transport-agnostic so the Node server (WebSockets) and the browser's offline mode (a loopback)
 // can both host one. Ticks on a fixed timestep and broadcasts a snapshot after every tick.
 import { CUBE_IDS } from './content/cubes';
+import { areaCalled } from './content/areas';
 import { CORPSE_DROP, PICKUP_AREAS } from './content/pickups';
 import { RESPAWN_AREAS, SPAWN_AREAS, type SpawnArea } from './content/regions';
 import {
@@ -37,6 +38,7 @@ import {
   CHILL_SECONDS,
   NAMED_COLORS,
   SPEEDY_SECONDS,
+  STEP_UP,
   PLAYER_RADIUS,
   TICK_DT,
   TICK_RATE,
@@ -75,7 +77,7 @@ import { GEAR, createGear, gearHelp, type GearId } from './sim/gear';
 import { ITEMS, createItem, itemHelp, type Element, type ItemAction, type ItemId, type ItemSpec } from './sim/items';
 import { createCubes, stepCubes } from './sim/cubes';
 import { onOutsideGround } from './sim/ground';
-import { randomPointInRegion } from './sim/regions';
+import { randomPointInRegion, type Region } from './sim/regions';
 import {
   clearDrops,
   createPickups,
@@ -117,6 +119,7 @@ const SPAWN_CUBE_MARGIN = 4;
 const POUND_HEIGHT = 1; // metres over or under where a ground pound lands that its reach goes: a jump clears it
 const CALLED_BOT_RANGE = 50; // metres from the caller, across the floor, that a called bot spawns within
 const CALLED_AHEAD = { ahead: 10, spread: 4 }; // metres: one that lands in front lands within `spread` of the spot `ahead` of its caller
+const BESIDE = 1; // metres behind a player that someone teleported to them stands: too near for a wall to be between
 const SPECTATOR_DISTANCE = 10; // metres from someone in the game, across the floor, that a ghost comes in
 
 export interface ClientLink {
@@ -1052,13 +1055,25 @@ export class Room {
       }
       case 'teleport':
         if (classOf(me.avatar).id !== 'walker') return this.refuse(seat, `not as ${me.avatar}`);
-        if (!command.feet) return this.refuse(seat, TELEPORT_USAGE);
-        placeWalker(me, { ...command.feet, y: command.feet.y + EYE_HEIGHT });
+        this.teleport(seat, command.to);
         return;
       case 'unknown':
         this.refuse(seat, `unknown command /${command.raw}`);
         return;
     }
+  }
+
+  // Takes `seat` to a spot for their feet, or by name (whatever its case) to another player, any one
+  // of those called that, or else to a place.
+  private teleport(seat: Seat, to: Vec3 | string | null): void {
+    const me = seat.state;
+    if (to === null) return this.refuse(seat, TELEPORT_USAGE);
+    if (typeof to !== 'string') return placeWalker(me, { ...to, y: to.y + EYE_HEIGHT });
+    const called = this.players.filter((p) => p !== me && p.name.toLowerCase() === to.toLowerCase());
+    if (called.length > 0) return placeWalker(me, this.beside(called[Math.floor(this.rng() * called.length)]));
+    const area = areaCalled(to);
+    if (!area) return this.refuse(seat, `no player or place called ${to}`);
+    placeWalker(me, this.pointIn(area.arrival));
   }
 
   // Switches `seat` to `avatar`, in `color` where one is asked for, else in the colour its player
@@ -1256,7 +1271,23 @@ export class Room {
   private spawnPoint(areas: SpawnArea[]): Vec3 {
     let pick = this.rng() * areas.reduce((sum, a) => sum + a.weight, 0);
     const { region } = areas.find((a) => (pick -= a.weight) < 0) ?? areas[areas.length - 1];
+    return this.pointIn(region);
+  }
+
+  // Somewhere to stand in `region` (the eye point).
+  private pointIn(region: Region): Vec3 {
     const feet = this.standingSpot(() => randomPointInRegion(region, SPAWN_MARGIN, this.rng), region.y);
+    return { ...feet, y: feet.y + EYE_HEIGHT };
+  }
+
+  // Where someone comes in beside `other` (the eye point): behind them on what they're over, or as
+  // near behind as a body fits.
+  private beside({ pos: { x, y, z }, facing }: PlayerState): Vec3 {
+    const under = { x, y: this.structures.groundAt(x, z, y - EYE_HEIGHT + STEP_UP), z };
+    const behind = this.structures.as('walker', () =>
+      this.structures.stepOff(under, facing, -BESIDE, BESIDE, EYE_HEIGHT + CAPSULE_TOP, PLAYER_RADIUS),
+    );
+    const feet = behind ?? this.settle(under);
     return { ...feet, y: feet.y + EYE_HEIGHT };
   }
 

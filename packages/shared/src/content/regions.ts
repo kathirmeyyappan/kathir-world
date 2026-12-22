@@ -3,9 +3,8 @@
 // placed in it follows.
 import { MAIN_DISC } from '../sim/outline';
 import type { Region } from '../sim/regions';
-import { STANDING_KEEPS } from './buildings';
+import { BUILDING_GROUND_FLOORS } from './buildings';
 import { KRUSTY_KRAB_FLOOR } from './krustyKrab';
-import { PINEAPPLE_LEVELS } from './pineapple';
 import { TERRACE_DECK } from './terrace';
 import { TUNG_TUNG_TOWER_INSIDE, TUNG_TUNG_TOWER_LEVELS } from './tower';
 
@@ -35,9 +34,9 @@ export const SPAWN_AREAS: SpawnArea[] = [
   { region: { kind: 'rect', x: 31.5, z: 0, w: 25, d: 30, y: 0 }, weight: 1 },
 ];
 
-// The ground floor inside each of the buildings: the keeps', the pineapple's living room and the
+// The ground floor inside each of the buildings: the pineapple's living room, the keeps' and the
 // Krusty Krab's dining room.
-const GROUND_FLOORS: Region[] = [...STANDING_KEEPS.map((k) => k.levels[0]), PINEAPPLE_LEVELS[0], KRUSTY_KRAB_FLOOR];
+const GROUND_FLOORS: Region[] = [...BUILDING_GROUND_FLOORS, KRUSTY_KRAB_FLOOR];
 // Every room indoors with a floor of its own to start from: each of the tower's four, and those.
 export const INDOOR_ROOMS: Region[] = [...TUNG_TUNG_TOWER_INSIDE, ...GROUND_FLOORS];
 
