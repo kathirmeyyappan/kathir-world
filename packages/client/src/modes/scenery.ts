@@ -1,5 +1,5 @@
 // What every mode's settings have for the room's scenery (the shared package's modes/scenery.ts).
-import { SCENERIES, SCENERY_PICKS, isSceneryPick, picked, settingOf, stepHour } from '@world/shared';
+import { SCENERIES, SCENERY_PICKS, isSceneryPick, picked, settingOf, stepTime } from '@world/shared';
 import type { Choice } from '../app/Picker';
 import type { Row } from '../ui/menu/rows';
 import { SUN } from '../ui/pixelIcons';
@@ -32,7 +32,7 @@ export function sceneryRows(hooks: ModeHooks, hour: () => number): Row[] {
       kind: 'stepper',
       label: 'TIME',
       value: () => clockText(hour()),
-      step: (by) => hooks.set(stepHour(settingOf(scenery()), by)),
+      step: (by) => hooks.set(stepTime(settingOf(scenery()), by)),
       can: () => settable(hooks) && scenery().pick !== 'dynamic',
     },
   ];

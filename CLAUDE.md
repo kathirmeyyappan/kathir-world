@@ -1053,7 +1053,7 @@ twilight one is going down in the west as the other is as far up in the east;
 `hourAt(scenery, tick)` is the hour on it, which the client shows to the quarter hour beside a sun or a moon (`ui/RoomClock.ts`: in the
 menu's head, and on a mouse device in the corner over the music playing). `clockAt(seconds, tick)` is the clock that
 reads that many seconds into its turn now, which is how a time is set. `dealScenery` deals a
-`SceneryChange` (a pick and the whole hour a held one is held at): `dynamic` a moment of the clock
+`SceneryChange` (a pick and the half hour a held one is held at): `dynamic` a moment of the clock
 at random and a kind of day for its first, anything else itself, held at its hour, by the Room's `stagingRandom`: dice apart from the room's own, so a deal changes
 nothing else that's thrown for, and seeded as they are, since a scenery can move the world. A clock's days are each of
 a kind of its own: `dayAt(scenery, tick)` is the kind of the day it's at or next comes to, the
@@ -1064,7 +1064,7 @@ picks another (the ROOM tab's SCENERY and the TIME under it, under every mode's 
 (`Game.stage`, with the soundtrack), so every game and every race of a series has a time of its
 own, the lobby after it carrying on with that clock, and a room fixed to one scenery stays in it.
 A held pick's hour is the master's: night is picked at midnight and a day at noon (`picked`), and
-the TIME's < and > step it an hour round the clock (`stepHour`), greyed under `dynamic`, a step
+the TIME's < and > step it half an hour round the clock (`stepTime`, `TIME_STEP`), greyed under `dynamic`, a step
 into the day's hours turning night into the first kind of day and one out of them turning a day
 into night, by where the world is drawn as night (`DAYBREAK`: from 6pm to 6am held), which
 `isSceneryChange` holds every change to. A freeplay room's is picked as it's created too (the home

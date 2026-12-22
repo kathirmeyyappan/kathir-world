@@ -31,7 +31,7 @@ import {
   hourAt,
   heldAt,
   picked,
-  stepHour,
+  stepTime,
   spellAt,
   type Scenery,
   iceAt,
@@ -357,16 +357,16 @@ test("a room has a master: whoever made it, told to everyone, whose leaving ends
   assert.ok(Number.isInteger(seed), 'with a seed of its own');
   free.receive(idd, { t: 'settings', change: { scenery: 'night', hour: 12 } });
   assert.equal(told(e).scenery.pick, 'tundra', 'never night at noon');
-  const hours = (from: Parameters<typeof stepHour>[0], by: number) =>
-    Array.from({ length: 4 }, (_, i) => stepHour(from, by * (i + 1)));
+  const hours = (from: Parameters<typeof stepTime>[0], steps: number) =>
+    Array.from({ length: 4 }, (_, i) => stepTime(from, steps * (i + 1)));
   assert.deepEqual(
-    hours(picked('tundra'), 2).map(({ scenery, hour }) => `${scenery} ${hour}`),
-    ['tundra 14', 'tundra 16', 'night 18', 'night 20'],
+    hours(picked('tundra'), 3).map(({ scenery, hour }) => `${scenery} ${hour}`),
+    ['tundra 13.5', 'tundra 15', 'tundra 16.5', 'night 18'],
     'an hour stepped into the evening is night',
   );
   assert.deepEqual(
-    hours({ scenery: 'night', hour: 23 }, 2).map(({ scenery, hour }) => `${scenery} ${hour}`),
-    ['night 1', 'night 3', 'night 5', 'grassland 7'],
+    hours({ scenery: 'night', hour: 23 }, 5).map(({ scenery, hour }) => `${scenery} ${hour}`),
+    ['night 1.5', 'night 4', 'grassland 6.5', 'grassland 9'],
     'round midnight, and out of the night into the first day',
   );
   free.receive(ide, { t: 'settings', change: { audibility: 'static' } });

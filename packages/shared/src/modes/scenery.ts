@@ -61,8 +61,8 @@ export function isSceneryPick(v: unknown): v is SceneryPick {
   return SCENERY_PICKS.some((pick) => pick === v);
 }
 
-// What a room's scenery is set to, as its master changes it: a pick, and the whole hour a held one
-// is held at (unread for `dynamic`), night's hours for night and a day's for a day.
+// What a room's scenery is set to, as its master changes it: a pick, and the hour a held one is held
+// at, a whole number of TIME_STEPs (unread for `dynamic`), night's hours for night and a day's for a day.
 export interface SceneryChange {
   scenery: SceneryPick;
   hour: number;
@@ -71,7 +71,13 @@ export interface SceneryChange {
 export function isSceneryChange(v: unknown): v is SceneryChange {
   if (typeof v !== 'object' || v === null || !('scenery' in v) || !('hour' in v)) return false;
   const { scenery, hour } = v;
-  if (!isSceneryPick(scenery) || typeof hour !== 'number' || !Number.isInteger(hour) || hour < 0 || hour >= 24)
+  if (
+    !isSceneryPick(scenery) ||
+    typeof hour !== 'number' ||
+    !Number.isInteger(hour / TIME_STEP) ||
+    hour < 0 ||
+    hour >= 24
+  )
     return false;
   return scenery === 'dynamic' || nightAt(hour) === (scenery === 'night');
 }
@@ -86,7 +92,9 @@ export function sceneryIn(get: (key: string) => string | null): SceneryChange | 
 
 // What a room's scenery is set to.
 export function settingOf({ pick, time }: RoomScenery): SceneryChange {
-  return 'at' in time ? { scenery: pick, hour: Math.round(NIGHTFALL + time.at / HOUR) % 24 } : picked(pick);
+  return 'at' in time
+    ? { scenery: pick, hour: (Math.round((NIGHTFALL + time.at / HOUR) / TIME_STEP) * TIME_STEP) % 24 }
+    : picked(pick);
 }
 
 // A pick as it's first picked: night held at midnight, a day at noon.
@@ -94,10 +102,13 @@ export function picked(scenery: SceneryPick): SceneryChange {
   return { scenery, hour: scenery === 'night' ? 0 : 12 };
 }
 
-// A held scenery `by` hours on, round the clock: night once the hour is night's, and the first
-// kind of day once it's out of it.
-export function stepHour({ scenery, hour }: SceneryChange, by: number): SceneryChange {
-  const next = (((hour + by) % 24) + 24) % 24;
+// Hours a held scenery's time is stepped by.
+export const TIME_STEP = 0.5;
+
+// A held scenery `steps` TIME_STEPs on, round the clock: night once the hour is night's, and the
+// first kind of day once it's out of it.
+export function stepTime({ scenery, hour }: SceneryChange, steps: number): SceneryChange {
+  const next = (((hour + steps * TIME_STEP) % 24) + 24) % 24;
   if (nightAt(next)) return { scenery: 'night', hour: next };
   return { scenery: scenery === 'night' ? DAY_IDS[0] : scenery, hour: next };
 }
