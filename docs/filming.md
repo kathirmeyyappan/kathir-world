@@ -32,9 +32,8 @@ headless Chromium. Four things make every frame as good as the game can draw it:
 - **Nothing floating about** (`?film`: the room has no pickups and no cubes), so nothing strays into
   a shot, and **the dead lie** until the script takes them away (`Actor.leave`, which draws the poof
   and leaves the body's heart, as in the game), so no body goes in the middle of a shot unasked.
-- **Settling before each shot** (`Take.shoot`). The world runs on until the loader has built and
-  fetched everything round the camera, nothing is being fetched, and it has stood so for a while,
-  so no shot has a part missing.
+- **Settling before capture.** `take.shoot()` settles by default. Video needs an explicit
+  [check before recording](#before-recording), as does a still taken with `{ now: true }`.
 
 In the page, `src/film/Director.ts` (`window.__film`, dev builds, offline only) seats the actors
 (`LocalConnection.seat`, as bots, so they stand where they're put in the look they're given),
@@ -107,6 +106,34 @@ table behind them, and Mr. Krabs talking with SpongeBob in the corner.
   cue. Set an actor's hearts first (`actor.hearts(n)`) so a kill lands when the shot wants it.
   `war` is one: every shot staged afresh, the actors let go between them.
 
+## Before recording
+
+**Have the background fully loaded before the first recorded frame.** The world streams around
+the camera, so settle the view you'll record, even if the cast has already loaded elsewhere.
+
+1. Set the scenery, cast and opening camera, including the final lens and `sight`. Give the game
+   time to apply the staging and let fog adjust before starting timed action. See
+   [the tour](../packages/client/film/scenes/tour.ts) for a moving shot.
+2. Call `await take.settle({ still: true })` at that view before `take.roll()`. This redraws until
+   the loader is ready and requests have been quiet for 20 frames, without advancing the clock.
+   Plain `take.settle()` advances the simulation. A fixed `wait` alone can't tell you when assets
+   are ready. Repeat after reopening, relocating the camera or changing scenery for a cut.
+3. Rehearse the full route. Inspect the first frame, the widest view and each new skyline at
+   full size. Check roofs, walls, terrain, textures and distant actors. Increasing `sight`
+   reduces fog but leaves the loading radius unchanged. If something appears late, visit that
+   camera position and settle it before returning to the start. If the route unloads it again,
+   split the roll at a cut and settle the new view separately. Check failed asset requests
+   if anything stays missing. Reshoot and check the moving footage.
+
+For a camera function of elapsed seconds, use the same starting view for loading and filming.
+Keep one-time actions out of `cameraAt` so rehearsing the view can't trigger them twice.
+
+```ts
+await take.camera(cameraAt(0));
+await take.settle({ still: true });
+await take.roll('pass', 2, (t) => take.camera(cameraAt(t)), { fps: 60 });
+```
+
 ## Choreography
 
 Pass a list of cues to `take.roll` for a scripted shot. For example, slide alongside a runner,
@@ -140,10 +167,75 @@ await take.roll('chase', 2, [
 - FOV is vertical. To keep two people side by side across formats, use e.g.
   `fov: take.horizontalFov(48)` for 48 degrees across. Recompute after `take.size`.
 
+## Cutting to music
+
+For an Instagram edit, scout vertically (`--size 360x640 --scale 1`) and shoot native
+`--size 1080x1920 --scale 1` with `{ fps: 60 }`. Match the requested format for other work.
+Use [Trailer 2](#trailer-2) as a worked example. Choose the beats and choreography afresh for
+each song.
+
+### Plan the rhythm
+
+- Cut the audio first. Mark the vocal pickup, first downbeat, changes of phrase and the lyric
+  that brings in the end card. Count quarter notes by ear against the drums. A spectrogram
+  helps locate bass hits and pickups, but a long bass note can have several peaks.
+- Start the first run of switches on consecutive quarter notes. For a steady tempo, use
+  `round(fps * (downbeatSeconds + beatIndex * 60 / bpm))`, counting from beat zero in the
+  trimmed audio. Rounding each absolute time avoids drift. At 60 fps and 90 BPM that's
+  40 frames per beat.
+- Plan the frame the viewer should feel (a landing, a muzzle flash, a face filling the
+  frame). Work backwards to the start of the move. Record a little extra on each end so
+  you can shift the action against the track without speeding up the whole shot.
+- Once the pulse is clear, let a camera move run across several beats, cut twice inside a beat
+  for a quick exchange, or land an impact on a separate accent. Return to straight quarters
+  after a busy passage. Watch with music and tap along. If the rhythm gets hard to follow,
+  simplify the cuts before adding effects.
+
+### Carry motion across cuts
+
+- **Open with a readable silhouette.** For an ensemble, space the cast far enough apart to
+  see between them on a low, moving angle. Check the far side of the circle too. Hold the
+  lighting through the move (`take.scenery('grassland', 'night')` for a night sky). Vary
+  scenery, weather and light deliberately across cuts.
+- **Make the runner feel continuous.** Plan one camera path across the whole sequence. Each
+  new actor picks up the next part of the path. Match screen position, apparent height,
+  direction and stride across the seam. Scale follow distance by the actor's eye height.
+  Disable flashes and compare the last outgoing frame with the first incoming one.
+- **Give a wide move a destination.** Pull back when something worth seeing enters the frame.
+  In Trailer 2 the camera follows the dragon through open sky, closes on its head and cuts to
+  Wario already airborne, his face in the same spot. Keep the sweep smooth through
+  the turn. Keep the terrace and bright roads out of the way.
+- **Show the result.** Start a ground pound already in the air. Time contact to the accent,
+  widen to show who gets hit and hold through the reaction. For racing, stagger the pack,
+  get alongside a drift, swing past the side tricks at the ramp crest and let the camera
+  fall behind as the drivers land and drive away.
+
+### Finish and review
+
+Use a brief flash on a major switch or a few frames of shake, blur or high contrast at contact.
+Let the effect decay fast enough to see the landing. Watch once muted for framing, pop-in and
+motion continuity, then at phone size with sound for timing. Check the actual encoded MP4.
+
+Fade naturally into the [animated end card](#end-card) on the closing cue. Let the music
+continue under the readable logo and fade smoothly to silence. Check that Elizabeth keeps
+walking. Deliver a playable H.264/AAC MP4 (`yuv420p`, fast start), clearly labelled for posting.
+
 ## Trailer 2
 
 Film at 1080×1920 and 60 fps. The edit needs FFmpeg, NumPy, OpenCV (`opencv-python`) and
 a local copy of Big Dawgs. It starts the song at 20.14 seconds and adds the animated end card.
+
+The [cut](../packages/client/film/trailer2/cut.py) runs 26.2 seconds. Frame numbers start at
+zero in the edit, after trimming the song.
+
+| Frame | What to look for |
+| ---: | --- |
+| 308 | The low orbit gives way to eight runners, 40 frames each. |
+| 628 | The dragon gets four beats for a single camera move. |
+| 788 | The face match starts the ground pound. Contact lands at 858, leaving 90 frames for the aftermath. |
+| 948 | Two beats of bridge combat bring back the pulse. The race cuts every beat from 1028. |
+| 1148 | The ramp and drive-off play through several beats. The music starts fading at 1320. |
+| 1350 | The walking end card fades in over the drive-off and holds through frame 1571. |
 
 ```sh
 npm run film -- trailer2 --size 1080x1920 --scale 1
@@ -165,20 +257,21 @@ master for editing and convert to yuv420p on the final export.
 
 ## Filming as an agent
 
-When Kathir asks for a scene, a skit or a set of stills:
+When Kathir asks for a scene, a skit, a music edit or a set of stills:
 
 1. **Treatment.** Write the shot list in the chat: who is in it (their looks), where, what
    happens, and each shot (what's in frame, from where, how wide). Get his yes before filming.
-2. **Scout.** Find each spot from the content (the landmark's constants, `on`), and film a first
-   pass small (`--size 800x450 --scale 1`) to check the framing. When which way someone faces is
+   For [music edits](#cutting-to-music), include the audio window and which action lands on each key cue.
+2. **Scout.** Find each spot from the content (the landmark's constants, `on`), [load the view](#before-recording)
+   and film a small pass in the final aspect ratio. When which way someone faces is
    in doubt, a shot from straight above settles it.
 3. **Look at every shot.** Read each PNG: is everyone in frame, facing the right way, unhidden by
    a wall, a fence or each other, nobody cut off at the edge, nothing stray (a floating pickup) in
    frame? A three-quarter view of each face reads better than a profile. Move the camera or the
    actors and film again until it's right.
-4. **Final.** Film at full size and send him the shots (`SendUserFile`). Commit the scene if it's
-   one to keep, so a shot can be taken again after the world changes; the shots themselves stay
-   out of git.
+4. **Final.** Film at full size and send him the shots or a downloadable edit. For a scene
+   worth keeping, commit the script and any cut instructions so it can be filmed again after
+   the world changes. Keep the footage out of git.
 
 A frame at full size takes about 0.15 s on a cloud container's four cores, and a take's first
 settle (the world loading) a minute or two; a small pass is a couple of minutes, a full-size one a
