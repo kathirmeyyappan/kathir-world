@@ -166,12 +166,13 @@ phone: a player is dragged to a team, or tapped and then the team.
 ### Voice chat
 
 Every room with voice and a master has a **Voice chat** section at the bottom of **Room**, its
-master's to set at any time, in any phase. **Player audibility** is one of the ways the mode
+master's to set at any time, in any phase, and it holds from a game's start until its lobby is
+back: in a lobby voices are always heard by proximity (`heardAs`). **Player audibility** is one of the ways the mode
 offers (`GameModeSpec.voices`): **Proximity** (default) and **Static** in every mode, and
 **Static + team only** in a mode with teams (Shootout). Players see the change in chat. The
 choice stays with the room, including for late arrivals. In Static everyone who listens can
 hear unmuted speakers anywhere in the room; with team only, only those on their own side
-(`Rules.side`), and where nobody has a side (a lobby) everyone. `voiceReach` is the rule
+(`Rules.side`), and where nobody has a side everyone. `voiceReach` is the rule
 [the voice router](voice.md) routes by. Global always uses proximity.
 
 ### Music

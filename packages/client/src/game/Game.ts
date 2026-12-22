@@ -54,6 +54,7 @@ import {
   lookDirection,
   resolveFire,
   rulesOf,
+  heardAs,
   courseOf,
   strayed,
   FREEPLAY,
@@ -1018,9 +1019,9 @@ export class Game {
   private setGame(game: GameState): void {
     const ended = (this.game.phase === 'starting' || this.game.phase === 'playing') && game.phase === 'lobby';
     const voice = this.conn.voice;
-    if (voice && voice.audibility !== game.audibility) {
-      voice.audibility = game.audibility;
-      this.hud.system(`voice chat now reaches ${REACHES[game.audibility]}`);
+    if (voice && voice.audibility !== heardAs(game)) {
+      voice.audibility = heardAs(game);
+      this.hud.system(`voice chat now reaches ${REACHES[voice.audibility]}`);
     }
     this.game = game;
     const track = rulesOf(game).track(game);

@@ -103,11 +103,18 @@ export function rulesOf(game: GameState): Rules {
   return RULES[game.mode];
 }
 
+// How voices are heard as `game` stands: by proximity in a lobby, whatever the master has set for
+// the game.
+export function heardAs(game: GameState): Audibility {
+  return game.phase === 'lobby' ? 'proximity' : game.audibility;
+}
+
 // How far apart two players (by id) can be and still hear each other's voices as `game` stands: 0
 // where `team` keeps them apart, sides told apart by name and no side being one of its own.
 export function voiceReach(game: GameState, a: string, b: string): number {
-  if (game.audibility === 'proximity') return VOICE_RANGE;
-  if (game.audibility === 'static') return Infinity;
+  const heard = heardAs(game);
+  if (heard === 'proximity') return VOICE_RANGE;
+  if (heard === 'static') return Infinity;
   const side = (id: string) => rulesOf(game).side(game, id)?.name;
   return side(a) === side(b) ? Infinity : 0;
 }

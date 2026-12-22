@@ -14,7 +14,8 @@ players.
 In a hosted room of any mode, the room master can change **Room → Voice chat → Player
 audibility** at any time. **Proximity** is the default in every room. **Static** lets listeners
 hear speakers across the room, centered at full distance gain. **Static + team only**, in a mode
-with teams, is Static heard from one's own team alone. Changing modes leaves mic, volume and mute
+with teams, is Static heard from one's own team alone. A game's choice holds from its start until
+its lobby is back; in a lobby voices are always heard by proximity. Changing modes leaves mic, volume and mute
 choices alone. Static can send more copies of each speaker's audio in spread-out rooms. The
 global room always uses proximity.
 

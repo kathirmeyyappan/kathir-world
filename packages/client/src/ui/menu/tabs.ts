@@ -156,7 +156,10 @@ function voiceChat(hooks: MenuHooks): Section {
         pick: (value) => hooks.set({ audibility: value }),
         can: hooks.master,
       },
-      { kind: 'words', text: () => VOICES[audibility()].means },
+      {
+        kind: 'words',
+        text: () => VOICES[audibility()].means + (hooks.game().phase ? ' The lobby is always proximity.' : ''),
+      },
     ],
   };
 }

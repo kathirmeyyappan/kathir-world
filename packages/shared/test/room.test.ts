@@ -86,6 +86,7 @@ import {
   isShootout,
   rulesOf,
   voiceReach,
+  VOICE_RANGE,
   AVATARS,
   colourOf,
   placementFromQuery,
@@ -694,7 +695,7 @@ test("a shootout: the teams start apart indoors in their colours; a kill of the 
   room.receive(idd, { t: 'chat', text: '/pink-yoshi' });
   room.receive(ida, { t: 'settings', change: { clock: 60 } });
   room.receive(ida, { t: 'settings', change: { audibility: 'team' } });
-  assert.equal(voiceReach(game(), ida, idb), Infinity, 'in the lobby, with no sides, everyone hears everyone');
+  assert.equal(voiceReach(game(), ida, idb), VOICE_RANGE, 'in the lobby, by proximity');
   room.receive(ida, { t: 'game', do: 'start' });
   while (game().phase !== 'playing') room.step();
   assert.deepEqual(
