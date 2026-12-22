@@ -9,7 +9,7 @@ import type { Disc } from './ground';
 import { BUILDINGS_OUTLINE, ISLANDS, ROADS, ROAD_WIDTH, WORLD_OUTLINE, hubOf } from './outline';
 import type { Road, Trace } from './roads';
 import type { Vec3 } from './types';
-import type { Course } from './vehicles/rescue';
+import { STRAY, type Course } from './vehicles/rescue';
 
 // Metres from a track's start line to its finish: a minute or two in a kart.
 export const TRACK_LENGTH = { min: 1200, max: 2400 };
@@ -288,21 +288,26 @@ export function gridOf(track: Track, count: number): (Vec3 & { yaw: number })[] 
   });
 }
 
-// Whether `pos` is on the floor a track has in play: its road, or anywhere on the disc it ends on,
-// where a kart that's over the line has all the room there is to stop in. Every kart driving asks
-// it every tick, so it looks only at the stretches of the middle near enough to be the road there.
-export function inPlay(track: Track, pos: Vec3): boolean {
+// Metres `pos` is past the edge of the floor a track has in play, on a level of it: 0 on its road,
+// or anywhere on the disc it ends on, where a kart that's over the line has all the room there is
+// to stop in. Every kart driving asks it every tick, so it looks only at the stretches of the
+// middle near enough to be within STRAY of the road there: past that it's only more than STRAY, or
+// Infinity.
+export function pastTrack(track: Track, pos: Vec3): number {
   const { end } = track.route;
   const floor = track.spots[track.spots.length - 1].y;
-  if (Math.abs(pos.y - floor) <= LEVELS && Math.hypot(pos.x - end.x, pos.z - end.z) <= end.r) return true;
+  let past =
+    Math.abs(pos.y - floor) <= LEVELS ? Math.max(0, Math.hypot(pos.x - end.x, pos.z - end.z) - end.r) : Infinity;
   const spots = track.spots;
   for (const i of nearOf(track).get(cellKey(pos.x, pos.z)) ?? []) {
+    if (past === 0) break;
     const [a, b] = [spots[i], spots[i + 1]];
     const k = shareNearest(a, b, pos.x, pos.z);
+    if (Math.abs(pos.y - (a.y + (b.y - a.y) * k)) > LEVELS) continue;
     const off = Math.hypot(pos.x - (a.x + (b.x - a.x) * k), pos.z - (a.z + (b.z - a.z) * k));
-    if (Math.abs(pos.y - (a.y + (b.y - a.y) * k)) <= LEVELS && withinTrack({ at: 0, off })) return true;
+    past = Math.min(past, Math.max(0, off - ROAD_WIDTH / 2));
   }
-  return false;
+  return past;
 }
 
 const CELL = 16; // metres to a side of a square of a track's index
@@ -310,12 +315,12 @@ const cellKey = (x: number, z: number) => `${Math.floor(x / CELL)},${Math.floor(
 const indexes = new WeakMap<Track, Map<string, number[]>>();
 
 // A track's index: for each CELL square, the stretches of its middle (by their first spot) that
-// come within the road's half width of it, made the first time it's asked for.
+// come within the road's half width and STRAY of it, made the first time it's asked for.
 function nearOf(track: Track): Map<string, number[]> {
   let index = indexes.get(track);
   if (index) return index;
   indexes.set(track, (index = new Map()));
-  const reach = ROAD_WIDTH / 2;
+  const reach = ROAD_WIDTH / 2 + STRAY;
   const { spots } = track;
   for (let i = 0; i + 1 < spots.length; i++) {
     if (!follows(track, i)) continue;
@@ -345,7 +350,7 @@ function nearOf(track: Track): Map<string, number[]> {
 // meet it faces the road out, not the one it came in by.
 export function courseOf(track: Track): Course {
   return {
-    left: (pos) => !inPlay(track, pos),
+    past: (pos) => pastTrack(track, pos),
     back(safe) {
       const at = onTrack(track, safe).at;
       const s = spotAt(track, at);

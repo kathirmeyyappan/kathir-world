@@ -101,6 +101,22 @@ export const BOOK = [
   '.......##.......',
 ];
 
+// 16x12 camera: its body ('#') round a lens and a flash ('o').
+export const CAMERA = [
+  '....#####.......',
+  '...#######......',
+  '################',
+  '#####.....##oo##',
+  '####..ooo..#####',
+  '###..ooooo..####',
+  '###..ooooo..####',
+  '###..ooooo..####',
+  '####..ooo..#####',
+  '#####.....######',
+  '################',
+  '################',
+];
+
 // 16x15 GitHub mark: a disc with the octocat cut out of it, ears up and tail curling left.
 export const GITHUB = [
   '.....######.....',

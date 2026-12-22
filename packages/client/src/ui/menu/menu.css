@@ -608,6 +608,23 @@
   margin: 0;
 }
 
+/* A setting with a few values: its name over them, sharing the width, the one it's on lit. */
+#menu .choosing .name {
+  font-size: 20px;
+}
+#menu .choosing .choices {
+  margin-top: 6px;
+}
+#menu .choosing .choices button {
+  flex: 1 1 0;
+  padding: 10px 6px;
+  font-size: 14px;
+}
+#menu .choosing .choices button:disabled {
+  pointer-events: none;
+  opacity: 0.6;
+}
+
 /* A row of buttons, sharing the width. */
 #menu .buttons {
   display: flex;

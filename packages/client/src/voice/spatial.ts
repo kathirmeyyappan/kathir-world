@@ -24,7 +24,7 @@ export function spatial(audio: AudioContext, source: AudioNode, output: AudioNod
   source.connect(gain).connect(pan).connect(output);
   return {
     update(me: Vec3, yaw: number, at: Vec3, audibility: Audibility) {
-      const d = audibility === 'static' ? 0 : distance(me, at);
+      const d = audibility === 'proximity' ? distance(me, at) : 0;
       const level = voiceLevel(d);
       const right = d ? (at.x - me.x) * Math.cos(yaw) - (at.z - me.z) * Math.sin(yaw) : 0;
       const time = audio.currentTime;

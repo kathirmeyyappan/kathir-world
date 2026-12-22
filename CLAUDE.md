@@ -219,7 +219,7 @@ anything that can wait off the path everyone pays:
   its files are here, and a fetch that fails is tried again by the next frame that wants it
   (`render/fetchOnce.ts`, as a look's is).
 - Lakitu's files (his body with his rod, his hook and their picture, about 80 KB) are fetched the
-  first time a driver is seen stranded within `SCOPED_SIGHT`, two seconds before he comes
+  first time a driver is seen stranded within `SCOPED_SIGHT`, a second before he comes
   (`wantLakitu` in `render/lakitu/Lakitu.ts`). A rescue never waits on them: until they're here
   the kart is hoisted and set down with nobody holding it. The starting lights he hangs at a
   race's start (a part and its picture, about 75 KB) are fetched with him as he first comes to
@@ -1917,7 +1917,8 @@ The helpers the model scripts share (reading a GLB, decimating, packing an atlas
 See [the voice flow](docs/voice.md) and [local setup](docs/development.md#proximity-voice).
 Keep voice optional. The game must work without `VOICE_PORT`, and players who deny mic access
 can still listen. Keep bots out of voice and keep personal audio settings out of `PlayerState`,
-snapshots and the sim. The Freeplay master's room-wide choice travels in `GameState.audibility`.
+snapshots and the sim. The room master's choice of how voices are heard travels in `GameState.audibility`, from the ways
+its mode offers (`GameModeSpec.voices`), and `voiceReach` is the rule it's routed by.
 
 - Bind voice identity to the live game connection in `packages/server/src/voice.ts`. Keep the
   ticket out of URLs and logs. Never take a speaker ID from a browser.
@@ -2206,7 +2207,8 @@ A kart stranded on the ground past the edge is fished back by Lakitu (`sim/vehic
 a feature apart from the rest of driving: the kart's step hands a kart in a rescue to it
 (`stepKart`, `KartState.rescue`, there only while one runs), the garage keeps its watch
 (`Garage.drive`) and the Room lets nobody out of his hands, and that's all the sim knows of it.
-Once a driver has sat stranded `RESCUE.wait` (2 s, hops not counted) the Room begins their kart's
+Once a driver has sat stranded `RESCUE.stranded` (1 s, hops not counted), or strayed `STRAY` (10
+m) or more past the edge of the course they're held to `RESCUE.strayed` (2 s), the Room begins their kart's
 rescue, a timeline (`RESCUE`) the kart is held along whatever its keys (`carried`): still while he
 comes, hoisted `RESCUE.height`, hung while its driver's view closes, carried across in the
 dark, lowered as the view opens again, and let go at rest, about 4 s in all. Nothing else about it
@@ -2520,8 +2522,9 @@ picture; the menu's map does too. Its photos are in `public/assets/guide/places/
 (`film/scenes/places.ts`, a shot to each file by name, each place on a day of its own; the rooms and floor plans of SpongeBob's house
 are from before it) and halved to 1600 × 900, each with a 480 × 270 `-thumb` for its gallery: a
 place's first is shown big on its card, and the world's own (`WORLD_PHOTOS`) stand under the map. The Gallery tab is the game as it's
-played, three photos to a row (`GALLERY` in `guide/content.ts`, `public/assets/guide/gallery/`, filmed
-with `npm run film` (see Filming) and halved to its 1x pixels, 1600 × 900 with a 480 × 270 `-thumb`), and the README's Photo Gallery
+played, three photos to a row (`GALLERY` in `guide/photos.ts`, `public/assets/guide/gallery/`, filmed
+with `npm run film` (see Filming) and halved to its 1x pixels, 1600 × 900 with a 480 × 270 `-thumb`), the gallery page
+(`world.kathirm.com/gallery/`, `packages/client/gallery/index.html` and `src/gallery/`) is that tab alone, and the README's Photo Gallery
 shows the same files, linked where Pages serves them: a new one goes in both. A video in it is cut
 by `scripts/gallery.py clip`, which writes its still, thumb and the README's `-play` thumb beside it.
 Every photo of the guide's (`public/assets/guide/gallery/`, `places/` and `modes/`) is kept off git
