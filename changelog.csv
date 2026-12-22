@@ -33,3 +33,4 @@ date,type,content,prs,issues
 2026-12-20,tweak,voice chat tweaks,907,
 2026-12-20,tweak,minor cutscene additions,906,
 2026-12-20,bugfix,fixed colgera weak point hitboxes,912,
+2026-12-22,bugfix,race mode finish line infinite size bugfix,918,
