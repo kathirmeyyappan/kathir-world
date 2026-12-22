@@ -156,9 +156,10 @@ export class MapCanvas {
     const { x, y, z } = frame.me;
     const t = this.transform(frame.me, view, framing);
     const look = mapLook(frame.scenery);
-    this.drawGround(t, y - EYE_HEIGHT > HIGH_UP ? [...LANDMARKS, ...HIGH_LANDMARKS] : LANDMARKS, heights, look);
+    const high = y - EYE_HEIGHT > HIGH_UP;
+    this.drawGround(t, high ? [...LANDMARKS, ...HIGH_LANDMARKS] : LANDMARKS, heights, look);
     if (frame.track) this.drawTrack(t, frame.track, look);
-    else this.drawNames(t);
+    else this.drawNames(t, high || !!heights);
 
     const ctx = this.ctx;
     ctx.setTransform(RES, 0, 0, RES, 0, 0); // markers in CSS pixels
@@ -183,7 +184,7 @@ export class MapCanvas {
     if (!this.width) return;
     const t = this.transform({ x: 0, y: 0, z: 0, yaw: 0 }, 'world', framing);
     this.drawGround(t, LANDMARKS, heights, mapLook(scenery));
-    this.drawNames(t);
+    this.drawNames(t, !!heights);
   }
 
   // The floor through `t` with `landmarks` on it, or with `heights` laid over it in their place:
@@ -199,8 +200,9 @@ export class MapCanvas {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
   }
 
-  // The places' names, upright whichever way the view is turned.
-  private drawNames(t: Transform): void {
+  // The places' names, upright whichever way the view is turned, with those up high only where the
+  // map shows what's up there (`high`).
+  private drawNames(t: Transform, high: boolean): void {
     const ctx = this.ctx;
     ctx.setTransform(RES, 0, 0, RES, 0, 0);
     ctx.font = `${NAME.px}px 'Press Start 2P', monospace`;
@@ -210,7 +212,8 @@ export class MapCanvas {
     ctx.lineWidth = 2.5;
     ctx.strokeStyle = 'rgba(8, 10, 17, 0.85)';
     ctx.fillStyle = '#fff';
-    for (const { name, grounds } of AREAS) {
+    for (const { name, grounds, above } of AREAS) {
+      if (above !== undefined && !high) continue;
       const r = grounds.r / t.scale;
       const letters = (2 * r * NAME.spill) / NAME.px;
       const lines = linesOf(name.toUpperCase(), letters);

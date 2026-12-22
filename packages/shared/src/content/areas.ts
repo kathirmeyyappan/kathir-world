@@ -3,7 +3,7 @@
 // its grounds on every map, and it's what /teleport takes you there by. The first that matches names
 // a spot: anywhere over the main disc within a couple of metres of the terrace's deck or above it
 // (the terrace, the sky bridge) is the terrace. The open floor between the buildings, the floor
-// bridge and the roads are in no area, and keep the last name.
+// bridge, the roads and the islands not listed are in no area, and keep the last name.
 import { EYE_HEIGHT } from '../sim/constants';
 import type { Vec3 } from '../sim/types';
 import { partDistance, type Disc } from '../sim/ground';
@@ -11,19 +11,11 @@ import {
   ANNEX,
   BUILDING_GROUNDS,
   EAST_ISLAND,
-  INNER_NORTH,
-  INNER_SOUTH,
   KRUSTY_KRAB_GROUNDS,
   MAIN_DISC,
-  NORTHWEST_ISLAND,
   NORTH_ISLAND,
-  NORTH_LOOKOUT,
-  ROAD_PLATEAU,
-  SOUTHWEST_ISLAND,
   SOUTH_ISLAND,
-  SOUTH_LOOKOUT,
   WEST_ISLAND,
-  WORLDS_END,
   type Island,
 } from '../sim/outline';
 import type { Region } from '../sim/regions';
@@ -57,18 +49,10 @@ export const AREAS: Area[] = [
     arrival: BUILDING_GROUND_FLOORS[n],
   })),
   { name: 'The Krusty Krab', grounds: KRUSTY_KRAB_GROUNDS, arrival: KRUSTY_KRAB_FLOOR },
-  island('Crossroads', ROAD_PLATEAU),
-  island('North Island', NORTH_ISLAND),
-  island('Northwest Island', NORTHWEST_ISLAND),
-  island('West Island', WEST_ISLAND),
-  island('Southwest Island', SOUTHWEST_ISLAND),
-  island('South Island', SOUTH_ISLAND),
-  island('East Island', EAST_ISLAND),
-  island('Inner North Island', INNER_NORTH),
-  island('Inner South Island', INNER_SOUTH),
-  island('North Lookout', NORTH_LOOKOUT),
-  island('South Lookout', SOUTH_LOOKOUT),
-  island("World's End", WORLDS_END),
+  island('Island 1', NORTH_ISLAND),
+  island('Island 2', EAST_ISLAND),
+  island('Island 3', SOUTH_ISLAND),
+  island('Island 4', WEST_ISLAND),
 ];
 
 // The area at an eye position, or null between areas.

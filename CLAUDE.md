@@ -1018,7 +1018,8 @@ staircases. List a landmark's there when it's worth navigating by.
 A named place is a row in `AREAS` (`content/areas.ts`), the one list of them: its `name`, its
 `grounds`, and its `arrival`, the region a teleport there lands in. The title across the screen as
 you move into it, its name on every map (`MapCanvas.drawNames`: tiny, in one line or two, and only
-while its grounds are drawn wide enough for it), its card in the guide and what `/teleport` calls it
+while its grounds are drawn wide enough for it, one up high (`above`: the terrace) only with your
+feet past `HIGH_UP` or the heights showing), its card in the guide and what `/teleport` calls it
 (`wordFor`: SpongeBob's House is `spongebobs-house`) all come from that row, so a place is renamed,
 moved or added there alone (a building's name is in `BUILDING_NAMES`). `/teleport` takes a player's
 whole name in any case, one at random of those sharing it, before a place's.

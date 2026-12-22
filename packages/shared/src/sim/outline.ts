@@ -102,11 +102,11 @@ export const WEST_ISLAND = island(-700, 0, 40, 95);
 export const SOUTHWEST_ISLAND = island(-470, -330, 36, 85);
 export const SOUTH_ISLAND = island(-150, -340, 44, 100);
 export const EAST_ISLAND = island(330, 0, 30, 70);
-export const INNER_NORTH = island(-250, 200, 30, 65);
-export const INNER_SOUTH = island(-250, -200, 30, 65);
-export const NORTH_LOOKOUT = island(-560, 500, 22, 45);
-export const SOUTH_LOOKOUT = island(-560, -470, 22, 44);
-export const WORLDS_END = island(-860, 0, 24, 50);
+const INNER_NORTH = island(-250, 200, 30, 65);
+const INNER_SOUTH = island(-250, -200, 30, 65);
+const NORTH_LOOKOUT = island(-560, 500, 22, 45);
+const SOUTH_LOOKOUT = island(-560, -470, 22, 44);
+const WORLDS_END = island(-860, 0, 24, 50);
 // The corners the circuit and the east road turn at, between islands.
 const NORTH_BEND: Point = { x: -300, z: 430 };
 const NORTHWEST_BEND: Point = { x: -660, z: 250 };
