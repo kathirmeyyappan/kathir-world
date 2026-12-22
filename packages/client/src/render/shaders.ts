@@ -259,13 +259,12 @@ uniform vec3 fogColor;
 uniform vec3 hazeColor;
 uniform float fogScale; // 1 normally, small while scoped so the far end is visible
 uniform float time;
-// A patch of the floor bent into ripples (render/GroundRipple.ts): shaded by its slope, as if lit
-// low from one side, and glowing reliefGlow as a pool round reliefCentre (at reliefStrength,
-// brightest in the middle and gone at reliefRadius) and a little more on its crests, reliefHeight
-// over reliefBase. 0 everywhere else, where the floor is flat.
+// A patch of the ground bent into ripples (render/GroundRipple.ts): shaded by how it's bent, which
+// is all its normals say, as if lit low from one side, and glowing reliefGlow as a pool round
+// reliefCentre (at reliefStrength, brightest in the middle and gone at reliefRadius) and a little
+// more on its crests (vRim, each vertex's share of one), all by vSide, each vertex's share of the
+// bending. 0 everywhere else.
 uniform float relief;
-uniform float reliefBase;
-uniform float reliefHeight;
 uniform vec3 reliefGlow;
 uniform vec2 reliefCentre;
 uniform float reliefRadius;
@@ -379,13 +378,17 @@ void main() {
   s.bold = lit;
   s.rim = rim;
   s.detail = 1.0 - smoothstep(0.6, 2.0, length(fwidth(vWorld)) / 0.2);
-  // A road: its top, or where the picture has one under a patch of floor that ripples, which is
-  // drawn over the roads' paint. Off the track in play nothing is drawn from the picture but ice.
+  // A road: its top, or where the picture has one under a patch of ground that ripples, which is
+  // drawn over the roads' paint and their risen tops, and has the line along their sides from it. Off the track in play nothing is drawn from the picture but ice.
   bool road = false;
   if ((top || (side < 0.5 && relief > 0.5)) && (offTrack < 0.5 || ice.x > 0.0)) {
     vec4 reading = roadReading();
     road = top || reading.x < ${TRACK_HALF.toFixed(1)};
-    s.edge = lit;
+    if (road && !top) {
+      float soft = fwidth(reading.x);
+      s.bold = smoothstep(${(TRACK_HALF - KERB_WIDTH).toFixed(1)} - soft, ${(TRACK_HALF - KERB_WIDTH).toFixed(1)} + soft, reading.x);
+    }
+    s.edge = s.bold;
     // Sides that cross with the reading still high are two roads' texels, not one's middle.
     s.across = reading.x < ${MIDDLE.toFixed(1)} ? abs(reading.w) : reading.x;
     float turn = length(reading.yz);
@@ -418,8 +421,7 @@ void main() {
     vec3 n = normalize(vNormal);
     col *= reliefShade(n);
     float out_ = length(vWorld.xz - reliefCentre) / reliefRadius;
-    float crest = clamp((vWorld.y - reliefBase) / reliefHeight, 0.0, 1.0);
-    col += reliefGlow * reliefLight(out_, crest, reliefStrength);
+    col += reliefGlow * vSide * reliefLight(out_, vRim, reliefStrength);
   }
   col = mix(col, past ? hazeColor : fogColor, fog);
   gl_FragColor = vec4(col, 1.0);

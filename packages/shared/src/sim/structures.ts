@@ -23,6 +23,7 @@ export interface Footprint {
   surface?: SurfaceId; // what it's like to walk on (surfaces.ts); the material's by default
   door?: { id: string; open: boolean }; // a door's slab (doors.ts): stands only while the door is open or shut as `open` says
   hidden?: boolean; // collided with but never drawn: the shape of something the client draws its own way (a model)
+  floor?: boolean; // hidden because it's the floor itself risen (a road's bank), which the client draws in the ground's look
   worldTop?: boolean; // map the top in world x/z whatever the look does, so overlapping tops of a plank look paint alike
   // A piece of a round wall (roundWall): its long sides map their look round the ring, by the arc at
   // radius r about (x, z), so the pattern runs on unbroken across the joints between pieces.

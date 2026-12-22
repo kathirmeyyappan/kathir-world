@@ -226,9 +226,11 @@ export class DragonAvatar implements Avatar {
     if (!p.dead && p.firing && p.item !== null && p.item === this.breath) this.breathUntil = now + BREATH_HOLD * 1000;
     const breathing = now < this.breathUntil;
     const rising = !!d && !d.risen && !this.dead;
-    const ground = WORLD_STRUCTURES.groundAt(this.at.x, this.at.z, this.at.y);
+    const { y: ground, slope } = WORLD_STRUCTURES.footing(this.at.x, this.at.z, this.at.y);
     this.rise.update(this.at, ground, rising && !p.ghost, dt); // nothing of the world stirs for a ghost
-    this.ground.d = rising ? ground : -CLEAR; // a plane (0, -1, 0, d) clips everything under y = d
+    // The plane clips everything under it: it lies along the ground, whichever way that slopes.
+    this.ground.normal.set(slope.x, -1, slope.z);
+    this.ground.d = rising ? ground - slope.x * this.at.x - slope.z * this.at.z : -CLEAR;
     if (d) this.shatter(p, d);
     if (this.model) this.pose(this.model, p, now, dt, breathing);
     this.jet?.set(breathing);
