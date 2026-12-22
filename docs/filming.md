@@ -176,20 +176,35 @@ each song.
 
 ### Plan the rhythm
 
-- Cut the audio first. Mark the vocal pickup, first downbeat, changes of phrase and the lyric
-  that brings in the end card. Count quarter notes by ear against the drums. A spectrogram
-  helps locate bass hits and pickups, but a long bass note can have several peaks.
-- Start the first run of switches on consecutive quarter notes. For a steady tempo, use
-  `round(fps * (downbeatSeconds + beatIndex * 60 / bpm))`, counting from beat zero in the
-  trimmed audio. Rounding each absolute time avoids drift. At 60 fps and 90 BPM that's
-  40 frames per beat.
-- Plan the frame the viewer should feel (a landing, a muzzle flash, a face filling the
-  frame). Work backwards to the start of the move. Record a little extra on each end so
-  you can shift the action against the track without speeding up the whole shot.
-- Once the pulse is clear, let a camera move run across several beats, cut twice inside a beat
-  for a quick exchange, or land an impact on a separate accent. Return to straight quarters
-  after a busy passage. Watch with music and tap along. If the rhythm gets hard to follow,
-  simplify the cuts before adding effects.
+Listen to the trimmed track before looking at a timeline. Tap the pulse, then listen again
+for what catches your ear. A vocal pickup might carry one phrase, a drum pattern the next.
+Mark where you feel a change coming and where it actually lands. Repetition lets the viewer
+anticipate a switch. Holding through an expected cut can make the next reveal hit harder.
+
+- **Tempo and pulse.** BPM gives the spacing. Anchor the grid to a beat you hear and check
+  it against the recording across the phrase. Regular cuts can give a run weight and drive.
+  Try half-time if the action needs room, or smaller subdivisions for a flurry of moves.
+  Going from cuts on every quarter note to every eighth doubles the cut rate. That alone
+  doesn’t create syncopation.
+- **Syncopation.** Give a weaker beat or offbeat more visual weight than the strong beat
+  the viewer expects. Try switching on the “and” of four with a vocal pickup and holding
+  through one. The drums can keep the pulse clear even if the first cut is offbeat.
+  Listen for swing or a laid-back delivery before snapping a syllable to the grid.
+- **Spectrogram.** Use it to locate a sound you've chosen by ear. Time runs across, frequency
+  runs up and brightness shows energy. A kick can have a sharp attack followed by a long
+  low tail. Several bright patches can belong to one hit. Loop the passage to find the
+  onset and decide whether the attack, swell or release suits the picture.
+
+**Compare timings on the same footage.** Try cutting to a landing on the kick. Then try
+cutting on the pickup so the viewer sees the fall and the feet hit on the kick. A third
+option is to stay in the wide shot and let the impact carry the beat. Watch the whole
+phrase at normal speed without effects. Which version builds anticipation, makes the
+action easiest to follow and gives the strongest accent enough contrast to stand out?
+Record a little extra on either side so you can try these variations.
+
+For a steady tempo, beat zero is a chosen downbeat in the trimmed audio. Calculate each
+frame as `round(fps * (downbeatSeconds + beatIndex * 60 / bpm))` to avoid cumulative
+rounding drift. If the tempo moves, mark the beats from the performance.
 
 ### Carry motion across cuts
 
@@ -225,8 +240,10 @@ walking. Deliver a playable H.264/AAC MP4 (`yuv420p`, fast start), clearly label
 Film at 1080×1920 and 60 fps. The edit needs FFmpeg, NumPy, OpenCV (`opencv-python`) and
 a local copy of Big Dawgs. It starts the song at 20.14 seconds and adds the animated end card.
 
-The [cut](../packages/client/film/trailer2/cut.py) runs 26.2 seconds. Frame numbers start at
-zero in the edit, after trimming the song.
+The [cut](../packages/client/film/trailer2/cut.py) runs 26.2 seconds. On this track the
+quarter-note switches make the runners feel like one continuous stride. At 90 BPM and
+60 fps each lasts 40 frames. The contrast gives the dragon sweep room to unfold while
+the beat keeps going. Frame numbers start at zero in the edit, after trimming the song.
 
 | Frame | What to look for |
 | ---: | --- |
