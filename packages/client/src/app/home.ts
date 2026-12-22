@@ -45,7 +45,7 @@ import {
 } from '../net/lobby';
 import type { BodyView, Shown } from '../render/BodyView';
 import { nameColour } from '../render/liveries';
-import { BOOK, GITHUB, pixelSvg } from '../ui/pixelIcons';
+import { BOOK, CAMERA, GITHUB, pixelSvg } from '../ui/pixelIcons';
 import { Choice } from './Choice';
 import { SCENERY_CHOICES } from '../modes/scenery';
 import { clockText } from '../ui/RoomClock';
@@ -89,6 +89,7 @@ export function showHome(): Promise<HomeResult> {
   const modeHint = document.getElementById('home-mode-hint')!;
   const buttons = [joinBtn, globalBtn, offlineBtn, ...tabs];
   document.getElementById('home-guide')!.prepend(pixelSvg(BOOK, 'home-icon', { o: 'ink' }));
+  document.getElementById('home-gallery')!.prepend(pixelSvg(CAMERA, 'home-icon', { o: 'ink' }));
   document.getElementById('home-source')!.prepend(pixelSvg(GITHUB, 'home-icon'));
 
   const params = new URLSearchParams(location.search);

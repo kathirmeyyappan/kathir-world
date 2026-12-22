@@ -2521,8 +2521,9 @@ picture; the menu's map does too. Its photos are in `public/assets/guide/places/
 (`film/scenes/places.ts`, a shot to each file by name, each place on a day of its own; the rooms and floor plans of SpongeBob's house
 are from before it) and halved to 1600 × 900, each with a 480 × 270 `-thumb` for its gallery: a
 place's first is shown big on its card, and the world's own (`WORLD_PHOTOS`) stand under the map. The Gallery tab is the game as it's
-played, three photos to a row (`GALLERY` in `guide/content.ts`, `public/assets/guide/gallery/`, filmed
-with `npm run film` (see Filming) and halved to its 1x pixels, 1600 × 900 with a 480 × 270 `-thumb`), and the README's Photo Gallery
+played, three photos to a row (`GALLERY` in `guide/photos.ts`, `public/assets/guide/gallery/`, filmed
+with `npm run film` (see Filming) and halved to its 1x pixels, 1600 × 900 with a 480 × 270 `-thumb`), the gallery page
+(`world.kathirm.com/gallery/`, `packages/client/gallery/index.html` and `src/gallery/`) is that tab alone, and the README's Photo Gallery
 shows the same files, linked where Pages serves them: a new one goes in both. A video in it is cut
 by `scripts/gallery.py clip`, which writes its still, thumb and the README's `-play` thumb beside it.
 Every photo of the guide's (`public/assets/guide/gallery/`, `places/` and `modes/`) is kept off git
