@@ -31,7 +31,7 @@ import {
   hourAt,
   heldAt,
   picked,
-  stepHour,
+  stepTime,
   spellAt,
   type Scenery,
   iceAt,
@@ -85,6 +85,7 @@ import {
   teamAt,
   isShootout,
   rulesOf,
+  voiceReach,
   AVATARS,
   colourOf,
   placementFromQuery,
@@ -295,8 +296,10 @@ test("a room has a master: whoever made it, told to everyone, whose leaving ends
   assert.deepEqual([told(b).mode, told(b).master], ['racing', null]);
   const ida = room.join('alice', a, { made: true })!;
   assert.deepEqual([told(a).master, told(b).master], [ida, ida]);
+  room.receive(ida, { t: 'settings', change: { audibility: 'team' } });
+  assert.equal(told(b).audibility, 'proximity', 'a race has no teams to keep voices to');
   room.receive(ida, { t: 'settings', change: { audibility: 'static' } });
-  assert.equal(told(b).audibility, 'proximity', 'games always use proximity');
+  assert.equal(told(b).audibility, 'static');
   room.join('carol', c, { made: true });
   assert.equal(told(c).master, ida, 'the room has its master: nobody takes it over');
 
@@ -354,21 +357,21 @@ test("a room has a master: whoever made it, told to everyone, whose leaving ends
   assert.ok(Number.isInteger(seed), 'with a seed of its own');
   free.receive(idd, { t: 'settings', change: { scenery: 'night', hour: 12 } });
   assert.equal(told(e).scenery.pick, 'tundra', 'never night at noon');
-  const hours = (from: Parameters<typeof stepHour>[0], by: number) =>
-    Array.from({ length: 4 }, (_, i) => stepHour(from, by * (i + 1)));
+  const hours = (from: Parameters<typeof stepTime>[0], steps: number) =>
+    Array.from({ length: 4 }, (_, i) => stepTime(from, steps * (i + 1)));
   assert.deepEqual(
-    hours(picked('tundra'), 2).map(({ scenery, hour }) => `${scenery} ${hour}`),
-    ['tundra 14', 'tundra 16', 'night 18', 'night 20'],
+    hours(picked('tundra'), 3).map(({ scenery, hour }) => `${scenery} ${hour}`),
+    ['tundra 13.5', 'tundra 15', 'tundra 16.5', 'night 18'],
     'an hour stepped into the evening is night',
   );
   assert.deepEqual(
-    hours({ scenery: 'night', hour: 23 }, 2).map(({ scenery, hour }) => `${scenery} ${hour}`),
-    ['night 1', 'night 3', 'night 5', 'grassland 7'],
+    hours({ scenery: 'night', hour: 23 }, 5).map(({ scenery, hour }) => `${scenery} ${hour}`),
+    ['night 1.5', 'night 4', 'grassland 6.5', 'grassland 9'],
     'round midnight, and out of the night into the first day',
   );
   free.receive(ide, { t: 'settings', change: { audibility: 'static' } });
   free.receive(idd, { t: 'settings', change: { audibility: 'invalid' } });
-  assert.equal(free.audibility, 'proximity');
+  assert.equal(free.game.audibility, 'proximity');
   free.receive(idd, { t: 'settings', change: { audibility: 'static' } });
   assert.equal(told(e).audibility, 'static');
   const late = link();
@@ -690,8 +693,15 @@ test("a shootout: the teams start apart indoors in their colours; a kill of the 
   const pink = AVATARS.yoshi.colours!.pink;
   room.receive(idd, { t: 'chat', text: '/pink-yoshi' });
   room.receive(ida, { t: 'settings', change: { clock: 60 } });
+  room.receive(ida, { t: 'settings', change: { audibility: 'team' } });
+  assert.equal(voiceReach(game(), ida, idb), Infinity, 'in the lobby, with no sides, everyone hears everyone');
   room.receive(ida, { t: 'game', do: 'start' });
   while (game().phase !== 'playing') room.step();
+  assert.deepEqual(
+    [voiceReach(game(), ida, idc), voiceReach(game(), ida, idb)],
+    [Infinity, 0],
+    'and once it begins, only their teammates',
+  );
   const ends = game().until!;
   assert.equal(ends - room.tick, 60 * TICK_RATE - 1, 'on its clock from the tick it began');
 

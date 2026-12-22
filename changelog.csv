@@ -29,8 +29,9 @@ date,type,content,prs,issues
 2026-12-16,tweak,short hop functionality,878,787
 2026-12-19,feature,post-game results cutscenes,888,872
 2026-12-19,feature,proximity-based voice chat,885 886 889 890 891 892 893 894 895,883
-2026-12-20,tweak,UI tweaks,905,
+2026-12-20,tweak,UI tweaks,905 915 916,
 2026-12-20,tweak,voice chat tweaks,907,
 2026-12-20,tweak,minor cutscene additions,906,
 2026-12-20,bugfix,fixed colgera weak point hitboxes,912,
+2026-12-21,tweak,more voice chat features,916,
 2026-12-22,bugfix,race mode finish line infinite size bugfix,918,

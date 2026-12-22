@@ -19,6 +19,7 @@ import {
   TRACK_LENGTH,
 } from '@world/shared';
 import { DRIVING, GET_OUT } from '../ui/legend';
+import type { Photo } from './photos';
 import type { AbilityId } from './stats';
 
 export interface Entry {
@@ -188,39 +189,6 @@ export const RESUME_CUBE: Entry = plain(
   'Resume cube',
   'Clickable pieces of my resume. Fun fact: these used to be the only things in kathir world back in the day.',
 );
-
-export interface Photo {
-  file: string;
-  caption: string;
-  video?: boolean; // a clip, `<file>.mp4` (scripts/gallery.py), with its `.jpg` the still it opens on
-}
-
-// The gallery tab's photos (public/assets/guide/gallery/, on the `gallery` release, as all the guide's photos are), which the README shows too.
-export const GALLERY: Photo[] = [
-  { file: 'trailer', caption: 'Kathir World Trailer 1', video: true },
-  { file: 'trailer2', caption: 'Kathir World Trailer 2', video: true },
-  { file: 'sky-bridge-mario', caption: 'Mario and Luigi’s duel on the sky bridge' },
-  { file: 'race-oncoming', caption: 'The pack coming down the straight' },
-  { file: 'living-room-wario', caption: 'Wario in SpongeBob’s living room' },
-  { file: 'race-clip', caption: 'The whole cast racing into the chicanes', video: true },
-  { file: 'krusty-krab-order', caption: 'Lunch rush at the Krusty Krab' },
-  { file: 'sky-bridge-side', caption: 'Fire meets ice over the sky bridge' },
-  { file: 'sky-bridge-luigi', caption: 'Luigi’s side of the duel' },
-  { file: 'race-above', caption: 'The pack from above' },
-  { file: 'sahur-spree', caption: 'Tung Tung Tung Sahur’s spree', video: true },
-  { file: 'war-mario-crew', caption: 'War: the Mario crew gathers at the tower', video: true },
-  { file: 'war-spongebob-crew', caption: 'War: SpongeBob’s crew gathers at the pineapple', video: true },
-  { file: 'war-charge', caption: 'War: the charge', video: true },
-  { file: 'war-puff-flame', caption: 'War: Mrs. Puff, and Mario’s flamethrower', video: true },
-  { file: 'war-jets-pound', caption: 'War: a jetpack duel and Wario’s ground pound', video: true },
-  { file: 'war-end', caption: 'War: the standoff and Tung’s shot', video: true },
-  { file: 'pineapple-desert-dusk', caption: 'SpongeBob’s house at dusk on a desert day' },
-  { file: 'home-night', caption: 'The buildings by night' },
-  { file: 'home-tundra', caption: 'The buildings on a tundra day' },
-  { file: 'sunrise', caption: 'Sunrise over the buildings' },
-  { file: 'gang-night', caption: 'The whole cast in karts by night' },
-  { file: 'desert-dusk', caption: 'Dusk on a desert day, into night', video: true },
-];
 
 export interface Place extends Entry {
   id: 'pineapple' | 'krusty-krab' | 'welcome-building' | 'anime-building' | 'building4' | 'tower' | 'terrace';

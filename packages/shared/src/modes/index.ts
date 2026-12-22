@@ -12,6 +12,7 @@ import { Shootout } from './shootout/referee';
 import { SHOOTOUT_RULES } from './shootout/rules';
 import type { RoomScenery, SceneryChange } from './scenery';
 import type { Soundtrack, Theme } from './soundtracks';
+import { VOICE_RANGE } from '../sim/constants';
 
 export * from './bots';
 export { CEREMONY_SECONDS, RESULTS_SECONDS, START_SECONDS, begun, type Phase } from './game';
@@ -25,7 +26,10 @@ export * from './soundtracks';
 
 export const GAME_MODE_IDS = ['freeplay', 'racing', 'shootout'] as const;
 export type GameModeId = (typeof GAME_MODE_IDS)[number];
-export type Audibility = 'proximity' | 'static';
+// How voices are heard in a room, its master's to set: by how near the speaker is, from anywhere,
+// or from anywhere on one's own side of the game alone.
+export const AUDIBILITIES = ['proximity', 'static', 'team'] as const;
+export type Audibility = (typeof AUDIBILITIES)[number];
 export const FREEPLAY: GameModeId = 'freeplay';
 
 // What a room's creator can set as they make it, each a field of the create form.
@@ -36,6 +40,7 @@ export interface GameModeSpec {
   name: string; // what it's called wherever a mode is picked or named
   blurb: string; // the line under it where it's picked
   setup: readonly RoomSetup[]; // what its create form asks: a mode with a lobby sets its room up there
+  voices: readonly Audibility[]; // how its master can have voices heard: `team` only where it has teams
 }
 
 export const GAME_MODES: Record<GameModeId, GameModeSpec> = {
@@ -44,18 +49,21 @@ export const GAME_MODES: Record<GameModeId, GameModeSpec> = {
     name: 'Freeplay',
     blurb: 'No rules.',
     setup: ['scenery'],
+    voices: ['proximity', 'static'],
   },
   racing: {
     id: 'racing',
     name: 'Racing',
     blurb: 'Race against other players (and bots) across hundreds of unique paths on the map.',
     setup: [],
+    voices: ['proximity', 'static'],
   },
   shootout: {
     id: 'shootout',
     name: 'Shootout',
     blurb: 'Go head to head against players and AI bots in a krunker-style timed battle.',
     setup: [],
+    voices: ['proximity', 'static', 'team'],
   },
 };
 
@@ -93,6 +101,15 @@ export function makeMode(id: GameModeId, scenery: SceneryChange, room: ModeRoom)
 // of the game as it stands, `rulesOf(game).dying(game)`.
 export function rulesOf(game: GameState): Rules {
   return RULES[game.mode];
+}
+
+// How far apart two players (by id) can be and still hear each other's voices as `game` stands: 0
+// where `team` keeps them apart, sides told apart by name and no side being one of its own.
+export function voiceReach(game: GameState, a: string, b: string): number {
+  if (game.audibility === 'proximity') return VOICE_RANGE;
+  if (game.audibility === 'static') return Infinity;
+  const side = (id: string) => rulesOf(game).side(game, id)?.name;
+  return side(a) === side(b) ? Infinity : 0;
 }
 
 // Why `command` is refused of `player` as `game` stands, or null: a ghost's by its own limits, which

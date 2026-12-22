@@ -32,6 +32,12 @@ function savedVolume() {
   return DEFAULT_LEVEL;
 }
 
+const HEARD: Record<Audibility, string> = {
+  proximity: 'Proximity voice',
+  static: 'Static voice',
+  team: 'Team voice',
+};
+
 export class Voice {
   private joined = false;
   private muted = new Set<string>();
@@ -88,7 +94,7 @@ export class Voice {
     if (this.mic === 'CANCEL') return 'Waiting for mic permission…';
     if (this.micError) return this.micError;
     if (!this.ready || (!this.active && this.route)) return this.route;
-    return [this.audibility === 'static' ? 'Static voice' : 'Proximity voice', this.route].filter(Boolean).join(' · ');
+    return [HEARD[this.audibility], this.route].filter(Boolean).join(' · ');
   }
 
   get ready() {

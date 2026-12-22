@@ -22,8 +22,8 @@ function changelog(): Plugin {
 
 // In dev the browser only talks to this port; /ws is proxied to the room server so a devbox
 // behind a single forwarded port works.
-// Four pages: the world, the guide at /guide/, the logins at /logins/ and the changelog at
-// /changelog/.
+// Five pages: the world, the guide at /guide/, the gallery at /gallery/, the logins at /logins/
+// and the changelog at /changelog/.
 export default defineConfig({
   base: '/',
   plugins: [changelog()],
@@ -34,6 +34,7 @@ export default defineConfig({
       input: {
         main: fileURLToPath(new URL('index.html', import.meta.url)),
         guide: fileURLToPath(new URL('guide/index.html', import.meta.url)),
+        gallery: fileURLToPath(new URL('gallery/index.html', import.meta.url)),
         logins: fileURLToPath(new URL('logins/index.html', import.meta.url)),
         changelog: fileURLToPath(new URL('changelog/index.html', import.meta.url)),
       },

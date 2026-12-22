@@ -192,10 +192,10 @@ export abstract class Game extends GameMode {
     else if (action === 'end' && this.phase !== 'lobby') this.toLobby();
   }
 
-  // Its settings are the master's to change, in the lobby: its scenery, its soundtrack and its
+  // Its other settings are the master's to change in the lobby: its scenery, its soundtrack and its
   // bots, as every game's are, and its mode's own.
-  override changed(player: PlayerState, change: unknown): void {
-    if (player.id !== this.master || this.phase !== 'lobby') return;
+  protected override settle(change: unknown): void {
+    if (this.phase !== 'lobby') return;
     if (isSceneryChange(change)) this.scenery = this.staged(change);
     else if (isMusicChange(change)) {
       if (!('soundtrack' in change)) return;

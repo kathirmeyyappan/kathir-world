@@ -1053,7 +1053,7 @@ twilight one is going down in the west as the other is as far up in the east;
 `hourAt(scenery, tick)` is the hour on it, which the client shows to the quarter hour beside a sun or a moon (`ui/RoomClock.ts`: in the
 menu's head, and on a mouse device in the corner over the music playing). `clockAt(seconds, tick)` is the clock that
 reads that many seconds into its turn now, which is how a time is set. `dealScenery` deals a
-`SceneryChange` (a pick and the whole hour a held one is held at): `dynamic` a moment of the clock
+`SceneryChange` (a pick and the half hour a held one is held at): `dynamic` a moment of the clock
 at random and a kind of day for its first, anything else itself, held at its hour, by the Room's `stagingRandom`: dice apart from the room's own, so a deal changes
 nothing else that's thrown for, and seeded as they are, since a scenery can move the world. A clock's days are each of
 a kind of its own: `dayAt(scenery, tick)` is the kind of the day it's at or next comes to, the
@@ -1064,7 +1064,7 @@ picks another (the ROOM tab's SCENERY and the TIME under it, under every mode's 
 (`Game.stage`, with the soundtrack), so every game and every race of a series has a time of its
 own, the lobby after it carrying on with that clock, and a room fixed to one scenery stays in it.
 A held pick's hour is the master's: night is picked at midnight and a day at noon (`picked`), and
-the TIME's < and > step it an hour round the clock (`stepHour`), greyed under `dynamic`, a step
+the TIME's < and > step it half an hour round the clock (`stepTime`, `TIME_STEP`), greyed under `dynamic`, a step
 into the day's hours turning night into the first kind of day and one out of them turning a day
 into night, by where the world is drawn as night (`DAYBREAK`: from 6pm to 6am held), which
 `isSceneryChange` holds every change to. A freeplay room's is picked as it's created too (the home
@@ -1917,7 +1917,8 @@ The helpers the model scripts share (reading a GLB, decimating, packing an atlas
 See [the voice flow](docs/voice.md) and [local setup](docs/development.md#proximity-voice).
 Keep voice optional. The game must work without `VOICE_PORT`, and players who deny mic access
 can still listen. Keep bots out of voice and keep personal audio settings out of `PlayerState`,
-snapshots and the sim. The Freeplay master's room-wide choice travels in `GameState.audibility`.
+snapshots and the sim. The room master's choice of how voices are heard travels in `GameState.audibility`, from the ways
+its mode offers (`GameModeSpec.voices`), and `voiceReach` is the rule it's routed by.
 
 - Bind voice identity to the live game connection in `packages/server/src/voice.ts`. Keep the
   ticket out of URLs and logs. Never take a speaker ID from a browser.
@@ -2521,8 +2522,9 @@ picture; the menu's map does too. Its photos are in `public/assets/guide/places/
 (`film/scenes/places.ts`, a shot to each file by name, each place on a day of its own; the rooms and floor plans of SpongeBob's house
 are from before it) and halved to 1600 × 900, each with a 480 × 270 `-thumb` for its gallery: a
 place's first is shown big on its card, and the world's own (`WORLD_PHOTOS`) stand under the map. The Gallery tab is the game as it's
-played, three photos to a row (`GALLERY` in `guide/content.ts`, `public/assets/guide/gallery/`, filmed
-with `npm run film` (see Filming) and halved to its 1x pixels, 1600 × 900 with a 480 × 270 `-thumb`), and the README's Photo Gallery
+played, three photos to a row (`GALLERY` in `guide/photos.ts`, `public/assets/guide/gallery/`, filmed
+with `npm run film` (see Filming) and halved to its 1x pixels, 1600 × 900 with a 480 × 270 `-thumb`), the gallery page
+(`world.kathirm.com/gallery/`, `packages/client/gallery/index.html` and `src/gallery/`) is that tab alone, and the README's Photo Gallery
 shows the same files, linked where Pages serves them: a new one goes in both. A video in it is cut
 by `scripts/gallery.py clip`, which writes its still, thumb and the README's `-play` thumb beside it.
 Every photo of the guide's (`public/assets/guide/gallery/`, `places/` and `modes/`) is kept off git
