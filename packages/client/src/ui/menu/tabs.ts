@@ -14,6 +14,7 @@ import {
   isMusicId,
   isValidRoomId,
   rulesOf,
+  type Area,
   type AvatarId,
   type GameAction,
   type GameState,
@@ -68,6 +69,7 @@ export interface MenuHooks {
   refusedCommand: (command: Command) => string | null;
   useCommand: (command: Command) => void;
   pointCommand: (command: Command) => void;
+  teleport: (to: Area) => void; // a place's name double clicked on the PLAY tab's map
   conductor: Conductor; // the music: what's playing, credited at the top, and the player's stereo
   time: () => ClockTime; // the room's clock, at the top
 }

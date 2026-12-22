@@ -19,6 +19,7 @@ import {
   refusal,
   wordFor,
   type AvatarId,
+  type Area,
   type Family,
   type GameState,
 } from '@world/shared';
@@ -232,6 +233,11 @@ export function correctionOf(rows: Row[], text: string, others: Other[]): Comple
 
 function wordsOf(row: Row): string[] {
   return [row.name, ...row.shortcuts].map((name) => name.slice(1));
+}
+
+// /teleport to a place, as a button sends it.
+export function teleportRow(to: Area): Row {
+  return { ...command('teleport', to.name), tap: `/teleport ${wordFor(to.name)}` };
 }
 
 // Where /teleport goes by name: the other players, then the places, a name shared by any once, as

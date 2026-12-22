@@ -172,7 +172,7 @@ import { AreaTitle } from '../ui/AreaTitle';
 import { Bubble } from '../ui/Bubble';
 import { CommandHint } from '../ui/CommandHint';
 import { CommandsMenu } from '../ui/CommandsMenu';
-import { refusedBy, type Row as CommandRow } from '../ui/commands';
+import { refusedBy, teleportRow, type Row as CommandRow } from '../ui/commands';
 import { Alert } from '../ui/Alert';
 import { Iris } from '../ui/Iris';
 import { RoomClock, type ClockTime } from '../ui/RoomClock';
@@ -550,6 +550,7 @@ export class Game {
       refusedCommand: (row) => this.refusedCommand(row),
       useCommand: (row) => this.useCommand(row, (back) => this.menu.hide(back)),
       pointCommand: (row) => this.wantCommand(row.tap, false),
+      teleport: (to) => this.useCommand(teleportRow(to), (back) => this.menu.hide(back)),
       conductor: this.conductor,
       time: () => this.time,
     });

@@ -1,6 +1,7 @@
 // The window at the top of the menu's PLAY tab: the map (Map.ts) and the player's own body
 // (BodyView.ts), the two swapping places at a click on the one in the small square in the corner. The map
 // starts big.
+import type { Area } from '@world/shared';
 import { BodyView } from '../../render/BodyView';
 import type { Minimap } from '../Minimap';
 import { MenuMap } from './Map';
@@ -13,9 +14,9 @@ export class Preview {
   private readonly map: MenuMap;
   private mapBig = true; // the map fills the window and the body is in the corner
 
-  constructor(minimap: Minimap) {
+  constructor(minimap: Minimap, teleport: (to: Area) => void) {
     this.el.className = 'preview';
-    this.map = new MenuMap(minimap);
+    this.map = new MenuMap(minimap, teleport);
     this.body.className = 'view player';
     this.body.append(this.view.canvas);
     // Each view is named by a caption under its square while it's small, where it's a button to bring

@@ -524,8 +524,6 @@ function placeTitle(place: Place): string {
   return AREAS.find((area) => area.grounds === place.grounds)?.name ?? '';
 }
 
-const CLICK_SLOP = 5; // CSS pixels a press may move and still be a click rather than a drag
-
 // The world's map at the top of the World tab, the game's own (MapCanvas: the minimap's WORLD view,
 // with no one on it), to drag about and zoom, as the game's map shows it or as its heights: the MAP
 // and ELEVATION toggle, elevation being the floor under how high everything on it stands (Elevation:
@@ -546,7 +544,6 @@ class WorldMap {
   private showsHeights = false;
   private readonly label = el('span', 'label');
   private readonly spots = placeSpots();
-  private pressed: { x: number; y: number } | null = null;
 
   constructor(onPick: (id: Place['id']) => void) {
     const zoom = matchMedia('(pointer: coarse)').matches ? 'pinch' : 'scroll';
@@ -562,15 +559,12 @@ class WorldMap {
       this.sceneries.append(button);
     }
     this.paint(this.scenery);
-    this.canvas.addEventListener('pointerdown', (e) => (this.pressed = { x: e.clientX, y: e.clientY }));
     this.canvas.addEventListener('pointermove', (e) => this.hover(e));
     this.canvas.addEventListener('pointerleave', () => this.name(null, 0));
-    this.canvas.addEventListener('click', (e) => {
-      const from = this.pressed;
-      if (from && Math.hypot(e.clientX - from.x, e.clientY - from.y) > CLICK_SLOP) return;
+    this.controls.onClick = (e) => {
       const spot = this.spotAt(e);
       if (spot) onPick(spot.id);
-    });
+    };
     this.box.append(
       this.canvas,
       this.label,

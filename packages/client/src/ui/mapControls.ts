@@ -1,15 +1,21 @@
 // What a map you can handle does with the pointer (the menu's map and the guide's): a wheel or a
-// pinch zooms it about the point under the pointer, which stays put, and a drag slides it about. It
+// pinch zooms it about the point under the pointer, which stays put, a drag slides it about, and
+// a press that does neither is a click (`onClick`), the second of two close together a double. It
 // keeps the Framing a MapCanvas draws with; `scale` is the view's metres per CSS pixel before zoom.
 import { STILL, type Framing } from './MapCanvas';
 
 const WHEEL_ZOOM = 1.0015; // zoom per pixel of wheel travel: a notch of 100 is about a sixth closer
 const MIN_ZOOM = 0.5;
 const MAX_ZOOM = 10;
+const CLICK_SLOP = 8; // CSS pixels a press may move and still be a click rather than a drag
+const DOUBLE = { ms: 400, px: 24 }; // how close together two clicks are one double click
 
 export class MapControls {
   framing: Framing = fresh();
   private readonly pointers = new Map<number, { x: number; y: number }>(); // pressed on the map
+  onClick: ((e: MouseEvent, double: boolean) => void) | null = null;
+  private pressed = { x: 0, y: 0 }; // where the last press began
+  private clicked = { x: 0, y: 0, at: -Infinity }; // the last click, until a second makes it a double
   private pinch = 0; // CSS pixels between two pressed pointers at the last move
 
   constructor(
@@ -24,8 +30,10 @@ export class MapControls {
     canvas.addEventListener('pointerdown', (e) => {
       canvas.setPointerCapture(e.pointerId);
       this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      this.pressed = { x: e.clientX, y: e.clientY };
       this.pinch = this.spread();
     });
+    canvas.addEventListener('click', (e) => this.click(e));
     canvas.addEventListener('pointermove', (e) => {
       const was = this.pointers.get(e.pointerId);
       if (!was) return;
@@ -51,6 +59,15 @@ export class MapControls {
   // Back to the view's own framing.
   reset(): void {
     this.framing = fresh();
+  }
+
+  // Timed here rather than left to the browser's own double click, which not every phone sends.
+  private click(e: MouseEvent): void {
+    const from = (p: { x: number; y: number }) => Math.hypot(e.clientX - p.x, e.clientY - p.y);
+    if (from(this.pressed) > CLICK_SLOP) return;
+    const double = e.timeStamp - this.clicked.at <= DOUBLE.ms && from(this.clicked) <= DOUBLE.px;
+    this.clicked = { x: e.clientX, y: e.clientY, at: double ? -Infinity : e.timeStamp };
+    this.onClick?.(e, double);
   }
 
   // Metres per CSS pixel as drawn now.

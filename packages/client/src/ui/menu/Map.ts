@@ -1,16 +1,19 @@
 // The map in the menu's PLAY tab: the HUD minimap's view (MapCanvas.ts; CLOSE, WIDE or WORLD, the
 // same toggle, P too) drawn in the preview's window, with a wheel or a pinch to zoom it, about the point
-// under the pointer, and a drag to slide it about. A change of view starts the framing afresh.
+// under the pointer, a drag to slide it about, and a double
+// click on a place's name to teleport there. A change of view starts the framing afresh.
 // ELEVATION, a button of its own, lays the world's heights over the floor in whichever view
 // (Elevation.ts), with the scale they're coloured by under it. It's drawn as the world is, night or
 // its day, or as another the buttons in its corner pick, until the world next turns. On touch the
 // views are one button and the sceneries another, each stepping at a tap, and there's no ELEVATION.
-import { SCENERIES, SCENERY_KINDS, type SceneryKind } from '@world/shared';
+import { SCENERIES, SCENERY_KINDS, type Area, type SceneryKind } from '@world/shared';
 import { IS_TOUCH } from '../../input/touch';
 import { Elevation } from '../Elevation';
 import { MINIMAP_VIEWS, MapCanvas, coordsOf, type MinimapView } from '../MapCanvas';
 import { MapControls } from '../mapControls';
 import type { Minimap } from '../Minimap';
+
+const NAME_REACH = IS_TOUCH ? 16 : 5; // CSS pixels off a place's name that still count as on it
 
 // A button to each value with the one that's so lit, or on touch one that names it and steps to the
 // next. Returns what shows which is so.
@@ -55,7 +58,10 @@ export class MenuMap {
   private world: SceneryKind = 'night'; // what the world was last drawn as
   private picked: SceneryKind | null = null; // null: as the world is
 
-  constructor(private readonly minimap: Minimap) {
+  constructor(
+    private readonly minimap: Minimap,
+    teleport: (to: Area) => void,
+  ) {
     this.el.className = 'view map';
     this.view = minimap.view;
     const views = Object.assign(document.createElement('div'), { className: 'toggle' });
@@ -72,6 +78,13 @@ export class MenuMap {
       (kind) => SCENERIES[kind].name,
       (kind) => (this.picked = kind),
     );
+    this.controls.onClick = (e, double) => {
+      const place = double && this.placeAt(e);
+      if (place) teleport(place);
+    };
+    this.canvas.addEventListener('pointermove', (e) => {
+      this.canvas.style.cursor = this.placeAt(e) ? 'pointer' : '';
+    });
     this.coords.className = 'coords';
     this.elevation.className = 'elevation';
     this.elevation.addEventListener('click', () => this.show(!this.showsHeights));
@@ -79,6 +92,11 @@ export class MenuMap {
     foot.append(this.coords, sceneries);
     this.el.append(this.canvas, views, foot);
     if (!IS_TOUCH) this.el.append(this.elevation);
+  }
+
+  private placeAt(e: MouseEvent): Area | null {
+    const { left, top } = this.canvas.getBoundingClientRect();
+    return this.map.placeAt(e.clientX - left, e.clientY - top, NAME_REACH);
   }
 
   private show(heights: boolean): void {

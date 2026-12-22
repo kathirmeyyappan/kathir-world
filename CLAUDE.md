@@ -1019,7 +1019,8 @@ A named place is a row in `AREAS` (`content/areas.ts`), the one list of them: it
 `grounds`, and its `arrival`, the region a teleport there lands in. The title across the screen as
 you move into it, its name on every map (`MapCanvas.drawNames`: tiny, in one line or two, and only
 while its grounds are drawn wide enough for it, one up high (`above`: the terrace) only with your
-feet past `HIGH_UP` or the heights showing), its card in the guide and what `/teleport` calls it
+feet past `HIGH_UP` or the heights showing, and one that `covers` others, the Main Area, only until
+all of theirs fit), its card in the guide and what `/teleport` calls it
 (`wordFor`: SpongeBob's House is `spongebobs-house`) all come from that row, so a place is renamed,
 moved or added there alone (a building's name is in `BUILDING_NAMES`). `/teleport` takes a player's
 whole name in any case, one at random of those sharing it, before a place's.
@@ -2390,7 +2391,8 @@ centred on you and turning with you, 32 m and 100 m out to the nearer edge, WIDE
 from WORLD back to CLOSE), drawn by the same
 renderer (`ui/MapCanvas.ts`, which draws a `MinimapFrame` onto any canvas at the size it has; the
 HUD's `Minimap` is a panel round one, and keeps the view and the latest frame for the menu's),
-with the same toggle (P too), a wheel or a pinch to zoom it and a drag to slide it; on touch,
+with the same toggle (P too), a wheel or a pinch to zoom it, a drag to slide it and a double click on a
+place's name to teleport there (`MapCanvas.placeAt`, sent as the command is); on touch,
 where the HUD has no minimap, it's the only map. Its ELEVATION button, apart from the views, lays
 the world's heights over the floor in whichever view is up (`ui/Elevation.ts`, as the guide's map
 does), in the landmarks' place, with the scale they're coloured by, and the buttons in its bottom
