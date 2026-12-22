@@ -85,6 +85,7 @@ import {
   teamAt,
   isShootout,
   rulesOf,
+  voiceReach,
   AVATARS,
   colourOf,
   placementFromQuery,
@@ -295,8 +296,10 @@ test("a room has a master: whoever made it, told to everyone, whose leaving ends
   assert.deepEqual([told(b).mode, told(b).master], ['racing', null]);
   const ida = room.join('alice', a, { made: true })!;
   assert.deepEqual([told(a).master, told(b).master], [ida, ida]);
+  room.receive(ida, { t: 'settings', change: { audibility: 'team' } });
+  assert.equal(told(b).audibility, 'proximity', 'a race has no teams to keep voices to');
   room.receive(ida, { t: 'settings', change: { audibility: 'static' } });
-  assert.equal(told(b).audibility, 'proximity', 'games always use proximity');
+  assert.equal(told(b).audibility, 'static');
   room.join('carol', c, { made: true });
   assert.equal(told(c).master, ida, 'the room has its master: nobody takes it over');
 
@@ -368,7 +371,7 @@ test("a room has a master: whoever made it, told to everyone, whose leaving ends
   );
   free.receive(ide, { t: 'settings', change: { audibility: 'static' } });
   free.receive(idd, { t: 'settings', change: { audibility: 'invalid' } });
-  assert.equal(free.audibility, 'proximity');
+  assert.equal(free.game.audibility, 'proximity');
   free.receive(idd, { t: 'settings', change: { audibility: 'static' } });
   assert.equal(told(e).audibility, 'static');
   const late = link();
@@ -690,8 +693,15 @@ test("a shootout: the teams start apart indoors in their colours; a kill of the 
   const pink = AVATARS.yoshi.colours!.pink;
   room.receive(idd, { t: 'chat', text: '/pink-yoshi' });
   room.receive(ida, { t: 'settings', change: { clock: 60 } });
+  room.receive(ida, { t: 'settings', change: { audibility: 'team' } });
+  assert.equal(voiceReach(game(), ida, idb), Infinity, 'in the lobby, with no sides, everyone hears everyone');
   room.receive(ida, { t: 'game', do: 'start' });
   while (game().phase !== 'playing') room.step();
+  assert.deepEqual(
+    [voiceReach(game(), ida, idc), voiceReach(game(), ida, idb)],
+    [Infinity, 0],
+    'and once it begins, only their teammates',
+  );
   const ends = game().until!;
   assert.equal(ends - room.tick, 60 * TICK_RATE - 1, 'on its clock from the tick it began');
 

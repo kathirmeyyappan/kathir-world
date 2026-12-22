@@ -14,6 +14,7 @@ import {
   type Dying,
   type GameMode,
   type GameModeId,
+  type GameState,
   type SceneryChange,
 } from './modes';
 import {
@@ -290,8 +291,8 @@ export class Room {
     return this.seats.size - this.humanCount;
   }
 
-  get audibility() {
-    return this.mode.audibility;
+  get game(): GameState {
+    return this.mode.state;
   }
 
   get players(): PlayerState[] {

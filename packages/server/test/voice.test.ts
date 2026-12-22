@@ -10,7 +10,7 @@ test('voice respects listener settings in both modes and uses a smaller radius f
   const both = { mic: true, listen: true };
   const roles = { a: both, b: { mic: false, listen: true }, bot: both };
   const expected = { a: new Set(['b']) };
-  const nearby = (previous: ReturnType<typeof voiceRoutes>) => voiceRoutes(players, roles, previous, 'proximity');
+  const nearby = (previous: ReturnType<typeof voiceRoutes>) => voiceRoutes(players, roles, previous, () => VOICE_RANGE);
   const initial = nearby({});
   assert.deepEqual(initial, expected);
   listener.pos.y = VOICE_RANGE - 0.5;
@@ -19,12 +19,15 @@ test('voice respects listener settings in both modes and uses a smaller radius f
   listener.pos.y = VOICE_RANGE;
   assert.deepEqual(nearby(initial), {});
   listener.pos.y = VOICE_RANGE * 4;
-  const roomWide = voiceRoutes(players, roles, {}, 'static');
+  const roomWide = voiceRoutes(players, roles, {}, () => Infinity);
   assert.deepEqual(roomWide, expected);
   assert.deepEqual(nearby(roomWide), {});
   listener.pos = { x: VOICE_RANGE * 0.6, y: 0, z: VOICE_RANGE * 0.6 };
   assert.deepEqual(nearby({}), expected);
   roles.b.listen = false;
-  assert.deepEqual(voiceRoutes(players, roles, roomWide, 'static'), {});
+  assert.deepEqual(
+    voiceRoutes(players, roles, roomWide, () => Infinity),
+    {},
+  );
   assert.deepEqual(nearby(initial), {});
 });
