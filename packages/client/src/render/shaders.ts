@@ -6,10 +6,10 @@ import { CELL, DASHES, EDGE_STEP, HEIGHT_STEP, TRACK_HALF } from './RoadMasks';
 import { ASPHALT } from './scenery/asphalt';
 import { BANKS } from './scenery/banks';
 import { COVER_PONDS, COVER_SUNK, COVER_UNDER_EYE } from './scenery/Cover';
-import { DAYS } from './scenery/days';
+import { DAYS, DISC_ACROSS } from './scenery/days';
 import { ICE_GROUND } from './scenery/ice';
 import { LATTICE_NOISE } from './scenery/lattice';
-import { NIGHT } from './scenery/night';
+import { RETRO } from './scenery/retro';
 
 // The floor's fog: 1 - exp(-d² × GROUND_FOG × fogScale) at d metres from the camera, the scene's
 // own EXP2 fog, so the floor under anything far off fades exactly as much as it does.
@@ -310,7 +310,7 @@ float surfaceGridLine(vec3 w, vec3 normal, float spacing, float width) {
 
 ${RELIEF_SHADE}
 
-${NIGHT.ground}
+${RETRO.ground}
 ${ASPHALT}
 ${BANKS}
 ${DAY_IDS.map((id) => DAYS[id].ground).join('\n')}
@@ -405,8 +405,8 @@ void main() {
     if (risen) s.road = 1.0;
     else if (side > 1.5) s.road = step(roadReading().x, ${(TRACK_HALF + 2 * KERB_WIDTH).toFixed(1)});
   }
-  // The ground is night's or the day's, one giving way to the other in a moment halfway through
-  // dusk: the day's ground goes dark, and only then do night's lights come on.
+  // The ground is Retro's or the day's, one giving way to the other in a moment halfway through
+  // dusk: the day's ground goes dark, and only then do Retro's lights come on.
   float dark = 1.0 - smoothstep(0.48, 0.58, daylight);
   float lamps = 1.0 - smoothstep(0.42, 0.52, daylight);
   vec3 col = vec3(0.0);
@@ -416,7 +416,7 @@ void main() {
     if (ice.x > 0.0 && (side < 0.5 || top)) col = icedOver(col, s, road);
     col *= dayLight;
   }
-  if (dark > 0.0) col = mix(col, nightGround(s, lamps), dark);
+  if (dark > 0.0) col = mix(col, retroGround(s, lamps), dark);
   if (relief > 0.5) {
     vec3 n = normalize(vNormal);
     col *= reliefShade(n);
@@ -450,14 +450,17 @@ void main() {
 }
 `;
 
-// Vertical gradient with a horizon glow; by night what night's sky has (scenery/night.ts), and by
-// day the sun and drifting clouds, each there by how light it is (scenery/days.ts).
+// The clock's discs cross every scenery behind its clouds.
 export const SKY_FRAGMENT = `
 precision highp float;
 varying vec3 vDir;
 uniform vec3 fogColor;
 uniform float time;
-uniform float stars; // how much of the night's sky is there, 1 by night
+uniform float stars;
+uniform float aurora;
+uniform float disco;
+uniform float moon;
+uniform vec3 moonDir;
 uniform float clouds; // how much of the clouds is there, 1 by day
 uniform vec3 sunDir; // toward the sun
 uniform vec3 sunColor;
@@ -467,16 +470,34 @@ ${SKY_GRADIENT}
 ${NOISE}
 
 ${CLOUDS}
-${NIGHT.sky}
+${RETRO.sky}
+const float discRadius = ${Math.sin(DISC_ACROSS / 2).toFixed(8)};
+
+vec3 moonOver(vec3 d, vec3 col) {
+  float r = length(d - moonDir) / discRadius;
+  if (r > 4.0) return col;
+  float visible = moon * smoothstep(0.0, 0.16, d.y);
+  float glow = exp(-1.65 * r) + 0.3 * exp(-5.0 * abs(r - 1.0));
+  col += vec3(0.32, 0.53, 0.8) * glow * visible;
+  if (r > 1.04) return col;
+  vec3 east = normalize(cross(vec3(0.0, 1.0, 0.0), moonDir));
+  vec2 uv = vec2(dot(d, east), dot(d, cross(moonDir, east))) / discRadius;
+  vec2 texel = (floor(uv * 19.0) + 0.5) / 19.0;
+  vec3 rock = mix(vec3(0.65, 0.83, 1.0), vec3(1.0, 0.99, 0.83), smoothstep(-0.7, 0.36, uv.y - 0.4 * uv.x));
+  rock -= vec3(0.21, 0.145, 0.07) * smoothstep(0.52, 0.72, fbm(3.7 * texel + 2.0));
+  return mix(col, rock, visible * (1.0 - smoothstep(0.98, 1.02, r)));
+}
+
 void main() {
   vec3 d = normalize(vDir);
   vec3 col = skyColor(d);
-  if (stars > 0.0) col = nightSky(d, col, stars);
+  if (stars > 0.0) col = retroSky(d, col, stars);
+  if (moon > 0.0) col = moonOver(d, col);
   if (clouds > 0.0) {
     float toSun = dot(d, sunDir);
     // The sun: its disc, and the sky brighter round it.
     col += sunColor * (0.35 * pow(max(toSun, 0.0), 24.0) + 0.12 * pow(max(toSun, 0.0), 4.0)) * clouds;
-    col = mix(col, sunColor, smoothstep(0.9988, 0.9992, toSun) * clouds);
+    col = mix(col, sunColor, (1.0 - smoothstep(0.98, 1.02, length(d - sunDir) / discRadius)) * clouds);
     // A cloud is in shade along the side of it away from the sun, two of its texels deep.
     vec2 away = -floor(normalize(sunDir.xz + 0.0001) * 2.0 + 0.5);
     col = mix(col, mix(cloudShade, cloudColor, cloudOver(d, away)), cloudOver(d, vec2(0.0)) * clouds);

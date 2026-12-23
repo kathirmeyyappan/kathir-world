@@ -1033,9 +1033,8 @@ whole name in any case, one at random of those sharing it, before a place's.
 
 ## Scenery
 
-What the world is drawn in is its scenery, two things apart: the time of day, and by day the kind
-of day it is. Night is the world's own look and a scenery like any day, with a file of its own
-(`render/scenery/night.ts`): a party on an old poster. The floor is dark under a grid of neon whose
+The clock sets the time of day. Each scenery belongs to a cycle (`NIGHT_IDS` or `DAY_IDS`).
+Retro is the night scenery (`render/scenery/retro.ts`): a party on an old poster. The floor is dark under a grid of neon whose
 colour travels out from the world's middle in bands (green through mint to azure and back, 400 m
 from one green to the next and 50 s to travel that), a tile of the grid in a dozen glowing in one
 of mint and azure, each swelling and dying on a beat of its own; a road is plain dark between lit
@@ -1045,18 +1044,23 @@ never matches the floor beside it), out to the kerb along a road's floor (`Surfa
 the sky is all but black over a dim violet horizon: stars in three sizes, each tinted and
 twinkling on a beat of its own (points a texel each, fewer a little bigger, and a few bright ones,
 a soft glow with a glint out to four sides that now and then flares, the glint reaching out
-further, and is still again), a drift of far-off dust and now and then a shooting star. Every kind
-of day (`DAY_IDS`, the shared package's `modes/scenery.ts`: grassland, tundra and desert) is the
+further, and is still again), a drift of far-off dust and now and then a shooting star.
+
+Every four in-game hours of room time, even on a held clock, `retroLightsAt` uses the scenery seed and
+block number to pick aurora (half), moving disco lights low on the horizon (a quarter) or just
+stars (a quarter). The lights fade at block boundaries and with the stars in daylight.
+
+Every kind of day (`DAY_IDS`, the shared package's `modes/scenery.ts`: grassland, tundra and desert) is the
 same world painted as a place. One gives way to the other in a moment
 halfway through dusk and dawn, never one over the other: as the light goes the day's ground dims
-with the sky, then goes dark, and only then do night's lights come on (`dark` and
+with the sky, then goes dark, and only then do Retro's lights come on (`dark` and
 `lamps` in the ground's shader, a few seconds between them of the fifty a dusk takes), the sky
 carrying on slowly either side. Scenery is colour, and no distance changes with it (the fog is as
 thick by day). A rule that differs by day is a rule of the sim's that says so, read from the
 scenery the room is in and never off what's drawn: an icy day's ice (below) is the one there is.
 
 **What a room is in** is its game's to say, as its music is (`GameState.scenery`, a
-`RoomScenery`): the `pick` its master set (`SCENERY_PICKS`: `dynamic`, `night` or a day by name)
+`RoomScenery`): the `pick` its master set (`SCENERY_PICKS`: `dynamic`, `retro` or a day by name)
 and what that was dealt as, a `day`, a `seed` (a number of its own, which whatever a day lays
 over the world is placed by) and a `time`, which is held (`{ at }`, the seconds into a turn it's
 held at) or is a clock (`{ from }`, the tick its night began). The clock's day is 24 hours, a turn of ten minutes,
@@ -1079,10 +1083,10 @@ picks another (the ROOM tab's SCENERY and the TIME under it, under every mode's 
 `modes/scenery.ts` in the client; in a game only in its lobby), and as a game begins and each of its rounds does
 (`Game.stage`, with the soundtrack), so every game and every race of a series has a time of its
 own, the lobby after it carrying on with that clock, and a room fixed to one scenery stays in it.
-A held pick's hour is the master's: night is picked at midnight and a day at noon (`picked`), and
+A held pick's hour is the master's: a night scenery is picked at midnight and a day at noon (`picked`), and
 the TIME's < and > step it half an hour round the clock (`stepTime`, `TIME_STEP`), greyed under `dynamic`, a step
-into the day's hours turning night into the first kind of day and one out of them turning a day
-into night, by where the world is drawn as night (`DAYBREAK`: from 6pm to 6am held), which
+into the day's hours picking the first kind of day and one out of them turning a day
+into the first night scenery, by where the world is drawn as night (`DAYBREAK`: from 6pm to 6am held), which
 `isSceneryChange` holds every change to. A freeplay room's is picked as it's created too (the home
 screen's SCENERY and TIME, there for the modes whose `GameModeSpec.setup` names it; `?scenery=`
 and `?hour=`, `sceneryIn`, kept by the lobby and handed on as the game mode is,
@@ -1092,7 +1096,7 @@ and `?hour=`, `sceneryIn`, kept by the lobby and handed on as the game mode is,
 than the eye takes: a clock's dawn and dusk as they come, a change all at once (a game beginning)
 eased over a couple of seconds, and one kind of day into another by way of night, where no day's
 ground shows, so nothing is seen to swap. `Lighting` is every colour that follows from the day
-and the light (`days.ts`: night's `Palette`, and each day's at noon and at twilight), set
+and the light (`days.ts`: Retro's `Palette`, and each day's at noon and at twilight), set
 once a frame and handed to `Environment.light`: the sky's colours, the sun and the clouds, the
 ground's light, the engine's three lights, and the scene's fog colour, which is the one colour
 everything fades to; and where the sun and the moon stand (`sunDir`, `moonDir`), which cross the
@@ -1104,13 +1108,13 @@ out, once for every scenery alike, what the pixel is (`Surface`: where it is, it
 grounds, a road, the wild ground nobody is meant on, the kerb, the drop's face, a risen road's
 wall), how far across a road it is, whether it's on a dash of the line down the middle or the
 line along the side, and the bold lines of the world's border: the kerb's rims, a road's
-sides, the track's in play) and asks the scenery's own function for its colour: night's
-(`nightGround(Surface s, float lamps)`, GLSL in `scenery/night.ts`), the day's
+sides, the track's in play) and asks the scenery's own function for its colour: Retro's
+(`retroGround(Surface s, float lamps)`, GLSL in `scenery/retro.ts`), the day's
 (`<id>Ground(Surface s)`, GLSL in the day's file, `scenery/grassland.ts`, `scenery/tundra.ts`,
 `scenery/desert.ts`), or through the moment
 of the swap both, crossed by the light, so at night nothing of a day costs or shows and by day
-nothing of night. The sky's shader is the same: its gradient, then night's sky
-(`nightSky`, GLSL in `night.ts`) by how much of it is there (`Lighting.stars`), then the day's sun
+nothing of night. The sky's shader is the same: its gradient, then Retro's sky
+(`retroSky`, GLSL in `retro.ts`) by how much of it is there (`Lighting.stars`), then the clock's moon and sun
 and clouds. A road is drawn by its own meshes (risen, or painted on the floor: see Roads), with
 the line along its sides, and the floor under it is the grounds like any. The dashes down its
 middle come from a picture of every road from above (`roadsMask`, `render/RoadMasks.ts`, made
@@ -1311,13 +1315,13 @@ out only where it could show, and anything added to a ground or a sky says where
   their 4 m cell, a few µs a tick.
 - A tile's glow only on the grounds, and only where a tile is more than a pixel or so across, its
   colour only for the one in a dozen that's lit.
-- Night's sky only above the horizon: the dust's noise only inside its band, a star's colour,
+- Retro's sky only above the horizon: the dust's noise only inside its band, a star's colour,
   glow and twinkle only in a star's cell, the shooting star only through the second it flies.
 - What only has to look like a wave is one in straight lines (a star's twinkle), not a sine.
 - The sky writes no depth and is drawn behind the ground, so only the sky that shows is paid for.
 - A picture in the sky is one quad, hidden while it's down or not there.
 
-Night costs no more than a day does. Timed headless (a scratch film scene that draws a still
+Baseline timings for the star field and ground. Timed headless (a scratch film scene that draws a still
 frame over and over and reads a pixel back each time, timed from Node, the page's own clock being
 stopped; 1280 × 720 at 1x, in the software renderer), a frame at night and by day takes 88 and 96
 ms from the main disc, 102 and 107 down a road, 91 and 95 over an island, 106 and 112 straight
@@ -1326,7 +1330,7 @@ sides of a branch on anything that differs by pixel unless it ends the shader (t
 turns on a uniform (night or day), so its numbers are the cost with every other gate above
 counting for nothing, which a graphics card does better than. Of a frame down a road
 the roads' paint is about 5 ms (the floor under it is drawn too), and of one straight down on
-roads night's grid 3, its bands 2 and its tiles under 1; of one of
+roads Retro's grid 3, its bands 2 and its tiles under 1; of one of
 the sky, the dust 3 and the stars 4. The days against each other, timed so on a slower machine
 (grassland, tundra, desert): 132, 156 and 159 ms from the main disc, 163, 191 and 186 down a
 road, 150, 185 and 179 over an island, 175, 227 and 246 straight down on one, 173, 195 and 173
@@ -1335,12 +1339,12 @@ hashes a texel, on its grounds and past the edge. Time a change to a ground or a
 same way, each part switched off in turn, and cut what's paid with the gates flattened before
 trusting a gate to save it.
 
-Every map is drawn in a scenery's colours too (a `MapLook`, `days.ts`: night's is the mint grid,
+Every map is drawn in a scenery's colours too (a `MapLook`, `days.ts`: Retro's is the mint grid,
 and a day's, in its file, its floor, its roads, the ground past the edge, its kerb and decks,
-with no grid), asked for by kind (`SceneryKind`, night or a day; `mapLook`): the HUD's minimap
+with no grid), asked for by kind (`SceneryKind`, Retro or a day; `mapLook`): the HUD's minimap
 and a track's preview as the world is drawn (`Lighting.kind`, the day once its ground shows), the
 menu's the same until a button in its bottom left corner picks another, which holds until the
-world next turns, and the guide's night until its own buttons pick a day.
+world next turns, and the guide's Retro until a button picks a different scenery.
 
 A new kind of day is its id in `DAY_IDS`, its name in `SCENERIES`, whether it's icy (`ICY`), its
 file (two palettes, its ground, its map's colours and, where it has them, what's heaped on its
@@ -1349,18 +1353,15 @@ row in `DAYS`; nothing else knows the kinds apart.
 
 The sky's objects (`render/SkyObject.ts`, `content/sky.ts`) are pictures set in the dome, each a
 flat picture with a few lines of shader of its own; a click on one with nothing in the way opens
-its card. The moon (`MOON`) is one, the biggest thing in the sky (9.6° across, about twice the
-sun's disc), on `Lighting.moonDir`: it lights nothing and has no glow of its own, and the day's
-clouds pass in front of it, as they do any picture (its shader asks the sky's own `cloudOver`).
-Low in the sky a picture is lost in the horizon's haze pixel by pixel, so the moon comes up out
-of the haze and goes down into it, half risen at the middle of twilight and whole all through
-it, washed out only as day comes, so it's never in a day's sky (`Lighting.moon`). The rest (`SKY_OBJECTS`) are a little smaller (9.1° across), spread round
-the sky from the room's name, clear of the moon's way over (`moonRoad`), there at night and gone
-by day with the stars (`Lighting.stars`).
+its card. All `SKY_OBJECTS`, including Majora’s Mask’s moon, are 9.1° across, spread by room seed
+clear of the moon’s path (`moonRoad`) and visible with the stars (`Lighting.stars`).
+The clock’s sun and moon are separate discs drawn in the sky shader, both 6.4° across
+(`DISC_ACROSS`) in every scenery, behind clouds. The moon fades with the horizon haze
+and washes out as daylight takes over (`Lighting.moon`).
 
 Whatever is drawn is looked at by night and by day, as every look is audited in every state:
 film `npm run film -- scenery` (each viewpoint at night, at twilight and by day;
-`SCENERY_ONLY=day,road` for some, `SCENERY_DAY=tundra` for another day than grassland) after changing a sky, a ground, the fog or anything that
+`SCENERY_ONLY=day,road` for some, `SCENERY_ONLY=retro,aurora,disco,home` for Retro's three skies, `SCENERY_DAY=tundra` for another day than grassland) after changing a sky, a ground, the fog or anything that
 glows, and put the shots in the PR. What's lit by the scene's lights and fades by its fog follows
 with nothing to do; what has a colour of its own against the dark (a glow, a jet, a name, the
 crosshair) is checked against a bright sky and a green floor.
@@ -2402,7 +2403,7 @@ place's name to teleport there (`MapCanvas.placeAt`, sent as the command is); on
 where the HUD has no minimap, it's the only map. Its ELEVATION button, apart from the views, lays
 the world's heights over the floor in whichever view is up (`ui/Elevation.ts`, as the guide's map
 does), in the landmarks' place, with the scale they're coloured by, and the buttons in its bottom
-left corner draw it as night or a day (see Scenery). On touch, where the window is nearer
+left corner draw it as Retro or a day (see Scenery). On touch, where the window is nearer
 square and the buttons are a thumb's, the views are one button and the sceneries another, each
 naming what's up and stepping to the next at a tap, and there's no ELEVATION. A texture a renderer draws once and shares (the
 shadow, a storm's fog) is made per scene (`render/perScene.ts`), since a second
@@ -2535,7 +2536,7 @@ footsteps (`GAITS`) and a dragon's roars, rise and theme, leaving out what every
 `audio/voices.ts` (`twirlOf`, `swingOf`, `shimmerOf`) that the game plays and the guide lists, never
 a literal where it's played, so a look can't make a sound the guide doesn't show: a new look's or
 move's sound goes through one of those, or a new one, and into `linesOf`. The World tab opens on the world's map (`MapCanvas`, to drag about and zoom, `ui/mapControls.ts` as
-the menu's map is), drawn as night or as a day by the buttons in its bottom left corner (see Scenery), with a MAP and ELEVATION toggle: elevation is the floor under how high everything
+the menu's map is), drawn as Retro or as a day by the buttons in its bottom left corner (see Scenery), with a MAP and ELEVATION toggle: elevation is the floor under how high everything
 on it stands (`ui/Elevation.ts`, a picture a pixel a metre of `Structures.groundAt`, worked out a few
 rows each time `MapCanvas` draws it until it's all there, coloured by the root of the height so a
 road's bank reads beside the tower), with its scale (`Elevation.legend`, which each page styles) and

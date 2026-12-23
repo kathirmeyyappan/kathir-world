@@ -207,11 +207,11 @@ export const MUSIC_TEXT = 'These are the selected soundtracks used as music in t
 // filmed by `npm run film -- places`, each file a shot of that scene by name).
 export const WORLD_PHOTOS: Photo[] = [
   { file: 'world-home', caption: 'The buildings and the roads round them, by day' },
-  { file: 'world-home-night', caption: 'The same by night' },
+  { file: 'world-home-night', caption: 'The same in Retro' },
   { file: 'world-home-tundra', caption: 'The same on a tundra day' },
   { file: 'world-home-desert', caption: 'The same on a desert day' },
   { file: 'world-roads', caption: 'The roads west of the crossroads' },
-  { file: 'world-roads-night', caption: 'The same roads by night' },
+  { file: 'world-roads-night', caption: 'The same roads in Retro' },
 ];
 
 export const PLACES: Place[] = [
@@ -287,7 +287,7 @@ export const PLACES: Place[] = [
     facts: [],
     photos: [
       { file: 'tower-outside', caption: 'Tung Tung Tower from the bridge' },
-      { file: 'tower-outside-night', caption: 'The tower by night' },
+      { file: 'tower-outside-night', caption: 'The tower in Retro' },
       { file: 'tower-aerial', caption: 'The tower, with the sky bridge from its top to the terrace' },
       { file: 'tower-inside', caption: 'The ground floor, and its stalker' },
       { file: 'tower-stalker', caption: 'The stalker on the second floor' },

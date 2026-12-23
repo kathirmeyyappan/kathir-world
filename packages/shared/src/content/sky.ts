@@ -6,13 +6,6 @@ export interface SkyContent {
   line: string;
 }
 
-// The moon, which crosses the sky opposite the sun (the client's scenery/days.ts).
-export const MOON: SkyContent = {
-  id: 'moon',
-  image: '/assets/textures/sky/moon.png',
-  line: 'Zelda and Mario games are peak. Nintendo only creates goated media.',
-};
-
 // What's set among the stars.
 export const SKY_OBJECTS: SkyContent[] = [
   {
@@ -29,5 +22,10 @@ export const SKY_OBJECTS: SkyContent[] = [
     id: 'drake-maye',
     image: '/assets/textures/sky/drake_maye.png',
     line: 'All hail glorious king Drake Maye.',
+  },
+  {
+    id: 'majora',
+    image: '/assets/textures/sky/moon.png',
+    line: 'Zelda and Mario games are peak. Nintendo only creates goated media.',
   },
 ];

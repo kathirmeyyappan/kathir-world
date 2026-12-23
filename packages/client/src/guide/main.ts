@@ -528,7 +528,7 @@ function placeTitle(place: Place): string {
 // with no one on it), to drag about and zoom, as the game's map shows it or as its heights: the MAP
 // and ELEVATION toggle, elevation being the floor under how high everything on it stands (Elevation:
 // the buildings, the terrace and its walkways, the roads' banks), with the scale it's coloured by
-// in the corner, and in the corner under it the sceneries it can be drawn as, night to start with.
+// in the corner, and in the corner under it the sceneries it can be drawn as, Retro to start with.
 // A place under the pointer is named beside it, with how high the spot is while heights show, and
 // a click on one picks it.
 class WorldMap {
@@ -538,7 +538,7 @@ class WorldMap {
   private readonly controls = new MapControls(this.canvas, () => this.map.baseScale('world'));
   private readonly toggle = el('div', 'toggle');
   private readonly sceneries = el('div', 'toggle sceneries');
-  private scenery: SceneryKind = 'night';
+  private scenery: SceneryKind = 'retro';
   private readonly box = el('div', 'view');
   private heights: Elevation | null = null; // made, with its scale, the first time heights are shown
   private showsHeights = false;
