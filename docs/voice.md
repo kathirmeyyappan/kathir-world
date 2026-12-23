@@ -56,9 +56,11 @@ In Proximity, suppose Alice speaks and Bob is 20 m away with his mic off and lis
   If Bob's queue fills, Go drops frames for him without holding up other listeners.
 - [Bob's browser](../packages/client/src/voice/spatial.ts) uses the game's existing player
   positions and his facing direction to pan Alice's voice. Her voice has full gain through
-  15 m and fades smoothly to zero at 80 m. Node removes the route at 80 m and requires a
-  distance under 79 m to open it again, so a player near the edge doesn't keep switching
-  in and out. Ghosts use the same rules as living players.
+  15 m and fades smoothly to zero at 80 m. If a wall or other solid structure blocks the
+  line between the players, the browser doubles the distance for volume alone. Full gain
+  then ends at 7.5 m and the voice fades to silence at 40 m. Node uses the actual distance
+  to remove the route at 80 m and reopen it below 79 m, so a player near the edge doesn't
+  keep switching in and out. Ghosts use the same rules as living players.
 
 In Static, Node skips the distance test and the browser skips panning and distance falloff.
 The same relay still enforces each listener's mutes. The room sends its choice in `welcome.game`
