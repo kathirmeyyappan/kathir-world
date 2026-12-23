@@ -1,20 +1,22 @@
-// What a hit took, falling out of whoever (or whichever kart) took it: "-2" in white, and beside a
+// What a hit took, falling off whoever (or whichever kart) took it: "-2" in white, and beside a
 // headshot's how many times over it landed, "x2.5", smaller and yellow. Page text like the names
-// (NameTags.ts), and sized as they are, each hops up out of the body off to one side and drops,
-// going along with the body as it falls and gone in under a second, so a spray's are a stream. Like
-// the body it falls from, one is out of sight past a structure and further off than the eye sees.
+// (NameTags.ts), and sized as they are, each pops out of the body, hops off to one side, tips over
+// and drops to about its feet, shrinking away as it goes and moving with the body all the while, so
+// a spray's are a stream off both sides. Like the body, one past a structure or further off than the
+// eye sees isn't seen, judged once, as it's dealt.
 import { Vector3, type Camera } from '@babylonjs/core';
 import { WORLD_STRUCTURES, type Vec3 } from '@world/shared';
 import { tagOnScreen, type Lettering } from './NameTags';
 
 const LETTERING: Lettering = { em: 0.4, min: 16, max: 48 };
-const LIFE = 0.9; // seconds one lasts
-const FADE = 0.3; // seconds of that it fades out over
+const LIFE = 1; // seconds one lasts
+const FADE = 0.35; // seconds of that it shrinks and fades out over
+const POP = { seconds: 0.14, size: 0.9 }; // how long it takes to settle to its size, and how much over it starts
 // How it moves, in its own lettering's heights, so a far-off one falls as plainly as a near one.
 const HOP = 4.5; // a second, up
 const GRAVITY = 22; // a second, a second
-const ASIDE = [0.6, 1.6]; // a second, to its side, least and most
-const OUT = 0.8; // how far to its side it starts
+const ASIDE = [2.2, 5]; // a second, to its side, least and most
+const TIP = 10; // degrees it's turned over by for each height it has gone aside
 const AT_EYE = 2; // metres: nearer the camera than this it's the viewer's own, and no wall hides it
 const MOST = 48; // at once; past it the oldest go
 
@@ -53,37 +55,48 @@ export class DamageNumbers {
   // from (none for one who's gone), and `sight` the metres the eye sees.
   update(dt: number, camera: Camera, canvas: HTMLCanvasElement, sight: number, spotsOf: (id: string) => Vec3[]): void {
     this.falling = this.falling.filter((f) => {
+      const spots = spotsOf(f.id);
+      const dealt = f.spot === null;
+      f.spot ??= nearestMiddle(spots, camera);
+      f.at = spots[f.spot] ?? f.at;
       f.age += dt;
-      if (f.age < LIFE) return true;
+      if (f.at && f.age < LIFE && (!dealt || inSight(f.at, camera, sight))) {
+        draw(f, f.at, camera, canvas);
+        return true;
+      }
       f.el.remove();
       return false;
     });
-    for (const f of this.falling) {
-      const spots = spotsOf(f.id);
-      if (spots.length > 0) f.spot ??= nearestMiddle(spots, camera);
-      f.at = spots[f.spot ?? 0] ?? f.at;
-      const at = f.at && new Vector3(f.at.x, f.at.y, f.at.z);
-      const far = at ? Vector3.Distance(camera.globalPosition, at) : Infinity;
-      const seen = at && far <= sight && (far < AT_EYE || WORLD_STRUCTURES.clear(camera.globalPosition, at));
-      const screen = seen ? tagOnScreen(at, camera, canvas.clientWidth, canvas.clientHeight, LETTERING) : null;
-      f.el.style.display = screen ? 'block' : 'none';
-      if (!screen) continue;
-      const x = screen.x + (Math.sign(f.aside) * OUT + f.aside * f.age) * screen.px;
-      const y = screen.y - (HOP * f.age - (GRAVITY * f.age * f.age) / 2) * screen.px;
-      f.el.style.fontSize = `${screen.px}px`;
-      f.el.style.opacity = String(Math.min(1, (LIFE - f.age) / FADE));
-      f.el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`;
-    }
   }
 }
 
+function draw(f: Falling, at: Vec3, camera: Camera, canvas: HTMLCanvasElement): void {
+  const screen = tagOnScreen(new Vector3(at.x, at.y, at.z), camera, canvas.clientWidth, canvas.clientHeight, LETTERING);
+  f.el.style.display = screen ? 'block' : 'none';
+  if (!screen) return;
+  const aside = f.aside * f.age;
+  const x = screen.x + aside * screen.px;
+  const y = screen.y - (HOP * f.age - (GRAVITY * f.age * f.age) / 2) * screen.px;
+  const left = Math.min(1, (LIFE - f.age) / FADE);
+  const size = (1 + POP.size * Math.max(0, 1 - f.age / POP.seconds)) * (0.5 + left / 2);
+  f.el.style.fontSize = `${screen.px}px`;
+  f.el.style.opacity = String(left);
+  f.el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%) rotate(${aside * TIP}deg) scale(${size})`;
+}
+
+function inSight(at: Vec3, camera: Camera, sight: number): boolean {
+  const eye = camera.globalPosition;
+  const far = Vector3.Distance(eye, new Vector3(at.x, at.y, at.z));
+  return far <= sight && (far < AT_EYE || WORLD_STRUCTURES.clear(eye, at));
+}
+
 // Which of `spots` is nearest the middle of the view: a long body's hits are seen to come off the
-// part of it being looked at.
+// part of it being looked at. The first, with none.
 function nearestMiddle(spots: Vec3[], camera: Camera): number {
   const ahead = camera.getForwardRay().direction;
   const off = spots.map((s) => {
     const to = new Vector3(s.x, s.y, s.z).subtractInPlace(camera.globalPosition).normalize();
     return -Vector3.Dot(to, ahead);
   });
-  return off.indexOf(Math.min(...off));
+  return Math.max(0, off.indexOf(Math.min(...off)));
 }
