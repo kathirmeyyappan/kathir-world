@@ -8,6 +8,7 @@ import type { Structures } from './collision';
 import { stepEaten } from './eating';
 import { ITEMS, createItem, nextFuel, type ItemState } from './items';
 import type { InputFrame, PlayerState, Vec3 } from './types';
+import { isGrounded } from './walker';
 import { WORLD_STRUCTURES } from './world';
 
 export function createPlayer(id: string, name: string, color: string, spawn: Vec3, bot = false): PlayerState {
@@ -160,6 +161,17 @@ export function meetsCubes(p: PlayerState): boolean {
   );
 }
 
+// Runs `fn` with the structures as `p` meets them in its own step: cubes for a body on foot, no doors
+// for a ghost.
+export function asBody<T>(p: PlayerState, structures: Structures, fn: () => T): T {
+  return p.ghost ? structures.as('ghost', fn) : meetsCubes(p) ? structures.as('walker', fn) : fn();
+}
+
+// Whether `p` stands on something, as its own step would find it.
+export function stands(p: PlayerState, structures: Structures = WORLD_STRUCTURES): boolean {
+  return asBody(p, structures, () => isGrounded(p, structures));
+}
+
 export function stepPlayer(
   p: PlayerState,
   input: InputFrame | null,
@@ -172,7 +184,7 @@ export function stepPlayer(
   p.walk = 0; // a class that walks sets it
   if (p.eaten?.in === 'mouth') return 0; // carried there by the Room (eating.ts)
   const step = () => classOf(p.avatar).step(p, keys, dt, structures);
-  const landing = p.ghost ? structures.as('ghost', step) : meetsCubes(p) ? structures.as('walker', step) : step();
+  const landing = asBody(p, structures, step);
   p.boost = Math.max(0, p.boost - dt);
   p.chilled = Math.max(0, p.chilled - dt);
   return landing;
