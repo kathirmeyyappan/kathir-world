@@ -1,8 +1,8 @@
 // A kart down on the ground past the world's edge is fished back by Lakitu (the client draws him,
 // render/lakitu/): its driver has a few moments there, counted down for them (`countDown`), and
 // then he comes, hoists it RESCUE.height, carries it, while its driver's view is closed, to the
-// middle of the track where it left the world, and lowers it there. To the sim that's a kart held wherever the seconds into its rescue
-// put it (`carried`, which stepKart hands a kart in one to, so the Room and its driver's own
+// middle of the road where it left the world (on a course, as far on as it got: `Course.back`), and
+// lowers it there. To the sim that's a kart held wherever the seconds into its rescue put it (`carried`, which stepKart hands a kart in one to, so the Room and its driver's own
 // prediction agree) and nothing else: its wrenches and its driver's hearts are as they were. Where
 // a kart left the world only the Room knows (`Watch`), so it's the Room that begins one.
 import type { Structures } from '../collision';
@@ -89,11 +89,11 @@ export function carried(k: KartState, rescue: Rescue, dt: number): KartStep {
 
 // The floor karts are held to where it's less than the world's (a race's track, sim/tracks.ts):
 // how far past its edge a kart standing at a spot is (0 on it, exact out to STRAY and Infinity on
-// no level of it), and where one that last stood on it at `safe` is set down again, with the way
-// its nose points there.
+// no level of it), and where one that last stood on it at `safe` and is picked up at `from` is set
+// down again, with the way its nose points there.
 export interface Course {
   past(pos: Vec3): number;
-  back(safe: Vec3): { to: Vec3; yaw: number };
+  back(safe: Vec3, from: Vec3): { to: Vec3; yaw: number };
 }
 
 // Whether a kart at `pos` has strayed off `course` far enough to be fished back.
@@ -161,7 +161,7 @@ export function watch(w: Watch, k: KartState, structures: Structures): void {
   k.keys = IDLE;
   k.grounded = k.pad = false;
   k.hop = k.drift = k.trick = k.turbo = k.press = k.down = null;
-  k.rescue = { t: 0, from: { ...k.pos }, ...(course ? course.back(w.safe) : backOnTrack(w, structures)) };
+  k.rescue = { t: 0, from: { ...k.pos }, ...(course ? course.back(w.safe, k.pos) : backOnTrack(w, structures)) };
 }
 
 interface Flat {

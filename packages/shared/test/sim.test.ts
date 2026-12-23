@@ -1046,7 +1046,7 @@ test('race tracks: every route runs from an island along the roads to somewhere 
       return there && Math.abs(Math.sin(next.yaw - spot.yaw)) > 0.4;
     });
     const [at, out] = [track.spots[meet], track.spots[meet + 2]];
-    const back = courseOf(track).back(at);
+    const back = courseOf(track).back(at, at);
     const off = back.yaw - Math.atan2(out.x - at.x, out.z - at.z);
     assert.ok(Math.abs(Math.sin(off)) < 0.01 && Math.cos(off) > 0, `faces ${back.yaw} at a corner`);
   }

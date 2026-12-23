@@ -2254,7 +2254,8 @@ for each driven kart: where it last stood on the world and the way its nose poin
 middle of the track there, nose along it the way it was pointing (`backOnTrack`: found by walking
 the ground with `groundAt`, out to the nearest edge, across to the far one and along the near
 one, so it knows nothing of roads and works on a deck, a ramp or anything laid later; about a
-millisecond, once a rescue); where what it left is wider than a road (an island, a road left
+millisecond, once a rescue; held to a course, it's the course's to say, `Course.back`: a track's is
+its middle nearest where the kart was picked up, no further past where it left than it flew); where what it left is wider than a road (an island, a road left
 over its end) it's half a road in from the edge, as it pointed. The client draws him
 (`render/lakitu/`): `Rescuers` stands one `Lakitu` by each kart in a rescue within
 `SCOPED_SIGHT`, anyone's, coming down from up ahead of it over `RESCUE.come`, his hook on its

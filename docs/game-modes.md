@@ -437,7 +437,8 @@ A series of races, each on a track of its own, in karts, for points.
   carrying it. On floor at the track's level it may stray up to `STRAY` (10 m) past the track's
   edge, where a wall of red hexagons stands, shown only as a racer comes near it; past that, the red
   box says they're off and counts down to Lakitu, who after two seconds sets the kart back on the
-  track where it left. Down on the ground past the world's edge he comes after a fifth of one. The
+  track at the nearest spot to where he picked it up: never behind where it left nor further on than
+  it flew from there, so flying off is no shortcut, and past any gap it fell in. Down on the ground past the world's edge he comes after a fifth of one. The
   floor off the
   track is drawn grey, and where the track crosses open floor (an island, the buildings' floor at its end) its
   sides get the bold green border the floor's edge has, since what's beyond them is grey. The maps
@@ -591,7 +592,9 @@ the course karts are held to (`Structures.course`, a `Course`, `sim/vehicles/res
 drive alike: off it a kart's step holds it to `OFF_COURSE` of its speed unless a boost carries it
 (`kart.ts`), and a driven kart's watch counts it off once it's `STRAY` past the course on its
 level, or on no level of it (`strayed`, `sim/vehicles/rescue.ts`): `RESCUE.strayed` (two seconds)
-on, Lakitu sets it down on the track's middle where it left, nose along it, as he does a kart down
+on, Lakitu sets it down on the track's middle (`courseOf`'s `back`: the nearest point to where he
+picked it up, of as much of the track past where it left as it went from there; a kart in a gap, or
+within a few metres of its lips, past it), nose along it, as he does a kart down
 on the ground past the world's edge after `RESCUE.fallen` (a fifth of one; with no course,
 `RESCUE.stranded`, two). The client counts the same down for the kart it predicts (`KartState.due`),
 for the red box, stands a `Barrier` (`render/Barrier.ts`: a wall of

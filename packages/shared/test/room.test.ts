@@ -2775,6 +2775,33 @@ test("a kart held to a course (a race's track) is slowed off it but for a boost,
   assert.ok(k.rescue, 'and sooner for one that fell off the world');
 });
 
+test('a kart fished back onto a track is set down nearest where it was picked up, no further on than it flew, and past a gap', () => {
+  for (const track of [6, 24, 80].map(trackOf)) {
+    const course = courseOf(track);
+    const flown = (at: number, metres: number, yaw: number) => {
+      const safe = spotAt(track, at);
+      const from = { x: safe.x + Math.sin(yaw) * metres, y: OUTSIDE_HEIGHT, z: safe.z + Math.cos(yaw) * metres };
+      return { safe, from, ...course.back(safe, from) };
+    };
+    for (let at = track.start; at < track.finish - 80; at += 20) {
+      if (track.gaps.some((g) => at > g.from - 80 && at < g.to + 10)) continue;
+      for (let way = 0; way < 8; way++) {
+        const { from, safe, to } = flown(at, 60, (way * Math.PI) / 4);
+        const on = onTrack(track, to);
+        assert.ok(on.off < 0.01 && on.at > at - 0.1 && on.at < at + 60.1, `${at} m along, set down at ${on.at}`);
+        const apart = (p: { x: number; z: number }) => Math.hypot(p.x - from.x, p.z - from.z);
+        assert.ok(apart(to) <= apart(safe) + 1e-6, 'no further from where it was picked up than where it left');
+      }
+    }
+    const [gap] = track.gaps;
+    const lip = spotAt(track, gap.from - 1);
+    assert.ok(
+      onTrack(track, flown(gap.from - 1, 3, lip.yaw).to).at > gap.to,
+      'short of the far side, set down past it',
+    );
+  }
+});
+
 test('a kart dropped from out of bounds is fished back onto the road, not set down out there again', () => {
   // On the ground past the edge of a road whose bank stands 3.7 m over the floor there.
   const { room, ids } = kartRoomIn(WORLD_STRUCTURES, { x: -295, y: OUTSIDE_HEIGHT, z: 97 });
