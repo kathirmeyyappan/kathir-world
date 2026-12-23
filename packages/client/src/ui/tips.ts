@@ -19,6 +19,8 @@ export const TIPS: readonly string[] = [
   '{headshots} on all projectile weapons deal 2.5x damage',
   'the {ice-blower} also leaves ice over all surfaces that its cone touches, lowering their traction',
   'ice can be melted by all forms of flame in the game ({flamethrower}, {light-dragon} breath, etc.)',
+  'turn your microphone on/off in {menu > settings > sound} to communicate with others in the room',
+  'as {room master}, you can change how {voice chat} works (proximity based, team based, etc.)',
 ];
 
 const TIP_MS = 6000;
@@ -31,7 +33,7 @@ export function showTips(line: HTMLElement): void {
   let shift = Number(sessionStorage.getItem(SHIFT_KEY)) || 0;
   const write = (at: number) => {
     line.replaceChildren(
-      ...TIPS[at].split(/(\/[\w-]+|\{[^}]+\})/).map((part) => {
+      ...TIPS[at].split(/((?<!\w)\/[\w-]+|\{[^}]+\})/).map((part) => {
         const term = part.startsWith('/') ? part : part.startsWith('{') ? part.slice(1, -1) : null;
         if (term === null) return part;
         const span = document.createElement('span');
