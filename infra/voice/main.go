@@ -32,6 +32,7 @@ type peer struct {
 	room, id              string
 	mic, listen, fallback bool
 	muted                 map[string]bool
+	pc                    *webrtc.PeerConnection
 	channel               *webrtc.DataChannel
 	queue                 chan packet
 	limit                 *rate.Limiter
@@ -58,14 +59,15 @@ func (s *relay) leave(p *peer) {
 	}
 }
 
-func (s *relay) forward(p *peer, fallback bool, opus []byte) {
+func (s *relay) forward(p *peer, dc *webrtc.DataChannel, opus []byte) {
 	if len(opus) == 0 || len(opus) > 1275 || !p.limit.Allow() {
 		return
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	room := s.rooms[p.room]
-	if room[p.id] != p || !p.mic || p.fallback != fallback {
+	// The first UDP frame can beat the upgrade message on the socket.
+	if room[p.id] != p || !p.mic || (dc == nil && !p.fallback) || (dc != nil && dc != p.channel) {
 		return
 	}
 	frame := append([]byte(p.id+"\x00"), opus...)
@@ -82,6 +84,7 @@ func (s *relay) forward(p *peer, fallback bool, opus []byte) {
 }
 
 func (s *relay) send(ctx context.Context, p *peer, ws *websocket.Conn) {
+	var lastSocket time.Time
 	for {
 		select {
 		case <-ctx.Done():
@@ -96,7 +99,9 @@ func (s *relay) send(ctx context.Context, p *peer, ws *websocket.Conn) {
 				continue
 			}
 			frame := item.frame
-			if fallback {
+			// Finish a burst already in flight on TCP before sending faster UDP frames.
+			if fallback || (!lastSocket.IsZero() && time.Since(lastSocket) < time.Second) {
+				lastSocket = time.Now()
 				deadline, cancel := context.WithTimeout(ctx, time.Second)
 				err := ws.Write(deadline, websocket.MessageBinary, frame)
 				cancel()
@@ -104,50 +109,72 @@ func (s *relay) send(ctx context.Context, p *peer, ws *websocket.Conn) {
 					return
 				}
 			} else if dc != nil && dc.ReadyState() == webrtc.DataChannelStateOpen && dc.BufferedAmount() < 8192 {
+				lastSocket = time.Time{}
 				_ = dc.Send(frame)
 			}
 		}
 	}
 }
 
-func (s *relay) negotiate(ctx context.Context, p *peer, offer webrtc.SessionDescription) (*webrtc.PeerConnection, *webrtc.SessionDescription) {
+func (s *relay) offer(ctx context.Context, p *peer, ws *websocket.Conn, sdp string, attempt int) {
 	config := webrtc.Configuration{}
 	if s.stun != "" {
 		config.ICEServers = []webrtc.ICEServer{{URLs: []string{s.stun}}}
 	}
 	pc, err := webrtc.NewPeerConnection(config)
 	if err != nil {
-		return nil, nil
+		return
 	}
+	s.mu.Lock()
+	p.pc = pc
+	s.mu.Unlock()
 	pc.OnDataChannel(func(dc *webrtc.DataChannel) {
 		s.mu.Lock()
 		defer s.mu.Unlock()
-		if dc.Label() != "voice" || p.channel != nil || p.fallback {
+		if dc.Label() != "voice" || p.channel != nil || p.pc != pc {
 			return
 		}
 		p.channel = dc
 		dc.OnMessage(func(msg webrtc.DataChannelMessage) {
 			if !msg.IsString {
-				s.forward(p, false, msg.Data)
+				s.forward(p, dc, msg.Data)
+			} else if string(msg.Data) == "probe" {
+				_ = dc.SendText("probe")
 			}
 		})
 	})
+	// ICE gathering must not hold up WebSocket audio.
+	go func() {
+		gather, stop := context.WithTimeout(ctx, 2500*time.Millisecond)
+		defer stop()
+		answer := negotiate(gather, pc, webrtc.SessionDescription{Type: webrtc.SDPTypeOffer, SDP: sdp})
+		if answer != nil {
+			_ = wsjson.Write(ctx, ws, map[string]any{"type": "answer", "sdp": answer.SDP, "attempt": attempt})
+		} else if attempt == 0 {
+			_ = wsjson.Write(ctx, ws, "failed")
+		} else {
+			_ = wsjson.Write(ctx, ws, map[string]any{"type": "failed", "attempt": attempt})
+		}
+	}()
+}
+
+func negotiate(ctx context.Context, pc *webrtc.PeerConnection, offer webrtc.SessionDescription) *webrtc.SessionDescription {
 	if pc.SetRemoteDescription(offer) != nil {
-		return pc, nil
+		return nil
 	}
 	answer, err := pc.CreateAnswer(nil)
 	if err != nil {
-		return pc, nil
+		return nil
 	}
 	gathered := webrtc.GatheringCompletePromise(pc)
 	if pc.SetLocalDescription(answer) != nil {
-		return pc, nil
+		return nil
 	}
 	select {
 	case <-gathered:
-		return pc, pc.LocalDescription()
+		return pc.LocalDescription()
 	case <-ctx.Done():
-		return pc, nil
+		return nil
 	}
 }
 
@@ -170,16 +197,16 @@ func (s *relay) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	ctx, cancel := context.WithCancel(req.Context())
 	defer cancel()
 	p := &peer{room: q.Get("room"), id: q.Get("id"), queue: make(chan packet, 16), limit: rate.NewLimiter(60, 10)}
-	var pc *webrtc.PeerConnection
+	offers := rate.NewLimiter(rate.Every(10*time.Second), 1)
 	defer func() {
-		if pc != nil {
-			pc.Close()
+		if p.pc != nil {
+			p.pc.Close()
 		}
 	}()
 	s.join(p)
 	defer s.leave(p)
 	go s.send(ctx, p, ws)
-	if wsjson.Write(ctx, ws, map[string]string{"stun": s.stun}) != nil {
+	if wsjson.Write(ctx, ws, map[string]any{"stun": s.stun, "upgrade": true}) != nil {
 		return
 	}
 	for {
@@ -190,12 +217,13 @@ func (s *relay) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 			return
 		}
 		if kind == websocket.MessageBinary {
-			s.forward(p, true, data)
+			s.forward(p, nil, data)
 			continue
 		}
 		var msg struct {
 			Type        string
 			SDP         string
+			Attempt     int
 			Mic, Listen bool
 			Muted       []string
 		}
@@ -217,30 +245,28 @@ func (s *relay) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 			p.mic, p.listen = msg.Mic, msg.Listen
 			s.mu.Unlock()
 		case "offer":
-			if pc != nil || p.fallback {
-				return
+			if p.pc == nil && offers.Allow() {
+				s.offer(ctx, p, ws, msg.SDP, msg.Attempt)
 			}
-			gather, stop := context.WithTimeout(ctx, 2500*time.Millisecond)
-			var answer *webrtc.SessionDescription
-			pc, answer = s.negotiate(gather, p, webrtc.SessionDescription{Type: webrtc.SDPTypeOffer, SDP: msg.SDP})
-			stop()
-			if answer == nil {
-				if wsjson.Write(ctx, ws, "failed") != nil {
-					return
-				}
-			} else if wsjson.Write(ctx, ws, answer) != nil {
-				return
+		case "upgrade":
+			s.mu.Lock()
+			if p.channel != nil && p.channel.ReadyState() == webrtc.DataChannelStateOpen {
+				p.fallback = false
 			}
+			s.mu.Unlock()
 		case "websocket":
 			s.mu.Lock()
+			pc := p.pc
+			p.pc, p.channel = nil, nil
+			changed := !p.fallback
 			p.fallback = true
 			s.mu.Unlock()
 			if pc != nil {
-				pc.Close()
-				pc = nil
+				go pc.Close()
 			}
-			ws.SetReadLimit(1275)
-			log.Printf("%s: WebSocket audio", p.id)
+			if changed {
+				log.Printf("%s: WebSocket audio", p.id)
+			}
 		default:
 			return
 		}

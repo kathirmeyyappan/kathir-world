@@ -87,6 +87,11 @@ that speaker can still upload audio but the relay has no copies to send.
   **Player voices** controls listening independently. Check the listener's individual mutes, too.
 - **WebSocket.** This is a working fallback. To see which route each player uses, check the
   status under **Sound** on each device. Two players can use different routes in the same call.
+  When the relay supports upgrades, the browser tries WebRTC again after about 30 seconds.
+  It waits for a visible tab and a second with no voice traffic in either direction. Audio
+  stays on the same socket through setup and two WebRTC checks a second apart. Both replies
+  must arrive within 400 ms each while voice is quiet. Failed attempts leave the status
+  alone and space retries up to about five minutes apart. The mic and playback stay running.
 - **Reconnecting…** The [transport](../packages/client/src/voice/transport.ts) checks the voice
   socket every 10 seconds. A close or missing heartbeat reply triggers retries with increasing
   delays. After eight unsuccessful retries the mic switches off. If you're listening, the
