@@ -18,11 +18,16 @@ Babylon.js multiplayer 3D playground. `packages/shared` is the pure sim + protoc
 
 ## Filming
 
-Stills of the game that are meant to be looked at (a gallery photo, a guide's place, a scene or a
-skit Kathir asks for) are filmed with `npm run film -- <scene>`: 1x pixels on a stopped clock, the
-world settled round the camera, actors and a free camera scripted in `packages/client/film/scenes/`.
-`docs/filming.md` is how it works and the steps to follow, from the shot list he approves to the
-shots sent back.
+Read [Filming](docs/filming.md) before planning shots. For video, first decide
+[what drives the cut](docs/filming.md#what-drives-the-cut) from the brief. Follow the track
+for a music-led Instagram edit, the performance for a skit and the story for a film.
+A skit posted as a Reel still needs room for the joke.
+Script the actors and camera in `packages/client/film/scenes/` and use `npm run film -- <scene>`
+at 1x pixels on the stopped clock.
+
+Before recording, [load the whole shot](docs/filming.md#before-recording). `take.roll()` starts
+immediately. Settle the actual camera view and check that buildings and other background assets
+are fully drawn from frame one through the widest reveal. Reshoot any visible pop-in.
 
 ## Changelog
 
