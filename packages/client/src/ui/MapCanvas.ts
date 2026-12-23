@@ -9,10 +9,15 @@
 // and as the near view turns: the outline's parts (discs, bridges, bends and slices), landmarks grey
 // on the floor (SpongeBob's house and the Krusty Krab as themselves, a road's climbs as arrowheads
 // pointing up them and its boost pads as rainbows), and up past HIGH_UP the walkways up there too.
+// Over them go the places' names (content/areas.ts), tiny, each only while its grounds are drawn wide
+// enough for it, so they go as the map zooms out (the middle's places giving way to one name for them
+// all), and none while a track is in play. `placeAt` is the place whose name is at a spot.
 // Markers go on top: cubes as faint specks, people as smaller copies of your arrow pointing their
 // way, bots as squares, and anyone on another level (a floor above, a bridge below) faded. The
 // canvas can be any size and change it; each draw fits the view to the size it has.
 import {
+  AREAS,
+  type Area,
   EYE_HEIGHT,
   ROADS,
   ROAD_WIDTH,
@@ -101,6 +106,10 @@ const SEAM = 'rgba(36, 24, 14, 0.9)';
 const ROAD_PARTS = new Set<WorldPart>(ROADS.flatMap((road) => road.floor));
 // A track's finish line: metres along the road it's drawn, and CSS pixels at the least.
 const FINISH = { m: 3, px: 2.5 };
+// A place's name: CSS pixels to a letter, across and down, and to a line, how much wider than its
+// grounds it can be (`alone`: one that no other covers, with open ground round it), and how far under their middle it stands, as a share of their radius: clear of
+// what's built there.
+const NAME = { px: 6, line: 9, spill: 1.2, alone: 1.8, under: 0.65 };
 const OTHERS = 0.6; // other people's arrows, as a fraction of yours
 const BOT = 5; // CSS pixels across a bot's square, inside its light edge: still under a person's arrow
 const LEVEL = 3; // metres of height difference at which another player reads as above or below you
@@ -117,6 +126,16 @@ interface Transform {
   rz: number;
 }
 
+// A place's name on the map: its lines about their middle, and the room they take, in CSS pixels.
+interface Named {
+  area: Area;
+  lines: string[];
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 export class MapCanvas {
   private readonly ctx: CanvasRenderingContext2D;
   // Offscreen layers, each masked to its shapes before it's laid under what's drawn.
@@ -131,6 +150,7 @@ export class MapCanvas {
   private readonly parts: Map<WorldPart, Path2D>; // each part's path, made once
   private readonly roadEnds: { disc: Disc; path: Path2D }[]; // the round end of every road (sim/tracks.ts)
   private readonly bounds;
+  private named: Named[] = []; // the names as last drawn
   private width = 0; // CSS pixels, as last drawn
   private height = 0;
 
@@ -149,8 +169,11 @@ export class MapCanvas {
     const { x, y, z } = frame.me;
     const t = this.transform(frame.me, view, framing);
     const look = mapLook(frame.scenery);
-    this.drawGround(t, y - EYE_HEIGHT > HIGH_UP ? [...LANDMARKS, ...HIGH_LANDMARKS] : LANDMARKS, heights, look);
+    const high = y - EYE_HEIGHT > HIGH_UP;
+    this.drawGround(t, high ? [...LANDMARKS, ...HIGH_LANDMARKS] : LANDMARKS, heights, look);
+    this.named = frame.track ? [] : this.namesOn(t, high || !!heights);
     if (frame.track) this.drawTrack(t, frame.track, look);
+    else this.drawNames();
 
     const ctx = this.ctx;
     ctx.setTransform(RES, 0, 0, RES, 0, 0); // markers in CSS pixels
@@ -175,6 +198,17 @@ export class MapCanvas {
     if (!this.width) return;
     const t = this.transform({ x: 0, y: 0, z: 0, yaw: 0 }, 'world', framing);
     this.drawGround(t, LANDMARKS, heights, mapLook(scenery));
+    this.named = this.namesOn(t, !!heights);
+    this.drawNames();
+  }
+
+  // The place whose name is drawn within `reach` CSS pixels of a spot that many from the canvas's
+  // corner, the nearest of them, or null.
+  placeAt(x: number, y: number, reach: number): Area | null {
+    const off = (n: Named) =>
+      Math.hypot(Math.max(0, Math.abs(x - n.x) - n.width / 2), Math.max(0, Math.abs(y - n.y) - n.height / 2));
+    const [nearest] = this.named.filter((n) => off(n) <= reach).sort((a, b) => off(a) - off(b));
+    return nearest?.area ?? null;
   }
 
   // The floor through `t` with `landmarks` on it, or with `heights` laid over it in their place:
@@ -188,6 +222,48 @@ export class MapCanvas {
     ctx.imageSmoothingEnabled = false; // a metre a pixel, each kept square
     ctx.drawImage(heights.canvas, heights.x, heights.z);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
+  }
+
+  // The places' names there's room for through `t`, with those up high only where the map shows
+  // what's up there (`high`). A place that covers others is named until all of those fit, and they
+  // are from then.
+  private namesOn(t: Transform, high: boolean): Named[] {
+    const covered = new Set(AREAS.flatMap((area) => area.covers ?? []));
+    const names = AREAS.filter(({ above }) => above === undefined || high).map((area): Named => {
+      const { x, z, r: metres } = area.grounds;
+      const r = metres / t.scale;
+      const spill = covered.has(area) ? NAME.spill : NAME.alone;
+      const lines = linesOf(area.name.toUpperCase(), (2 * r * spill) / NAME.px);
+      const [px, py] = this.toPixel(t, x, z);
+      const width = Math.max(0, ...lines.map((line) => line.length)) * NAME.px;
+      return { area, lines, x: px, y: py + r * NAME.under, width, height: lines.length * NAME.line };
+    });
+    const hidden = new Set<Area>();
+    for (const { area } of names) {
+      if (!area.covers) continue;
+      const fit = names.every((n) => n.lines.length > 0 || !area.covers?.includes(n.area));
+      for (const place of fit ? [area] : area.covers) hidden.add(place);
+    }
+    return names.filter((n) => n.lines.length > 0 && !hidden.has(n.area));
+  }
+
+  // The names, upright whichever way the view is turned.
+  private drawNames(): void {
+    const ctx = this.ctx;
+    ctx.setTransform(RES, 0, 0, RES, 0, 0);
+    ctx.font = `${NAME.px}px 'Press Start 2P', monospace`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = 'rgba(8, 10, 17, 0.85)';
+    ctx.fillStyle = '#fff';
+    for (const { lines, x, y } of this.named)
+      lines.forEach((line, i) => {
+        const at = y + (i - (lines.length - 1) / 2) * NAME.line;
+        ctx.strokeText(line, x, at);
+        ctx.fillText(line, x, at);
+      });
   }
 
   // A track in play over what's drawn: everything off it dulled, the track itself lit, and its
@@ -601,6 +677,18 @@ export class MapCanvas {
 export function coordsOf(me: MinimapFrame['me']): string {
   const n = (v: number) => Math.round(v) || 0; // `|| 0` so a hair below zero reads 0, not -0
   return `${n(me.x)}, ${n(me.y - EYE_HEIGHT)}, ${n(me.z)}`;
+}
+
+// A name in one line of at most `letters`, or in the evenest two, or in none where neither fits.
+function linesOf(name: string, letters: number): string[] {
+  if (name.length <= letters) return [name];
+  const words = name.split(' ');
+  const longest = (lines: string[]) => Math.max(...lines.map((line) => line.length));
+  const [evenest] = words
+    .slice(1)
+    .map((_, i) => [words.slice(0, i + 1).join(' '), words.slice(i + 1).join(' ')])
+    .sort((a, b) => longest(a) - longest(b));
+  return evenest && longest(evenest) <= letters ? evenest : [];
 }
 
 function layer(): CanvasRenderingContext2D {

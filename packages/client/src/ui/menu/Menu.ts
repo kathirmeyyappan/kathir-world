@@ -53,7 +53,7 @@ export class Menu {
 
   constructor(private readonly hooks: MenuHooks) {
     this.specs = menuTabs(hooks, this.me);
-    this.preview = new Preview(hooks.minimap);
+    this.preview = new Preview(hooks.minimap, hooks.teleport);
     this.el.id = 'menu';
     this.el.className = 'hidden';
     this.el.dataset.padCard = '';

@@ -2,6 +2,7 @@
 // shows up without anyone remembering to add it: what the commands card (CommandsMenu.ts) offers as
 // buttons and what the chat (Hud.ts) completes a slash into.
 import {
+  AREAS,
   AVATARS,
   AVATAR_IDS,
   BOTS,
@@ -16,10 +17,13 @@ import {
   botArguments,
   parseCommand,
   refusal,
+  wordFor,
   type AvatarId,
+  type Area,
   type Family,
   type GameState,
 } from '@world/shared';
+import { names, suggest, type Choice } from './suggest';
 
 export interface Row {
   name: string; // the command, with its slash
@@ -28,7 +32,19 @@ export interface Row {
   args?: string; // dimmed after the command
   tap: string; // what choosing it sends
   needsArgs?: boolean; // nothing without its options, so typed in chat and never sent from a button
+  offers?: (others: Other[]) => Offer[]; // what it can be given, to complete in chat
   like?: string; // a command of the kind it stands for, where what it puts in chat isn't one yet
+}
+
+// Another player in the room, as a command can name them.
+export interface Other {
+  name: string;
+  bot: boolean;
+}
+
+export interface Offer {
+  word: string;
+  note: string;
 }
 
 export interface Group {
@@ -124,7 +140,13 @@ function sections(): Section[] {
               args: '[--count N]',
             },
             command('speedy', 'run faster for a bit.'),
-            { ...command('teleport', 'jump straight to a spot.'), args: 'x y z', tap: '/teleport ', needsArgs: true },
+            {
+              ...command('teleport', 'jump straight to a player, a place or a spot.'),
+              args: '[player], [place] or x y z',
+              tap: '/teleport ',
+              needsArgs: true,
+              offers: destinations,
+            },
             command('kill-bots', 'every bot in the room drops dead.'),
           ],
         },
@@ -155,16 +177,79 @@ export function refusedBy(game: GameState, me: { ghost: boolean } | null, row: R
   return command && refusal(game, me ?? { ghost: false }, command);
 }
 
-// The commands `text` could be the start of, where it's a command being typed (from the slash, no
-// arguments yet), best first: the ones named so, then the ones with a shortcut named so.
-export function completionsOf(rows: Row[], text: string): Row[] {
-  const typed = text.trim().toLowerCase();
-  if (!typed.startsWith('/') || text.includes(' ')) return [];
-  const byName = rows.filter((row) => row.tap !== '/' && row.name.startsWith(typed));
-  const byShortcut = rows.filter(
-    (row) => row.tap !== '/' && !byName.includes(row) && row.shortcuts.some((name) => name.startsWith(typed)),
-  );
-  return [...byName, ...byShortcut].slice(0, COMPLETIONS);
+// What the chat offers for what's typed so far: a command, or something to give one.
+export interface Completion extends Choice {
+  label: string;
+  note: string;
+  fill: string; // the box's text with it taken
+  row: Row; // the command it is or is given to
+}
+
+// What's being typed at the end of `text`, a command (`others` in the room with you), and every
+// completion there is of it: of what the command is given, where it says what that can be, else of
+// the command itself, whatever follows it kept; and whether it `stands`, needing no completing.
+// Null where there's nothing to complete.
+function completing(
+  rows: Row[],
+  text: string,
+  others: Other[],
+): { typed: string; choices: Completion[]; stands: boolean } | null {
+  const [, word, given] = /^\/(\S*)(?:\s+(.*))?$/.exec(text.trimStart()) ?? [];
+  if (word === undefined) return null;
+  const known = parseCommand(`/${word}`)?.name !== 'unknown';
+  const commands = rows.filter((row) => row.tap !== '/').map((row) => ({ row, words: wordsOf(row) }));
+  if (given === undefined || !known) {
+    const choices = commands.map(({ row, words }) => ({
+      words,
+      label: [row.name, ...row.shortcuts].join(', '),
+      note: row.note,
+      fill: given ? `${row.name} ${given}` : row.tap,
+      row,
+    }));
+    return { typed: word, choices, stands: known };
+  }
+  const row = commands.find((command) => names(command, word))?.row;
+  if (!row?.offers) return null;
+  const choices = row
+    .offers(others)
+    .map(({ word, note }) => ({ words: [word], label: word, note, fill: `${row.name} ${word}`, row }));
+  const typed = given.trim();
+  return { typed, choices, stands: choices.some((choice) => names(choice, typed)) };
+}
+
+// The completions of `text`, best first.
+export function completionsOf(rows: Row[], text: string, others: Other[]): Completion[] {
+  const at = completing(rows, text, others);
+  return at ? suggest(at.typed, at.choices).slice(0, COMPLETIONS) : [];
+}
+
+// What `text` most likely means, where it isn't a command as it stands but is close to one; null
+// where it's fine, or close to nothing.
+export function correctionOf(rows: Row[], text: string, others: Other[]): Completion | null {
+  const at = completing(rows, text, others);
+  if (!at?.typed || at.stands) return null;
+  return suggest(at.typed, at.choices)[0] ?? null;
+}
+
+function wordsOf(row: Row): string[] {
+  return [row.name, ...row.shortcuts].map((name) => name.slice(1));
+}
+
+// /teleport to a place, as a button sends it.
+export function teleportRow(to: Area): Row {
+  return { ...command('teleport', to.name), tap: `/teleport ${wordFor(to.name)}` };
+}
+
+// Where /teleport goes by name: the other players, then the places, a name shared by any once, as
+// the first of them.
+function destinations(others: Other[]): Offer[] {
+  const all = [
+    ...others.map(({ name, bot }) => ({ word: name, note: bot ? 'bot' : 'player' })),
+    ...AREAS.map(({ name }) => ({ word: wordFor(name), note: 'place' })),
+  ];
+  const first = new Map<string, Offer>();
+  for (const offer of all) if (!first.has(offer.word.toLowerCase())) first.set(offer.word.toLowerCase(), offer);
+  return [...first.values()];
 }
 
 // What else types `name` (no slash), with slashes.

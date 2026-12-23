@@ -19,7 +19,7 @@ import { CROWN, GHOST, KNIFE, ROBOT, SKULL, pixelSvg, showSpeaker } from './pixe
 import { cap, capped, isKey } from '../input/controls';
 import { IS_TOUCH } from '../input/touch';
 import { roomLink } from '../net/lobby';
-import { commandRows, completionsOf, type Row } from './commands';
+import { commandRows, completionsOf, correctionOf, type Completion, type Other, type Row } from './commands';
 import { emblemBadge, type Listed } from './emblem';
 import type { LegendCell } from './legend';
 import { nameColour } from '../render/liveries';
@@ -87,7 +87,7 @@ export class Hud {
   private readonly chatInput = document.getElementById('chat-input') as HTMLInputElement;
   private readonly completionsEl = document.getElementById('chat-completions')!;
   private readonly rows = commandRows();
-  private completions: Row[] = []; // as listed, top down: the best match last, nearest the box
+  private completions: Completion[] = []; // as listed, top down: the best match last, nearest the box
   private picked = -1; // the completion the arrows are on, or none
   private readonly sent = loadHistory();
   private recalled = 0; // the line of `sent` in the box; sent.length is the one being typed
@@ -162,6 +162,9 @@ export class Hud {
         e.preventDefault();
         this.fill(this.completions[this.picked]);
       } else if (e.code === 'Enter' || e.code === 'NumpadEnter') {
+        // A command that's a near miss is put right first, to be sent by the next press.
+        const meant = correctionOf(this.rows, this.chatInput.value, this.others());
+        if (meant) return this.fill(meant);
         const text = this.chatInput.value.trim().slice(0, MAX_CHAT_LENGTH);
         if (text) {
           this.remember(text);
@@ -220,29 +223,34 @@ export class Hud {
 
   // The completions of what's in the box, listed above it with the best nearest, none picked.
   private complete(): void {
-    this.completions = completionsOf(this.rows, this.chatInput.value).reverse();
+    this.completions = completionsOf(this.rows, this.chatInput.value, this.others()).reverse();
     this.picked = -1;
     this.completionsEl.replaceChildren(
-      ...this.completions.map((row, n) => {
+      ...this.completions.map(({ label, note, row }, n) => {
         const li = document.createElement('li');
         li.dataset.n = String(n);
         li.classList.toggle('refused', !!this.refused?.(row));
         li.append(
           Object.assign(document.createElement('span'), {
             className: 'cmd',
-            textContent: [row.name, ...row.shortcuts].join(', '),
+            textContent: label,
           }),
-          Object.assign(document.createElement('span'), { className: 'note', textContent: row.note }),
+          Object.assign(document.createElement('span'), { className: 'note', textContent: note }),
         );
         return li;
       }),
     );
   }
 
-  // The command in the box, with a space after one that takes arguments, to go on typing.
-  private fill(row: Row | undefined): void {
-    if (!row) return;
-    this.chatInput.value = row.tap;
+  // Everyone else in the room, as a command can name them.
+  private others(): Other[] {
+    return [...this.players].filter(([id]) => id !== this.myId).map(([, player]) => player);
+  }
+
+  // The completion in the box, with a space after a command that takes arguments, to go on typing.
+  private fill(completion: Completion | undefined): void {
+    if (!completion) return;
+    this.chatInput.value = completion.fill;
     this.recalled = this.sent.length;
     this.complete();
   }

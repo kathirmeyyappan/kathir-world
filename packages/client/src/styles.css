@@ -1776,6 +1776,7 @@ body {
   text-align: center;
   font: 28px/36px var(--pixel);
   letter-spacing: 4px;
+  text-transform: uppercase;
   color: #fff;
   text-shadow:
     3px 3px 0 #000,

@@ -1,12 +1,16 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  AREAS,
+  areaAt,
+  wordFor,
   CHILL_SECONDS,
   CUBE_IDS,
   CUBE_SIZE,
   EYE_HEIGHT,
   PODIUMS,
   TELEPORT_USAGE,
+  PLAYER_RADIUS,
   OUTSIDE_HEIGHT,
   HEADSHOT_MULTIPLIER,
   INPUT_WAIT_TICKS,
@@ -1172,15 +1176,28 @@ test('/speedy boosts the sender and tell everyone in grey', () => {
   assert.notDeepEqual(b.inbox.at(-1), { t: 'refused', text: 'unknown command /fly' }, 'only the sender is told');
 });
 
-test('/teleport stands the feet where asked, answers a bad one with its usage, and refuses a dragon', () => {
+test('/teleport goes to a spot, a player or else a place by name, answers a bad one, and refuses a dragon', () => {
   const room = new Room('teleport', { seed: 1 });
   const a = link();
   const ida = room.join('alice', a)!;
   const alice = room.players.find((p) => p.id === ida)!;
   room.receive(ida, { t: 'chat', text: '/teleport 4000 30 -200' });
   assert.deepEqual(alice.pos, { x: 4000, y: 30 + EYE_HEIGHT, z: -200 });
-  room.receive(ida, { t: 'chat', text: '/teleport 1 2' });
+  const idb = room.join('Terrace', link())!;
+  const bob = room.players.find((p) => p.id === idb)!;
+  const near = () => Math.hypot(alice.pos.x - bob.pos.x, alice.pos.z - bob.pos.z);
+  room.receive(ida, { t: 'chat', text: '/t terrace' });
+  assert.ok(near() <= 1 && near() > PLAYER_RADIUS, 'beside the player, who comes before the place');
+  room.leave(idb);
+  for (const area of AREAS) {
+    room.receive(ida, { t: 'chat', text: `/t ${wordFor(area.name)}` });
+    assert.equal(areaAt(alice.pos), area);
+  }
+
+  room.receive(ida, { t: 'chat', text: '/teleport' });
   assert.deepEqual(a.inbox.at(-1), { t: 'refused', text: TELEPORT_USAGE });
+  room.receive(ida, { t: 'chat', text: '/teleport nowhere' });
+  assert.equal(a.inbox.at(-1)?.t, 'refused');
 
   room.receive(ida, { t: 'chat', text: '/light-dragon' });
   const at = { ...alice.pos };
