@@ -577,7 +577,7 @@ class Driver:
             over = y + up * t - g * t * t / 2 - road
             if over <= 0:
                 break
-            if clear is None and over >= car.trick_hopped + DROP_SPARE:
+            if clear is None and over >= car.trick_clear + DROP_SPARE:
                 clear = t
         if clear is None or t - clear < DROP_WINDOW:
             return None

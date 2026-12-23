@@ -12,7 +12,7 @@
 // yellow, then purple (SPARKS), and letting go of the key on one is a mini-turbo: its top speed
 // raised by half over TURBO.rise, held as long as the spark gives, and let down over TURBO.fall.
 //
-// A trick: a press of the drift key in a flight (off a ramp or a ledge; a hop is none) tricks
+// A trick: a press of the drift key in a flight (off a ramp, a crest or a ledge; a hop alone is none) tricks
 // it left or right, the way the wheel is held, or with it held neither way, neither: a trick
 // straight up, which turns nothing. Landing after one is a boost like a mini-turbo's held for
 // TRICK.hold. With the wheel held its way through it, a trick edges the kart across that way
@@ -93,17 +93,16 @@ export const SPARKS = [
   { after: 3.5, hold: 3 },
 ];
 // A trick: the metres over the ground under it a kart has to have been for its flight to be one to
-// trick in (`clear`: more than a bump in the road or a kerb gives), and in a flight it hopped into,
-// `hopped`: well over what a hop alone gives it on any slope, so only one that carries it off a
-// ledge or a ramp's end. How long before that its press may come (`early`, but never the press
-// that hopped it; on a ramp carrying it up it keeps to the lip however long), the seconds it takes,
-// through which another can't begin, and the seconds its boost holds at full, rising and falling as
-// a mini-turbo's.
+// trick in (`clear`: more than a bump in the road gives, or a hop alone on any even slope, so one
+// hopped into has to carry on over a crest or off a ledge). How long before that its press may come
+// (`early`, but never the press that hopped it; on a ramp carrying it up it keeps to the lip however
+// long), the seconds it takes, through which another can't begin, and the seconds its boost holds at
+// full, rising and falling as a mini-turbo's.
 // A press may come late too: up to `late` seconds after landing from a flight it could have
 // tricked in, it's the trick that flight didn't have, boosting at once.
 // `edge` is the m/s across its way a trick has given the kart by its end, the wheel held full that
 // way through it: about the kart's own width by the time a jump comes down.
-export const TRICK = { clear: 0.5, hopped: 1.2, early: 0.3, late: 0.25, seconds: 0.7, hold: 0.8, edge: 2 };
+export const TRICK = { clear: 0.7, early: 0.3, late: 0.25, seconds: 0.7, hold: 0.8, edge: 2 };
 // A boost pad's boost (surfaces.ts `boost`): held at full for as long as the kart is on the pad,
 // which drives it on as the gas would whatever its pedal, and for `hold` seconds after it leaves,
 // unless the boost it came with has longer than that left.
@@ -286,7 +285,7 @@ export function stepKart(k: KartState, c: KartControls, dt: number, structures: 
   k.yaw += ((lock * speed) / (spec.handling / 2)) * dt;
   if (k.grounded && k.reel === 0) drive(k, spec, c.gas, dt, structures);
   else k.pad = false;
-  const tricky = flown(k); // whether the flight it may be about to land from is one to trick in
+  const tricky = k.aloft >= TRICK.clear; // whether the flight it may be about to land from is one to trick in
   const { impact, landing } = moveChassis(k, dt, structures);
   k.reel = impact >= REEL.from ? REEL.seconds : Math.max(0, k.reel - dt);
   if (landing > 0 && k.trick) {
@@ -326,12 +325,7 @@ function boost(k: KartState, hold: number, spark: Spark | null = null): void {
 export function canTrick(k: KartState): boolean {
   if (k.rescue) return false;
   if (k.down !== null) return true;
-  return !k.grounded && flown(k) && !(k.trick && k.trick.t < TRICK.seconds);
-}
-
-// Whether it's in a flight to trick in: off a ramp, a crest or a ledge, and no hop on the road.
-function flown(k: KartState): boolean {
-  return k.aloft >= (k.hop ? TRICK.hopped : TRICK.clear);
+  return !k.grounded && k.aloft >= TRICK.clear && !(k.trick && k.trick.t < TRICK.seconds);
 }
 
 // The way the wheel is held over (1 right), or null with it held neither way.

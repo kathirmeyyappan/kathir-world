@@ -2108,11 +2108,10 @@ which shifts where a jump comes down by about the kart's own width and is all th
 flight has; once a
 trick is through (`TRICK.seconds`) another press is another, as many as the flight has room for,
 and landing after any is one boost like a mini-turbo's held for `TRICK.hold`. Only a flight is
-tricked in: one that has had the kart `TRICK.clear` (0.5 m) or more over the ground under it
-(`aloft`), or, begun with a hop, `TRICK.hopped` (1.2 m), well over what a hop gives it on any slope,
-so the top of a climb, a bump in the road and a hop down a hill are none, and a hop off a ledge or a
-ramp's end is one. The press needn't be
-timed: one up to `TRICK.early` before the kart is that far up is the trick as it gets there
+tricked in: one that has had the kart `TRICK.clear` (0.7 m) or more over the ground under it
+(`aloft`), over what a hop alone gives it on any even slope, so the top of a climb, a bump in the
+road and a hop down a hill are none, and a hop that carries on over a crest or off a ledge is one.
+The press needn't be timed: one up to `TRICK.early` before the kart is that far up is the trick as it gets there
 (`KartState.press`), one anywhere up a ramp that's carrying it up as fast as a hop would makes no
 hop and keeps to the lip (but one that hops it is spent on the hop, and one a drift begins with on
 the drift), and one up to

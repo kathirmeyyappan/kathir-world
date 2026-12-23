@@ -155,7 +155,7 @@ test('a press in the air tricks a kart the way its wheel is held, or neither way
   assert.equal(late.hop, null);
   drive(late, gas, 0.2, structures);
   assert.deepEqual([late.boosts, late.turbo?.hold], [1, TRICK.hold], 'a late trick');
-  // Hopped off the platform's edge, it's off a ledge once it's higher up than a hop alone takes it.
+  // Hopped off the platform's edge, it's in a flight to trick in.
   const off = createKart('standard', 1, { x: 100, y: platform.h, z: 12 }, 0);
   while (off.pos.z < 28) drive(off, gas, TICK_DT, structures);
   drive(off, { gas: 1, steer: 0, drift: true }, TICK_DT, structures);

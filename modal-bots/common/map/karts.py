@@ -30,10 +30,8 @@ class Driven:
     gravity: float  # m/s² it falls at in the air
     hop: float  # seconds the hop a drift begins with is in the air, on the flat or any even slope
     # A trick: metres over the ground under it a kart has to have been for a press to trick it, and
-    # the same in a flight it hopped into; and the seconds before it gets there that a press is
-    # still that trick.
+    # the seconds before it gets there that a press is still that trick.
     trick_clear: float
-    trick_hopped: float
     trick_early: float
     width: float  # metres: its box on the ground, at its model's size
     length: float
@@ -67,7 +65,6 @@ class Karts:
                 gravity=float(d["gravity"]),
                 hop=float(d["hop"]),
                 trick_clear=float(d["trick"]["clear"]),
-                trick_hopped=float(d["trick"]["hopped"]),
                 trick_early=float(d["trick"]["early"]),
                 width=float(d["width"]),
                 length=float(d["length"]),

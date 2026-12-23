@@ -36,9 +36,8 @@ export interface Driven {
   gravity: number; // m/s² it falls at in the air
   hop: number; // seconds the hop a drift begins with is in the air
   // A trick: metres over the ground under it a kart has to have been for a press to trick it, and
-  // the same in a flight it hopped into; and the seconds before it gets there that a press is
-  // still that trick.
-  trick: { clear: number; hopped: number; early: number };
+  // the seconds before it gets there that a press is still that trick.
+  trick: { clear: number; early: number };
   // Metres: its box on the ground, at its model's size.
   width: number;
   length: number;
@@ -75,7 +74,7 @@ function drivenOf(id: KartId): Driven {
     falls: (STEP / 8) * TICK_RATE,
     gravity: GRAVITY,
     hop: (2 * HOP) / GRAVITY,
-    trick: { clear: TRICK.clear, hopped: TRICK.hopped, early: TRICK.early },
+    trick: { clear: TRICK.clear, early: TRICK.early },
     width: body.width,
     length: body.length,
     drift: {
