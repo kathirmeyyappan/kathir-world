@@ -2,10 +2,10 @@
 // renders at a fraction of screen resolution for its pixel look, which turns a name more than a
 // few metres off into a smudge. Each tag sits over the top of its avatar's body at the size it
 // would have in the world (lettering TAG_EM metres tall, seen through the camera's field of
-// view), kept between MIN_PX and MAX_PX, and hides while a structure stands between it and the
-// camera. Off-screen players get a pin instead (Pins.ts).
+// view), kept between MIN_PX and MAX_PX, and shows through walls. Off-screen players get a pin
+// instead (Pins.ts).
 import { Vector3, type Camera } from '@babylonjs/core';
-import { AVATARS, EYE_HEIGHT, SEATED, WORLD_STRUCTURES } from '@world/shared';
+import { AVATARS, EYE_HEIGHT, SEATED } from '@world/shared';
 import type { RemotePlayer } from '../net/Interpolation';
 import { showSpeaker } from './pixelIcons';
 import { project } from './project';
@@ -73,9 +73,8 @@ export class NameTags {
       const top = AVATARS[p.avatar].hitbox.top * (p.riding ? SEATED : 1);
       const at = new Vector3(p.x, p.y - EYE_HEIGHT + top + ABOVE_BODY, p.z);
       const screen = tagOnScreen(at, camera, w, h);
-      const visible = screen !== null && WORLD_STRUCTURES.clear(eye, at);
-      tag.el.style.display = visible ? 'block' : 'none';
-      if (!visible) continue;
+      tag.el.style.display = screen ? 'block' : 'none';
+      if (!screen) continue;
       if (speaking) showSpeaker(tag.el, speaking(p.id));
       const d = Vector3.Distance(eye, at);
       const px = screen.px;
