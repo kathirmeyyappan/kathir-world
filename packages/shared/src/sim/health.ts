@@ -1,13 +1,20 @@
 // Hearts and damage. A walker starts with MAX_HEARTS (other classes have their own full life,
-// classes.ts); a weapon takes its `damage` off, times HEADSHOT_MULTIPLIER when the shot lands in the
-// head, and a hard landing takes fallDamage. A look with `regen` (avatars.ts) gets hearts back steadily
+// classes.ts); a weapon takes its `damage` off, as many times over as HEADSHOTS deals when the shot
+// lands in the head, and a hard landing takes fallDamage. A look with `regen` (avatars.ts) gets hearts back steadily
 // at REGEN_RATE; anyone else dies at zero and rejoins fresh.
 import type { Hitbox } from './avatars';
 import { EYE_HEIGHT, GRAVITY, TICK_DT } from './constants';
 import type { ItemSpec } from './items';
+import type { Rng } from './rng';
 
 export const MAX_HEARTS = 10;
-export const HEADSHOT_MULTIPLIER = 2.5;
+// How many times a weapon's damage a headshot takes, from the least to the most, and how often each
+// is dealt (the shares come to 1).
+export const HEADSHOTS = [
+  { times: 2, share: 0.65 },
+  { times: 2.5, share: 0.3 },
+  { times: 3, share: 0.05 },
+] as const;
 export const REGEN_RATE = 1.5; // hearts per second
 
 // Headroom above the eyes: the top of the body that walks, for ceilings and doorways.
@@ -53,8 +60,15 @@ export function fallDamage(speed: number): number {
   return Math.min(MAX_HEARTS, Math.floor(hearts / FALL_DAMAGE_STEP) * FALL_DAMAGE_STEP);
 }
 
-export function damageFor(spec: Pick<ItemSpec, 'damage'>, headshot: boolean): number {
-  return spec.damage * (headshot ? HEADSHOT_MULTIPLIER : 1);
+// How many times over a headshot lands, dealt by `random`.
+export function dealHeadshot(random: Rng): number {
+  let roll = random();
+  return (HEADSHOTS.find(({ share }) => (roll -= share) < 0) ?? HEADSHOTS[0]).times;
+}
+
+// The least and the most hearts a weapon's headshot takes.
+export function headshotRange(spec: Pick<ItemSpec, 'damage'>): [number, number] {
+  return [spec.damage * HEADSHOTS[0].times, spec.damage * HEADSHOTS[HEADSHOTS.length - 1].times];
 }
 
 // Takes `damage` hearts off, never below zero. Returns whether that killed them.

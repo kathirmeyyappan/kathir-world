@@ -12,7 +12,9 @@ import {
   TELEPORT_USAGE,
   PLAYER_RADIUS,
   OUTSIDE_HEIGHT,
-  HEADSHOT_MULTIPLIER,
+  dealHeadshot,
+  HEADSHOTS,
+  headshotRange,
   INPUT_WAIT_TICKS,
   MAX_INPUTS_PER_TICK,
   ITEMS,
@@ -119,6 +121,9 @@ function link() {
   const inbox: ServerMessage[] = [];
   return { inbox, send: (m: ServerMessage) => inbox.push(m) };
 }
+
+// The hearts any sniper headshot takes: what someone is left with for one to kill them.
+const [ONE_HEADSHOT] = headshotRange(ITEMS.sniper);
 
 test('an ice spray frosts what it lands on, for everyone and whoever joins later, and a flame melts it', () => {
   // Alice stands in the middle facing +z, a wall 5 m in front of her, its near side her way.
@@ -752,6 +757,7 @@ test("a shootout: the teams start apart indoors in their colours; a kill of the 
     player(shooter).pos = { x, y: EYE_HEIGHT, z: 0 };
     player(victim).pos = { x, y: EYE_HEIGHT, z: 5 };
     for (let i = 0; i < ITEMS.sniper.cooldownTicks; i++) room.step();
+    player(victim).hearts = ONE_HEADSHOT;
     press(room, shooter, 0, true);
     assert.ok(player(victim).dead);
   };
@@ -1089,6 +1095,7 @@ test("a shootout's bots: each goes on the team with the fewest as it's added and
   player(ida).pos = { x: 0, y: EYE_HEIGHT, z: 0 };
   player(bot1).pos = { x: 0, y: EYE_HEIGHT, z: 5 };
   for (let i = 0; i < ITEMS.sniper.cooldownTicks; i++) room.step();
+  player(bot1).hearts = ONE_HEADSHOT;
   press(room, ida, 0, true);
   assert.ok(player(bot1).dead);
   assert.deepEqual(game().points, [3, 0]);
@@ -1368,7 +1375,7 @@ test('a hard landing hurts like a shot with no shooter, a fatal one is announced
   fall(41);
   assert.deepEqual(
     a.inbox.find((m) => m.t === 'hit'),
-    { t: 'hit', shooter: null, victim: id, damage: 5, headshot: false, hearts: MAX_HEARTS - 5 },
+    { t: 'hit', shooter: null, victim: id, damage: 5, headshot: null, hearts: MAX_HEARTS - 5 },
   );
   fall(14);
   assert.equal(alice.hearts, MAX_HEARTS - 5, 'under 15 m is free');
@@ -1420,7 +1427,7 @@ test('commands and their shortcuts swap items freely, gear goes on beside, items
   press(room, ida, 0, false);
   assert.ok(!bob.dead, 'the sniper only fires while scoped');
   press(room, ida, 0, true);
-  assert.ok(bob.dead, 'scoped, the sniper reaches 25 m');
+  assert.ok(bob.hearts <= MAX_HEARTS - ONE_HEADSHOT, 'scoped, the sniper reaches 25 m');
 
   for (const [command, item] of [
     ['/g', 'gun'],
@@ -1453,6 +1460,7 @@ test('the dead: a person comes back after 10 s, or at once when they ask, in the
     const alice = player(ida);
     player(victim).pos = { x: alice.pos.x, y: alice.pos.y, z: alice.pos.z + 5 };
     for (let i = 0; i < ITEMS.sniper.cooldownTicks; i++) room.step();
+    player(victim).hearts = ONE_HEADSHOT;
     press(room, ida, 0, true);
     assert.ok(player(victim).dead);
   };
@@ -1546,7 +1554,10 @@ test('looks: /elizabeth is for good, and /red recolours', () => {
   assert.equal(room.players.find((p) => p.id === idc)!.color, red, 'and joined in, in the one asked for');
 });
 
-test('headshots do 2.5x: a gun takes 5 hearts, a scoped sniper to the head is a one-shot kill', () => {
+test('a headshot takes 2x the damage most of the time, 2.5x some and 3x now and then, and says which', () => {
+  const deals = Array.from({ length: 1000 }, (_, i) => dealHeadshot(() => (i + 0.5) / 1000));
+  for (const { times, share } of HEADSHOTS) assert.equal(deals.filter((t) => t === times).length, share * 1000);
+
   const room = new Room('head', { seed: 5 });
   const a = link();
   const ida = room.join('alice', a)!;
@@ -1559,12 +1570,17 @@ test('headshots do 2.5x: a gun takes 5 hearts, a scoped sniper to the head is a 
   carol.pos = { x: alice.pos.x, y: alice.pos.y, z: alice.pos.z - 30 };
 
   press(room, ida, 0, false);
-  assert.equal(bob.hearts, MAX_HEARTS - ITEMS.gun.damage * HEADSHOT_MULTIPLIER);
-  assert.ok(a.inbox.some((m) => m.t === 'hit' && m.headshot && m.damage === 5));
-
   press(room, idc, 0, true);
-  assert.ok(alice.dead, 'sniper headshot: 4 x 2.5 = 10 hearts');
-  assert.equal(alice.hearts, 0);
+  const hits = a.inbox.filter((m) => m.t === 'hit');
+  assert.equal(hits.length, 2);
+  for (const [hit, spec, victim] of [
+    [hits[0], ITEMS.gun, bob],
+    [hits[1], ITEMS.sniper, alice],
+  ] as const) {
+    assert.ok(hit.headshot !== null && HEADSHOTS.some(({ times }) => times === hit.headshot));
+    assert.equal(hit.damage, spec.damage * hit.headshot);
+    assert.equal(victim.hearts, Math.max(0, MAX_HEARTS - hit.damage));
+  }
 });
 
 test('flamethrower: hold to spray a 20 m cone, 0.5 hearts every 5 ticks, on a 7.5 s tank that takes 25 s to refill', () => {
@@ -1721,12 +1737,13 @@ test("a click on the bedroom's foghorn within reach sets it off for everyone, on
 test('a tap weapon fires once per press however long the key is held', () => {
   const room = new Room('tap', { seed: 3 });
   const ida = room.join('alice', link())!;
-  const idb = room.join('bob', link())!;
+  const b = link();
+  const idb = room.join('bob', b)!;
   const [alice, bob] = [ida, idb].map((id) => room.players.find((p) => p.id === id)!);
   bob.pos = { x: alice.pos.x, y: alice.pos.y, z: alice.pos.z + 5 };
   room.receive(ida, { t: 'chat', text: '/gun' });
   hold(room, ida, 60);
-  assert.equal(bob.hearts, MAX_HEARTS - 5, 'one headshot, not six');
+  assert.equal(b.inbox.filter((m) => m.t === 'hit').length, 1, 'one headshot, not six');
 });
 
 test('bots are flagged at join, never keep a room open, and are dropped when it closes', () => {
@@ -2173,9 +2190,9 @@ test('/light-dragon: 40 hearts, full, breath for good and no kit, 1.5 hearts bac
   }
   alice.hearts = 28;
   shootAlice();
-  const hit = 28 - ITEMS.sniper.damage * HEADSHOT_MULTIPLIER;
+  const [least, most] = headshotRange(ITEMS.sniper);
   assert.ok(
-    alice.hearts >= hit && alice.hearts < hit + 2,
+    alice.hearts >= 28 - most && alice.hearts < 28 - least + 2,
     'a risen one is hit, regenerating a little over the cooldown',
   );
   alice.hearts = 28;
@@ -2206,9 +2223,9 @@ test('/light-dragon: 40 hearts, full, breath for good and no kit, 1.5 hearts bac
   // a heart under the head and four along the body. Bob is set back down before the fall from up
   // there can kill him.
   bob.pos = { x: alice.pos.x, y: alice.pos.y, z: alice.pos.z - 6 };
-  alice.hearts = 9; // under a headshot, even with the tick's regen
+  alice.hearts = ONE_HEADSHOT - 1; // with the tick's regen, still under one
   press(room, idb, 0, true);
-  assert.ok(alice.dead, 'a headshot: 4 x 2.5');
+  assert.ok(alice.dead, 'a headshot: 4 x 2 at the least');
   bob.pos = { ...bob.pos, y: EYE_HEIGHT };
   bob.vy = 0;
   assert.ok(b.inbox.some((m) => m.t === 'kill' && m.victim === ida && m.headshot));

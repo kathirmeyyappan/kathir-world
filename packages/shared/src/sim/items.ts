@@ -5,7 +5,7 @@
 // ITEM_SOUNDS, and nothing on the wire: every item action travels inside the input frame.
 import { CHILL_SECONDS, TICK_RATE } from './constants';
 import { actionHelp, plain } from './controls';
-import { HEADSHOT_MULTIPLIER } from './health';
+import { headshotRange } from './health';
 
 export type ItemId = 'gun' | 'sniper' | 'flamethrower' | 'ice-blower' | 'firebreath' | 'frostbreath';
 
@@ -212,13 +212,16 @@ export function itemHelp(id: ItemId, sep = ', '): string {
   return plain(actionHelp(ITEMS[id].actions, 'keyboard', sep));
 }
 
-// "range: 20m, dmg: 2 (headshot 2.5x)" or "range: 10m, dps: 1, chills 5s": the numbers that
+// "range: 20m, dmg: 2 (headshot 4-6)" or "range: 10m, dps: 1, chills 5s": the numbers that
 // matter, for the hint bar. Derived from the spec so it can't drift from what the Room does.
 export function itemStats(id: ItemId): string {
   const spec = ITEMS[id];
   const parts = [`range: ${spec.range}m`];
   if (spec.actions.shoot === 'hold') parts.push(`dps: ${round((spec.damage * TICK_RATE) / spec.cooldownTicks)}`);
-  else parts.push(`dmg: ${spec.damage}${spec.fire.kind === 'hitscan' ? ` (headshot ${HEADSHOT_MULTIPLIER}x)` : ''}`);
+  else
+    parts.push(
+      `dmg: ${spec.damage}${spec.fire.kind === 'hitscan' ? ` (headshot ${headshotRange(spec).join('-')})` : ''}`,
+    );
   if (spec.element === 'ice') parts.push(`chills ${CHILL_SECONDS}s`);
   return parts.join(', ');
 }

@@ -26,7 +26,7 @@ const SETTLED_PITCH = 0.12; // radians down the settled look is, over the kart's
 const RUSH_RATE = 9; // per second: how fast the view takes up a boost and lets it go
 
 export class Driving {
-  onKnock: ((at: Vec3) => void) | null = null; // a kart there lost wrenches to a knock: for what's heard of it
+  onKnock: ((at: Vec3, id: string, wrenches: number) => void) | null = null; // the kart `id` there lost `wrenches` to a knock
   onBoost: ((at: Vec3, driver: string | null) => void) | null = null; // a kart there began a boost, with `driver` in it
   onTrick: ((at: Vec3) => void) | null = null; // a kart there began a trick: for what's heard of it
   onSpark: ((at: Vec3, spark: Spark) => void) | null = null; // a kart's drift there reached `spark`
@@ -48,7 +48,7 @@ export class Driving {
       let mesh = this.drawn.get(k.id);
       if (!mesh) this.drawn.set(k.id, (mesh = new KartMesh(this.engine, k.id, k.kart, k.paint)));
       const began = mesh.update(k, dt);
-      if (began.knock) this.onKnock?.(k.pos);
+      if (began.knock) this.onKnock?.(k.pos, k.id, began.knock);
       if (began.boost) this.onBoost?.(k.pos, k.driver);
       if (began.trick) this.onTrick?.(k.pos);
       if (began.spark) this.onSpark?.(k.pos, began.spark);
@@ -63,6 +63,11 @@ export class Driving {
   // The seat of the kart `id` as it was last drawn, for its driver's body to sit in.
   seatOf(id: string): Seat | null {
     return this.drawn.get(id)?.seat ?? null;
+  }
+
+  // The wrenches the kart `id` had left as it was last drawn: what a blast takes the last of.
+  wrenchesOf(id: string): number {
+    return this.drawn.get(id)?.wrenches ?? 0;
   }
 
   // How far into a boost the kart they drive is, 0 to 1, eased: what the view opens out by

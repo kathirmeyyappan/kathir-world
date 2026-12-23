@@ -85,7 +85,7 @@ export interface Began {
   trick: boolean; // its first in the air or another after
   boost: boolean;
   spark: Spark | null; // the spark its drift has just reached
-  knock: boolean; // it lost wrenches
+  knock: number; // wrenches it lost, or 0
 }
 
 // A model's meshes in a scene, hidden, every drawn kart a clone of them sharing their geometry, and
@@ -276,7 +276,7 @@ export class KartMesh {
       trick: now.trick !== null && (was.trick === null || now.trick < was.trick),
       boost: now.boosts > was.boosts,
       spark: now.spark !== was.spark ? now.spark : null,
-      knock: now.wrenches < was.wrenches,
+      knock: Math.max(0, was.wrenches - now.wrenches),
     };
   }
 
@@ -285,6 +285,11 @@ export class KartMesh {
     this.flashed = FLASH_SECONDS;
     const grey = knockedIn(this.scene);
     for (const { mesh } of this.pieces) mesh.material = grey;
+  }
+
+  // Its wrenches as it was last drawn.
+  get wrenches(): number {
+    return this.was?.wrenches ?? 0;
   }
 
   // Lets it go: its own nodes alone, its parts' materials and its paint being the scene's, kept for

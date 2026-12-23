@@ -67,7 +67,7 @@ def test_applies_combat_events_before_next_snapshot() -> None:
                 "shooter": "p2",
                 "victim": "p1",
                 "damage": 10,
-                "headshot": True,
+                "headshot": 2.5,
                 "hearts": 0,
             }
         )
