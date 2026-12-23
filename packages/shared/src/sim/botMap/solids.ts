@@ -33,7 +33,7 @@ export interface SolidsMap {
 
 // A structure without its looks, which no bot's map depends on; a leaning ladder as the wedge
 // under its rails, a ramp over its footprint (collision.ts), since the Python side knows no lean.
-export function shapeOf({ material: _m, color: _c, ...shape }: Structure): Structure {
+export function shapeOf({ material: _m, color: _c, floor: _f, ...shape }: Structure): Structure {
   if (shape.kind !== 'ladder' || !shape.lean) return shape;
   const { lean: _l, ...rest } = shape;
   const run = ladderRun(shape);

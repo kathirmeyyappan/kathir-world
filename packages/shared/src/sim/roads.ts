@@ -660,7 +660,7 @@ export function stripEnds(s: Strip & { ends?: Ends }): [Vec3[], Vec3[]] {
 
 // A piece of the bank where it's the floor risen: collided with, and drawn by the client as that.
 function risen(piece: Structure): Structure {
-  return { ...piece, hidden: true };
+  return { ...piece, hidden: true, floor: true };
 }
 
 // A height with the rounding of summed rises taken off, so a road that comes back down is on the floor.

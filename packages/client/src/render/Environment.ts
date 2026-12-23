@@ -394,8 +394,6 @@ export class Environment {
         'fogScale',
         'time',
         'relief',
-        'reliefBase',
-        'reliefHeight',
         'reliefGlow',
         'reliefCentre',
         'reliefRadius',
@@ -433,27 +431,18 @@ export class Environment {
 
   // The floor's look for a patch of it bent into ripples (render/GroundRipple.ts), kept in step
   // with the floor's own until it's released: the same pixels where the patch lies level and
-  // unlit, shaded by its slope, and glowing `glow` as a pool round (x, z) out to `radius` (at the
-  // strength its owner sets as `reliefStrength`) and on its crests, `height` over `base`; the
-  // ground past the edge's look where it's `outside`.
-  rippleGround(
-    x: number,
-    z: number,
-    radius: number,
-    base: number,
-    height: number,
-    glow: Color3,
-    outside: boolean,
-  ): ShaderMaterial {
+  // unlit, shaded by how it's bent (its normals), and glowing `glow` as a pool round (x, z) out to
+  // `radius` (at the strength its owner sets as `reliefStrength`) and on its crests (each vertex's
+  // uv: its share of a crest, and of all the bending and glow); the ground past the edge's look where it's `outside`.
+  rippleGround(x: number, z: number, radius: number, glow: Color3, outside: boolean): ShaderMaterial {
     const mat = this.groundMaterial('ripple', outside ? 1 : 0);
     mat.setFloat('relief', 1);
-    mat.setFloat('reliefBase', base);
-    mat.setFloat('reliefHeight', height);
     mat.setColor3('reliefGlow', glow);
     mat.setVector2('reliefCentre', new Vector2(x, z));
     mat.setFloat('reliefRadius', radius);
     mat.setFloat('reliefStrength', 0);
     mat.setFloat('fogScale', this.fogScale);
+    nudge(mat);
     return mat;
   }
 

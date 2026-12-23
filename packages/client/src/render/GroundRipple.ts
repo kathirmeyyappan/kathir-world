@@ -1,12 +1,13 @@
 // The ground a dragon rises out of, rippling: a patch of whatever it comes up through (the floor,
-// or the top of a structure, the terrace's deck or a keep's roof) bent into rings that run outward
-// from the body and die away toward the rim, heaved up round the body where it breaks through. It
-// is drawn as that surface (the floor's own shader, or the structure's own material and its tops'
-// texture mapping), so where it lies level it paints the very pixels under it and only the bending
-// shows. Built when it opens, over just the stretch of that one surface round the body (not past
-// a deck's edge, up a wall or onto another look), and dropped once it has settled shut.
-import { Color3, Mesh, Vector3, VertexBuffer, VertexData, type Material, type ShaderMaterial } from '@babylonjs/core';
-import { OUTSIDE_HEIGHT, WORLD_STRUCTURES, type Structure } from '@world/shared';
+// lying flat or risen as a road's bank, or the top of a structure, the terrace's deck or a keep's
+// roof) bent into rings that run outward from the body and die away toward the rim, heaved up round
+// the body where it breaks through. It is drawn as that surface (the floor's own shader, or the
+// structure's own material and its tops' texture mapping), so where it isn't bent it paints the
+// very pixels under it and only the bending shows. Built when it opens, over just the stretch of
+// that one surface round the body, up and down its slopes (not past a deck's edge, up a step or a
+// wall or onto another look), and dropped once it has settled shut.
+import { Color3, Mesh, Vector3, VertexBuffer, VertexData, type ShaderMaterial } from '@babylonjs/core';
+import { WORLD_STRUCTURES, onOutsideGround, type Footing, type Structure } from '@world/shared';
 import type { Rise } from './avatars/dragons';
 import type { Engine } from './Engine';
 import { environmentOf } from './Environment';
@@ -19,9 +20,14 @@ const WAVELENGTH = 5; // metres between crests
 const SPEED = 7; // m/s the crests run outward
 const SHARPNESS = 2.5; // how narrow a crest is: the top of a cosine to this power
 const HEAVE_WIDTH = 1.6; // metres out from the body's edge the heave spreads
-const LIFT = 0.004; // metres the level patch stands over the surface, in front of it, painting the same pixels
-const SAME = 0.02; // metres: a spot whose ground is within this of the middle's is on the same surface
-const STEP = 0.4; // metres over the surface its ground is read from at a spot
+// Metres the unbent patch stands over the surface, painting the same pixels: clear of whatever is
+// drawn flat on it (a road's paint) and under what stands on it (a kerb, a boost pad).
+const LIFT = 0.02;
+// Metres: two spots whose slopes account for the rise between them to within this are on one
+// surface. Under any step, and over what a surface's pieces stand proud of each other where they
+// lap (a road's bank, the end of a climb).
+const SAME = 0.1;
+const STEP = 0.4; // metres over where a spot's slope leads that its neighbour's ground is read from
 
 export interface RippleLook {
   across: number; // metres
@@ -69,13 +75,80 @@ export class GroundRipple implements Rise {
   }
 }
 
+// What the ground at a spot is drawn as: the floor (flat or risen), a structure's look, or null for
+// what can't be drawn here as it's drawn there (a model's hidden pieces).
+const FLOOR = Symbol('floor');
+type Drawn = typeof FLOOR | Look | null;
+
+function drawnAs(piece: Structure | null): Drawn {
+  if (!piece || piece.floor) return FLOOR;
+  return piece.hidden ? null : lookOf(piece);
+}
+
+// A vertex of the patch where it lies unbent: the ground there, and the piece that is (null the floor).
+interface Lying {
+  x: number;
+  z: number;
+  y: number;
+  slope: Footing['slope'];
+  piece: Structure | null;
+}
+
+function lyingAt(x: number, z: number, reach: number): Lying {
+  const { y, slope, piece } = WORLD_STRUCTURES.footing(x, z, reach);
+  return { x, z, y, slope, piece: piece === null ? null : WORLD_STRUCTURES.list[piece] };
+}
+
+// The rise from a spot to one (dx, dz) metres off if its slope ran on that far.
+function riseTo({ slope }: Lying, dx: number, dz: number): number {
+  return slope.x * dx + slope.z * dz;
+}
+
+// Whether two neighbours are on one surface: drawn alike, with no more between their heights than
+// one's slope giving way to the other's, so a step, a wall or an edge is where a surface ends.
+function joined(a: Lying | undefined, b: Lying | undefined): boolean {
+  if (!a || !b || drawnAs(a.piece) !== drawnAs(b.piece)) return false;
+  const [dx, dz] = [b.x - a.x, b.z - a.z];
+  const [one, other] = [riseTo(a, dx, dz), riseTo(b, dx, dz)];
+  const rise = b.y - a.y;
+  return rise >= Math.min(one, other) - SAME && rise <= Math.max(one, other) + SAME;
+}
+
+// Metres at most that a straight edge between two neighbours cuts under the crest between their
+// slopes: what the ground there would stand up through the patch by.
+function sagBetween(a: Lying, b: Lying): number {
+  const [dx, dz] = [b.x - a.x, b.z - a.z];
+  return Math.abs(riseTo(a, dx, dz) - riseTo(b, dx, dz)) / 4;
+}
+
+// The patch's vertices on the surface at its middle, by number: followed out from there, neighbour
+// to neighbour, for as far as it runs on.
+function surfaceRound(middle: Lying, radius: number): (Lying | undefined)[] {
+  const lying: (Lying | undefined)[] = new Array(1 + RINGS * SEGMENTS).fill(undefined);
+  lying[0] = middle;
+  const reached = [0];
+  for (const k of reached) {
+    const from = lying[k]!;
+    for (const n of neighbours(k)) {
+      if (lying[n]) continue;
+      const [x, z] = spot(n, middle.x, middle.z, radius);
+      const at = lyingAt(x, z, from.y + riseTo(from, x - from.x, z - from.z) + STEP);
+      if (!joined(from, at)) continue;
+      lying[n] = at;
+      reached.push(n);
+    }
+  }
+  return lying;
+}
+
 // The mesh: a disc of RINGS × SEGMENTS vertices round a middle one, with only the triangles over
-// the surface kept, and each vertex's share of the bending (`weight`: none along the patch's ragged
-// edge, so it meets the surface there level).
+// the surface kept, and each vertex's share of the bending and the glow (`weight`: none along the
+// patch's ragged edge, so it meets the surface there unbent and unlit).
 class Patch {
   private readonly positions: Float32Array;
-  private readonly normals: Float32Array;
-  private readonly colors: Float32Array | null; // a structure's shade and glow (the floor's shader does its own)
+  private readonly normals: Float32Array; // of the bending alone, straight up where there's none, whatever the slope
+  private readonly shares: Float32Array | null; // the floor's, for its shader: each vertex's share of a crest and its weight (a uv)
+  private readonly colors: Float32Array | null; // a structure's: its shade and glow
   private readonly heights = new Float32Array(RINGS + 1); // per ring, this frame
   private readonly slopes = new Float32Array(RINGS + 1);
 
@@ -83,55 +156,47 @@ class Patch {
     private readonly mesh: Mesh,
     private readonly ground: ShaderMaterial | null, // the floor's look, which glows by its own uniforms
     private readonly release: () => void,
-    private readonly x: number,
-    private readonly z: number,
-    private readonly y: number,
+    private readonly flat: Float32Array, // where each vertex lies unbent
     private readonly weight: Float32Array,
     private readonly look: RippleLook,
-    floor: boolean,
   ) {
     const n = weight.length;
-    this.positions = new Float32Array(n * 3);
+    this.positions = new Float32Array(flat);
     this.normals = new Float32Array(n * 3);
-    this.colors = floor ? null : new Float32Array(n * 4);
+    this.shares = ground ? new Float32Array(n * 2) : null;
+    this.colors = ground ? null : new Float32Array(n * 4);
   }
 
   // A patch of the surface at (x, z), `y` up, or null where it can't be drawn as it is drawn (a
-  // hidden piece, a model's; or a scene with no floor shader).
+  // model's; or the floor in a scene with no floor shader).
   static make(engine: Engine, name: string, x: number, z: number, y: number, look: RippleLook): Patch | null {
     const scene = engine.scene;
-    const list = WORLD_STRUCTURES.list;
-    const pieceAt = (px: number, pz: number): number | null | undefined => {
-      const f = WORLD_STRUCTURES.footing(px, pz, y + STEP);
-      if (Math.abs(f.y - y) > SAME) return undefined;
-      return f.piece;
-    };
-    const middle = pieceAt(x, z);
-    if (middle === undefined) return null;
-    const piece = middle === null ? null : list[middle];
-    if (piece?.hidden) return null;
-    const env = piece ? null : environmentOf(scene);
-    if (!piece && !env) return null;
-    const own: Look | null = piece ? lookOf(piece) : null;
-    // Each vertex's piece, where it's on the same surface as the middle.
+    const middle = lyingAt(x, z, y + SAME);
+    const drawn = drawnAs(middle.piece);
+    const env = drawn === FLOOR ? environmentOf(scene) : null;
+    if (drawn === null || (drawn === FLOOR && !env)) return null;
     const radius = look.across / 2;
     const count = 1 + RINGS * SEGMENTS;
-    const pieces: (Structure | null | undefined)[] = [];
+    const lying = surfaceRound(middle, radius);
     const flat = new Float32Array(count * 3);
-    for (let k = 0; k < count; k++) {
-      const [px, pz] = spot(k, x, z, radius);
-      flat.set([px, y + LIFT, pz], k * 3);
-      const at = pieceAt(px, pz);
-      const s = at === undefined || at === null ? at : list[at];
-      const same = s === null ? own === null : s !== undefined && !s.hidden && lookOf(s) === own;
-      pieces.push(same ? s : undefined);
-    }
-    const on = (k: number) => pieces[k] !== undefined;
     const weight = new Float32Array(count);
-    for (let k = 0; k < count; k++) weight[k] = on(k) && neighbours(k).every(on) ? 1 : 0;
+    let [low, high] = [middle.y, middle.y];
+    for (let k = 0; k < count; k++) {
+      const at = lying[k];
+      const [px, pz] = spot(k, x, z, radius);
+      flat.set([px, (at?.y ?? y) + LIFT, pz], k * 3);
+      if (!at) continue;
+      const beside = neighbours(k);
+      const on = beside.flatMap((n) => (joined(at, lying[n]) ? [lying[n]!] : []));
+      weight[k] = on.length === beside.length ? 1 : 0;
+      flat[k * 3 + 1] += Math.max(0, ...on.map((n) => sagBetween(at, n)));
+      low = Math.min(low, at.y);
+      high = Math.max(high, at.y);
+    }
     const indices: number[] = [];
     const tri = (a: number, b: number, c: number) => {
-      if (on(a) && on(b) && on(c)) indices.push(a, b, c);
+      const [p, q, r] = [lying[a], lying[b], lying[c]];
+      if (joined(p, q) && joined(q, r) && joined(r, p)) indices.push(a, b, c);
     };
     for (let j = 0; j < SEGMENTS; j++) tri(0, vertex(1, j), vertex(1, j + 1));
     for (let i = 1; i < RINGS; i++)
@@ -146,30 +211,22 @@ class Patch {
     data.positions = flat;
     data.normals = new Float32Array(count * 3).map((_, i) => (i % 3 === 1 ? 1 : 0));
     data.indices = indices;
-    if (piece) {
-      data.uvs = pieces.flatMap((s, k) => (s ? topUv(s, flat[k * 3], flat[k * 3 + 2]) : [0, 0]));
-      data.colors = new Float32Array(count * 4).fill(1);
-    }
+    data.uvs = lying.flatMap((at) => (at?.piece && drawn !== FLOOR ? topUv(at.piece, at.x, at.z) : [0, 0]));
+    if (drawn !== FLOOR) data.colors = new Float32Array(count * 4).fill(1);
     data.applyToMesh(mesh, true);
     mesh.isPickable = false;
     // Its bounds stand as tall as it ever bends, so it isn't culled while a crest is in view.
     mesh.buildBoundingInfo(
-      new Vector3(x - radius, y, z - radius),
-      new Vector3(x + radius, y + LIFT + look.heave + look.height, z + radius),
+      new Vector3(x - radius, low, z - radius),
+      new Vector3(x + radius, high + LIFT + look.heave + look.height, z + radius),
     );
-    let material: Material;
-    let release: () => void;
-    const ground =
-      env && env.rippleGround(x, z, radius, y + LIFT, look.height, look.glow, Math.abs(y - OUTSIDE_HEIGHT) <= SAME);
-    if (env && ground) {
-      material = ground;
-      release = () => env.releaseGround(ground);
-    } else {
-      material = structureMaterial(scene, own!); // shared with the structures: never disposed here
-      release = () => {};
+    if (drawn === FLOOR) {
+      const ground = env!.rippleGround(x, z, radius, look.glow, onOutsideGround(y));
+      mesh.material = ground;
+      return new Patch(mesh, ground, () => env!.releaseGround(ground), flat, weight, look);
     }
-    mesh.material = material;
-    return new Patch(mesh, ground, release, x, z, y, weight, look, !piece);
+    mesh.material = structureMaterial(scene, drawn); // shared with the structures: never disposed here
+    return new Patch(mesh, null, () => {}, flat, weight, look);
   }
 
   // The rings `time` seconds after opening, at `strength` (0 to 1) of their full height, round a
@@ -199,15 +256,15 @@ class Patch {
       const [cos, sin] = [Math.cos(a), Math.sin(a)];
       const r = (radius * i) / RINGS;
       const h = w * this.heights[i];
-      this.positions[k * 3] = this.x + cos * r;
-      this.positions[k * 3 + 1] = this.y + LIFT + h;
-      this.positions[k * 3 + 2] = this.z + sin * r;
+      const crest = Math.min(1, h / this.look.height);
+      this.positions[k * 3 + 1] = this.flat[k * 3 + 1] + h;
       const s = w * this.slopes[i];
       normal.set(-s * cos, 1, -s * sin).normalize();
       this.normals.set([normal.x, normal.y, normal.z], k * 3);
+      this.shares?.set([crest, w], k * 2);
       if (this.colors) {
         const shade = reliefShade(normal);
-        const lit = reliefLight(r / radius, Math.min(1, h / this.look.height), strength);
+        const lit = w * reliefLight(r / radius, crest, strength);
         this.colors.set(
           [shade + this.look.glow.r * lit, shade + this.look.glow.g * lit, shade + this.look.glow.b * lit, 1],
           k * 4,
@@ -216,6 +273,7 @@ class Patch {
     }
     this.mesh.updateVerticesData(VertexBuffer.PositionKind, this.positions);
     this.mesh.updateVerticesData(VertexBuffer.NormalKind, this.normals);
+    if (this.shares) this.mesh.updateVerticesData(VertexBuffer.UVKind, this.shares);
     if (this.colors) this.mesh.updateVerticesData(VertexBuffer.ColorKind, this.colors);
   }
 

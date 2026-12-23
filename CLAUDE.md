@@ -524,7 +524,8 @@ deck that carries on from a bank, and none between two lengths that run on into 
 none stands edge-on in a surface. Two things drawn in one plane flicker wherever they differ. A bank looks one of two ways: under a padded stretch that climbs it's a ramp built
 on the floor, of stone, drawn as the structures it is; anywhere else (a level stretch up off the
 floor with a pad lying on it too) it's the floor itself risen,
-its pieces `hidden`, and the client draws the road there in the floor's own look
+its pieces `hidden` and marked `floor` (whatever draws or follows the floor, as a dragon's ripple
+does, takes a piece so marked as more of it), and the client draws the road there in the floor's own look
 (`render/RaisedGround.ts`, from the road's `raised`, `ROAD_RAISED`, a road's lengths one mesh: the grid carried on up over
 what faces up with a bold green line down each side, and walls of the drop's grey face with a bold
 line along their top, so a road's border reads all the way over a hill; a bend is drawn round,
@@ -1874,7 +1875,7 @@ A new look in a class is a row in `AVATARS` (with `item` for one that comes with
 life of its own), and for a dragon its shape there and a row in the client's `DRAGONS`
 (`render/avatars/dragons.ts`): the model it's drawn from, what it rises out of the ground through
 (the light dragon's, the ground itself rippling out from the body in rings, `render/GroundRipple.ts`:
-a patch of the floor or of the structure's top it comes up through, drawn with that surface's own
+a patch of the floor or of the structure's top it comes up through, following its slopes, drawn with that surface's own
 look so only the bending shows, glowing white and barely gold as a pool round the body and a
 little more on the crests; Colgera's storm, `render/Storm.ts`, a wide white pool lit blue at its
 rim, crawling with static and rippling outward, with a gale of grey and white "+"s and white fog
