@@ -1,7 +1,8 @@
 // Remote players' names over their heads, as page text rather than in the 3D scene: the scene
 // renders at a fraction of screen resolution for its pixel look, which turns a name more than a
 // few metres off into a smudge. Each tag sits over the top of its avatar's body at the size it
-// would have in the world (its `Lettering`, seen through the camera's field of view), and hides while a structure stands between it and the
+// would have in the world (lettering TAG_EM metres tall, seen through the camera's field of
+// view), kept between MIN_PX and MAX_PX, and hides while a structure stands between it and the
 // camera. Off-screen players get a pin instead (Pins.ts).
 import { Vector3, type Camera } from '@babylonjs/core';
 import { AVATARS, EYE_HEIGHT, SEATED, WORLD_STRUCTURES } from '@world/shared';
@@ -11,6 +12,9 @@ import { project } from './project';
 import type { Sighted } from './sight';
 
 export const ABOVE_BODY = 0.3; // metres from the top of the body to the middle of the name
+const TAG_EM = 0.23; // metres: the font size in the world, about 20 px at 6 m
+const MIN_PX = 9; // far off, small but still sharp
+const MAX_PX = 28;
 
 // How big text stood in the world is drawn: the font size there, in metres, and the pixels it's kept
 // between, so it's still sharp far off and never fills the view.
@@ -20,7 +24,7 @@ export interface Lettering {
   max: number;
 }
 
-const NAME: Lettering = { em: 0.23, min: 9, max: 28 }; // about 20 px at 6 m
+const NAME: Lettering = { em: TAG_EM, min: MIN_PX, max: MAX_PX };
 
 // The element, and the name, font size, stacking, colour and ghostliness last written to it
 // (writes only on change; a name changes with a rename).
