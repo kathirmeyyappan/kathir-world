@@ -1,9 +1,10 @@
 // A kart as it's drawn (a Kart from the room, sim/vehicles/garage.ts): its model's body in the livery
-// of whoever dropped it (render/liveries.ts), its four tires turning as it rolls (the front two steering), its steering wheel
-// turning, the body tipped to the ground under its tires, and all of it at the size it's built at
-// for its driver, eased there; its body sprung over its tires, kicked up off them as a hop begins,
-// as its drift reaches a spark and as a boost begins, and driven down onto them as hard as it
-// lands; leaning into a hop's turn and a drift's, and turned into the drift's turn, its tail out,
+// of whoever dropped it (render/liveries.ts), its four tires turning as it rolls (the front two
+// steering), its steering wheel turning, tilted as the sim has it (sim/vehicles/chassis.ts), and
+// all of it at the size it's built at for its driver, eased there; its body sprung over its tires,
+// kicked up off them as a hop begins, as its drift reaches a spark and as a boost begins, and
+// thrown against them by the ground, down as it lands or a climb begins, and up over a crest;
+// leaning into a hop's turn and a drift's, and turned into the drift's turn, its tail out,
 // its nose up through a hop and as a boost rises; twirling a whole turn under its driver through a
 // trick that has a way, and still through one that has none (theirs to sit through as they will
 // either way); flashing grey at a knock; what it gives off
@@ -25,10 +26,8 @@ import {
   KARTS,
   TRICK,
   TURBO,
-  WORLD_STRUCTURES,
   createKart,
   forwardSpeed,
-  noseOf,
   sizeFor,
   sparkOf,
   type Appearance,
@@ -51,20 +50,19 @@ import { Seat } from './Seat';
 const GLOW = 0.3; // how much a kart lights itself, as the landmarks' models do (models/Models.ts)
 const MAX_TURN = 0.5; // radians the front tires turn with the wheel full over
 const WHEEL_TURN = 1.6; // radians the steering wheel turns, full over
-const TIP_RATE = 10; // per second: how fast the body settles to the tilt of the ground under it
 const GROW_RATE = 4; // per second: how fast it grows or shrinks to the size it's built at for its driver
 // The body on its springs over its tires: how hard it's pulled back to rest and how fast that's
 // damped (per s² and per s: a couple of bounces); the kicks up it gets as a hop begins, as its
-// drift reaches a spark and as a boost begins (m/s); the kick down as it lands, `land` of the speed
-// it came down at up to `hard`; the metres it can sink onto its tires; the metres its tires hang
+// drift reaches a spark and as a boost begins (m/s); how much of what the ground changes its climb
+// or fall by it's thrown against its tires at, `jolt` of it up to `hard`; the metres it can sink onto its tires; the metres its tires hang
 // under it in the air, and how fast they drop there and come back (per second).
 const SPRING = {
   pull: 220,
-  damp: 10,
+  damp: 8,
   hop: 2.6,
   spark: 1.3,
   boost: 1.5,
-  land: 0.6,
+  jolt: 0.5,
   hard: 4.5,
   sink: 0.09,
   droop: 0.09,
@@ -81,7 +79,7 @@ const FLASH_SECONDS = 0.12; // a knock's grey flash
 // What a kart is seen to have begun since the frame before.
 export interface Began {
   hop: boolean;
-  landing: number; // m/s it came down onto the ground at, or 0
+  jolt: number; // m/s faster upward the ground under it has it going, less than 0 over a crest
   trick: boolean; // its first in the air or another after
   boost: boolean;
   spark: Spark | null; // the spark its drift has just reached
@@ -165,18 +163,16 @@ export class KartMesh {
   private rolled = 0; // radians its tires have turned
   private size = 0; // how many times its model's size it's drawn, on its way to the kart's own; none yet
   private trick: { way: 1 | -1 | 0; t: number } | null = null; // the trick being drawn: its way, and seconds since its press
-  private pitch = 0;
-  private roll = 0;
   private sprung = { y: 0, v: 0 }; // metres its body rides over its rest on its tires, and m/s that's changing
   private droop = 0; // metres its tires hang under it
   private lean = { roll: 0, nose: 0, slip: 0 }; // radians it leans into a hop or a drift, lifts its nose, and is turned into a drift
-  // Its kart as last drawn, to see what it has begun since: in its hop, on the ground, m/s it was
-  // falling at, the seconds into its trick, the boosts it had begun, the spark its drift had, its
+  // Its kart as last drawn, to see what it has begun since: in its hop, the metres it
+  // had been up in its flight, m/s it was rising at, the seconds into its trick, the boosts it had begun, the spark its drift had, its
   // wrenches.
   private was: {
     hop: boolean;
-    grounded: boolean;
-    fall: number;
+    aloft: number;
+    rise: number;
     trick: number | null;
     boosts: number;
     spark: Spark | null;
@@ -219,10 +215,9 @@ export class KartMesh {
     this.size = this.size ? this.size + (kart.size - this.size) * (1 - Math.exp(-GROW_RATE * dt)) : kart.size;
     const along = forwardSpeed(kart);
     this.rolled += (along * dt) / (this.model.tire.radius * this.size);
-    if (kart.grounded) this.tipTo(kart, dt);
     this.spring(kart, began, dt);
-    const pitch = this.pitch - this.lean.nose;
-    const roll = this.roll + this.lean.roll;
+    const pitch = kart.pitch - this.lean.nose;
+    const roll = kart.roll + this.lean.roll;
     this.tilt.rotation.set(pitch, 0, roll);
     this.tilt.scaling.setAll(this.size);
     this.slid.rotation.y = this.lean.slip;
@@ -261,8 +256,8 @@ export class KartMesh {
   private see(kart: Kart): Began {
     const now = {
       hop: kart.hop !== null,
-      grounded: kart.grounded,
-      fall: -kart.vel.y,
+      aloft: kart.aloft,
+      rise: kart.vel.y,
       trick: kart.trick?.t ?? null,
       boosts: kart.boosts,
       spark: kart.drift && sparkOf(kart.drift.t, KARTS[kart.kart]),
@@ -270,9 +265,10 @@ export class KartMesh {
     };
     const was = this.was ?? now;
     this.was = now;
+    const landed = now.aloft < was.aloft;
     return {
       hop: now.hop && !was.hop,
-      landing: now.grounded && !was.grounded ? Math.max(was.fall, 0) : 0,
+      jolt: landed || kart.grounded ? now.rise - was.rise : 0,
       trick: now.trick !== null && (was.trick === null || now.trick < was.trick),
       boost: now.boosts > was.boosts,
       spark: now.spark !== was.spark ? now.spark : null,
@@ -303,7 +299,7 @@ export class KartMesh {
     if (began.hop) s.v += SPRING.hop;
     if (began.spark) s.v += SPRING.spark;
     if (began.boost) s.v += SPRING.boost;
-    s.v -= Math.min(SPRING.hard, SPRING.land * began.landing);
+    s.v -= Math.max(-SPRING.hard, Math.min(SPRING.hard, SPRING.jolt * began.jolt));
     for (let left = Math.min(dt, 0.1); left > 0; left -= SPRING_STEP) {
       const step = Math.min(left, SPRING_STEP);
       s.v += (-SPRING.pull * s.y - SPRING.damp * s.v) * step;
@@ -323,37 +319,6 @@ export class KartMesh {
     this.lean.roll += (over - this.lean.roll) * k;
     this.lean.nose += (nose - this.lean.nose) * k;
     this.lean.slip += (slip - this.lean.slip) * k;
-  }
-
-  // Eases the body toward the tilt of the ground under its tires: nose up or down by the ground
-  // under the front pair against the back's, and over by the left's against the right's.
-  private tipTo(kart: Kart, dt: number): void {
-    const f = noseOf(kart.yaw);
-    // Each tire's spot, metres to the kart's right and ahead of its middle, and the ground under it.
-    const ground = this.model.tires.map(({ at }) => {
-      const across = at[0] * this.size;
-      const along = at[2] * this.size;
-      const x = kart.pos.x + f.z * across + f.x * along;
-      const z = kart.pos.z - f.x * across + f.z * along;
-      return { across, along, y: WORLD_STRUCTURES.groundAt(x, z, kart.pos.y + 0.5) };
-    });
-    type Tire = (typeof ground)[number];
-    const mean = (pick: (g: Tire) => boolean) => {
-      const some = ground.filter(pick);
-      return some.reduce((s, g) => s + g.y, 0) / some.length;
-    };
-    const span = (pick: (g: Tire) => number) => Math.max(...ground.map(pick)) - Math.min(...ground.map(pick));
-    const pitch = -Math.atan2(
-      mean((g) => g.along > 0) - mean((g) => g.along < 0),
-      span((g) => g.along),
-    );
-    const roll = Math.atan2(
-      mean((g) => g.across > 0) - mean((g) => g.across < 0),
-      span((g) => g.across),
-    );
-    const k = 1 - Math.exp(-TIP_RATE * dt);
-    this.pitch += (pitch - this.pitch) * k;
-    this.roll += (roll - this.roll) * k;
   }
 
   // Hangs its meshes under it, once its files are here.

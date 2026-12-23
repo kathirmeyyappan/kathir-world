@@ -121,7 +121,7 @@ export class Prediction {
     const ran = new Map(near.map((k, i) => [k, on[i]]));
     return this.karts.map((k) => {
       const on = ran.get(k) ?? coast(cloneKart(k), into);
-      return { ...k, pos: on.pos, yaw: on.yaw, wheel: on.wheel };
+      return { ...k, pos: on.pos, yaw: on.yaw, pitch: on.pitch, roll: on.roll, wheel: on.wheel };
     });
   }
 
@@ -231,6 +231,7 @@ function cloneKart(k: Kart): Kart {
     ...k,
     pos: { ...k.pos },
     vel: { ...k.vel },
+    spin: { ...k.spin },
     hop: k.hop && { ...k.hop },
     drift: k.drift && { ...k.drift },
     trick: k.trick && { ...k.trick },

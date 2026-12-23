@@ -1,8 +1,9 @@
 // Racing as its Room runs it (docs/game-modes.md): what every game shares (game.ts), with a game
 // that is a series of races, each on a track of its own, for points by the place finished in.
 import { TICK_RATE } from '../../sim/constants';
+import { finishOf, passed } from '../../sim/finish';
 import { gridOf, onTrack, routes, trackOf, withinTrack } from '../../sim/tracks';
-import type { PlayerState } from '../../sim/types';
+import type { PlayerState, Vec3 } from '../../sim/types';
 import { Game } from '../game';
 import { RACING_RULES } from './rules';
 import {
@@ -10,6 +11,7 @@ import {
   RACER_BOT,
   RACES,
   isRacingChange,
+  placesOf,
   pointsFor,
   racing,
   type Racer,
@@ -26,6 +28,8 @@ export class Racing extends Game {
   private points: number[] = [];
   private tracks: number[] = []; // each race's track, dealt as the game begins
   private crossed = new Map<string, number>(); // the tick each racer still sat in their kart crossed the line
+  private line: string[] = []; // the racers in the order they stand on the grid, by id, the front first
+  private last = new Map<string, Vec3>(); // where each racer's kart was last tick
   private round: Round | null = null;
 
   override get state(): RacingState {
@@ -70,12 +74,13 @@ export class Racing extends Game {
   // now, each race is dealt a track of its own, and the first is set up for everyone to be put on
   // its grid.
   protected override begin(): void {
-    // The game's bots are listed first, so the people start every race behind them.
+    // The game's bots are listed first, so the people start the first race behind them.
     const everyone = this.room.everyone();
     this.racers = [...everyone.filter((p) => p.bot), ...everyone.filter((p) => !p.bot)].map((player) =>
       this.racerOf(player),
     );
     this.points = this.racers.map(() => 0);
+    this.line = this.racers.map((racer) => racer.id);
     const dealt = new Set<number>();
     while (dealt.size < this.races) dealt.add(Math.floor(this.room.random() * routes().length));
     this.tracks = [...dealt];
@@ -90,18 +95,21 @@ export class Racing extends Game {
     if (this.racers.some((racer) => racer.id === player.id)) return super.enter(player);
     this.racers.push(this.racerOf(player));
     this.points.push(0);
+    this.line.push(player.id);
     return this.round!.over === null ? super.enter(player) : this.room.haunt(player);
   }
 
-  // A racer starts a race sat in a kart of their own on its grid, in the order they're listed.
+  // A racer starts a race sat in a kart of their own on its grid: the first as they're listed, and
+  // each after it from the place they came in the one before.
   protected override place(player: PlayerState): PlayerState {
-    const here = this.racers.filter((r) => !r.gone);
-    const spot = gridOf(trackOf(this.round!.track), here.length)[here.findIndex((r) => r.id === player.id)];
+    const here = this.line.filter((id) => this.racers.some((r) => r.id === id && !r.gone));
+    const spot = gridOf(trackOf(this.round!.track), here.length)[here.indexOf(player.id)];
     return spot ? this.room.seat(player, spot, spot.yaw) : super.place(player);
   }
 
-  // A race is run from the tick its racers are let go: each is over the line as their kart crosses
-  // it on the track, and out the moment they're in no kart (theirs blew up). The first over starts
+  // A race is run from the tick its racers are let go: each is over the line as their kart goes
+  // through the sheet across it, on the track or flying off it, or is on the track past it, and
+  // out the moment they're in no kart (theirs blew up). The first over starts
   // the clock on the rest; when it runs out, or nobody is left racing, whoever is still out there
   // is out, the places are scored, and the leaderboard stands until the next race, or the results.
   override step(): void {
@@ -124,8 +132,11 @@ export class Racing extends Game {
         this.out(round, racer.id, player);
         continue;
       }
+      const from = this.last.get(racer.id);
+      this.last.set(racer.id, { ...kart.pos });
       const on = onTrack(track, kart.pos);
-      if (!withinTrack(on) || on.at < track.finish) continue;
+      const through = !!from && passed(finishOf(track), from, kart.pos);
+      if (!through && (!withinTrack(on) || on.at < track.finish)) continue;
       round.finished.push(racer.id);
       this.crossed.set(racer.id, tick);
       round.closes ??= tick + RACE.close * TICK_RATE;
@@ -140,7 +151,10 @@ export class Racing extends Game {
     }
     const left = racing(round, this.racers);
     if (left.length === 0 || tick >= (round.closes ?? round.go + RACE.limit * TICK_RATE)) {
-      for (const racer of left) this.out(round, racer.id, here.get(racer.id));
+      // Whoever ran out of time is out in the order they were running, the furthest back first.
+      const along = (id: string) => onTrack(track, this.last.get(id)!).at;
+      const late = placesOf(round, this.racers, along).filter((id) => left.some((r) => r.id === id));
+      for (const id of late.reverse()) this.out(round, id, here.get(id));
       round.finished.forEach((id, i) => {
         this.points[this.racers.findIndex((r) => r.id === id)] += pointsFor(i + 1, this.racers.length);
       });
@@ -168,6 +182,7 @@ export class Racing extends Game {
     if (round.number + 1 >= this.races) return this.finish();
     this.room.clear();
     this.stage();
+    this.line = placesOf(round, this.racers, () => null);
     this.round = this.setUp(round.number + 1);
     const here = new Map(this.room.everyone().map((p) => [p.id, p]));
     for (const racer of this.racers) {
@@ -190,6 +205,7 @@ export class Racing extends Game {
   // Race `number` of the game, about to be run: those who've left are out of it from the start.
   private setUp(number: number): Round {
     this.crossed.clear();
+    this.last.clear();
     return {
       number,
       track: this.tracks[number],

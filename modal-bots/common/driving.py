@@ -557,14 +557,16 @@ class Driver:
     def _drop_off(self, now: _Now) -> int | None:
         """Whether to hop now off where the road falls away from under it, for a flight it can
         trick in: the frame from the hop's to send the trick's press on, or None. A hop is
-        worth it where the road falls away fast enough that the kart, past where its hop would
-        come down on the flat, is still high enough over it to trick, long enough for the press to
-        be sure of it, with its line all but straight under the flight (in the air it hardly
+        worth it where the road falls away steeper than the kart is going down it, so far that it
+        gets high enough over it to trick, for long enough for the press to be sure of it, with
+        its line all but straight under the flight (in the air it hardly
         turns), nothing to fly off already, and no other kart in its way."""
         car, line, s = self.kart, self.line, now.s
         if s < self._dropped:
             return None
-        up, g, speed = car.hop * car.gravity / 2, car.gravity, now.pacing
+        up, g, speed = self._leap(now), car.gravity, now.pacing
+        if up is None:
+            return None
         y = now.kart.pos.y
         level = y - along(line.s, line.y, self._at, s)
         clear: float | None = None  # seconds into the flight it's high enough to trick
@@ -575,7 +577,7 @@ class Driver:
             over = y + up * t - g * t * t / 2 - road
             if over <= 0:
                 break
-            if clear is None and t > car.hop and over >= car.trick_clear + DROP_SPARE:
+            if clear is None and over >= car.trick_hopped + DROP_SPARE:
                 clear = t
         if clear is None or t - clear < DROP_WINDOW:
             return None
@@ -597,7 +599,7 @@ class Driver:
         if not self._takes(self.skill.drops, now.mood):
             self._dropped = s + run
             return None
-        return max(DROP_PRESS, round((clear - car.trick_early / 2) / TICK_SECONDS))
+        return max(DROP_PRESS + 1, round((clear - car.trick_early / 2) / TICK_SECONDS))
 
     def _dropping(self, now: _Now, steer: float) -> tuple[float, bool]:
         """The wheel and the key through a hop off a drop: the key down a moment for the hop and
@@ -610,11 +612,20 @@ class Driver:
             self._dropped = now.s + now.pacing * DROP_AFTER
         return _even(steer), f < DROP_PRESS or at <= f < at + DROP_PRESS
 
+    def _leap(self, now: _Now) -> float | None:
+        """m/s a hop begun now has it going up: the hop's on top of what the road's slope does, and
+        none (None) up a climb as fast as the hop."""
+        hop = self.kart.hop * self.kart.gravity / 2
+        rising = now.kart.vel.y
+        return None if rising >= hop else rising + hop
+
     def _hop(self, now: _Now, speed: float) -> float:
         """Seconds a hop begun now, at ``speed``, is in the air: longer where the road falls away
-        under it, shorter up a climb, and none where the climb is as fast as the hop."""
+        under it, shorter where it steepens, and none where it climbs as fast as the hop."""
         car, line = self.kart, self.line
-        up = car.hop * car.gravity / 2
+        up = self._leap(now)
+        if up is None:
+            return 0.0
         y = now.kart.pos.y
         level = y - along(line.s, line.y, self._at, now.s)
         t = 0.0

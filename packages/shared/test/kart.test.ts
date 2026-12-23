@@ -102,6 +102,7 @@ test('a press in the air tricks a kart the way its wheel is held, or neither way
   const k = createKart('standard', 1, { x: 0, y: 16, z: 0 }, 0);
   const gas = { gas: 1, steer: 0, drift: false };
   const press = (steer: number) => drive(k, { gas: 1, steer, drift: true }, TICK_DT, structures);
+  drive(k, gas, TICK_DT, structures);
   press(-1);
   assert.equal(k.trick?.way, -1);
   // Another press early in it is nothing; one after it's through is the next trick.
@@ -127,22 +128,34 @@ test('a press in the air tricks a kart the way its wheel is held, or neither way
   assert.equal(k.trick, null);
   drive(k, gas, 1, structures);
   assert.equal(k.turbo, null);
+  // Nor is one in a hop down an even slope, whenever it comes: the hop is up off the slope's fall.
+  const slope = world(ramp({ x: 0, z: 300 }, { x: 0, z: 0 }, 60, 9));
+  for (let wait = 1; wait < 20; wait++) {
+    const down = createKart('standard', 1, { x: 0, y: 59, z: 5 }, 0);
+    drive(down, gas, 2, slope);
+    drive(down, { ...gas, drift: true }, TICK_DT, slope);
+    drive(down, gas, wait * TICK_DT, slope);
+    drive(down, { ...gas, drift: true }, TICK_DT, slope);
+    drive(down, gas, 1, slope);
+    assert.equal(down.boosts, 0, `pressed ${wait} ticks into it`);
+  }
   // Up a jump's ramp flat out, a press well short of the lip waits for it, and is the trick off it.
   const early = createKart('standard', 1, { x: 0, y: 0, z: 0 }, 0);
   while (early.pos.z < 46) drive(early, gas, TICK_DT, structures);
   drive(early, { gas: 1, steer: 0, drift: true }, TICK_DT, structures);
   assert.ok(early.grounded && !early.hop, 'no hop up the ramp');
   while (early.grounded) drive(early, gas, TICK_DT, structures);
-  drive(early, gas, TICK_DT, structures);
+  drive(early, gas, 0.1, structures);
   assert.equal(early.trick?.way, 0, 'a trick off the lip, neither way with the wheel straight');
   // And one a moment after landing from a flight with no trick in it is that trick, late.
   const late = createKart('standard', 1, { x: 0, y: 0, z: 0 }, 0);
-  while (late.pos.z < 58 || !late.grounded) drive(late, gas, TICK_DT, structures);
+  while (late.down === null) drive(late, gas, TICK_DT, structures);
   drive(late, gas, 0.1, structures);
   drive(late, { gas: 1, steer: 0, drift: true }, TICK_DT, structures);
-  assert.ok(late.trick && late.grounded && !late.hop, 'a late trick, no hop');
-  assert.equal(late.turbo?.hold, TRICK.hold);
-  // Hopped off the platform's edge, it's off a ledge once it's falling faster than a hop comes down.
+  assert.equal(late.hop, null);
+  drive(late, gas, 0.2, structures);
+  assert.deepEqual([late.boosts, late.turbo?.hold], [1, TRICK.hold], 'a late trick');
+  // Hopped off the platform's edge, it's off a ledge once it's higher up than a hop alone takes it.
   const off = createKart('standard', 1, { x: 100, y: platform.h, z: 12 }, 0);
   while (off.pos.z < 28) drive(off, gas, TICK_DT, structures);
   drive(off, { gas: 1, steer: 0, drift: true }, TICK_DT, structures);
@@ -267,4 +280,25 @@ test('a kart flat out climbs a ramp rather than running into it, at any size it 
     big.vel.z = KARTS.standard.speed;
     assert.equal(drive(big, { gas: 1, steer: 0, drift: false }, 0.7, padded), 0, `built bigger, from ${from}`);
   }
+});
+
+test('a kart rolled slowly off a ledge tips over it nose first and slides off, its back tires on it till they leave, and comes down to stand level again', () => {
+  const structures = world(platform);
+  const k = createKart('standard', 1, { x: 100, y: platform.h, z: 27 }, 0);
+  k.vel.z = 3;
+  const roll = { gas: 0.01, steer: 0, drift: false };
+  const back = KARTS.standard.body.tires.back;
+  let tipped = 0; // the furthest its nose was down with its back tires still on the platform
+  while (k.pos.y > 1) {
+    drive(k, roll, TICK_DT, structures);
+    if (k.pos.z - back * Math.cos(k.pitch) < 30) {
+      tipped = Math.max(tipped, k.pitch);
+      const tires = k.pos.y + back * Math.sin(k.pitch);
+      assert.ok(tires > platform.h - 0.1, `held up by them: ${tires}`);
+    }
+  }
+  assert.ok(tipped > 0.25, `tipped over the edge: ${tipped}`);
+  drive(k, { gas: 0, steer: 0, drift: false }, 3, structures);
+  assert.deepEqual([k.grounded, k.pos.y], [true, 0]);
+  assert.ok(Math.abs(k.pitch) + Math.abs(k.roll) < 0.01, `level: ${k.pitch}, ${k.roll}`);
 });

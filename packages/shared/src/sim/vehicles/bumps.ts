@@ -1,9 +1,10 @@
-// Karts meeting karts: each is two circles, at its nose and its tail, as it meets walls (kart.ts).
+// Karts meeting karts: each is two circles, at its nose and its tail, as it meets walls (chassis.ts).
 // Two that overlap are parted, the lighter the more, and where they were closing, sent apart by
 // their weights. The Room bumps its karts once a tick, and every client bumps the karts it predicts
 // the same way, so a bump is seen where the two meet on its screen.
+import { bodyOf, noseOf } from './chassis';
+import type { KartState } from './kart';
 import { KARTS } from './karts';
-import { bodyOf, noseOf, type KartState } from './kart';
 
 const BUMP = 0.3; // of the speed two karts closed at that they part at
 

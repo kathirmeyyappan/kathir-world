@@ -6,12 +6,14 @@ import { AVATARS, type AvatarId } from '../avatars';
 export type KartId = 'standard';
 
 // The box a kart drives as, in metres: its width and length on the ground and its height from the
-// ground up, the middle of its underside its position; and the driver's seat, where the body sits:
-// up from the underside and forward of its middle.
+// ground up, the middle of its underside its position; where its tires meet the ground, how far to
+// either side of its middle and how far ahead of it and behind; and the driver's seat, where the
+// body sits: up from the underside and forward of its middle.
 export interface KartBody {
   width: number;
   length: number;
   height: number;
+  tires: { side: number; front: number; back: number };
   seat: { y: number; z: number };
 }
 
@@ -39,7 +41,14 @@ export const KARTS: Record<KartId, KartSpec> = {
     weight: 1,
     miniTurboTime: 1,
     wrenches: 5,
-    body: { width: 1.75, length: 2.86, height: 0.99, seat: { y: 0.31, z: -0.09 } }, // scripts/kart-model.py
+    // scripts/kart-model.py
+    body: {
+      width: 1.75,
+      length: 2.86,
+      height: 0.99,
+      tires: { side: 0.69, front: 0.48, back: 0.78 },
+      seat: { y: 0.31, z: -0.09 },
+    },
   },
 };
 

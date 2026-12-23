@@ -1,29 +1,31 @@
 // How a kart drives (its stats are its row in karts.ts): the gas and the brake along it, the
 // wheel turning it, the wheels taking back a slide sideways, a drift and the mini-turbo it gives,
-// rolling up kerbs and ramps and flying off them, and walls in the way. The Room steps every kart
-// with its driver's keys, and the driver's client steps its own the same way to predict it.
+// and a trick and its boost. How its body then rides the ground, flies off it and meets walls is
+// chassis.ts. The Room steps every kart with its driver's keys, and the driver's client steps its
+// own the same way to predict it.
 //
 // A drift: a press of the drift key hops the kart, and the way the wheel is held over as it hops,
 // or first goes over in the hop, is the hop's; landing with the key still held, at speed, it
 // drifts that way whatever the wheel has done since, turning tighter or wider as the wheel is held
 // into the turn or out of it. A hop the wheel stayed straight through lands in no drift, and one
-// begins the way the wheel next goes over. Drifting on the ground brings it to a spark, blue, then yellow, then purple
-// (SPARKS), and letting go of the key on one is a mini-turbo: its top speed raised by half over
-// TURBO.rise, held as long as the spark gives, and let down over TURBO.fall.
+// begins the way the wheel next goes over. Drifting on the ground brings it to a spark, blue, then
+// yellow, then purple (SPARKS), and letting go of the key on one is a mini-turbo: its top speed
+// raised by half over TURBO.rise, held as long as the spark gives, and let down over TURBO.fall.
 //
-// A trick: a press of the drift key in the air (off a ramp or a ledge; not its own hop's) tricks
+// A trick: a press of the drift key in a flight (off a ramp or a ledge; a hop is none) tricks
 // it left or right, the way the wheel is held, or with it held neither way, neither: a trick
 // straight up, which turns nothing. Landing after one is a boost like a mini-turbo's held for
 // TRICK.hold. With the wheel held its way through it, a trick edges the kart across that way
 // (TRICK.edge): the one way to shift where a flight comes down.
-import type { Footing, Structures } from '../collision';
-import { EYE_HEIGHT, GRAVITY } from '../constants';
+import type { Structures } from '../collision';
+import { EYE_HEIGHT } from '../constants';
 import type { ActionModes } from '../items';
 import { takeLook } from '../player';
 import { SURFACES } from '../surfaces';
 import type { InputFrame, PlayerState, Vec3 } from '../types';
-import { KARTS, type KartBody, type KartId, type KartSpec } from './karts';
-import { carried, type Rescue } from './rescue';
+import { bodyOf, kerbOf, moveChassis, noseOf, rightOf, type Chassis, type KartStep } from './chassis';
+import { KARTS, type KartId, type KartSpec } from './karts';
+import { carried, countDown, type Rescue } from './rescue';
 
 // What a kart's driver asks of it this tick: the gas (1, W) or the brake (-1, S, which backs it up
 // once it's stopped), the wheel (-1 full left, A, to 1 full right, D) and the drift key (Space).
@@ -41,22 +43,16 @@ export const KART_ACTIONS = { drift: 'hold', exit: 'tap' } satisfies ActionModes
 
 export type Spark = 1 | 2 | 3; // blue, yellow, purple
 
-export interface KartState {
-  kart: KartId;
-  size: number; // how many times its model's size it's built at, to seat its driver (karts.ts `sizeFor`)
-  pos: Vec3; // the middle of its underside
-  yaw: number; // the way its nose points: 0 along +z, turning right as it grows, as a look does
-  vel: Vec3; // m/s
+export interface KartState extends Chassis {
   wheel: number; // how far over the wheel is, -1 full left to 1 full right: it follows the keys
   // The keys as its driver last held them: what a press of the drift key is told from, what its
   // engine is heard by, and what it's taken to go on holding until it's told otherwise.
   keys: KartControls;
-  grounded: boolean;
   // Seconds since the drift key went down, not counting those up a ramp, for as long as that
   // press can still be a trick (TRICK.early): none once it has been one, or is older.
   press: number | null;
-  // Seconds since it came down from a flight it did no trick in, for as long as a press can
-  // still be that trick (TRICK.late).
+  // Seconds since it came down from a flight it could have tricked in and didn't, for as long as
+  // a press can still be that trick (TRICK.late).
   down: number | null;
   // The hop a press gives, from leaving the ground until it lands: its way is the way the wheel was
   // held over as it hopped, or first went over in the air after (1 right), which the drift it lands
@@ -78,16 +74,12 @@ export interface KartState {
   pad: boolean;
   // Seconds left of reeling from what it ran into (REEL), its tires doing nothing: 0 out of one.
   reel: number;
+  // Seconds until Lakitu comes for it, there only while its driver has it off the floor it's held
+  // to (rescue.ts).
+  due: number | null;
   // In Lakitu's hands, fished back from the ground past the world's edge (rescue.ts): there only
   // for as long as it is, and nothing drives it meanwhile.
   rescue?: Rescue;
-}
-
-// What came of a tick: how fast it was going into what it ran into, square to it (0 for nothing),
-// and how fast it came down onto the ground if it landed.
-export interface KartStep {
-  impact: number;
-  landing: number;
 }
 
 // A boost: how many times its speed a kart's top speed is at the full of one, and the seconds it
@@ -100,19 +92,18 @@ export const SPARKS = [
   { after: 2.25, hold: 2 },
   { after: 3.5, hold: 3 },
 ];
-// A trick: the metres over the ground under it a kart has to be for a press to trick it (`clear`:
-// more than its own hop lifts it, so the top of a climb or a bump in the road is no flight); how
-// long before it's up there its press may come (`early`: shorter than a hop lasts, so the press
-// that hopped it is forgotten by the time it's down; on a ramp carrying it up it keeps to the lip
-// however long), the seconds it takes, through which another can't begin, and the seconds its
-// boost holds at full, rising and falling as a mini-turbo's.
-// A press may come late too: up to `late` seconds after landing, where it came down as fast as a
-// fall from `clear` up, or faster, it's the trick the flight didn't have, boosting at once.
+// A trick: the metres over the ground under it a kart has to have been for its flight to be one to
+// trick in (`clear`: more than a bump in the road or a kerb gives), and in a flight it hopped into,
+// `hopped`: well over what a hop alone gives it on any slope, so only one that carries it off a
+// ledge or a ramp's end. How long before that its press may come (`early`, but never the press
+// that hopped it; on a ramp carrying it up it keeps to the lip however long), the seconds it takes,
+// through which another can't begin, and the seconds its boost holds at full, rising and falling as
+// a mini-turbo's.
+// A press may come late too: up to `late` seconds after landing from a flight it could have
+// tricked in, it's the trick that flight didn't have, boosting at once.
 // `edge` is the m/s across its way a trick has given the kart by its end, the wheel held full that
 // way through it: about the kart's own width by the time a jump comes down.
-export const TRICK = { clear: 0.5, early: 0.3, late: 0.25, seconds: 0.7, hold: 0.8, edge: 2 };
-// m/s a kart comes down at from TRICK.clear up: the least a flight lands at.
-const FLIGHT_LANDING = Math.sqrt(2 * GRAVITY * TRICK.clear);
+export const TRICK = { clear: 0.5, hopped: 1.2, early: 0.3, late: 0.25, seconds: 0.7, hold: 0.8, edge: 2 };
 // A boost pad's boost (surfaces.ts `boost`): held at full for as long as the kart is on the pad,
 // which drives it on as the gas would whatever its pedal, and for `hold` seconds after it leaves,
 // unless the boost it came with has longer than that left.
@@ -161,14 +152,8 @@ const REVERSE = 0.35; // of its speed: flat out backing up
 const BRAKING = 2.5; // times its acceleration: braking while still rolling forward
 const COAST = 1.5; // times its acceleration: slowing with no key held, so it stops soon after the gas is let go
 export const WHEEL_RATE = 8; // per second: how fast the wheel follows the keys, full over in an eighth of a second
-// Metres: a kerb or a ramp's lip a kart at its model's size rolls up onto rather than running into.
-// One built bigger rolls up as much more (`kerbOf`): its circles reach as much further up a slope.
-export const STEP = 0.4;
-const ROLL = 0.25; // of its width: the most it moves between looks at the ground under it
-// m/s: over a crest, how much faster upward it's going than the ground it comes onto would carry
-// it, past which it leaves the ground: at its speed, a slope's top a sixth steeper than what follows.
-export const LIFT = 3;
-export const HOP = 4.2; // m/s up: a press of the drift key, 0.44 m up and 0.42 s to come down on the flat
+// m/s up off the ground, however that's sloped: a press of the drift key, 0.44 m up and down again in 0.42 s.
+export const HOP = 4.2;
 const DRIFT_HOLD = 0.3; // of the wheel: held this far over or more, it's held a way, a hop's, a drift's or a trick's
 // In a drift, how tight it turns, as a share of its turn with the wheel full over: with the wheel
 // held out of the drift's way (all but straight, so a drift can be carried round a long bend),
@@ -180,7 +165,6 @@ export const DRIFT_TURN = { wide: 0.2, neutral: 0.6, tight: 1.25 };
 // tightest turn there is comes on the most gently.
 export const DRIFT_EASE = { turn: 0.45, tight: 0.7 };
 export const AIR_STEER = 0.3; // of its turn, in the air
-const BOUNCE = 0.3; // of the speed it ran into a wall at, back off it
 // Run into at `from` m/s or more, square to what it hit, a kart reels for `seconds`: its tires do
 // nothing, neither driving it nor slowing it, so it rolls back off the wall as it bounced and the
 // gas, held, doesn't take the bounce back at once. A slower touch, or a scrape along a wall, is none.
@@ -192,10 +176,14 @@ export function createKart(kart: KartId, size: number, pos: Vec3, yaw: number): 
     size,
     pos: { ...pos },
     yaw,
+    pitch: 0,
+    roll: 0,
+    spin: { pitch: 0, roll: 0 },
     vel: { x: 0, y: 0, z: 0 },
+    grounded: false,
+    aloft: 0,
     wheel: 0,
     keys: IDLE,
-    grounded: false,
     press: null,
     down: null,
     hop: null,
@@ -205,6 +193,7 @@ export function createKart(kart: KartId, size: number, pos: Vec3, yaw: number): 
     boosts: 0,
     pad: false,
     reel: 0,
+    due: null,
   };
 }
 
@@ -229,22 +218,9 @@ export function ride(
 ): KartStep {
   if (frame) takeLook(p, frame);
   const step = stepKart(k, controlsOf(held ? null : frame), dt, structures);
+  countDown(k, dt, structures);
   seat(p, k);
   return step;
-}
-
-// The kerb kart `k` rolls up onto, at the size it's built at: everything about how it meets the
-// ground is to its size, so one built bigger climbs what the model does, a pad's edge up a ramp
-// included, where its wider circles would else find a wall.
-export function kerbOf(k: KartState): number {
-  return STEP * k.size;
-}
-
-// The box kart `k` drives as, at the size it's built at.
-export function bodyOf(k: KartState): KartBody {
-  const { width, length, height, seat } = KARTS[k.kart].body;
-  const s = k.size;
-  return { width: width * s, length: length * s, height: height * s, seat: { y: seat.y * s, z: seat.z * s } };
 }
 
 // The eye point of a driver sat in kart `k`, their feet on its seat.
@@ -275,26 +251,22 @@ export function stepKart(k: KartState, c: KartControls, dt: number, structures: 
   if (k.down !== null && (k.down += dt) > TRICK.late) k.down = null;
   // Up a ramp as fast as a hop would lift it: there's no hop to make, and a press waits for the lip.
   const climbing = k.grounded && k.vel.y >= HOP;
-  const hopped = hopping(k); // in its own hop as the tick begins, for whether a landing is a hop's
   if (pressed) k.press = 0;
   else if (k.press !== null && !climbing && (k.press += dt) > TRICK.early) k.press = null;
-  if (pressed && k.grounded && canTrick(k, structures)) {
-    // Just down from a flight with no trick in it: the press is that trick, late.
+  if (k.press !== null && canTrick(k)) {
+    // In a flight with no trick still running, at once or as soon as one that came early can be;
+    // or just down from one with no trick in it, late, and boosting as it would have landing, or
+    // in a bounce, as it comes down from that.
     k.trick = { way: wayOf(steer) ?? 0, t: 0 };
-    boost(k, TRICK.hold);
+    if (k.grounded) boost(k, TRICK.hold);
     k.press = k.down = null;
   } else if (pressed && k.grounded && !k.drift && !climbing) {
-    k.vel.y = HOP;
+    k.vel.y += HOP;
     k.grounded = false;
     k.hop = { way: null };
-  }
-  if (k.hop) k.hop.way ??= wayOf(steer);
-  // A press is a trick as soon as the kart is in a flight with no trick still running: at once up
-  // there, and off the lip for one that came a moment early.
-  if (k.press !== null && !k.grounded && canTrick(k, structures)) {
-    k.trick = { way: wayOf(steer) ?? 0, t: 0 };
     k.press = null;
   }
+  if (k.hop) k.hop.way ??= wayOf(steer);
   if (k.trick) k.trick.t += dt;
   // In the air, the wheel held a trick's way edges the kart across that way for as long as the
   // trick runs.
@@ -314,15 +286,15 @@ export function stepKart(k: KartState, c: KartControls, dt: number, structures: 
   k.yaw += ((lock * speed) / (spec.handling / 2)) * dt;
   if (k.grounded && k.reel === 0) drive(k, spec, c.gas, dt, structures);
   else k.pad = false;
-  const { impact, footing } = move(k, dt, structures);
+  const tricky = flown(k); // whether the flight it may be about to land from is one to trick in
+  const { impact, landing } = moveChassis(k, dt, structures);
   k.reel = impact >= REEL.from ? REEL.seconds : Math.max(0, k.reel - dt);
-  const landing = settle(k, dt, footing);
   if (landing > 0 && k.trick) {
     boost(k, TRICK.hold);
     k.trick = null;
-  } else if (landing >= FLIGHT_LANDING && !hopped) k.down = 0;
-  const landed = landing > 0 ? k.hop : null;
-  if (landing > 0) k.hop = null;
+  } else if (landing > 0 && tricky) k.down = 0;
+  const landed = k.grounded ? k.hop : null;
+  if (k.grounded) k.hop = null;
   // The drift key held on the ground at speed begins a drift: the way of the hop it lands from,
   // or with no hop's way to go, the way the wheel is over, whenever it goes over.
   if (k.grounded && !k.drift && c.drift && forwardSpeed(k) >= DRIFT_FROM * spec.speed) {
@@ -349,20 +321,17 @@ function boost(k: KartState, hold: number, spark: Spark | null = null): void {
   k.boosts++;
 }
 
-// Whether a press of the drift key now is a trick: in a flight with no trick still running (in
-// the air other than by its own hop, with TRICK.clear or more between it and the ground under its
-// middle), or just down from a flight that had none (a late one).
-export function canTrick(k: KartState, structures: Structures): boolean {
+// Whether a press of the drift key now is a trick: in a flight to trick in with no trick still
+// running, or just down from one that had none (a late one), bouncing or not.
+export function canTrick(k: KartState): boolean {
   if (k.rescue) return false;
-  if (k.grounded) return k.down !== null;
-  if (hopping(k) || (k.trick && k.trick.t < TRICK.seconds)) return false;
-  return k.pos.y - structures.groundAt(k.pos.x, k.pos.z, k.pos.y + kerbOf(k)) >= TRICK.clear;
+  if (k.down !== null) return true;
+  return !k.grounded && flown(k) && !(k.trick && k.trick.t < TRICK.seconds);
 }
 
-// Whether it's in the hop a press gave it: up and back down to where it left the ground. Falling
-// faster than a hop comes down, it has gone off something, and is in the air as off any ledge.
-function hopping(k: KartState): boolean {
-  return k.hop !== null && k.vel.y >= -HOP;
+// Whether it's in a flight to trick in: off a ramp, a crest or a ledge, and no hop on the road.
+function flown(k: KartState): boolean {
+  return k.aloft >= (k.hop ? TRICK.hopped : TRICK.clear);
 }
 
 // The way the wheel is held over (1 right), or null with it held neither way.
@@ -384,15 +353,6 @@ export function turboShare(turbo: KartState['turbo']): number {
   if (t < rise) return 1 + ((boost - 1) * t) / rise;
   if (t < rise + hold) return boost;
   return 1 + (boost - 1) * Math.max(0, 1 - (t - rise - hold) / fall);
-}
-
-// The unit way its nose points, and the unit way to its right, across the ground.
-export function noseOf(yaw: number): { x: number; z: number } {
-  return { x: Math.sin(yaw), z: Math.cos(yaw) };
-}
-
-function rightOf(yaw: number): { x: number; z: number } {
-  return { x: Math.cos(yaw), z: -Math.sin(yaw) };
 }
 
 // How fast it's going along its nose, m/s: less than nothing backing up.
@@ -465,75 +425,4 @@ function drive(k: KartState, spec: KartSpec, gas: number, dt: number, structures
   k.vel.z = f.z * along + r.z * across;
   // Along the slope underfoot, so it carries on up off a ramp's end.
   k.vel.y = footing.slope.x * k.vel.x + footing.slope.z * k.vel.z;
-}
-
-// Across the ground by its velocity as two circles, at its nose and its tail, each as wide as it,
-// pushed out of what's in the way: a corner hit turns it, and what it ran into takes the speed it
-// had into it, square to it, all but a bounce. Each circle, and its middle, rolls along the ground
-// under it, a ROLL at a time, up onto whatever is within a kerb's height of where it was, so a
-// slope is climbed end by end however fast it's taken and only a face taller than a kerb is a
-// wall. Returns the speed it ran into something at, and the ground its middle has rolled onto.
-function move(k: KartState, dt: number, structures: Structures): { impact: number; footing: Footing } {
-  const { width, length, height } = bodyOf(k);
-  const f = noseOf(k.yaw);
-  const half = (length - width) / 2;
-  const dx = k.vel.x * dt;
-  const dz = k.vel.z * dt;
-  // The highest ground at a spot within a kerb's height of the ground it came from, or of its underside.
-  const kerb = kerbOf(k);
-  const rolled = (x: number, z: number, from: number) => structures.footing(x, z, Math.max(from, k.pos.y) + kerb);
-  const end = (side: 1 | -1) => {
-    const [x, z] = [k.pos.x + side * f.x * half, k.pos.z + side * f.z * half];
-    return { x, y: k.pos.y, z, ground: rolled(x, z, k.pos.y).y };
-  };
-  const nose = end(1);
-  const tail = end(-1);
-  let footing = rolled(k.pos.x, k.pos.z, k.pos.y);
-  const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / (width * ROLL)));
-  for (let i = 0; i < steps; i++) {
-    for (const e of [nose, tail]) {
-      e.ground = rolled(e.x + dx / steps, e.z + dz / steps, e.ground).y;
-      const under = Math.max(k.pos.y, e.ground);
-      structures.move(e, dx / steps, dz / steps, { head: under + height, reach: under + kerb, radius: width / 2 });
-    }
-    footing = rolled((nose.x + tail.x) / 2, (nose.z + tail.z) / 2, footing.y);
-  }
-  const push = { x: (nose.x + tail.x) / 2 - (k.pos.x + dx), z: (nose.z + tail.z) / 2 - (k.pos.z + dz) };
-  k.pos.x += dx + push.x;
-  k.pos.z += dz + push.z;
-  if (Math.hypot(nose.x - tail.x, nose.z - tail.z) > 1e-6) k.yaw = Math.atan2(nose.x - tail.x, nose.z - tail.z);
-  const pushed = Math.hypot(push.x, push.z);
-  if (pushed < 1e-6) return { impact: 0, footing };
-  const n = { x: push.x / pushed, z: push.z / pushed };
-  const into = -(k.vel.x * n.x + k.vel.z * n.z);
-  if (into <= 0) return { impact: 0, footing };
-  k.vel.x += n.x * into * (1 + BOUNCE);
-  k.vel.z += n.z * into * (1 + BOUNCE);
-  return { impact: into, footing };
-}
-
-// Onto the ground its middle has rolled onto: followed while it's down, as long as it falls away
-// no faster than a slope it's on would carry it and doesn't turn down from under it over a crest
-// (LIFT), else left to fly and fall. Returns how fast it came down if it landed.
-function settle(k: KartState, dt: number, footing: Footing): number {
-  const ground = footing.y;
-  const along = footing.slope.x * k.vel.x + footing.slope.z * k.vel.z; // m/s up, kept to this ground
-  if (k.grounded) {
-    const kerb = kerbOf(k);
-    const follows = Math.max(kerb / 4, -k.vel.y * dt + kerb / 8);
-    if (ground >= k.pos.y - follows && k.vel.y - along <= LIFT) {
-      k.pos.y = ground;
-      return 0;
-    }
-    k.grounded = false;
-  }
-  k.vel.y -= GRAVITY * dt;
-  k.pos.y += k.vel.y * dt;
-  if (k.pos.y > ground) return 0;
-  k.pos.y = ground;
-  if (k.vel.y > along) return 0; // going up faster than the ground under it: just off a crest, not down on it
-  const landing = -k.vel.y;
-  k.vel.y = 0;
-  k.grounded = true;
-  return Math.max(landing, 1e-6);
 }

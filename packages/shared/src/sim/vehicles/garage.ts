@@ -16,20 +16,8 @@ import type { ItemState } from '../items';
 import { takeLook } from '../player';
 import type { InputFrame, PlayerState, Vec3 } from '../types';
 import { throwWalker } from '../walker';
-import {
-  IDLE,
-  bodyOf,
-  createKart,
-  impactDamage,
-  kerbOf,
-  noseOf,
-  ride,
-  seat,
-  stepKart,
-  wearOf,
-  type KartState,
-  type KartStep,
-} from './kart';
+import { bodyOf, kerbOf, noseOf, type KartStep } from './chassis';
+import { IDLE, createKart, impactDamage, ride, seat, stepKart, wearOf, type KartState } from './kart';
 import { bumpKarts } from './bumps';
 import { KARTS, sizeFor, type KartId } from './karts';
 import { watch, watchFrom, type Watch } from './rescue';
@@ -209,7 +197,7 @@ export class Garage {
     k.driver = null;
     k.drift = k.trick = k.hop = null;
     k.keys = IDLE;
-    k.press = k.down = null;
+    k.press = k.down = k.due = null;
     p.item = keep.stowed.item;
     p.gear = keep.stowed.gear;
     keep.stowed = { item: null, gear: null };
@@ -258,7 +246,7 @@ export class Garage {
     else keep.frame = null;
     k.size = sizeFor(p.avatar);
     this.worn(k, ride(p, k, keep.frame, dt, this.structures, held));
-    watch(keep.watch, k, dt, this.structures);
+    watch(keep.watch, k, this.structures);
   }
 
   // Whether the kart `p` drives is in Lakitu's hands (rescue.ts), which there's no getting out of.

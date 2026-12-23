@@ -80,6 +80,9 @@ import {
   isRacing,
   trackOf,
   courseOf,
+  finishOf,
+  gridOf,
+  ROAD_WIDTH,
   layTrack,
   onTrack,
   routes,
@@ -798,7 +801,7 @@ test("a shootout: the teams start apart indoors in their colours; a kill of the 
   assert.equal(sees(idc), 'plain');
 });
 
-test("a race: racers start held on the grid in karts there's no getting out of; the first over the line starts the clock on the rest; whoever's kart blows up, or who runs out of time, is out of it and a ghost; places score, the next race puts everyone still here back on a grid, to another soundtrack, and after the last the results stand", () => {
+test("a race: racers start held on the grid in karts there's no getting out of; the first over the line starts the clock on the rest; whoever's kart blows up, or who runs out of time, is out of it and a ghost; places score, the next race puts everyone still here back on a grid in the places they came, to another soundtrack, and after the last the results stand", () => {
   const room = new Room('race', { seed: 9, mode: 'racing', pickupAreas: [] });
   const a = link();
   const ida = room.join('alice', a, { made: true })!;
@@ -866,10 +869,29 @@ test("a race: racers start held on the grid in karts there's no getting out of; 
     'the next race: all back on a grid',
   );
   assert.notEqual(game().soundtrack!.on, first, 'to another of its soundtracks');
+  // The grid is the last race's places: its winner at the front, then the last to be out of it.
+  const track = trackOf(round().track);
+  const behind = (id: string) => {
+    const { x, z } = kart(id).pos;
+    return gridOf(track, 3).findIndex((spot) => Math.hypot(spot.x - x, spot.z - z) < 1);
+  };
+  assert.deepEqual([ida, idc, idb].map(behind), [0, 1, 2]);
   room.leave(idb);
   assert.ok(game().racers[1].gone && round().out.includes(idb), 'a leaver is out of it, and stays on the board');
   while (room.tick < round().go) room.step();
-  over(idc);
+  // Flown through the sheet across the finish, off the side of the road, is over the line.
+  const { middle, yaw } = finishOf(track);
+  const thrown = (along: number) => {
+    const out = ROAD_WIDTH / 2 + 8;
+    const [x, z] = [middle.x + Math.cos(yaw) * out, middle.z - Math.sin(yaw) * out];
+    const at = { x: x + Math.sin(yaw) * along, y: middle.y + 4, z: z + Math.cos(yaw) * along };
+    Object.assign(kart(idc).pos, at);
+    Object.assign(kart(idc).vel, { x: 0, y: 0, z: 0 });
+    room.step();
+  };
+  thrown(-1);
+  assert.deepEqual(round().finished, []);
+  thrown(1);
   over(ida);
   assert.deepEqual(round().finished, [idc, ida]);
   assert.ok(round().over !== null, 'run, with nobody left racing');
@@ -2747,6 +2769,10 @@ test("a kart held to a course (a race's track) is slowed off it but for a boost,
   const on = onTrack(track, k.pos);
   assert.ok(on.off < 0.5 && Math.abs(on.at - 10) < SPACING_SLACK, `on its middle where it left: ${on.at}, ${on.off}`);
   assert.ok(Math.abs(Math.sin(k.yaw - s.yaw)) < 0.01 && Math.cos(k.yaw - s.yaw) > 0, `the way it runs: ${k.yaw}`);
+  // Off the world, he's there all but at once, the kart bouncing where it fell or not.
+  Object.assign(k.pos, { x: 5000, y: OUTSIDE_HEIGHT + 0.5, z: 5000 });
+  for (let i = 0; i < RESCUE.fallen * TICK_RATE + 1; i++) driving(room, ids[0], 0);
+  assert.ok(k.rescue, 'and sooner for one that fell off the world');
 });
 
 test('a kart dropped from out of bounds is fished back onto the road, not set down out there again', () => {

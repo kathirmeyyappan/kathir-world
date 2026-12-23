@@ -423,8 +423,10 @@ A series of races, each on a track of its own, in karts, for points.
   two minutes flat out in the Standard Kart). It ends at a dead-end island or on the floor the
   buildings stand on, which it may run onto but never through. Each race has a new one, found at
   random. A checkered line is drawn across the floor where it ends.
-- Every race begins with each racer sat in a kart in their livery, lined up at the start, engines
-  idling, held there for five seconds: "follow the green to the end as fast as you can!" for two,
+- Every race begins with each racer sat in a kart in their livery, lined up at the start in the
+  places they came in the race before (whoever was out of it at the back, the first to go out last
+  of all; in the first race the bots in front and the people behind them), engines idling, held
+  there for five seconds: "follow the green to the end as fast as you can!" for two,
   then a count of three. For those two seconds the new track's map stands over the view, the
   track lit on it, with which race it is and how long the track is. Lakitu hangs the starting
   lights over the road ahead of them: a lamp lights red with each second of the count, with a
@@ -433,13 +435,17 @@ A series of races, each on a track of its own, in karts, for points.
 - Driving is driving. Nobody gets out (E does nothing), and the only commands are looks on foot.
 - Off the track a kart goes no faster than `OFF_COURSE` (0.6) of its speed unless a boost is
   carrying it. On floor at the track's level it may stray up to `STRAY` (10 m) past the track's
-  edge, where a wall of red hexagons stands, shown only as a racer comes near it; past that, the
-  red box says they're off, and after two seconds Lakitu sets the kart back on the track where it
-  left. Down on the ground past the world's edge he comes after one. The floor off the
+  edge, where a wall of red hexagons stands, shown only as a racer comes near it; past that, the red
+  box says they're off and counts down to Lakitu, who after two seconds sets the kart back on the
+  track where it left. Down on the ground past the world's edge he comes after a fifth of one. The
+  floor off the
   track is drawn grey, and where the track crosses open floor (an island, the buildings' floor at its end) its
   sides get the bold green border the floor's edge has, since what's beyond them is grey. The maps
   dull everything but the track and mark the other racers boldly.
 - The HUD's top right says, hugely, what place the racer is in.
+- Over the finish stands a checkered sheet, seen through: 25 m out either side of the road's middle,
+  12 m down and 18 m up. Going through it any way at all is finishing, in the air, off the side of
+  the road or on the way down off it.
 - Crossing the line brings a kart to a stop and tells its racer their place. All of the disc the
   track ends on is in play, so a kart over the line has the whole platform to stop on, and Lakitu
   comes only for one that falls off it. Five seconds on, the racer is let out, their kart gone
@@ -460,8 +466,10 @@ the
 `round` being run: its track (a place in `routes()`), the tick it's let `go`, the tick it `closes`
 once someone has finished, who has `finished` in order, who's `out`, and once it's run the tick
 the next begins. The referee (`Racing`, `referee.ts`) deals the tracks as the game begins, seats
-every racer in a kart on the grid, the game's bots in front and the people behind them (`ModeRoom.seat`, the garage's `park`), and each tick asks the
-track where every racer's kart is (`onTrack`): over the line is finished, in no kart is out
+every racer in a kart on the grid, in the order of its `line` (the last race's `placesOf`;
+`ModeRoom.seat`, the garage's `park`), and each tick asks where every racer's kart is: gone through
+the finish's sheet since the last (`passed`, `sim/finish.ts`), or on the track past it (`onTrack`),
+is finished, in no kart is out
 (`ModeRoom.haunt`: a ghost until the next race), and when the clock on the rest runs out, or
 nobody is left racing, the places are scored (`pointsFor`) and the leaderboard stands. Its rules
 (`rules.ts`) are what the Room and the client both ask: only looks on foot are allowed, the
@@ -473,7 +481,8 @@ that tick on from the last it heard, one for each frame not yet answered).
 The client's part (`modes/racing/hud.ts`) is read off that state and the karts in the snapshot,
 with nothing more sent: the grid's words and its count and GO!, by the same count of the Room's
 tick the kart is let go by; a racer's place, hugely, in the top right (`placesOf`: over the line
-in the order crossed, then by how far along the track each kart is, then whoever's out), with
+in the order crossed, then by how far along the track each kart is, then whoever's out, the last to
+go first), with
 which race it is and, once someone has finished, the clock on the rest, flashing through its last
 ten seconds; over the view, who finished and how long is left, the place a racer finished in, or
 ELIMINATED; and when the race is run, its leaderboard (each racer's points so far and what the
@@ -582,9 +591,10 @@ the course karts are held to (`Structures.course`, a `Course`, `sim/vehicles/res
 drive alike: off it a kart's step holds it to `OFF_COURSE` of its speed unless a boost carries it
 (`kart.ts`), and a driven kart's watch counts it off once it's `STRAY` past the course on its
 level, or on no level of it (`strayed`, `sim/vehicles/rescue.ts`): `RESCUE.strayed` (two seconds)
-on, Lakitu sets it down on the track's middle where it left, nose along it, as he does a kart
-stranded on the ground past the world's edge after `RESCUE.stranded` (one). The client asks the
-same of the kart it predicts, for the red box, stands a `Barrier` (`render/Barrier.ts`: a wall of
+on, Lakitu sets it down on the track's middle where it left, nose along it, as he does a kart down
+on the ground past the world's edge after `RESCUE.fallen` (a fifth of one; with no course,
+`RESCUE.stranded`, two). The client counts the same down for the kart it predicts (`KartState.due`),
+for the red box, stands a `Barrier` (`render/Barrier.ts`: a wall of
 red hexagons along lines on the ground, seen only near the player) along where a kart strays
 (`render/strayLines.ts`, traced from `pastTrack`), and draws the
 track wherever the floor is drawn, whichever mode narrowed it: the ground's shader reads a picture of
@@ -592,7 +602,9 @@ the track from above (`render/RoadMasks.ts`, made as the track is set, `Environm
 texel to four metres saying how far across the track each spot is at the height it runs at, for
 both levels where a deck goes over a road) and draws what's off it grey, as the ground past the
 edge is, with a bold line of the grid along its sides, so it reads as the one way through where it
-crosses open floor; `render/FinishLine.ts` lays the checkered line across its finish; and every
+crosses open floor; `render/FinishLine.ts` lays the checkered line across its finish and draws the
+sheet standing on it (`finishOf`, `sim/finish.ts`, which the referee finishes karts by: it stops
+short of any other part of the track, so nobody goes through it before they finish); and every
 map (`ui/MapCanvas.ts`, the frame's `track`) dulls all but the track, lights it, marks the line,
 and draws everyone as boldly as you.
 

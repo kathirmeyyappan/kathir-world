@@ -224,8 +224,9 @@ anything that can wait off the path everyone pays:
   its files are here, and a fetch that fails is tried again by the next frame that wants it
   (`render/fetchOnce.ts`, as a look's is).
 - Lakitu's files (his body with his rod, his hook and their picture, about 80 KB) are fetched the
-  first time a driver is seen stranded within `SCOPED_SIGHT`, a second before he comes
-  (`wantLakitu` in `render/lakitu/Lakitu.ts`). A rescue never waits on them: until they're here
+  first time a driver is seen waiting on him within `SCOPED_SIGHT`, two seconds before he comes
+  (`wantLakitu` in `render/lakitu/Lakitu.ts`; in a race, where that's a fifth of one, they're
+  already here with the starting lights below). A rescue never waits on them: until they're here
   the kart is hoisted and set down with nobody holding it. The starting lights he hangs at a
   race's start (a part and its picture, about 75 KB) are fetched with him as he first comes to
   start one (`wantStartLights`, `render/lakitu/StartLights.ts`), five seconds before the grid is
@@ -641,7 +642,7 @@ over it at the least and no lip a kart could fly off up into the deck; check the
 deck's marks, and that no bank stands on another road's floor, in a scratch script after moving
 either.
 A slope's top a sixth or more steeper than what
-follows is left in the air at a kart's speed (`LIFT` in `kart.ts`), so a hill with a sharp top is
+follows is left in the air at a kart's speed (`LIFT` in `chassis.ts`), so a hill with a sharp top is
 flown off and a gentle ridge, or a graded climb, isn't. After changing one, drive every road both ways
 with `stepKart` in a scratch script, flat out and boosted, and check nothing is hit and no landing
 costs a wrench.
@@ -983,7 +984,7 @@ built from, so a change rebuilds only the maps it touches:
   full life. Built at once.
 - **The karts** (`karts.ts`, `karts.py`): how each kart drives, as much of it as a driver plans
   by (its speed, plain and boosted, its turn, what its tires hold, what lifts it off a crest, a
-  drift's turns and the seconds to its sparks), from its row and `kart.ts`. Built at once.
+  drift's turns and the seconds to its sparks), from its row, `kart.ts` and `chassis.ts`. Built at once.
 - **The ice** (`ice.ts`, `ice.py`): the numbers an icy day's ice is worked out from (the clock's
   hours, the days and which are icy, `ICE`, the lattice, the road's width and what a kart's tires
   hold on ice), so Python lays the ice by the sim's own rule (`sim/ice.ts`), with a few hundred of
@@ -2065,18 +2066,28 @@ is how every kart drives, a pure step of its `KartState` by its driver's `KartCo
 brake, the wheel, the drift key) that the Room runs and the driver's client predicts with: the gas
 and the brake along it (the brake backing it up once it stops; with neither it slows fast, to a
 stop from flat out in under two seconds, `COAST`), a turn as tight at any speed,
-the wheels taking back what slides across, rolling up anything within a kerb's height and
-flying off a ramp's lip, and walls in the way, which it meets as two circles, at its nose and its
-tail, so a corner hit turns it; it bounces off one at a share of the speed it ran in at (`BOUNCE`),
-and from a real hit it reels a moment (`REEL`, `KartState.reel`), its tires doing nothing, so it
-rolls back as it bounced before the gas, held, takes hold again. Each circle, and its middle, rolls along the ground under it a
+the wheels taking back what slides across, and a boost. How its body then moves is `chassis.ts`, the
+same for every kart and whatever drives it (a `Chassis`, what of a `KartState` that is: where it is,
+its `pitch` and `roll` and how fast they're changing, `spin`, whether it's down on its tires, and
+how far up its flight has had it, `aloft`), from nothing but its box and where its tires stand (its
+row's `body.tires`), so a new kart rides, flies and lands right with nothing to do. Walls it meets
+as two circles, at its nose and its tail, so a corner hit turns it; it bounces off one at a share of
+the speed it ran in at (`BOUNCE`), and from a real hit it reels a moment (`REEL`, `KartState.reel`),
+its tires doing nothing, so it rolls back as it bounced before the gas, held, takes hold again. Each
+circle, and its middle, rolls along the ground under it a
 quarter of its width at a time, up onto whatever is within a kerb's height of where it was (0.4 m
 at its model's size and as much more for one built bigger, `kerbOf`, so every size climbs the same
 slopes and pads), so a
-slope is climbed however fast it's taken and only a face taller than a kerb is a wall; and it
-leaves the ground at a lip, or over a crest it's going `LIFT` faster upward than the ground past
-it would carry it, whichever tick it crosses on; it reports how fast it ran into what it hit and
-how fast it came down when it lands. A drift is Space: a press hops it (`HOP`: 0.44 m up and down again in 0.42 s on the flat), and the way the wheel is
+slope is climbed however fast it's taken and only a face taller than a kerb is a wall; and it leaves
+the ground at a lip, or over a crest it's going `LIFT` faster upward than the ground past it would
+carry it, whichever tick it crosses on. On the ground it's tilted as the ground under its four tires
+is. Off it, it's a rigid body: it falls, its nose comes round to the way it's flying, and whichever
+tires touch push it up where they are, so one rolled slowly off a ledge tips over the edge on its
+back tires and slides off, one that lands crooked rocks level, and one that comes down at 10 m/s or
+more bounces (`REBOUND`), no more than a hop or a small jump does. It reports how fast it ran into
+what it hit and how fast it came down as it first touched. A drift is Space: a press hops it (`HOP`,
+up off the ground however that's sloped: 0.44 m up and down again in 0.42 s, the same down an even
+slope as on the flat), and the way the wheel is
 held over as it hops, or first goes over in the hop, is the hop's (`KartState.hop`): landing with
 the key still held, at speed, it drifts that way whatever the wheel has done since. A hop the wheel
 stayed straight through lands in no drift, and one begins the way the wheel next goes over with the
@@ -2087,9 +2098,9 @@ it, the tightest turn coming on the most gently), so a hop's slight turn doesn't
 drift's as it lands, a spark blue, yellow and
 purple at 1, 2.25 and 3.5 `miniTurboTime`s of it on the ground (`SPARKS`); let go on a spark, it's a
 mini-turbo, its top speed raised by half over `TURBO.rise`, held as long as the spark gives
-and let down over `TURBO.fall`, the kart slowing with it, so a boost is over when it says. A press in the air, off a ramp or a ledge but not its own hop (or
-every hop would be a boost; a hop is up and back down to where it left the ground, so one taken off
-a ledge is in the air as off any once it's falling faster than a hop comes down), is a trick
+and let down over `TURBO.fall`, the kart slowing with it, so a boost is over when it says. A press
+in the air, off a ramp or a ledge but not in a hop on the road (or every hop would be a boost), is a
+trick
 (`KartState.trick`), left or right the way the wheel is
 held, else neither way: a trick straight up, which turns nothing; with the
 wheel held its way through it, a trick edges the kart across that way, `TRICK.edge` m/s by its end,
@@ -2097,14 +2108,16 @@ which shifts where a jump comes down by about the kart's own width and is all th
 flight has; once a
 trick is through (`TRICK.seconds`) another press is another, as many as the flight has room for,
 and landing after any is one boost like a mini-turbo's held for `TRICK.hold`. Only a flight is
-tricked in: `TRICK.clear` (0.5 m) or more over the ground under the kart, which is more than its
-own hop lifts it, so the top of a climb or a bump in the road is none. The press needn't be
+tricked in: one that has had the kart `TRICK.clear` (0.5 m) or more over the ground under it
+(`aloft`), or, begun with a hop, `TRICK.hopped` (1.2 m), well over what a hop gives it on any slope,
+so the top of a climb, a bump in the road and a hop down a hill are none, and a hop off a ledge or a
+ramp's end is one. The press needn't be
 timed: one up to `TRICK.early` before the kart is that far up is the trick as it gets there
 (`KartState.press`), one anywhere up a ramp that's carrying it up as fast as a hop would makes no
-hop and keeps to the lip (but one a drift begins with is spent on the drift), and one up to
-`TRICK.late` after landing from a flight with no trick in it (`KartState.down`; a flight, so down
-as fast as a fall from `TRICK.clear`, not off a kerb or a bump) is that trick late, boosting at
-once. A boost pad (a footing whose
+hop and keeps to the lip (but one that hops it is spent on the hop, and one a drift begins with on
+the drift), and one up to
+`TRICK.late` after landing from a flight it could have tricked in and didn't (`KartState.down`) is
+that trick late, boosting at once. A boost pad (a footing whose
 surface `boosts`, see Roads) under a kart rolling forward is a boost too: held at full for as long
 as the kart is on it, the pad pushing it on as the gas would whatever its pedal, and for `PAD.hold`
 after it leaves, unless the boost it came with has longer left; one parked on a pad is let be.
@@ -2161,10 +2174,12 @@ left white and a second saying where the primary and the secondary go, painted o
 whichever colours, and the emblem's picture is set on the patch's canvas there.
 The script prints the box the sim drives it as, for its row in `KARTS`. `render/vehicles/KartMesh.ts`
 draws one: its tires rolled by how far it went and the front pair steered, its steering wheel
-turned, the body tipped to the ground under its tires, all at its size, eased there; its files are
+turned, all of it tilted as the sim has it, at its size, eased there; its files are
 sent for ahead (see Client loading), and it's drawn once they're here. Its body is sprung over its
 tires, so a hop reads as one: kicked up off them as it begins, the tires hanging under it in the
-air, driven down onto them as hard as it lands, and leaning the hop's way through it (the wheel's, until the hop has one) and,
+air, thrown against them by whatever the ground does to its climb or fall (down as it lands and at
+the foot of a ramp, up over a crest), and leaning the hop's way through it (the wheel's, until the
+hop has one) and,
 less, the drift; it's kicked again as its drift reaches each spark and as a boost begins, its nose
 up while the boost rises, and through a drift it's turned into the turn, its tail out, its driver
 with it. `KartMesh.update` says what it sees its kart begin from one frame to the next (`Began`:
@@ -2213,7 +2228,8 @@ the keys held, so it's the kart's acceleration now, not a difference between fra
 stands under the hearts (the area's title, the condition's banner) stands under them both
 (`--under-hearts`). A kart driven off the floor lands on the ground past the edge with its driver alive in it
 and no way back up but Lakitu's (`stranded`, and the rescue below); the red box (`ui/Alert.ts`)
-tells the driver they're off the map and that he's coming. A tick the Room steps a driver's kart with no frame (theirs is late) is taken on the keys
+tells the driver they're off the map and in how long he's coming. A tick the Room steps a driver's
+kart with no frame (theirs is late) is taken on the keys
 of their last, ahead of the frame it stood in for, which is then taken for its keys alone
 (`Garage.drive`): a kart steps once for each of its driver's frames, as their client predicted,
 however late they come. Past `AHEAD_TICKS` of that its keys are let go and it rolls to a stop. A kart's meshes and its livery's materials are made once per scene and
@@ -2223,9 +2239,13 @@ A kart stranded on the ground past the edge is fished back by Lakitu (`sim/vehic
 a feature apart from the rest of driving: the kart's step hands a kart in a rescue to it
 (`stepKart`, `KartState.rescue`, there only while one runs), the garage keeps its watch
 (`Garage.drive`) and the Room lets nobody out of his hands, and that's all the sim knows of it.
-Once a driver has sat stranded `RESCUE.stranded` (1 s, hops not counted), or strayed `STRAY` (10
-m) or more past the edge of the course they're held to `RESCUE.strayed` (2 s), the Room begins their kart's
-rescue, a timeline (`RESCUE`) the kart is held along whatever its keys (`carried`): still while he
+A driver stranded there has `RESCUE.stranded` (2 s), or held to a course (a race's track)
+`RESCUE.fallen` (0.2 s), and one strayed `STRAY` (10 m) or more past the edge of that course
+`RESCUE.strayed` (2 s). What's left of it is `KartState.due` (`countDown`, run with the kart's step
+by the Room and its driver's prediction alike, on through a bounce or a hop, and called off once the
+kart is down anywhere else), which the red box counts down for them to a tenth of a second. As it
+runs out the Room begins their kart's rescue, a timeline (`RESCUE`) the kart is held along whatever
+its keys (`carried`): still while he
 comes, hoisted `RESCUE.height`, hung while its driver's view closes, carried across in the
 dark, lowered as the view opens again, and let go at rest, about 4 s in all. Nothing else about it
 or its driver changes: wrenches and hearts are as they were (the fall onto that ground costs what
@@ -2764,7 +2784,8 @@ Bots must use the modules under `modal-bots/common/`:
   its `Skill`, `skill(rating)` anywhere from 0 (the middle of the road, short of flat out, no
   drifts, no tricks, a kart ahead seen only once it's all but on it and braked behind) to 1 (the
   whole road, every drift held to its last spark, every trick, from 0.45 up a hop off wherever the
-  road falls away fast enough for a flight to trick in, from 0.6 up a line that cuts the corner
+  road falls away under it far enough for a flight to trick in, from 0.6 up a line that cuts the
+  corner
   where two roads meet, off the track for up to a second and a bit of the two a race allows,
   slowed there as anyone is and still the quicker way round, from
   0.7 up, more of them the better it is, a drift begun whenever it's free to, down a straight as

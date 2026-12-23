@@ -34,7 +34,7 @@ export interface Round {
   go: number; // the tick its racers are let go at
   closes: number | null; // the tick it's over at for whoever hasn't finished: set as the first does
   finished: string[]; // the racers over the line, by id, in the order they crossed it
-  out: string[]; // the racers out of it, by id
+  out: string[]; // the racers out of it, by id, in the order they went out
   over: number | null; // once it's run, the tick the next race begins at, or the game's results stand
 }
 
@@ -72,10 +72,10 @@ export function racing(round: Round, racers: Racer[]): Racer[] {
 
 // Every racer's place in `round`, the first first: those over the line in the order they crossed
 // it, those still racing by how far `along` its track they are (null: nowhere on it), then those
-// out of it.
+// out of it, the last to go out first.
 export function placesOf(round: Round, racers: Racer[], along: (id: string) => number | null): string[] {
   const going = racing(round, racers)
     .map((r) => ({ id: r.id, at: along(r.id) ?? -Infinity }))
     .sort((a, b) => b.at - a.at);
-  return [...round.finished, ...going.map((r) => r.id), ...round.out];
+  return [...round.finished, ...going.map((r) => r.id), ...[...round.out].reverse()];
 }
