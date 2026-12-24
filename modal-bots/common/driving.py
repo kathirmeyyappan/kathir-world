@@ -54,9 +54,15 @@ THROWN = 1.5  # metres off its line a flight may bring it down and still be take
 LANDING_ROOM = 1.0  # metres of road a flight is to come down inside its edge by
 CREST_SHARE = 0.8  # of the speed a crest would throw it at that it's taken at, where a flight isn't
 LOST = 25.0  # metres off its line from which a driver looks for where it is afresh
-FALLEN = 4.0  # metres under its line's road that a kart on the ground has fallen off it
+FALLEN = 4.0  # metres under the world's floor that a kart on the ground has fallen off it
 STUCK_TICKS = 40  # ticks all but still before it backs off
 BACK_TICKS = 30  # ticks it backs off for
+# Wedged on floor below its road (an island's, beside a climb), it backs up along it to where the
+# road is no more than FOOT_RISE metres over it FOOT_RUN metres on, room to steer onto it: for
+# FOOT_TICKS at the most before it tries going on again.
+FOOT_RISE = 0.5
+FOOT_RUN = 12.0
+FOOT_TICKS = 400
 # A drift is a bend's where its line turns its way through it by this share of the kart's full
 # turn on average, and any other is one down a straight, which only a driver that chains drifts
 # begins.
@@ -231,6 +237,7 @@ class Driver:
         self._yaw: float | None = None  # its nose as last seen, for how fast it's turning
         self._still = 0  # ticks it has stood all but still
         self._back = 0  # ticks left of backing off what it's wedged against
+        self._foot = False  # whether it backs up to the foot of a climb of its road it is beside
         # The way of the drift it holds the key down for (1 right, -1 left), a hop and then the
         # drift it lands in; 0 with the key up. And the ticks since it went down, or came up.
         self._key = 0
@@ -269,8 +276,9 @@ class Driver:
         forward = kart.vel.x * math.sin(kart.yaw) + kart.vel.z * math.cos(kart.yaw)
         s, side, bearing = self._place(x, kart.pos.y, z)
         i = self._at
-        # Down on the ground past the road's edge, there's no driving back up: Lakitu's to wait for.
-        if kart.grounded and kart.pos.y < line.y[i] - FALLEN:
+        # Down on the ground past the world's edge there's no driving back up: Lakitu's to wait for.
+        # On floor below its road (an island's, beside a climb) he may never come, and it drives on.
+        if kart.grounded and kart.pos.y < -FALLEN:
             self._key = 0
             return Keys()
         total = line.s[-1]
@@ -321,15 +329,21 @@ class Driver:
                 gas = min(gas, 0.0)
         # Wedged against something, or pointing back the way it came: back off and round.
         self._still = self._still + 1 if abs(forward) < 1.5 and kart.grounded else 0
+        low = kart.pos.y < along(line.s, line.y, i, min(total, s + FOOT_RUN)) - FOOT_RISE
         if self._still > STUCK_TICKS:
-            self._back = BACK_TICKS
+            self._foot = low and kart.pos.y < line.y[i] - FOOT_RISE
+            self._back = FOOT_TICKS if self._foot else BACK_TICKS
+        elif self._foot and not low:
+            self._back = 0
         if abs(wrap(bearing - yaw)) > 2 and speed < 8:
             self._back = max(self._back, BACK_TICKS // 2)
         if self._back > 0:
             self._back -= 1
             self._still = 0
             self._key = 0
-            return Keys(gas=-1, steer=_unit(-lock * 3))
+            # Nose along the road to go back down it, or else toward its line.
+            return Keys(gas=-1, steer=_unit(-3 * (wrap(bearing - yaw) if self._foot else lock)))
+        self._foot = False
         now = _Now(kart, late, x, z, yaw, spin, s, side, bearing, max(forward, 12.0), lock, pace, mood, near)
         steer, drift = _unit(lock), False
         self._since += 1

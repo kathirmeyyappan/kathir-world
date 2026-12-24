@@ -88,6 +88,16 @@ def _straight(fall: float = 0, road: float = ROAD, crest: float = 0) -> Line:
     )
 
 
+def test_a_driver_beside_a_climb_backs_up_to_its_foot_and_waits_for_lakitu_only_off_the_world() -> None:
+    # On an island's floor beside its road, which climbs from 60 m along: he may never come there.
+    driver = Driver(_straight(fall=-0.3, crest=60), skill(0.6), load_karts().of("standard"), random.Random(1))
+    wedged = [driver.keys(_kart(Vec3(12, 0, 90), 0, 0), 0).gas for _ in range(120)]
+    assert wedged[0] == 1 and wedged[-1] == -1
+    back = [driver.keys(_kart(Vec3(12, 0, z), 0, -7), 0).gas for z in range(90, 20, -5)]
+    assert back[0] == -1 and back[-1] == 1
+    assert driver.keys(_kart(Vec3(12, -10, 30), 0, 0), 0) == Keys()
+
+
 def test_the_best_chain_drifts_down_a_straight() -> None:
     car = load_karts().of("standard")
     line = _straight()
