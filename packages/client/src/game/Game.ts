@@ -55,7 +55,6 @@ import {
   resolveFire,
   rulesOf,
   courseOf,
-  strayed,
   FREEPLAY,
   type AvatarId,
   type Eaten,
@@ -1675,15 +1674,9 @@ export class Game {
     this.gearHud.set(this.dead ? null : self.gear);
     this.condition.set(this.dead ? 0 : self.chilled, !this.dead && captive(self));
     this.kartGauge.set(driving ? this.prediction.kartPace() : null);
-    // Driving a kart that's down past the world's edge, there's nothing to do but wait for Lakitu
-    // (sim/vehicles/rescue.ts). On foot there, the Room bleeds hearts.
-    const course = WORLD_STRUCTURES.course;
-    const lost =
-      !this.dead &&
-      !!self.riding &&
-      !!this.prediction.kart &&
-      (stranded(this.prediction.kart) ||
-        (!!course && this.prediction.kart.grounded && strayed(course, this.prediction.kart.pos)));
+    // Driving a kart off the map, or off the course it's held to, there's nothing to do but wait for
+    // Lakitu (sim/vehicles/rescue.ts). On foot there, the Room bleeds hearts.
+    const lost = !this.dead && self.riding ? this.prediction.kart : null;
     const outside =
       !this.dead && !self.ghost && !self.riding && cls === 'walker' && onOutsideGround(self.pos.y - EYE_HEIGHT);
     // A pickup touched at full health is left where it is (sim/pickups.ts), as a ghost leaves any.
@@ -1693,8 +1686,8 @@ export class Game {
       atFullHealth(self) &&
       sampled.pickups.some((pickup) => touchesPickup(pickup.kind, pickup, self.pos, EYE_HEIGHT));
     this.alert.hold(
-      lost
-        ? "you're off the map!\nhold on, Lakitu's coming"
+      lost && lost.due !== null
+        ? `you're off the ${stranded(lost) ? 'map' : 'track'}!\nLakitu's coming in ${tenths(lost.due)}s`
         : outside
           ? "you're out of bounds!\nget back on the map"
           : full
@@ -2254,6 +2247,11 @@ function began(seen: Map<string, number>, id: string, t: number | null): boolean
   if (t === null) seen.delete(id);
   else seen.set(id, t);
   return t !== null && (was === undefined || t < was);
+}
+
+// Seconds left to a tenth, never 0 while there are any.
+function tenths(seconds: number): string {
+  return (Math.ceil(seconds * 10 - 1e-6) / 10).toFixed(1);
 }
 
 // An angle brought within [-π, π].

@@ -399,7 +399,8 @@ def main(kart_id: str, body_dir: Path, tire_dir: Path) -> None:
         print(f"  {file}: '{colour}'")
     print(
         f"its row's body in KARTS: {{ width: {width * ROOM:.2f}, length: {length * ROOM:.2f}, "
-        f"height: {height * ROOM:.2f}, seat: {{ y: {seat[1] * ROOM:.2f}, z: {seat[2] * ROOM:.2f} }} }}"
+        f"height: {height * ROOM:.2f}, tires: {{ side: {max(at[0] for at, _ in tires) * ROOM:.2f}, "
+        f"front: {max(at[2] for at, _ in tires) * ROOM:.2f}, back: {-min(at[2] for at, _ in tires) * ROOM:.2f} }}, seat: {{ y: {seat[1] * ROOM:.2f}, z: {seat[2] * ROOM:.2f} }} }}"
     )
 
 

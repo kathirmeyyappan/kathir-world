@@ -2,10 +2,11 @@
 // a rescue within sight, one of him. He comes down from up ahead of it as its rescue begins,
 // facing its driver, his hook taking it by the nose; stays there, bobbing on his cloud, while
 // the sim hoists it, carries it across and lowers it; and once it's let go, goes back up the way
-// he came and is gone. His files are sent for as a driver is first seen stranded, which is
-// RESCUE.stranded before he's needed; a rescue never waits on them, and with none he isn't drawn.
+// he came and is gone. His files are sent for as a driver is first seen waiting on him
+// (`KartState.due`), in a race already here with its starting lights; a rescue never waits on them,
+// and with none he isn't drawn.
 import type { Scene } from '@babylonjs/core';
-import { RESCUE, SCOPED_SIGHT, bodyOf, noseOf, stranded, type Kart, type Vec3 } from '@world/shared';
+import { RESCUE, SCOPED_SIGHT, bodyOf, noseOf, type Kart, type Vec3 } from '@world/shared';
 import { Lakitu, wantLakitu } from './Lakitu';
 
 const LINE = 2.7; // metres of line from the tip of his rod down to his hook
@@ -39,7 +40,7 @@ export class Rescuers {
   update(karts: Kart[], from: Vec3, dt: number): void {
     this.clock += dt;
     for (const k of karts) {
-      if (!k.rescue && !(k.driver && stranded(k))) continue;
+      if (!k.rescue && k.due === null) continue;
       if (Math.hypot(k.pos.x - from.x, k.pos.y - from.y, k.pos.z - from.z) > SCOPED_SIGHT) continue;
       wantLakitu(this.scene);
       if (!k.rescue) continue;

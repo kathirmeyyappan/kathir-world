@@ -28,9 +28,9 @@ class Driven:
     lift: float
     falls: float
     gravity: float  # m/s² it falls at in the air
-    hop: float  # seconds the hop a drift begins with is in the air
-    # A trick: metres over the ground under it a kart has to be for a press to trick it, and the
-    # seconds before it gets there that a press is still that trick.
+    hop: float  # seconds the hop a drift begins with is in the air, on the flat or any even slope
+    # A trick: metres over the ground under it a kart has to have been for a press to trick it, and
+    # the seconds before it gets there that a press is still that trick.
     trick_clear: float
     trick_early: float
     width: float  # metres: its box on the ground, at its model's size

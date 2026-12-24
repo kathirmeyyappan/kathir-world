@@ -70,14 +70,14 @@ def test_a_line_keeps_to_its_road_and_a_driver_follows_it() -> None:
     assert len(top) == 1 and min(top) > 0 and under == {0}
 
 
-def _straight(fall: float = 0, road: float = ROAD) -> Line:
-    """A straight road with nothing on it, the line down its middle: falling by ``fall`` for each
-    metre along it, with ``road`` metres of it either side of the line."""
+def _straight(fall: float = 0, road: float = ROAD, crest: float = 0) -> Line:
+    """A straight road with nothing on it, the line down its middle: level as far as ``crest`` and
+    falling by ``fall`` for each metre past it, with ``road`` metres of it either side of the line."""
     n = 100
     along = tuple(3.0 * i for i in range(n))
     return Line(
         x=(0.0,) * n,
-        y=tuple(-fall * a for a in along),
+        y=tuple(-fall * max(0, a - crest) for a in along),
         z=along,
         s=along,
         k=(0.0,) * n,
@@ -130,18 +130,22 @@ def test_a_driver_goes_round_a_kart_it_catches_and_lifts_behind_one_it_cant() ->
 
 def test_the_better_hop_off_a_drop_and_trick() -> None:
     car = load_karts().of("standard")
-    # Down a straight that falls a metre in five: the best hop off it as it falls away, the wheel
-    # all but straight, and press again for the trick once they're falling clear of the road;
-    # the least drive on down it.
-    line = _straight(fall=0.2)
-    at = Vec3(0, -12, 60)
+    # Down an even fall a hop comes down as it does on the flat, so one that chains no
+    # drifts leaves the key be. Where
+    # the road drops away from level, the best hop off it, the wheel all but straight, and press
+    # again for the trick once they're clear of the road; the least drive on down it.
+    even = _kart(Vec3(0, -12, 60), 0, 20)
+    down = dataclasses.replace(even, vel=Vec3(0, -4, 20))
+    assert not Driver(_straight(fall=0.2), skill(0.6), car, random.Random(1)).keys(down, 0).drift
+    line = _straight(fall=0.3, crest=63)
+    at = Vec3(0, 0, 60)
     assert not Driver(line, skill(0.3), car, random.Random(1)).keys(_kart(at, 0, 20), 0).drift
     best = Driver(line, skill(1), car, random.Random(1))
     keys = [best.keys(_kart(at, 0, 20), 0)]
     up = Kart("k1", "standard", "p1", at, Vec3(0, 4, 20), 0, False, True, False, None, None, 0, False, 5)
     keys += [best.keys(up, 0) for _ in range(30)]
     presses = [i for i, k in enumerate(keys) if k.drift and (i == 0 or not keys[i - 1].drift)]
-    assert len(presses) == 2 and presses[1] * TICK_SECONDS > car.hop - car.trick_early
+    assert len(presses) == 2 and presses[1] * TICK_SECONDS < car.hop
     assert all(abs(k.steer) < 0.3 for k in keys)
 
 

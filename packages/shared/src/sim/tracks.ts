@@ -62,6 +62,7 @@ export interface Track {
   // Its middle, a spot every SPACING metres or so, in the order they're driven. Where a road splits
   // in two, one strand's spots and then the other's, each at its distance along.
   spots: TrackSpot[];
+  gaps: { from: number; to: number }[]; // how far along each gap to be jumped begins and ends
   start: number; // how far along the start line is: the grid stands behind it
   finish: number; // and the finish line
 }
@@ -174,6 +175,7 @@ export function routes(): Route[] {
 // The track along a route.
 export function layTrack(route: Route): Track {
   const spots: TrackSpot[] = [];
+  const gaps: Track['gaps'] = [];
   let along = 0;
   for (const { road, forward } of route.legs) {
     const runs = runsOf(ROADS[road].middle);
@@ -184,6 +186,7 @@ export function layTrack(route: Route): Track {
         let from = along;
         for (const trace of forward ? strand : [...strand].reverse()) {
           const length = lengthOf(trace);
+          if (trace.kind === 'straight' && trace.gap) gaps.push({ from, to: from + length * stretch });
           const steps = Math.max(1, Math.ceil(length / SPACING));
           for (let k = 0; k <= steps; k++) {
             const share = k / steps;
@@ -202,7 +205,7 @@ export function layTrack(route: Route): Track {
       along += run.length;
     }
   }
-  return { route, spots, start: hubOf(route.start), finish: route.length - hubOf(route.end) - FINISH_SHORT };
+  return { route, spots, gaps, start: hubOf(route.start), finish: route.length - hubOf(route.end) - FINISH_SHORT };
 }
 
 // Whether the spot after `i` of a track's middle follows it along the track, the two the ends of
@@ -344,19 +347,50 @@ function nearOf(track: Track): Map<string, number[]> {
   return index;
 }
 
-// A track as the course its karts are held to (vehicles/rescue.ts): left by one off the floor it
-// has in play, which is set down again on its middle where it left, nose the way the track runs
-// on from there: toward its middle a little further along, so at a corner where two of its roads
-// meet it faces the road out, not the one it came in by.
+// The point of a track's middle nearest `pos` across the floor, of those from `from` to `to` metres
+// along it, on either strand of a split, facing its middle a little further along: at a corner
+// where two of its roads meet that's the road out, not the one it came in by.
+function nearestAlong(track: Track, pos: Vec3, from: number, to: number): TrackSpot {
+  const { spots } = track;
+  let best = spotAt(track, from);
+  let least = Infinity;
+  for (let i = 0; i + 1 < spots.length; i++) {
+    const [a, b] = [spots[i], spots[i + 1]];
+    if (b.at <= a.at || b.at < from || a.at > to) continue;
+    const share = (at: number) => (at - a.at) / (b.at - a.at);
+    const k = Math.min(share(to), Math.max(share(from), shareNearest(a, b, pos.x, pos.z)));
+    const [x, z] = [a.x + (b.x - a.x) * k, a.z + (b.z - a.z) * k];
+    const d = Math.hypot(pos.x - x, pos.z - z);
+    if (d >= least) continue;
+    least = d;
+    const at = a.at + (b.at - a.at) * k;
+    let ahead = i + 1;
+    while (follows(track, ahead) && spots[ahead].at < at + SPACING) ahead++;
+    const on = spots[ahead];
+    const yaw = Math.hypot(on.x - x, on.z - z) < 1e-6 ? on.yaw : Math.atan2(on.x - x, on.z - z);
+    best = { x, y: a.y + (b.y - a.y) * k, z, at, yaw };
+  }
+  return best;
+}
+
+const LIP = 4; // metres either side of a gap where a kart set down has no run at it, or half of it over the edge
+
+// A track as the course its karts are held to (vehicles/rescue.ts): one fished back is set down on
+// its middle at the nearest point to where it was picked up, nose the way the track runs. That's
+// never behind where it left, and never further on than it went from there, so what it flew counts
+// and flying off is never a shortcut to a later stretch that runs close by. At a gap it's set down
+// past it.
 export function courseOf(track: Track): Course {
+  const end = track.spots[track.spots.length - 1].at;
   return {
     past: (pos) => pastTrack(track, pos),
-    back(safe) {
-      const at = onTrack(track, safe).at;
-      const s = spotAt(track, at);
-      const on = spotAt(track, at + SPACING);
-      const far = Math.hypot(on.x - s.x, on.z - s.z);
-      return { to: { x: s.x, y: s.y, z: s.z }, yaw: far < 1e-6 ? s.yaw : Math.atan2(on.x - s.x, on.z - s.z) };
+    back(safe, from) {
+      const left = onTrack(track, safe).at;
+      const furthest = Math.min(end, left + Math.hypot(from.x - safe.x, from.z - safe.z));
+      let spot = nearestAlong(track, from, left, furthest);
+      const gap = track.gaps.find((g) => spot.at > g.from - LIP && spot.at < g.to + LIP);
+      if (gap) spot = nearestAlong(track, from, gap.to + LIP, gap.to + LIP);
+      return { to: { x: spot.x, y: spot.y, z: spot.z }, yaw: spot.yaw };
     },
   };
 }

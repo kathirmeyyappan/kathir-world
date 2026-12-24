@@ -2,15 +2,14 @@
 // karts.py), from the karts' rows (sim/vehicles/karts.ts) and what every kart drives by
 // (sim/vehicles/kart.ts). Built at once.
 import { GRAVITY, TICK_RATE } from '../constants';
+import { LIFT, STEP } from '../vehicles/chassis';
 import {
   AIR_STEER,
   DRIFT_EASE,
   DRIFT_FROM,
   DRIFT_TURN,
   HOP,
-  LIFT,
   SPARKS,
-  STEP,
   TRACTION,
   TRICK,
   TURBO,
@@ -29,15 +28,15 @@ export interface Driven {
   airTurn: number; // of that turn, what it has in the air
   wheel: number; // per second: how fast the wheel follows the keys, a share of full over
   grip: number; // m/s² its tires hold across it: a turn that asks more slides wide
-  // What leaves the ground (kart.ts `settle`), in m/s: over a crest it comes up to or onto level,
+  // What leaves the ground (chassis.ts `follows`), in m/s: over a crest it comes up to or onto level,
   // going `lift` faster upward than the ground past it carries it; and on its way down, the ground
   // falling away `falls` faster than it was, where that's a fall as fast as `lift` too.
   lift: number;
   falls: number;
   gravity: number; // m/s² it falls at in the air
   hop: number; // seconds the hop a drift begins with is in the air
-  // A trick: metres over the ground under it a kart has to be for a press to trick it, and the
-  // seconds before it gets there that a press is still that trick.
+  // A trick: metres over the ground under it a kart has to have been for a press to trick it, and
+  // the seconds before it gets there that a press is still that trick.
   trick: { clear: number; early: number };
   // Metres: its box on the ground, at its model's size.
   width: number;
