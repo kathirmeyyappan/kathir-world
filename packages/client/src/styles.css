@@ -969,13 +969,15 @@ body {
   inset: 0;
   pointer-events: none;
 }
-#name-tags {
+#name-tags,
+#damage-numbers {
   position: absolute;
   inset: 0;
   overflow: hidden;
   pointer-events: none;
 }
-.name-tag {
+.name-tag,
+#damage-numbers div {
   position: absolute;
   left: 0;
   top: 0;
@@ -988,6 +990,12 @@ body {
     0 -0.1em 0 #000,
     0 0.1em 0 #000,
     0.1em 0.1em 0 #000;
+}
+/* How many times over a headshot landed, beside what it took. */
+#damage-numbers span {
+  margin-left: 0.25em;
+  font-size: 0.65em;
+  color: #ffe98a;
 }
 /* A ghost's name is seen through, as the rest of it is. */
 .name-tag.ghost {

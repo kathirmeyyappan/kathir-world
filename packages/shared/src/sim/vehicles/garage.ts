@@ -57,6 +57,12 @@ export interface KartBlow {
   how: 'kart' | 'explosion';
 }
 
+// A kart that blew up, and where.
+export interface Boom {
+  kart: string;
+  at: Vec3;
+}
+
 const DROP_AHEAD = 7; // metres in front of whoever asks for one that a kart drops
 const DROP_HEIGHT = 2; // metres over the ground it drops from: landing under what wears it (LANDING)
 const DROP_STEP = 0.25; // metres between looks at the ground on the way out to where a kart drops
@@ -296,7 +302,7 @@ export class Garage {
   // foot pushed out of every kart and hurt by one that ran into them or came down on them, karts
   // that bumped (bumps.ts) each worn by it, credited to the other, karts worn out blown up, and
   // karts left empty long enough taken away. Hands back the hurts, and where karts blew up.
-  step(players: PlayerState[]): { blows: KartBlow[]; booms: Vec3[] } {
+  step(players: PlayerState[]): { blows: KartBlow[]; booms: Boom[] } {
     this.tick++;
     const karts = this.list;
     for (const k of karts) if (k.driver === null) this.worn(k, stepKart(k, IDLE, 1 / TICK_RATE, this.structures));
@@ -375,7 +381,7 @@ export class Garage {
   // Kart `k` blown up: gone, its driver left where they sat, and everyone on foot within the
   // blast's reach with nothing between hurt and thrown away from it (its driver up and back off
   // its tail), credited to whoever took its last wrench. Returns where it blew up.
-  private explode(k: Kart, players: PlayerState[], blows: KartBlow[]): Vec3 {
+  private explode(k: Kart, players: PlayerState[], blows: KartBlow[]): Boom {
     const at = { x: k.pos.x, y: k.pos.y + bodyOf(k).height / 2, z: k.pos.z };
     const by = this.keeps.get(k.id)?.breaker ?? this.credit(k);
     const nose = noseOf(k.yaw);
@@ -402,7 +408,7 @@ export class Garage {
       throwWalker(p, { x: out.x * speed, y: lift, z: out.z * speed }, BLAST.grip);
       blows.push({ victim: p.id, hearts: BLAST.damage, by, how: 'explosion' });
     }
-    return at;
+    return { kart: k.id, at };
   }
 
   private forget(k: Kart): void {

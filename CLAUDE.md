@@ -2324,6 +2324,16 @@ thaws it at once, as it melts frost (see Surfaces and frost). On the client
 `HitFlash` frosts a chilled body over, `ui/Condition.ts` shows the chilled player the counter
 with the view frosted, and the hint bar under an ice weapon is frosted white (`Hud.setItemHint`).
 
+A gun's or a sniper's shot to the head is a headshot: the Room deals how many times the weapon's
+damage it takes (`HEADSHOTS`, `sim/health.ts`: 2 for 65% of them, 2.5 for 30%, 3 for 5%) and says
+which in the `hit` it sends (`headshot`). Whatever says what one does says it as a range, least to
+most (`headshotRange`: the gun's 4 to 6, the sniper's 8 to 12, so one from a sniper doesn't always
+kill a body at full health). What any hurt takes, off a player or a kart, falls out of them as a
+number (`ui/DamageNumbers.ts`: "-2" in white, a headshot's with a small yellow "x2.5" after it),
+page text as the names are, out of sight behind walls and past where the eye sees: a player's from
+the `hit`, a kart's as it's seen to lose wrenches (`Driving.onKnock`), and its last as it blows up
+(`boom`).
+
 ## Controls
 
 Every key, touch button and gamepad input is a control, a row in `CONTROLS` (`sim/controls.ts` in

@@ -16,7 +16,7 @@ import {
   FUEL_REFILL_RATE,
   GEAR,
   GRAVITY,
-  HEADSHOT_MULTIPLIER,
+  headshotRange,
   ITEMS,
   JUMP_RISE,
   KARTS,
@@ -273,7 +273,7 @@ export function itemStats(id: ItemId): Stat[] {
   } else {
     rows.push(
       { label: 'Damage', value: num(spec.damage) },
-      { label: 'Headshot', value: num(spec.damage * HEADSHOT_MULTIPLIER) },
+      { label: 'Headshot', value: headshotRange(spec).map(num).join(' - ') },
       { label: 'Fire rate', value: `${num(perSecond)}/s` },
       { label: 'DPS', value: num(spec.damage * perSecond) },
     );

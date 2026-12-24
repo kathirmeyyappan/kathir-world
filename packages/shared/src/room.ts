@@ -57,7 +57,7 @@ import {
   OUT_OF_BOUNDS_SECONDS,
   REGEN_RATE,
   applyDamage,
-  damageFor,
+  dealHeadshot,
   fallDamage,
 } from './sim/health';
 import {
@@ -661,16 +661,17 @@ export class Room {
         ? null
         : this.garage.at(eye, aim, Math.min(spec.range, this.structures.raycast(eye, aim, spec.range)));
     const hits = resolveFire(kart ? { ...spec, range: kart.t } : spec, me, targets, this.structures);
-    if (kart && hits.length === 0) this.garage.shoot(kart.kart.id, damageFor(spec, false), me.id);
+    if (kart && hits.length === 0) this.garage.shoot(kart.kart.id, spec.damage, me.id);
     // Ice chills from the last touch; fire thaws, as it thaws the frost it lands on.
     for (const hit of hits) {
       const victim = hit.target.player;
-      const dealt = damageFor(spec, hit.headshot);
+      const headshot = hit.headshot ? dealHeadshot(this.rng) : null;
+      const dealt = spec.damage * (headshot ?? 1);
       const hearts = classOf(victim.avatar).hurt?.(victim, hit.part, dealt, spec) ?? dealt;
       if (hearts === 0) continue; // off a dragon's shell: nothing
       if (spec.element === 'ice') victim.chilled = CHILL_SECONDS;
       else if (spec.element === 'fire') victim.chilled = 0;
-      this.damage(victim, hearts, { shooter: seat, headshot: hit.headshot });
+      this.damage(victim, hearts, { shooter: seat, headshot });
     }
     if (spec.element && spec.fire.kind === 'cone') this.spray(me, spec.fire.halfAngle, spec.range, spec.element);
   }
@@ -722,13 +723,13 @@ export class Room {
   private damage(
     victim: PlayerState,
     damage: number,
-    by: { shooter: Seat; headshot: boolean; move?: 'pound' | 'strike' | 'kart' | 'explosion' } | null,
+    by: { shooter: Seat; headshot?: number | null; move?: 'pound' | 'strike' | 'kart' | 'explosion' } | null,
     death: Death = { t: 'fell' },
   ): void {
     if (victim.ghost) return; // nothing hurts a ghost, whatever reached this far
     const killed = applyDamage(victim, damage);
     const shooter = by?.shooter.state ?? null;
-    const headshot = by?.headshot ?? false;
+    const headshot = by?.headshot ?? null;
     this.broadcast({
       t: 'hit',
       shooter: shooter?.id ?? null,
@@ -746,7 +747,7 @@ export class Room {
     if (!shooter || shooter === victim) return this.broadcast({ ...death, victim: victim.id });
     shooter.kills++;
     const item = by?.move ?? shooter.item!.id;
-    this.broadcast({ t: 'kill', shooter: shooter.id, victim: victim.id, item, headshot });
+    this.broadcast({ t: 'kill', shooter: shooter.id, victim: victim.id, item, headshot: headshot !== null });
   }
 
   // What the end of a step does: a ground pound landing this tick goes off, then a landing at
@@ -804,7 +805,7 @@ export class Room {
       const out = flat > 1e-6 ? { x: dx / flat, z: dz / flat } : { x: 1, z: 0 };
       const { speed, lift, grip } = pound.knock;
       throwWalker(p, { x: out.x * speed, y: lift, z: out.z * speed }, grip);
-      this.damage(p, hurt, { shooter: seat, headshot: false, move: 'pound' });
+      this.damage(p, hurt, { shooter: seat, move: 'pound' });
     }
     const feet = me.pos.y - EYE_HEIGHT;
     for (const k of this.garage.within(me.pos, { x: 0, y: 0, z: 1 }, reach, Math.PI))
@@ -835,7 +836,7 @@ export class Room {
         const { speed, lift, grip } = strike.knock;
         throwWalker(victim, { x: out.x * speed, y: lift, z: out.z * speed }, grip);
       }
-      this.damage(victim, hearts, { shooter: seat, headshot: false, move: 'strike' });
+      this.damage(victim, hearts, { shooter: seat, move: 'strike' });
     }
     const { o, dir } = strikeCone(me);
     for (const k of this.garage.within(o, dir, strike.reach, strike.arc)) this.garage.shoot(k.id, strike.damage, me.id);
@@ -911,11 +912,11 @@ export class Room {
       const victim = this.seats.get(blow.victim)?.state;
       const by = blow.by === null ? undefined : this.seats.get(blow.by);
       if (victim && !victim.dead)
-        this.damage(victim, blow.hearts, by ? { shooter: by, headshot: false, move: blow.how } : null, {
+        this.damage(victim, blow.hearts, by ? { shooter: by, move: blow.how } : null, {
           t: 'crashed',
         });
     }
-    for (const at of booms) this.broadcast({ t: 'boom', at });
+    for (const boom of booms) this.broadcast({ t: 'boom', ...boom });
     this.touchProps();
     stepCubes(this.cubes, TICK_DT, this.rng, this.bodies.filter(meetsCubes));
     this.structures.placeCubes(this.cubeSnapshot());
@@ -1113,7 +1114,7 @@ export class Room {
       if (flat > reach || Math.abs(p.pos.y - me.pos.y) > reach) continue;
       const out = flat > 1e-6 ? { x: dx / flat, z: dz / flat } : { x: 1, z: 0 };
       throwWalker(p, { x: out.x * speed, y: lift, z: out.z * speed }, grip);
-      this.damage(p, damage, { shooter: seat, headshot: false });
+      this.damage(p, damage, { shooter: seat });
     }
   }
 
