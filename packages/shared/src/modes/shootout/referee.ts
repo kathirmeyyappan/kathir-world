@@ -134,10 +134,9 @@ export class Shootout extends Game {
 
   // Everyone has their own colour back in the lobby, and those who watched the last game as ghosts
   // are players there, each on a team.
-  protected override toLobby(): void {
+  protected override regroup(): void {
     const teamed = new Set(this.teams.flat());
     for (const player of this.room.people()) if (!teamed.has(player.id)) this.fewest().push(player.id);
-    super.toLobby();
     for (const player of this.room.people()) {
       const own = this.own.get(player.id);
       if (own) this.room.recolour(player, own);

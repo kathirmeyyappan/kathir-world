@@ -1969,9 +1969,9 @@ faded, so music costs memory by the segment however long or many the pieces are
 (`game/Conductor.ts`): nothing while their look's death plays (see Avatars), the playing piece
 gone as it starts and the one above coming back after; the piece on their stereo, if they've put
 one on (SETTINGS, for as long as the page is open: any piece in the catalogue, in place of every tier under
-it); from a game's results until its lobby is back its `RESULTS_MUSIC` (`audio/music.ts`: one
-piece to whoever took a place on its podium, another to everyone else, from its first note as the
-results come up); while a game is played (its phase `playing`, so from everyone's new body at its
+it); from a game's results until its lobby is back its `RESULTS_MUSIC` (`audio/music.ts`: the
+loss to whoever played it and took no place on its podium, the victory to everyone else, those who
+only watched among them, from its first note as the results come up); while a game is played (its phase `playing`, so from everyone's new body at its
 start) its soundtrack (`GameState.soundtrack`, see Game modes), whatever they wear; a look's own
 theme (`VOICES`' `theme`), to whoever wears it; and otherwise the nearest of what's round them. Its
 `heardBy` says who else hears a look's theme: `everyone` round the wearer, from where they are (a

@@ -1074,11 +1074,18 @@ test("a game's bots: each added at the last one's level in a look of its own and
   room.leave(late);
   assert.ok(room.join('bot 2', link(), { bot: true }), 'and one that was lost is let back in');
   room.leave(bot);
+  const [racers, heard] = [game().racers.length, a.inbox.length];
   room.receive(ida, { t: 'game', do: 'end' });
   assert.deepEqual(
     room.players.map((p) => p.name),
     ['alice'],
     'gone with the game',
+  );
+  assert.ok(
+    a.inbox
+      .slice(heard)
+      .every((m) => m.t !== 'game' || !isRacing(m.game) || m.game.phase === 'lobby' || m.game.racers.length === racers),
+    'whose state is told whole until the lobby is back: its racers as they stood as its bots go',
   );
   assert.equal(room.join('bot 1', link(), { bot: true }), null, 'one that comes once it is over has missed it');
   assert.deepEqual(

@@ -51,12 +51,14 @@ interface Contender extends Wanted {
   holder: string;
 }
 
-// What `me` hears from the room's game's results until its lobby is back: one piece for whoever
-// took a place on its podium, another for everyone else.
-function resultsMusic(game: GameState, me: string): (typeof RESULTS_MUSIC)['winner'] | null {
+// What `me` hears from the room's game's results until its lobby is back: the loss if they played
+// it and took no place on its podium, and the victory otherwise, having won or only watched.
+function resultsMusic(game: GameState, me: string): (typeof RESULTS_MUSIC)['victory'] | null {
   if (game.podium === null) return null;
-  const place = placings(rulesOf(game).standings(game)).get(me);
-  return RESULTS_MUSIC[blockOf(PODIUMS[game.podium], place) === null ? 'crowd' : 'winner'];
+  const standings = rulesOf(game).standings(game);
+  const played = standings.some((side) => side.players.includes(me));
+  const placed = blockOf(PODIUMS[game.podium], placings(standings).get(me)) !== null;
+  return RESULTS_MUSIC[played && !placed ? 'loss' : 'victory'];
 }
 
 export class Conductor {

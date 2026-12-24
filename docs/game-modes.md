@@ -138,7 +138,8 @@ by everyone from one camera that stands still, the world's landmarks behind.
   nothing else turns the look, which is kept while no key is held and through one key of two
   let go a moment before the other (`LET_GO`). To the Room they're frames like any. No scope. The HUD is put away but for the results, the banner,
   the names over heads and the chat (`#app.ceremony`, styles.css).
-- **Music** is two pieces, one for whoever takes a place on the podium and one for everyone else
+- **Music** is two pieces, the loss for whoever played the game and takes no place on the podium
+  and the victory for everyone else, those who only watched among them
   (`RESULTS_MUSIC`, `audio/music.ts`), each from its first note as the results come up until the
   lobby is back, so the podium is picked as the results stand (`Game.finish`). Both are sent for as
   the game is played.
