@@ -394,17 +394,23 @@ export abstract class Game extends GameMode {
 
   // Back to the lobby, as everyone comes back from the dead: a new body each, on a world with
   // nothing left on it from the game, its own bots gone with it. Those of them that never came
-  // stay awaited, and are turned away if they come once it's over.
-  protected toLobby(): void {
+  // stay awaited, and are turned away if they come once it's over. The game's state is put away
+  // last, all at once: a bot's leaving and the theme's turn each tell the room of the game as it
+  // stands, which has to be the game whole, its results as they were.
+  private toLobby(): void {
     for (const bot of this.bots) bot.id = null;
     this.room.dropBots();
     this.room.clear();
     for (const player of this.room.people()) this.room.embody(player, RESPAWN_AREAS);
+    this.shuffle();
     this.soundtrack.on = null;
     this.podium = null;
-    this.shuffle();
+    this.regroup();
     this.to('lobby');
   }
+
+  // The lobby is back, everyone in it in a new body: who's to play the next game, and as what.
+  protected regroup(): void {}
 
   private to(phase: Phase, until: number | null = null): void {
     this.phase = phase;

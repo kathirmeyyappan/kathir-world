@@ -164,10 +164,9 @@ export class Racing extends Game {
   }
 
   // Back in the lobby everyone there is to race the next game, those who watched the last included.
-  protected override toLobby(): void {
+  protected override regroup(): void {
     this.round = null;
     this.racers = this.room.people().map((player) => this.racerOf(player));
-    super.toLobby();
   }
 
   // A racer is out of a race: a ghost from then until the next one, if they're still here.
