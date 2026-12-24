@@ -50,7 +50,7 @@ def kart(kart_id: str = "k1", driver: str | None = None) -> dict[str, Any]:
         "yaw": 0.5,
         "vel": {"x": 3, "y": 0, "z": 4},
         "wheel": 0,
-        "keys": {"gas": 1, "steer": 0, "drift": True},
+        "keys": {"gas": 1, "brake": False, "steer": 0, "drift": True},
         "grounded": True,
         "press": None,
         "down": None,

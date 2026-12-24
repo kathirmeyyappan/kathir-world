@@ -11,6 +11,11 @@
 // begins the way the wheel next goes over. Drifting on the ground brings it to a spark, blue, then
 // yellow, then purple (SPARKS), and letting go of the key on one is a mini-turbo: its top speed
 // raised by half over TURBO.rise, held as long as the spark gives, and let down over TURBO.fall.
+// The brake held in a drift sharpens it (BRAKE_DRIFT), the tightest turn there is, for a little of
+// its speed.
+//
+// A pivot: the brake held with the gas or the drift key slows the kart and, once it's all but
+// stopped, turns it on the spot by the wheel, creeping forward (PIVOT).
 //
 // A trick: a press of the drift key in a flight (off a ramp, a crest or a ledge; a hop alone is none) tricks
 // it left or right, the way the wheel is held, or with it held neither way, neither: a trick
@@ -27,19 +32,20 @@ import { bodyOf, kerbOf, moveChassis, noseOf, rightOf, type Chassis, type KartSt
 import { KARTS, type KartId, type KartSpec } from './karts';
 import { carried, countDown, type Rescue } from './rescue';
 
-// What a kart's driver asks of it this tick: the gas (1, W) or the brake (-1, S, which backs it up
+// What a kart's driver asks of it this tick: the gas (0 to 1, W), the brake (S, which backs it up
 // once it's stopped), the wheel (-1 full left, A, to 1 full right, D) and the drift key (Space).
 export interface KartControls {
   gas: number;
+  brake: boolean;
   steer: number;
   drift: boolean;
 }
 
-export const IDLE: KartControls = { gas: 0, steer: 0, drift: false };
+export const IDLE: KartControls = { gas: 0, brake: false, steer: 0, drift: false };
 
-// A driver's keys besides the movement keys' (the gas and the wheel): the drift, held, and getting
-// out, which is the Room's to do (garage.ts).
-export const KART_ACTIONS = { drift: 'hold', exit: 'tap' } satisfies ActionModes;
+// A driver's keys besides the movement keys' (the gas and the wheel): the brake and the drift, held,
+// and getting out, which is the Room's to do (garage.ts).
+export const KART_ACTIONS = { brake: 'hold', drift: 'hold', exit: 'tap' } satisfies ActionModes;
 
 export type Spark = 1 | 2 | 3; // blue, yellow, purple
 
@@ -58,9 +64,10 @@ export interface KartState extends Chassis {
   // held over as it hopped, or first went over in the air after (1 right), which the drift it lands
   // in keeps; none with the wheel not yet over.
   hop: { way: 1 | -1 | null } | null;
-  // Its drift: its way (1 right), the seconds of it on the ground, and the share of its full turn
-  // it was turning at as the drift began, which it eases from.
-  drift: { way: 1 | -1; t: number; from: number } | null;
+  // Its drift: its way (1 right), the seconds of it on the ground, the share of its full turn it
+  // was turning at as the drift began, which it eases from, and how far the brake has sharpened it,
+  // 0 to 1 (BRAKE_DRIFT).
+  drift: { way: 1 | -1; t: number; from: number; brake: number } | null;
   // In the air: the way of its trick, or of its last where it has done several (1 right, 0
   // neither), and the seconds since that one began.
   trick: { way: 1 | -1 | 0; t: number } | null;
@@ -157,12 +164,18 @@ const DRIFT_HOLD = 0.3; // of the wheel: held this far over or more, it's held a
 // In a drift, how tight it turns, as a share of its turn with the wheel full over: with the wheel
 // held out of the drift's way (all but straight, so a drift can be carried round a long bend),
 // let be, and held into it (tighter than any turn without one).
-export const DRIFT_TURN = { wide: 0.2, neutral: 0.6, tight: 1.25 };
+export const DRIFT_TURN = { wide: 0.2, neutral: 0.58, tight: 1.2 };
 // Seconds of a drift on the ground it takes to come round to that turn from the one it began
 // with, eased, so a hop's slight turn doesn't snap into the drift's as it lands: `turn` with the
 // wheel let be or held out of the drift's way, and up to `tight` with it held full into it, so the
 // tightest turn there is comes on the most gently.
 export const DRIFT_EASE = { turn: 0.45, tight: 0.7 };
+// The brake held in a drift: how many times the drift's turn it turns at, how much of that comes on
+// or goes a second, and the share of its top speed it's slowed to, still drifting.
+export const BRAKE_DRIFT = { turn: 1.45, rate: 4, speed: 0.85 };
+// A pivot, the wheel full over: the radians a second it turns on the spot at, all of it stopped and
+// none by `under` m/s, and the m/s it creeps forward at.
+export const PIVOT = { turn: 3, under: 3, creep: 0.6 };
 export const AIR_STEER = 0.3; // of its turn, in the air
 // Run into at `from` m/s or more, square to what it hit, a kart reels for `seconds`: its tires do
 // nothing, neither driving it nor slowing it, so it rolls back off the wall as it bounced and the
@@ -196,12 +209,17 @@ export function createKart(kart: KartId, size: number, pos: Vec3, yaw: number): 
   };
 }
 
-// The keys a driver's frame holds (none: let go): the gas on W and S, the wheel on A and D, the
-// drift on Space.
+// The keys a driver's frame holds (none: let go): the gas on W, the brake on S, the wheel on A and D
+// and the drift on Space.
 export function controlsOf(frame: InputFrame | null): KartControls {
   if (!frame) return IDLE;
-  const unit = (v: number) => Math.max(-1, Math.min(1, v));
-  return { gas: unit(frame.my), steer: unit(frame.mx), drift: frame.actions.includes('drift') };
+  const held = (action: keyof typeof KART_ACTIONS) => frame.actions.includes(action);
+  return {
+    gas: Math.max(0, Math.min(1, frame.my)),
+    brake: held('brake'),
+    steer: Math.max(-1, Math.min(1, frame.mx)),
+    drift: held('drift'),
+  };
 }
 
 // One step of the kart `p` drives, by their frame, and them sat in it after: what the Room runs and
@@ -244,7 +262,7 @@ export function stepKart(k: KartState, c: KartControls, dt: number, structures: 
   const steer = Math.max(-1, Math.min(1, c.steer));
   k.wheel += Math.max(-WHEEL_RATE * dt, Math.min(WHEEL_RATE * dt, steer - k.wheel));
   const pressed = c.drift && !k.keys.drift;
-  k.keys = { gas: Math.max(-1, Math.min(1, c.gas)), steer, drift: c.drift };
+  k.keys = { ...c, steer };
   // A trick on the ground is a late one, begun last tick and boosted already.
   if (k.trick && k.grounded) k.trick = null;
   if (k.down !== null && (k.down += dt) > TRICK.late) k.down = null;
@@ -281,9 +299,13 @@ export function stepKart(k: KartState, c: KartControls, dt: number, structures: 
     if (spark) boost(k, SPARKS[spark - 1].hold, spark);
     k.drift = null;
   }
+  if (k.drift) {
+    const most = BRAKE_DRIFT.rate * dt;
+    k.drift.brake += Math.max(-most, Math.min(most, Number(c.brake) - k.drift.brake));
+  }
   const lock = lockOf(k);
-  k.yaw += ((lock * speed) / (spec.handling / 2)) * dt;
-  if (k.grounded && k.reel === 0) drive(k, spec, c.gas, dt, structures);
+  k.yaw += ((lock * speed) / (spec.handling / 2) + PIVOT.turn * pivotOf(k)) * dt;
+  if (k.grounded && k.reel === 0) drive(k, spec, dt, structures);
   else k.pad = false;
   const tricky = k.aloft >= TRICK.clear; // whether the flight it may be about to land from is one to trick in
   const { impact, landing } = moveChassis(k, dt, structures);
@@ -299,7 +321,7 @@ export function stepKart(k: KartState, c: KartControls, dt: number, structures: 
   if (k.grounded && !k.drift && c.drift && forwardSpeed(k) >= DRIFT_FROM * spec.speed) {
     const way = landed?.way ?? wayOf(steer);
     if (way) {
-      k.drift = { way, t: 0, from: lock };
+      k.drift = { way, t: 0, from: lock, brake: 0 };
       // The press a drift began with is spent: up a ramp, where there's no hop, it would else wait
       // for the lip and be a trick off it.
       k.press = null;
@@ -355,11 +377,24 @@ export function forwardSpeed(k: KartState): number {
   return k.vel.x * f.x + k.vel.z * f.z;
 }
 
+// The brake held with the gas or the drift key, out of a drift: it stops, and pivots.
+function halted({ drift, keys }: KartState): boolean {
+  return !drift && keys.brake && (keys.gas > 0 || keys.drift);
+}
+
+// How hard it's turning on the spot (PIVOT), -1 full left to 1 full right: 0 out of a pivot.
+export function pivotOf(k: KartState): number {
+  if (!halted(k) || !k.grounded || k.reel > 0) return 0;
+  return k.wheel * Math.max(0, 1 - Math.abs(forwardSpeed(k)) / PIVOT.under);
+}
+
 // The share of its full turn it's turning at, a circle `handling` across at any speed, so slower
 // is no tighter, and backing up turns it the other way, as a car does: the wheel's, or in a drift
-// the drift's, come round to from the turn it began with (DRIFT_EASE); less in the air.
+// the drift's, come round to from the turn it began with (DRIFT_EASE) and sharpened by the brake;
+// less in the air.
 function lockOf(k: KartState): number {
-  const lock = k.drift ? eased(k.drift, k.drift.way * k.wheel) : k.wheel;
+  const { drift, wheel } = k;
+  const lock = drift ? eased(drift, drift.way * wheel) * (1 + (BRAKE_DRIFT.turn - 1) * drift.brake) : wheel;
   return lock * (k.grounded ? 1 : AIR_STEER);
 }
 
@@ -378,8 +413,8 @@ function driftTurn(into: number): number {
   return neutral + (into < 0 ? neutral - wide : tight - neutral) * into;
 }
 
-// The gas, the brake or neither along it, and the wheels taking back what slides across it.
-function drive(k: KartState, spec: KartSpec, gas: number, dt: number, structures: Structures): void {
+// The gas, the brake, both or neither along it, and the wheels taking back what slides across it.
+function drive(k: KartState, spec: KartSpec, dt: number, structures: Structures): void {
   const f = noseOf(k.yaw);
   const r = rightOf(k.yaw);
   let along = k.vel.x * f.x + k.vel.z * f.z;
@@ -389,8 +424,9 @@ function drive(k: KartState, spec: KartSpec, gas: number, dt: number, structures
   // On a boost pad, rolling forward: the pad's push for its gas, and its boost, held at full. Rolling
   // onto it is a boost begun, whatever boost it comes with.
   const pad = surface.boosts === true && along > 0;
+  const gas = pad ? 1 : k.keys.gas;
+  const brake = k.keys.brake && !pad;
   if (pad) {
-    gas = Math.max(gas, 1);
     const left = k.turbo ? TURBO.rise + k.turbo.hold - k.turbo.t : 0; // seconds its own boost stays at full
     if (left < PAD.hold) k.turbo = { hold: PAD.hold, t: Math.min(k.turbo?.t ?? 0, TURBO.rise), spark: null };
     if (!k.pad) k.boosts++;
@@ -409,9 +445,15 @@ function drive(k: KartState, spec: KartSpec, gas: number, dt: number, structures
     const most = Math.min(rate, surface.grip) * dt;
     along += Math.max(-most, Math.min(most, target - along));
   };
-  if (gas > 0) toward(top, along < top ? push * gas : boosted / TURBO.fall);
-  else if (gas < 0 && along > 0) toward(0, BRAKING * accel * -gas);
-  else if (gas < 0) toward(-REVERSE * spec.speed, accel * -gas);
+  const slowed = BRAKE_DRIFT.speed * top;
+  if (brake && k.drift) {
+    // Without the gas it only holds what speed it has.
+    if (along > slowed) toward(slowed, COAST * accel);
+    else if (gas > 0) toward(slowed, push * gas);
+  } else if (brake && halted(k)) toward(PIVOT.creep * Math.abs(k.wheel), BRAKING * accel);
+  else if (brake && along > 0) toward(0, BRAKING * accel);
+  else if (brake) toward(-REVERSE * spec.speed, accel);
+  else if (gas > 0) toward(top, along < top ? push * gas : boosted / TURBO.fall);
   else toward(0, COAST * accel);
   const grip = Math.min(TRACTION, surface.grip);
   across -= Math.sign(across) * Math.min(Math.abs(across), grip * dt);

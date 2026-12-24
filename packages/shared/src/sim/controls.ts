@@ -38,7 +38,6 @@ export type Control =
   | 'left'
   | 'right'
   | 'gas'
-  | 'brake'
   | 'jump'
   | 'select'
   | 'perspective'
@@ -179,6 +178,7 @@ const DOES: Record<Exclude<ItemAction, 'shoot'>, string> = {
   strike: 'strike',
   tongue: 'stick out your tongue',
   float: 'float in the air',
+  brake: 'brake, or sharpen a drift',
   drift: 'drift, tap it in the air to trick',
   exit: 'get out',
 };
