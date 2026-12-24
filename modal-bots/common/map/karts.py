@@ -41,8 +41,9 @@ class Driven:
     drift_wide: float
     drift_neutral: float
     drift_tight: float
-    # A drift's bite: how much harder than that it turns as it begins, the seconds of it on the
-    # ground it takes to come round to that from the turn it began with, and those to settle.
+    # A drift's bite: how much harder than that it turns as it begins, less the further the wheel is
+    # held into it and not at all full over, the seconds of it on the ground it takes to come round to
+    # that from the turn it began with, and those to settle.
     bite: float
     bite_rise: float
     bite_settle: float
@@ -53,10 +54,12 @@ class Driven:
         no faster at a boost's speed than at its own."""
         return self.turn * max(1.0, speed / self.speed)
 
-    def bites(self, t: float) -> float:
-        """How many times its settled turn a drift turns at ``t`` seconds in, once come round."""
+    def drift_turns(self, t: float) -> tuple[float, float, float]:
+        """The share of its full turn a drift turns at ``t`` seconds in, once come round, with the
+        wheel held out of its way, let be, and held into it."""
         left = max(0.0, 1 - t / self.bite_settle)
-        return 1 + self.bite * left * left
+        bite = 1 + self.bite * left * left
+        return self.drift_wide * bite, self.drift_neutral * bite, self.drift_tight
 
 
 class Karts:

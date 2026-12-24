@@ -91,9 +91,10 @@ def aim(
 def drift_wheel(car: Driven, way: int, lock: float, t: float) -> float:
     """The wheel that gives a drift ``way``, ``t`` seconds in, the turn ``lock`` (a share of the
     kart's tightest), or as near it as a drift turns."""
-    want = lock * way / car.bites(t)
-    spread = car.drift_tight - car.drift_neutral if want >= car.drift_neutral else car.drift_neutral - car.drift_wide
-    return way * max(-1.0, min(1.0, (want - car.drift_neutral) / spread))
+    want = lock * way
+    wide, neutral, tight = car.drift_turns(t)
+    spread = tight - neutral if want >= neutral else neutral - wide
+    return way * max(-1.0, min(1.0, (want - neutral) / spread))
 
 
 def plan(
@@ -208,11 +209,9 @@ def _step(k: Kart, steer: float, speed: float, car: Driven, way: int, ground: fl
     if k.t is not None:
         into = way * k.wheel
         through = min(1.0, k.t / car.bite_rise)
-        tight = (
-            car.drift_neutral
-            + (car.drift_neutral - car.drift_wide if into < 0 else car.drift_tight - car.drift_neutral) * into
-        )
-        lock = k.began + (way * tight * car.bites(k.t) - k.began) * through * through * (3 - 2 * through)
+        wide, neutral, tight = car.drift_turns(k.t)
+        turn = neutral + (neutral - wide if into < 0 else tight - neutral) * into
+        lock = k.began + (way * turn - k.began) * through * through * (3 - 2 * through)
     else:
         lock = k.wheel
     if k.air > 0:
