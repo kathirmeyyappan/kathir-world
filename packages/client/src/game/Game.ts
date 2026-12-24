@@ -481,7 +481,7 @@ export class Game {
     this.starter.onGo = (at) => this.sfx.play(START_SOUNDS.go, at);
     this.driving.onKnock = (at, id, wrenches) => {
       this.sfx.play(KART_SOUNDS.knock, at);
-      this.damageNumbers.add(id, wrenches);
+      this.damageNumbers.add('kart', id, wrenches);
     };
     this.driving.onSpark = (at, spark) => this.sfx.play(KART_SOUNDS.spark, at, { rate: SPARK_RATE[spark] });
     this.driving.onBoost = (at, driver) => {
@@ -956,7 +956,7 @@ export class Game {
         return;
       case 'boom': {
         const last = this.driving.wrenchesOf(m.kart); // none where its last knock was already seen
-        if (last > 0) this.damageNumbers.add(m.kart, last, null, m.at);
+        if (last > 0) this.damageNumbers.add('kart', m.kart, last, null, m.at);
         blast(this.engine, new Vector3(m.at.x, m.at.y, m.at.z));
         this.sfx.play(KART_SOUNDS.boom, m.at);
         return;
@@ -1202,7 +1202,7 @@ export class Game {
     headshot: number | null;
     hearts: number;
   }): void {
-    this.damageNumbers.add(m.victim, m.damage, m.headshot);
+    this.damageNumbers.add('player', m.victim, m.damage, m.headshot);
     if (m.victim === this.myId) {
       for (const s of this.pendingShots) if (s.shooter === m.shooter) s.hitMe = true;
       // The hurt sound at every hit, the one that kills like any other, and over it the look's cry

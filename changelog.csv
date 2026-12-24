@@ -37,7 +37,7 @@ date,type,content,prs,issues
 2026-12-22,bugfix,race mode finish line infinite size bugfix,918,
 2026-12-22,feature,/teleport to players and locations,920,
 2026-12-23,feature,refactoring night mode into retro scenery mode,926,
-2026-12-23,tweak,visual cues for damage done,929,
+2026-12-23,tweak,visual cues for damage done,929 932,
 2026-12-23,tweak,random multipliers for headshots,929,
 2026-12-23,tweak,changed out of bounds pick-up mechanics,927,
 2026-12-23,tweak,improved kart physics,927,

@@ -1,9 +1,9 @@
-// What a hit took, falling off whoever (or whichever kart) took it: "-2" in white, and beside a
-// headshot's how many times over it landed, "x2.5", smaller and yellow. Page text like the names
-// (NameTags.ts), and sized as they are, each pops out of the body, hops off to one side, tips over
-// and drops to about its feet, shrinking away as it goes and moving with the body all the while, so
-// a spray's are a stream off both sides. Like the body, one past a structure or further off than the
-// eye sees isn't seen, judged once, as it's dealt.
+// What a hit took, falling off whoever (or whichever kart) took it: "-2", pale blue off a player and
+// light grey off a kart, and beside a headshot's how many times over it landed, "x2.5", smaller and
+// yellow. Page text like the names (NameTags.ts), and sized as they are, each pops out of the body,
+// hops off to one side, tips over and drops to about its feet, shrinking away as it goes and moving
+// with the body all the while, so a spray's are a stream off both sides. Like the body, one past a
+// structure or further off than the eye sees isn't seen, judged once, as it's dealt.
 import { Vector3, type Camera } from '@babylonjs/core';
 import { WORLD_STRUCTURES, type Vec3 } from '@world/shared';
 import { tagOnScreen, type Lettering } from './NameTags';
@@ -34,10 +34,11 @@ export class DamageNumbers {
   private falling: Falling[] = [];
   private side = 1;
 
-  // `damage` off `id`, a headshot landing `times` over; `at` is where, for one who's gone by the
+  // `damage` off `id`, a player or a kart (`of`), a headshot landing `times` over; `at` is where, for one who's gone by the
   // time it's drawn.
-  add(id: string, damage: number, times: number | null = null, at: Vec3 | null = null): void {
+  add(of: 'player' | 'kart', id: string, damage: number, times: number | null = null, at: Vec3 | null = null): void {
     const el = document.createElement('div');
+    el.className = of;
     el.append(`-${damage}`);
     if (times !== null) {
       const by = document.createElement('span');
