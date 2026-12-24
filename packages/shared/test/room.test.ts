@@ -12,7 +12,9 @@ import {
   TELEPORT_USAGE,
   PLAYER_RADIUS,
   OUTSIDE_HEIGHT,
-  HEADSHOT_MULTIPLIER,
+  dealHeadshot,
+  HEADSHOTS,
+  headshotRange,
   INPUT_WAIT_TICKS,
   MAX_INPUTS_PER_TICK,
   ITEMS,
@@ -37,6 +39,11 @@ import {
   picked,
   stepTime,
   spellAt,
+  retroLightsAt,
+  sceneryIn,
+  isSceneryChange,
+  NIGHT_IDS,
+  DAY_IDS,
   type Scenery,
   iceAt,
   ICICLE,
@@ -122,6 +129,9 @@ function link() {
   const inbox: ServerMessage[] = [];
   return { inbox, send: (m: ServerMessage) => inbox.push(m) };
 }
+
+// The hearts any sniper headshot takes: what someone is left with for one to kill them.
+const [ONE_HEADSHOT] = headshotRange(ITEMS.sniper);
 
 test('an ice spray frosts what it lands on, for everyone and whoever joins later, and a flame melts it', () => {
   // Alice stands in the middle facing +z, a wall 5 m in front of her, its near side her way.
@@ -356,24 +366,24 @@ test("a room has a master: whoever made it, told to everyone, whose leaving ends
   assert.equal(told(e).theme.pick, 'shuffle', "the theme is its master's to set");
   free.receive(idd, { t: 'settings', change: { theme: 'rake-hornpipe' } });
   assert.deepEqual(told(e).theme, { pick: 'rake-hornpipe', on: 'rake-hornpipe', paused: false });
-  free.receive(ide, { t: 'settings', change: picked('night') });
+  free.receive(ide, { t: 'settings', change: picked('retro') });
   assert.equal(told(e).scenery.pick, 'dynamic', 'as its scenery is');
   free.receive(idd, { t: 'settings', change: picked('tundra') });
   const { seed, ...held } = told(e).scenery;
   assert.deepEqual(held, { pick: 'tundra', day: 'tundra', time: heldAt(12) }, 'held at that day, at noon');
   assert.ok(Number.isInteger(seed), 'with a seed of its own');
-  free.receive(idd, { t: 'settings', change: { scenery: 'night', hour: 12 } });
-  assert.equal(told(e).scenery.pick, 'tundra', 'never night at noon');
+  free.receive(idd, { t: 'settings', change: { scenery: 'retro', hour: 12 } });
+  assert.equal(told(e).scenery.pick, 'tundra', 'never Retro at noon');
   const hours = (from: Parameters<typeof stepTime>[0], steps: number) =>
     Array.from({ length: 4 }, (_, i) => stepTime(from, steps * (i + 1)));
   assert.deepEqual(
     hours(picked('tundra'), 3).map(({ scenery, hour }) => `${scenery} ${hour}`),
-    ['tundra 13.5', 'tundra 15', 'tundra 16.5', 'night 18'],
-    'an hour stepped into the evening is night',
+    ['tundra 13.5', 'tundra 15', 'tundra 16.5', 'retro 18'],
+    'an hour stepped into the evening selects Retro',
   );
   assert.deepEqual(
-    hours({ scenery: 'night', hour: 23 }, 5).map(({ scenery, hour }) => `${scenery} ${hour}`),
-    ['night 1.5', 'night 4', 'grassland 6.5', 'grassland 9'],
+    hours({ scenery: 'retro', hour: 23 }, 5).map(({ scenery, hour }) => `${scenery} ${hour}`),
+    ['retro 1.5', 'retro 4', 'grassland 6.5', 'grassland 9'],
     'round midnight, and out of the night into the first day',
   );
   free.receive(ide, { t: 'settings', change: { audibility: 'static' } });
@@ -389,7 +399,7 @@ test("a room has a master: whoever made it, told to everyone, whose leaving ends
   free.leave(idd);
   assert.deepEqual(ends, [MASTER_LEFT, MASTER_LEFT], 'and ends with its master leaving');
 
-  const global = new Room('global', { seed: 1, scenery: picked('night') });
+  const global = new Room('global', { seed: 1, scenery: picked('retro') });
   const f = link();
   global.join('frank', f);
   assert.equal(told(f).master, null, 'nobody made global');
@@ -452,6 +462,42 @@ test("an icy day lays ice while it's light, along a road's sides far more than d
   assert.equal(structures.footing(side[0], 9, 0.5).surface, 'hard');
   structures.ice = ice;
   assert.equal(structures.footing(side[0], 9, 0.5).surface, 'ice');
+});
+
+test('Retro follows the night cycle in room links and across both twilight boundaries', () => {
+  const read = (query: string) => sceneryIn((key) => new URLSearchParams(query).get(key));
+  assert.deepEqual(read('scenery=retro'), { scenery: 'retro', hour: 0 });
+  assert.deepEqual(read('scenery=retro&hour=23.5'), { scenery: 'retro', hour: 23.5 });
+  assert.equal(read('scenery=retro&hour=12'), null);
+  for (const scenery of [...NIGHT_IDS, ...DAY_IDS]) {
+    for (const hour of [0, 6, 6.5, 12, 17.5, 18, 23.5]) {
+      const night = hour <= 6 || hour >= 18;
+      assert.equal(isSceneryChange({ scenery, hour }), night === NIGHT_IDS.some((id) => id === scenery));
+    }
+  }
+  assert.deepEqual(stepTime({ scenery: 'grassland', hour: 6.5 }, -1), { scenery: 'retro', hour: 6 });
+  assert.deepEqual(stepTime({ scenery: 'retro', hour: 18 }, -1), { scenery: 'grassland', hour: 17.5 });
+});
+
+test('Retro lights use the room seed and four-hour blocks even at a held midnight', () => {
+  const held: Scenery = { day: 'grassland', time: heldAt(0), seed: 0 };
+  const at = (seconds: number, seed = 0) => retroLightsAt({ ...held, seed }, seconds * TICK_RATE);
+  const block = 2 * HOURS.dawn;
+  assert.deepEqual(at(10), { aurora: 1, disco: 0 });
+  assert.deepEqual(at(block - 2), { aurora: 0.5, disco: 0 });
+  assert.deepEqual(at(block), { aurora: 0, disco: 0 });
+  assert.deepEqual(at(block + 2), { aurora: 0, disco: 0.5 });
+  assert.deepEqual(at(block + 20), at(20, 1));
+  assert.deepEqual(at(20, 4), { aurora: 0, disco: 0 });
+  let auroras = 0,
+    discos = 0;
+  for (let i = 0; i < 10000; i++) {
+    const { aurora, disco } = at(i * block + 50);
+    assert.ok(aurora + disco <= 1);
+    auroras += aurora;
+    discos += disco;
+  }
+  assert.ok(Math.abs(auroras - 5000) < 200 && Math.abs(discos - 2500) < 200);
 });
 
 test("weather's spells: one of its length somewhere in every stretch of the clock's hours, by the scenery's seed, a share of them hard", () => {
@@ -755,6 +801,7 @@ test("a shootout: the teams start apart indoors in their colours; a kill of the 
     player(shooter).pos = { x, y: EYE_HEIGHT, z: 0 };
     player(victim).pos = { x, y: EYE_HEIGHT, z: 5 };
     for (let i = 0; i < ITEMS.sniper.cooldownTicks; i++) room.step();
+    player(victim).hearts = ONE_HEADSHOT;
     press(room, shooter, 0, true);
     assert.ok(player(victim).dead);
   };
@@ -1111,6 +1158,7 @@ test("a shootout's bots: each goes on the team with the fewest as it's added and
   player(ida).pos = { x: 0, y: EYE_HEIGHT, z: 0 };
   player(bot1).pos = { x: 0, y: EYE_HEIGHT, z: 5 };
   for (let i = 0; i < ITEMS.sniper.cooldownTicks; i++) room.step();
+  player(bot1).hearts = ONE_HEADSHOT;
   press(room, ida, 0, true);
   assert.ok(player(bot1).dead);
   assert.deepEqual(game().points, [3, 0]);
@@ -1390,7 +1438,7 @@ test('a hard landing hurts like a shot with no shooter, a fatal one is announced
   fall(41);
   assert.deepEqual(
     a.inbox.find((m) => m.t === 'hit'),
-    { t: 'hit', shooter: null, victim: id, damage: 5, headshot: false, hearts: MAX_HEARTS - 5 },
+    { t: 'hit', shooter: null, victim: id, damage: 5, headshot: null, hearts: MAX_HEARTS - 5 },
   );
   fall(14);
   assert.equal(alice.hearts, MAX_HEARTS - 5, 'under 15 m is free');
@@ -1442,7 +1490,7 @@ test('commands and their shortcuts swap items freely, gear goes on beside, items
   press(room, ida, 0, false);
   assert.ok(!bob.dead, 'the sniper only fires while scoped');
   press(room, ida, 0, true);
-  assert.ok(bob.dead, 'scoped, the sniper reaches 25 m');
+  assert.ok(bob.hearts <= MAX_HEARTS - ONE_HEADSHOT, 'scoped, the sniper reaches 25 m');
 
   for (const [command, item] of [
     ['/g', 'gun'],
@@ -1475,6 +1523,7 @@ test('the dead: a person comes back after 10 s, or at once when they ask, in the
     const alice = player(ida);
     player(victim).pos = { x: alice.pos.x, y: alice.pos.y, z: alice.pos.z + 5 };
     for (let i = 0; i < ITEMS.sniper.cooldownTicks; i++) room.step();
+    player(victim).hearts = ONE_HEADSHOT;
     press(room, ida, 0, true);
     assert.ok(player(victim).dead);
   };
@@ -1568,7 +1617,10 @@ test('looks: /elizabeth is for good, and /red recolours', () => {
   assert.equal(room.players.find((p) => p.id === idc)!.color, red, 'and joined in, in the one asked for');
 });
 
-test('headshots do 2.5x: a gun takes 5 hearts, a scoped sniper to the head is a one-shot kill', () => {
+test('a headshot takes 2x the damage most of the time, 2.5x some and 3x now and then, and says which', () => {
+  const deals = Array.from({ length: 1000 }, (_, i) => dealHeadshot(() => (i + 0.5) / 1000));
+  for (const { times, share } of HEADSHOTS) assert.equal(deals.filter((t) => t === times).length, share * 1000);
+
   const room = new Room('head', { seed: 5 });
   const a = link();
   const ida = room.join('alice', a)!;
@@ -1581,12 +1633,17 @@ test('headshots do 2.5x: a gun takes 5 hearts, a scoped sniper to the head is a 
   carol.pos = { x: alice.pos.x, y: alice.pos.y, z: alice.pos.z - 30 };
 
   press(room, ida, 0, false);
-  assert.equal(bob.hearts, MAX_HEARTS - ITEMS.gun.damage * HEADSHOT_MULTIPLIER);
-  assert.ok(a.inbox.some((m) => m.t === 'hit' && m.headshot && m.damage === 5));
-
   press(room, idc, 0, true);
-  assert.ok(alice.dead, 'sniper headshot: 4 x 2.5 = 10 hearts');
-  assert.equal(alice.hearts, 0);
+  const hits = a.inbox.filter((m) => m.t === 'hit');
+  assert.equal(hits.length, 2);
+  for (const [hit, spec, victim] of [
+    [hits[0], ITEMS.gun, bob],
+    [hits[1], ITEMS.sniper, alice],
+  ] as const) {
+    assert.ok(hit.headshot !== null && HEADSHOTS.some(({ times }) => times === hit.headshot));
+    assert.equal(hit.damage, spec.damage * hit.headshot);
+    assert.equal(victim.hearts, Math.max(0, MAX_HEARTS - hit.damage));
+  }
 });
 
 test('flamethrower: hold to spray a 20 m cone, 0.5 hearts every 5 ticks, on a 7.5 s tank that takes 25 s to refill', () => {
@@ -1743,12 +1800,13 @@ test("a click on the bedroom's foghorn within reach sets it off for everyone, on
 test('a tap weapon fires once per press however long the key is held', () => {
   const room = new Room('tap', { seed: 3 });
   const ida = room.join('alice', link())!;
-  const idb = room.join('bob', link())!;
+  const b = link();
+  const idb = room.join('bob', b)!;
   const [alice, bob] = [ida, idb].map((id) => room.players.find((p) => p.id === id)!);
   bob.pos = { x: alice.pos.x, y: alice.pos.y, z: alice.pos.z + 5 };
   room.receive(ida, { t: 'chat', text: '/gun' });
   hold(room, ida, 60);
-  assert.equal(bob.hearts, MAX_HEARTS - 5, 'one headshot, not six');
+  assert.equal(b.inbox.filter((m) => m.t === 'hit').length, 1, 'one headshot, not six');
 });
 
 test('bots are flagged at join, never keep a room open, and are dropped when it closes', () => {
@@ -2195,9 +2253,9 @@ test('/light-dragon: 40 hearts, full, breath for good and no kit, 1.5 hearts bac
   }
   alice.hearts = 28;
   shootAlice();
-  const hit = 28 - ITEMS.sniper.damage * HEADSHOT_MULTIPLIER;
+  const [least, most] = headshotRange(ITEMS.sniper);
   assert.ok(
-    alice.hearts >= hit && alice.hearts < hit + 2,
+    alice.hearts >= 28 - most && alice.hearts < 28 - least + 2,
     'a risen one is hit, regenerating a little over the cooldown',
   );
   alice.hearts = 28;
@@ -2228,9 +2286,9 @@ test('/light-dragon: 40 hearts, full, breath for good and no kit, 1.5 hearts bac
   // a heart under the head and four along the body. Bob is set back down before the fall from up
   // there can kill him.
   bob.pos = { x: alice.pos.x, y: alice.pos.y, z: alice.pos.z - 6 };
-  alice.hearts = 9; // under a headshot, even with the tick's regen
+  alice.hearts = ONE_HEADSHOT - 1; // with the tick's regen, still under one
   press(room, idb, 0, true);
-  assert.ok(alice.dead, 'a headshot: 4 x 2.5');
+  assert.ok(alice.dead, 'a headshot: 4 x 2 at the least');
   bob.pos = { ...bob.pos, y: EYE_HEIGHT };
   bob.vy = 0;
   assert.ok(b.inbox.some((m) => m.t === 'kill' && m.victim === ida && m.headshot));

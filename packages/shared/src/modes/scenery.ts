@@ -1,12 +1,10 @@
-// The scenery a room is seen in (docs/game-modes.md): night, which is the world's own look,
-// or a day of one of several kinds, each its own ground and sky over the same world. What's seen
-// of it is the client's alone; the one thing of it the sim reads is the ice an icy day lays
-// (sim/ice.ts).
-// A room's is set to one of the SCENERY_PICKS, its master's to change: `dynamic`, a clock that
-// turns from night to a day of some kind and back, or held at night or at one kind of day, at an
-// hour of the master's choosing.
+// Each scenery belongs to one half of the clock. A room can run the clock or hold a scenery
+// at an hour of its own cycle. Only the ice an icy day lays affects the sim.
 import { TICK_RATE } from '../sim/constants';
 import { createRng } from '../sim/rng';
+
+export const NIGHT_IDS = ['retro'] as const;
+export type NightId = (typeof NIGHT_IDS)[number];
 
 export const DAY_IDS = ['grassland', 'tundra', 'desert'] as const;
 export type DayId = (typeof DAY_IDS)[number];
@@ -36,8 +34,8 @@ export interface Scenery {
   seed: number; // a whole number its days' own chances fall by: where an icy day's ice lies
 }
 
-// What the world is seen as at a moment: night, or a kind of day.
-export const SCENERY_KINDS = ['night', ...DAY_IDS] as const;
+// What the world is seen as at a moment: a night or day scenery.
+export const SCENERY_KINDS = [...NIGHT_IDS, ...DAY_IDS] as const;
 export type SceneryKind = (typeof SCENERY_KINDS)[number];
 
 export const SCENERY_PICKS = ['dynamic', ...SCENERY_KINDS] as const;
@@ -51,18 +49,22 @@ export interface RoomScenery extends Scenery {
 // What each is called wherever one is picked, with the line beside it.
 export const SCENERIES: Record<SceneryPick, { name: string; blurb: string }> = {
   dynamic: { name: 'Dynamic', blurb: '10 minute day cycles' },
-  night: { name: 'Night', blurb: '' },
-  grassland: { name: 'Grassland', blurb: '' },
-  tundra: { name: 'Tundra', blurb: '' },
-  desert: { name: 'Desert', blurb: '' },
+  retro: { name: 'Retro', blurb: 'Night' },
+  grassland: { name: 'Grassland', blurb: 'Day' },
+  tundra: { name: 'Tundra', blurb: 'Day' },
+  desert: { name: 'Desert', blurb: 'Day' },
 };
+
+export function isNightScenery(pick: SceneryPick): pick is NightId {
+  return NIGHT_IDS.some((id) => id === pick);
+}
 
 export function isSceneryPick(v: unknown): v is SceneryPick {
   return SCENERY_PICKS.some((pick) => pick === v);
 }
 
 // What a room's scenery is set to, as its master changes it: a pick, and the hour a held one is held
-// at, a whole number of TIME_STEPs (unread for `dynamic`), night's hours for night and a day's for a day.
+// at, a whole number of TIME_STEPs (unread for `dynamic`), within the scenery's cycle.
 export interface SceneryChange {
   scenery: SceneryPick;
   hour: number;
@@ -79,7 +81,7 @@ export function isSceneryChange(v: unknown): v is SceneryChange {
     hour >= 24
   )
     return false;
-  return scenery === 'dynamic' || nightAt(hour) === (scenery === 'night');
+  return scenery === 'dynamic' || nightAt(hour) === isNightScenery(scenery);
 }
 
 // What a link's `?scenery=` and `?hour=` set a room's scenery to, or null for none.
@@ -97,20 +99,19 @@ export function settingOf({ pick, time }: RoomScenery): SceneryChange {
     : picked(pick);
 }
 
-// A pick as it's first picked: night held at midnight, a day at noon.
+// A pick as it's first picked: night sceneries at midnight, day sceneries at noon.
 export function picked(scenery: SceneryPick): SceneryChange {
-  return { scenery, hour: scenery === 'night' ? 0 : 12 };
+  return { scenery, hour: isNightScenery(scenery) ? 0 : 12 };
 }
 
 // Hours a held scenery's time is stepped by.
 export const TIME_STEP = 0.5;
 
-// A held scenery `steps` TIME_STEPs on, round the clock: night once the hour is night's, and the
-// first kind of day once it's out of it.
+// A held scenery `steps` TIME_STEPs on, switching to the first scenery of a new cycle.
 export function stepTime({ scenery, hour }: SceneryChange, steps: number): SceneryChange {
   const next = (((hour + steps * TIME_STEP) % 24) + 24) % 24;
-  if (nightAt(next)) return { scenery: 'night', hour: next };
-  return { scenery: scenery === 'night' ? DAY_IDS[0] : scenery, hour: next };
+  if (scenery === 'dynamic' || nightAt(next) === isNightScenery(scenery)) return { scenery, hour: next };
+  return { scenery: isNightScenery(scenery) ? DAY_IDS[0] : NIGHT_IDS[0], hour: next };
 }
 
 // The light a day is drawn past: at or under it the world is night.
@@ -198,6 +199,17 @@ export function spellAt(
   return { run: into * HOUR, left: (lasts - into) * HOUR, hard: dice() < hard };
 }
 
+// Like snowfall, a block runs on room time even when the sky's clock is held.
+export function retroLightsAt({ seed }: Scenery, tick: number) {
+  const seconds = tick / TICK_RATE;
+  const block = 4 * HOUR;
+  const index = Math.floor(seconds / block);
+  const roll = createRng(seed + index)();
+  const run = seconds - index * block;
+  const amount = Math.min(1, index === 0 ? 1 : run / 4, (block - run) / 4);
+  return { aurora: roll < 0.5 ? amount : 0, disco: roll >= 0.5 && roll < 0.75 ? amount : 0 };
+}
+
 // Seconds into its turn a time is at `tick`.
 function intoAt(time: Time, tick: number): number {
   return 'at' in time ? time.at : ((tick - time.from) / TICK_RATE) % CYCLE;
@@ -213,7 +225,7 @@ export function clockAt(seconds: number, tick: number): Time {
 // for `dynamic` a clock that's anywhere in its turn, its first day of any kind.
 export function dealScenery({ scenery: pick, hour }: SceneryChange, tick: number, random: () => number): Scenery {
   const seed = Math.floor(random() * SEEDS);
-  if (pick !== 'dynamic') return { day: pick === 'night' ? DAY_IDS[0] : pick, time: heldAt(hour), seed };
+  if (pick !== 'dynamic') return { day: isNightScenery(pick) ? DAY_IDS[0] : pick, time: heldAt(hour), seed };
   const day = DAY_IDS[Math.floor(random() * DAY_IDS.length)];
   return { day, time: clockAt(random() * CYCLE, tick), seed };
 }

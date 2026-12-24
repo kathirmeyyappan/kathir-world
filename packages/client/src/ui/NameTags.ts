@@ -2,10 +2,10 @@
 // renders at a fraction of screen resolution for its pixel look, which turns a name more than a
 // few metres off into a smudge. Each tag sits over the top of its avatar's body at the size it
 // would have in the world (lettering TAG_EM metres tall, seen through the camera's field of
-// view), kept between MIN_PX and MAX_PX, and hides while a structure stands between it and the
-// camera. Off-screen players get a pin instead (Pins.ts).
+// view), kept between MIN_PX and MAX_PX, and shows through walls. Off-screen players get a pin
+// instead (Pins.ts).
 import { Vector3, type Camera } from '@babylonjs/core';
-import { AVATARS, EYE_HEIGHT, SEATED, WORLD_STRUCTURES } from '@world/shared';
+import { AVATARS, EYE_HEIGHT, SEATED } from '@world/shared';
 import type { RemotePlayer } from '../net/Interpolation';
 import { showSpeaker } from './pixelIcons';
 import { project } from './project';
@@ -15,6 +15,16 @@ export const ABOVE_BODY = 0.3; // metres from the top of the body to the middle 
 const TAG_EM = 0.23; // metres: the font size in the world, about 20 px at 6 m
 const MIN_PX = 9; // far off, small but still sharp
 const MAX_PX = 28;
+
+// How big text stood in the world is drawn: the font size there, in metres, and the pixels it's kept
+// between, so it's still sharp far off and never fills the view.
+export interface Lettering {
+  em: number;
+  min: number;
+  max: number;
+}
+
+const NAME: Lettering = { em: TAG_EM, min: MIN_PX, max: MAX_PX };
 
 // The element, and the name, font size, stacking, colour and ghostliness last written to it
 // (writes only on change; a name changes with a rename).
@@ -27,13 +37,14 @@ interface Tag {
   ghost: boolean;
 }
 
-// Where a tag for a name at `at` stands on a canvas `w` by `h` CSS pixels (from its top left) and its
-// lettering's size in pixels, or null where it's behind the camera or off the canvas.
+// Where a tag at `at`, a name's unless told otherwise, stands on a canvas `w` by `h` CSS pixels (from
+// its top left) and its lettering's size in pixels, or null where it's behind the camera or off the canvas.
 export function tagOnScreen(
   at: Vector3,
   camera: Camera,
   w: number,
   h: number,
+  { em, min, max }: Lettering = NAME,
 ): { x: number; y: number; px: number } | null {
   const screen = project(at, camera, w, h);
   const ahead = Vector3.TransformCoordinates(at, camera.getViewMatrix()).z > 0;
@@ -43,7 +54,7 @@ export function tagOnScreen(
   return {
     x: screen.x,
     y: screen.y,
-    px: Math.round(Math.min(MAX_PX, Math.max(MIN_PX, (TAG_EM * pxPerMetreAt1m) / d))),
+    px: Math.round(Math.min(max, Math.max(min, (em * pxPerMetreAt1m) / d))),
   };
 }
 
@@ -73,9 +84,8 @@ export class NameTags {
       const top = AVATARS[p.avatar].hitbox.top * (p.riding ? SEATED : 1);
       const at = new Vector3(p.x, p.y - EYE_HEIGHT + top + ABOVE_BODY, p.z);
       const screen = tagOnScreen(at, camera, w, h);
-      const visible = screen !== null && WORLD_STRUCTURES.clear(eye, at);
-      tag.el.style.display = visible ? 'block' : 'none';
-      if (!visible) continue;
+      tag.el.style.display = screen ? 'block' : 'none';
+      if (!screen) continue;
       if (speaking) showSpeaker(tag.el, speaking(p.id));
       const d = Vector3.Distance(eye, at);
       const px = screen.px;

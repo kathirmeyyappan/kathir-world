@@ -78,8 +78,9 @@ export type ServerMessage =
   | { t: 'toy'; id: ToyId } // someone set a toy off (sim/toys.ts); clients play it
   | { t: 'frost'; on: FrostCell[]; off: FrostCell[] } // a spray froze cells or melted them (sim/frost.ts); clients follow
   | { t: 'broke'; tick: number; props: number[] } // someone broke those of the day's props off (sim/props.ts)
-  // Hearts came off: a shot landed, or with no shooter, a fall or a prop touched.
-  | { t: 'hit'; shooter: string | null; victim: string; damage: number; headshot: boolean; hearts: number }
+  // Hearts came off: a shot landed, or with no shooter, a fall or a prop touched. `headshot` is how many
+  // times the weapon's damage one took (sim/health.ts), null for anything else.
+  | { t: 'hit'; shooter: string | null; victim: string; damage: number; headshot: number | null; hearts: number }
   // By an item, a ground pound, a strike, a kart that ran them over or one blown up beside them;
   // clients announce it.
   | { t: 'kill'; shooter: string; victim: string; item: KillItem; headshot: boolean }
@@ -87,7 +88,7 @@ export type ServerMessage =
   | { t: 'out'; victim: string } // they came down on the ground past the world's edge
   | { t: 'crashed'; victim: string } // their own kart killed them: driven into a wall, blown up under them
   | { t: 'spiked'; victim: string; on: PropKind } // touching one of the day's props killed them
-  | { t: 'boom'; at: Vec3 } // a kart blew up there
+  | { t: 'boom'; kart: string; at: Vec3 } // a kart blew up there
   | { t: 'pong'; at: number }
   | { t: 'error'; message: string };
 

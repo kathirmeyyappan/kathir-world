@@ -255,7 +255,7 @@
   background: var(--accent-soft);
   border-color: var(--accent-soft);
 }
-/* Along its foot: your x, y, z, and under them what it's drawn as, night or a day, in as many
+/* Along its foot: your x, y, z, and under them what it's drawn as, Retro or a day, in as many
    rows as they take. A drag between them is the map's. */
 #menu .preview .map .foot {
   position: absolute;

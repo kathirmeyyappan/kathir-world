@@ -5,11 +5,11 @@
 import { Effect, Mesh, MeshBuilder, ShaderMaterial, Texture, Vector3 } from '@babylonjs/core';
 import type { Rng, SkyContent } from '@world/shared';
 import type { Engine } from './Engine';
+import { DISC_ACROSS } from './scenery/days';
 import { CLOUDS, NOISE } from './shaders';
 
 const RADIANS = Math.PI / 180;
 const ACROSS = 9.1 * RADIANS; // the angle the longer side of one among the stars takes up
-export const MOON_ACROSS = 9.6 * RADIANS; // and the moon's: the biggest thing in the sky
 const FAR = 3000; // metres from the eye it's drawn at: past all that's kept of the world (Skyline.ts)
 const SPACING = 26 * RADIANS; // between any two, at the least
 const LOW = 14 * RADIANS; // how far over the horizon they're set: clear of its haze,
@@ -137,7 +137,7 @@ export function placeSkyObjects(
   there: () => number,
 ): SkyObject[] {
   const placed: Vector3[] = [];
-  const clear = Math.cos((MOON_ACROSS + ACROSS) / 2 + 2 * RADIANS);
+  const clear = Math.cos((DISC_ACROSS + ACROSS) / 2 + 2 * RADIANS);
   const free = (toward: Vector3): boolean =>
     placed.every((p) => Vector3.Dot(p, toward) <= Math.cos(SPACING)) &&
     road.every((p) => Vector3.Dot(p, toward) <= clear);

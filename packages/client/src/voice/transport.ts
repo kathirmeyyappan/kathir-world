@@ -79,7 +79,13 @@ function connect(
   let peer: RTCPeerConnection | undefined;
   let channel: RTCDataChannel | undefined;
   let fallback = false;
+  let stun = '';
+  let canUpgrade = false;
+  let attempt = 0;
+  let delay = 30000;
+  let lastAudio = -Infinity;
   let timer: number | undefined;
+  let offerBytes = 0;
   let closed = false;
   const decoder = new TextDecoder();
   function signal(message: object) {
@@ -90,49 +96,113 @@ function connect(
     signal({ type: 'settings', ...settings, muted: [...settings.muted] });
   }
 
+  function idle() {
+    return (
+      !document.hidden &&
+      socket.readyState === WebSocket.OPEN &&
+      !socket.bufferedAmount &&
+      performance.now() - lastAudio >= 1000
+    );
+  }
+
+  function retry() {
+    if (!idle()) {
+      timer = window.setTimeout(retry, 5000);
+      return;
+    }
+    delay = Math.min(300000, delay * 2);
+    offer();
+  }
+
   function useSocket() {
-    if (closed || fallback || socket.readyState !== WebSocket.OPEN) return;
-    fallback = true;
+    if (closed || socket.readyState !== WebSocket.OPEN) return;
     clearTimeout(timer);
+    offerBytes = 0;
     signal({ type: 'websocket' });
-    peer?.close();
-    status('WebSocket');
+    const old = peer;
+    peer = undefined;
+    channel = undefined;
+    old?.close();
+    if (!fallback) status('WebSocket');
+    fallback = true;
+    if (canUpgrade) timer = window.setTimeout(retry, delay * (1 + Math.random() * 0.25));
   }
 
   function audio(data: ArrayBuffer) {
     if (closed || !settings.listen) return;
+    if (fallback) lastAudio = performance.now();
     const bytes = new Uint8Array(data);
     const end = bytes.indexOf(0);
     if (end > 0 && end + 1 < bytes.length) receive(decoder.decode(bytes.subarray(0, end)), bytes.subarray(end + 1));
   }
 
-  async function offer(stun: string) {
-    timer = window.setTimeout(useSocket, 3000);
-    const pc = (peer = new RTCPeerConnection({ iceServers: stun ? [{ urls: stun }] : [] }));
-    const dc = (channel = pc.createDataChannel('voice', { maxRetransmits: 0 }));
-    dc.binaryType = 'arraybuffer';
-    dc.onmessage = (e) => {
-      if (!fallback) audio(e.data);
-    };
-    dc.onopen = () => {
-      if (closed || fallback) return;
+  function offer() {
+    const id = ++attempt;
+    let pc: RTCPeerConnection;
+    let dc: RTCDataChannel;
+    try {
+      pc = peer = new RTCPeerConnection({ iceServers: stun ? [{ urls: stun }] : [] });
+      dc = pc.createDataChannel('voice', { maxRetransmits: 0 });
+    } catch {
+      return useSocket();
+    }
+    const current = () => !closed && peer === pc;
+    function fail() {
+      if (current()) useSocket();
+    }
+    function activate() {
       clearTimeout(timer);
+      if (fallback) signal({ type: 'upgrade' });
+      channel = dc;
+      fallback = false;
       status('WebRTC');
+    }
+
+    // Require two quick round trips a second apart before leaving a working socket.
+    let replies = 0;
+    function probe() {
+      if (!current()) return;
+      if (!idle() || dc.readyState !== 'open') return fail();
+      clearTimeout(timer);
+      timer = window.setTimeout(fail, 400);
+      dc.send('probe');
+    }
+    dc.binaryType = 'arraybuffer';
+    dc.onopen = () => {
+      if (!current()) return;
+      if (fallback) probe();
+      else activate();
     };
-    dc.onclose = dc.onerror = useSocket;
+    dc.onmessage = (e) => {
+      if (!current()) return;
+      if (channel === dc && typeof e.data !== 'string') return audio(e.data);
+      if (!fallback || e.data !== 'probe') return;
+      if (!idle()) return fail();
+      clearTimeout(timer);
+      if (++replies === 2) activate();
+      else timer = window.setTimeout(probe, 1000);
+    };
+    dc.onclose = dc.onerror = fail;
     pc.onconnectionstatechange = () => {
-      if (pc.connectionState === 'failed' || pc.connectionState === 'disconnected') useSocket();
+      if (pc.connectionState === 'failed' || pc.connectionState === 'disconnected') fail();
     };
     pc.onicecandidate = (e) => {
-      if (!e.candidate && !fallback && pc.localDescription) signal(pc.localDescription);
+      if (!current() || e.candidate || !pc.localDescription) return;
+      if (fallback && !idle()) return fail();
+      signal({ type: 'offer', sdp: pc.localDescription.sdp, attempt: id });
+      if (fallback) offerBytes = socket.bufferedAmount;
     };
-    await pc.setLocalDescription(await pc.createOffer());
+    timer = window.setTimeout(fail, fallback ? 8000 : 3000);
+    void pc
+      .createOffer()
+      .then((description) => pc.setLocalDescription(description))
+      .catch(fail);
   }
 
   socket.onopen = sendSettings;
   socket.onmessage = (e) => {
     if (typeof e.data !== 'string') {
-      if (fallback) audio(e.data);
+      audio(e.data);
       return;
     }
     const msg = JSON.parse(e.data);
@@ -141,10 +211,21 @@ function connect(
       healthy();
       return;
     }
-    if (fallback) return;
-    if (msg === 'failed') useSocket();
-    else if (msg.type === 'answer') void peer?.setRemoteDescription(msg).catch(useSocket);
-    else if (typeof msg.stun === 'string') void offer(msg.stun).catch(useSocket);
+    if (typeof msg.stun === 'string') {
+      stun = msg.stun;
+      canUpgrade = msg.upgrade === true && typeof RTCPeerConnection !== 'undefined';
+      offer();
+      return;
+    }
+    if (!peer || (msg.attempt !== undefined && msg.attempt !== attempt)) return;
+    if (msg === 'failed' || msg.type === 'failed') useSocket();
+    else if (msg.type === 'answer') {
+      offerBytes = 0;
+      const pc = peer;
+      void pc.setRemoteDescription(msg).catch(() => {
+        if (peer === pc) useSocket();
+      });
+    }
   };
   let waiting = false;
   const heartbeat = window.setInterval(() => {
@@ -157,7 +238,10 @@ function connect(
     sendSettings,
     send(frame: Uint8Array) {
       if (fallback) {
-        if (socket.readyState === WebSocket.OPEN && socket.bufferedAmount < 300) socket.send(frame);
+        lastAudio = performance.now();
+        // An offer queued in this turn doesn't count towards the audio backlog.
+        if (socket.bufferedAmount < offerBytes) offerBytes = 0;
+        if (socket.readyState === WebSocket.OPEN && socket.bufferedAmount < offerBytes + 300) socket.send(frame);
       } else if (channel?.readyState === 'open' && channel.bufferedAmount < 300) channel.send(frame.slice());
     },
     close() {

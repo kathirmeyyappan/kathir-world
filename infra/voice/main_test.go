@@ -3,6 +3,7 @@ package main
 import (
 	"testing"
 
+	"github.com/pion/webrtc/v4"
 	"golang.org/x/time/rate"
 )
 
@@ -10,7 +11,7 @@ func TestRoomRouting(t *testing.T) {
 	table := make(routes)
 	s := relay{rooms: make(map[string]map[string]*peer), routes: map[string]routes{"one": table}}
 	join := func(room, id string, mic, listen bool) *peer {
-		p := &peer{room: room, id: id, mic: mic, listen: listen, queue: make(chan packet, 4), limit: rate.NewLimiter(60, 10)}
+		p := &peer{room: room, id: id, mic: mic, listen: listen, fallback: true, queue: make(chan packet, 8), limit: rate.NewLimiter(60, 10)}
 		s.join(p)
 		return p
 	}
@@ -18,20 +19,28 @@ func TestRoomRouting(t *testing.T) {
 	listener := join("one", "p2", false, true)
 	quiet := join("one", "p3", true, false)
 	other := join("two", "p2", true, true)
-	s.forward(speaker, false, []byte("before routing"))
+	s.forward(speaker, nil, []byte("before routing"))
 	table.update(map[string][]string{"p1": {"p2", "p3"}, "p2": {"p1"}, "p3": {"p1", "p2"}})
-	s.forward(listener, false, []byte("muted"))
+	s.forward(listener, nil, []byte("muted"))
 	listener.muted = map[string]bool{"p1": true}
-	s.forward(speaker, false, []byte("blocked"))
+	s.forward(speaker, nil, []byte("blocked"))
 	listener.muted = nil
-	s.forward(speaker, false, []byte("first"))
-	s.forward(quiet, false, []byte("second"))
+	speaker.channel = &webrtc.DataChannel{}
+	s.forward(speaker, &webrtc.DataChannel{}, []byte("stale"))
+	s.forward(speaker, nil, []byte("first"))
+	s.forward(speaker, speaker.channel, []byte("early UDP"))
+	speaker.fallback = false
+	s.forward(speaker, nil, []byte("late TCP"))
+	s.forward(speaker, speaker.channel, []byte("upgraded"))
+	speaker.fallback = true
+	speaker.channel = nil
+	s.forward(quiet, nil, []byte("second"))
 	table.update(map[string][]string{"p1": {}})
-	s.forward(speaker, false, []byte("too far"))
+	s.forward(speaker, nil, []byte("too far"))
 	table.update(map[string][]string{"p1": {"p2"}})
 	s.leave(speaker)
-	s.forward(speaker, false, []byte("left"))
-	for _, want := range []string{"p1\x00first", "p3\x00second"} {
+	s.forward(speaker, nil, []byte("left"))
+	for _, want := range []string{"p1\x00first", "p1\x00early UDP", "p1\x00upgraded", "p3\x00second"} {
 		select {
 		case got := <-listener.queue:
 			if string(got.frame) != want {

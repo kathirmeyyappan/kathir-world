@@ -6,7 +6,7 @@ import {
   GEAR,
   ITEMS,
   parseCommand,
-  MOON,
+  isNightScenery,
   SKY_OBJECTS,
   TICK_DT,
   INPUT_WAIT_TICKS,
@@ -80,6 +80,8 @@ import {
   type Vec3,
   type Podium,
   EYE_HEIGHT,
+  bodyOf,
+  AVATARS,
   PODIUMS,
   podiumCamera,
   KARTS,
@@ -166,7 +168,7 @@ import { poundRing } from '../render/PoundRing';
 import { footprintOf } from '../render/Prints';
 import { WallFrames, type HungFrame } from '../render/WallFrames';
 import { Viewmodel } from '../render/Weapons';
-import { MOON_ACROSS, placeSkyObjects, SkyObject } from '../render/SkyObject';
+import { placeSkyObjects, type SkyObject } from '../render/SkyObject';
 import { AreaTitle } from '../ui/AreaTitle';
 import { Bubble } from '../ui/Bubble';
 import { CommandHint } from '../ui/CommandHint';
@@ -196,6 +198,7 @@ import { legendOf } from '../ui/legend';
 import { Minimap } from '../ui/Minimap';
 import { Overlay } from '../ui/Overlay';
 import { NameTags } from '../ui/NameTags';
+import { DamageNumbers } from '../ui/DamageNumbers';
 import { Pins } from '../ui/Pins';
 import { Menu, toggleFullscreen } from '../ui/menu/Menu';
 import { toggleBareView } from '../ui/bareView';
@@ -260,6 +263,10 @@ const SCOPE_CIRCLE = 0.7;
 // The fog's density is scaled by the root of this: thinned while scoped to be as thick at
 // SCOPED_SIGHT as it is at SIGHT unscoped.
 const SCOPED_FOG_SCALE = (SIGHT / SCOPED_SIGHT) ** 2;
+const CHEST = 0.75; // of a body's height: where what a hit took falls out of it
+// Metres ahead of the player's own eyes, and under where they look, that what a hit took off them
+// falls: low in the view, clear of whoever they're looking at.
+const OWN_HIT = { ahead: 1.5, under: 0.55 };
 const HIP_KICK = 0.02;
 const SCOPED_KICK = 0.035;
 const KICK_HALF_LIFE = 0.06;
@@ -318,6 +325,7 @@ export class Game {
   private readonly hud: Hud;
   private readonly pins = new Pins();
   private readonly nameTags = new NameTags();
+  private readonly damageNumbers = new DamageNumbers();
   private readonly interp = new Interpolation();
   private readonly cubes = new Map<string, CubeMesh>();
   private readonly cubeByMesh = new Map<string, CubeMesh>();
@@ -361,7 +369,7 @@ export class Game {
     soundtrack: null,
     audibility: 'proximity',
     theme: { pick: 'shuffle', on: null, paused: false },
-    scenery: { pick: 'night', day: 'grassland', time: heldAt(0), seed: 0 },
+    scenery: { pick: 'retro', day: 'grassland', time: heldAt(0), seed: 0 },
   };
   private tick = 0;
   // The time of day the world is drawn at (render/scenery), following the room's scenery from its
@@ -471,7 +479,10 @@ export class Game {
     this.starter = new Starter(this.engine);
     this.starter.onLamp = (at) => this.sfx.play(START_SOUNDS.lamp, at);
     this.starter.onGo = (at) => this.sfx.play(START_SOUNDS.go, at);
-    this.driving.onKnock = (at) => this.sfx.play(KART_SOUNDS.knock, at);
+    this.driving.onKnock = (at, id, wrenches) => {
+      this.sfx.play(KART_SOUNDS.knock, at);
+      this.damageNumbers.add(id, wrenches);
+    };
     this.driving.onSpark = (at, spark) => this.sfx.play(KART_SOUNDS.spark, at, { rate: SPARK_RATE[spark] });
     this.driving.onBoost = (at, driver) => {
       this.sfx.play(KART_SOUNDS.boost, at);
@@ -831,16 +842,13 @@ export class Game {
         this.daytime = new Daytime(m.game.scenery, m.tick);
         // The sky is seeded by the room's key (the Modal session id), which welcome carries, so
         // everyone in a session shares one sky and a new session gets a new one.
-        this.sky = [
-          new SkyObject(this.engine, MOON, this.lighting.moonDir, MOON_ACROSS, () => this.lighting.moon),
-          ...placeSkyObjects(
-            this.engine,
-            SKY_OBJECTS,
-            createRng(hashSeed(m.room)),
-            moonRoad(),
-            () => this.lighting.stars,
-          ),
-        ];
+        this.sky = placeSkyObjects(
+          this.engine,
+          SKY_OBJECTS,
+          createRng(hashSeed(m.room)),
+          moonRoad(),
+          () => this.lighting.stars,
+        );
         const me = m.players.find((p) => p.id === m.id)!;
         this.body = me.body;
         WORLD_STRUCTURES.placeCubes(m.cubes);
@@ -946,10 +954,13 @@ export class Game {
       case 'toy':
         this.setOff(m.id);
         return;
-      case 'boom':
+      case 'boom': {
+        const last = this.driving.wrenchesOf(m.kart); // none where its last knock was already seen
+        if (last > 0) this.damageNumbers.add(m.kart, last, null, m.at);
         blast(this.engine, new Vector3(m.at.x, m.at.y, m.at.z));
         this.sfx.play(KART_SOUNDS.boom, m.at);
         return;
+      }
       case 'broke':
         this.breakProps(m.props, m.tick);
         return;
@@ -1183,14 +1194,15 @@ export class Game {
 
   // A shot landed, or with no shooter, a fall hurt. The victim's client flashes red, plays the
   // hurt sound and drops hearts, the shooter's says who they hit, and everyone else sees the
-  // victim blink.
+  // victim blink; and what it took is seen to fall out of them.
   private onHit(m: {
     shooter: string | null;
     victim: string;
     damage: number;
-    headshot: boolean;
+    headshot: number | null;
     hearts: number;
   }): void {
+    this.damageNumbers.add(m.victim, m.damage, m.headshot);
     if (m.victim === this.myId) {
       for (const s of this.pendingShots) if (s.shooter === m.shooter) s.hitMe = true;
       // The hurt sound at every hit, the one that kills like any other, and over it the look's cry
@@ -1205,7 +1217,7 @@ export class Game {
     }
     if (m.shooter === this.myId) {
       this.hud.hitMarker();
-      this.hitNotice.show(this.hud.playerName(m.victim), m.damage, m.headshot);
+      this.hitNotice.show(this.hud.playerName(m.victim), m.damage, m.headshot !== null);
     }
   }
 
@@ -1618,7 +1630,7 @@ export class Game {
       if (growth) for (const kind of Object.keys(PROPS) as PropKind[]) this.sfx.want(PROP_SOUNDS[kind]);
       this.props.follow(growth, this.tick);
       this.propsView.update(this.tick, dt, drawn);
-      this.time = { hour: hourAt(scenery, this.tick), day: this.lighting.kind !== 'night' };
+      this.time = { hour: hourAt(scenery, this.tick), day: !isNightScenery(this.lighting.kind) };
       this.clock.set(this.time);
     }
     this.environment.update(dt, centre);
@@ -1835,6 +1847,17 @@ export class Game {
     this.pins.update(shown, this.camera, this.canvasEl);
     this.conn.voice?.update(p, this.input.yaw, sampled.players);
     this.nameTags.update(shown, this.camera, this.canvasEl, this.conn.voice?.speaking);
+    const sight = shot ? shot.sight : this.scoped ? SCOPED_SIGHT : SIGHT;
+    this.damageNumbers.update(dt, this.camera, this.canvasEl, sight, (id) => {
+      if (id === this.myId) {
+        if (atEyes || !this.view.showsBody) return [inView(this.camera)];
+        return spotsOn({ ...self, x: eye.x, y: eye.y, z: eye.z });
+      }
+      const rp = sampled.players.find((o) => o.id === id);
+      if (rp) return spotsOn(rp);
+      const kart = karts.find((k) => k.id === id);
+      return kart ? [{ ...kart.pos, y: kart.pos.y + bodyOf(kart).height }] : [];
+    });
     this.bubble.update(this.camera, this.canvasEl);
     this.frameBubble.update(this.camera, this.canvasEl);
     this.areaTitle.update(p);
@@ -2058,14 +2081,14 @@ export class Game {
 
   // Holds the world in a `day` at an hour whatever the room says: night, full day, or `at` seconds
   // into the clock's turn, from where it runs on.
-  stage(day: DayId, at: 'night' | 'day' | number): void {
+  stage(day: DayId, at: 'night' | 'day' | number, seed = 0): void {
     const time = typeof at === 'number' ? clockAt(at, this.tick) : heldAt(at === 'night' ? 0 : 12);
-    this.staged = { day, time, seed: 0 };
+    this.staged = { day, time, seed };
     this.daytime = new Daytime(this.staged, this.tick);
   }
 
   showSkyObjects(visible: boolean): void {
-    for (const object of this.sky) if (object.content !== MOON) object.mesh.setEnabled(visible);
+    for (const object of this.sky) object.mesh.setEnabled(visible);
   }
 
   // Hands the camera to a film (film/Director.ts), or back to the player with null. While it's
@@ -2234,6 +2257,27 @@ function tenths(seconds: number): string {
 // An angle brought within [-π, π].
 function wrapAngle(a: number): number {
   return a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
+}
+
+// Where on a body, its eye point at `p`, what a hit took falls from: a walker's chest, or what stands
+// out of a seat of it, or all down a dragon.
+function spotsOn(p: Vec3 & Pick<RemotePlayer, 'avatar' | 'riding' | 'dragon'>): Vec3[] {
+  const at = { x: p.x, y: p.y, z: p.z };
+  if (p.dragon) {
+    const spots = [at];
+    const { spine } = p.dragon;
+    for (let i = 0; i < spine.length; i += 3) spots.push({ x: spine[i], y: spine[i + 1], z: spine[i + 2] });
+    return spots;
+  }
+  const top = AVATARS[p.avatar].hitbox.top * (p.riding ? SEATED : 1);
+  return [{ ...at, y: p.y - EYE_HEIGHT + top * CHEST }];
+}
+
+// Where what a hit took off the player falls through their own view, seen from the eyes.
+function inView(camera: UniversalCamera): Vec3 {
+  const at = new Vector3(0, -OWN_HIT.under, OWN_HIT.ahead);
+  const { x, y, z } = Vector3.TransformCoordinates(at, camera.getWorldMatrix());
+  return { x, y, z };
 }
 
 // A kart's wrenches as its driver's row on the roster shows them; null with no kart.

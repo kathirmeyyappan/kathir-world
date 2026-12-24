@@ -368,7 +368,7 @@ def test_a_route_told_the_doors_opens_the_pineapples_front_door_on_its_way_in(ro
 def test_sniper_fires_at_a_person_in_sight_then_waits_out_its_cooldown(
     room_server: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # Chest shots only: a headshot kills at once and there'd be no second shot to time.
+    # Chest shots only: a headshot can kill at once, and then there'd be no second shot to time.
     monkeypatch.setattr(sniper_bot, "AIM_ZONES", {"chest": 1.0})
     monkeypatch.setattr(sniper_bot, "PLACES", {"indoors": 1.0})
 

@@ -113,10 +113,10 @@ def test_join_starts_a_room_only_when_asked(monkeypatch: pytest.MonkeyPatch, tmp
             assert "made=1" in made.headers["location"] and "made" not in joined.headers["location"]
             # A room is public, and in a scenery, if its creator said so, which every join is handed;
             # global never is.
-            await client.get("/join/open", params={"mode": "create", "public": "1", "scenery": "night", "hour": "3"})
+            await client.get("/join/open", params={"mode": "create", "public": "1", "scenery": "retro", "hour": "3"})
             joined = await client.get("/join/open", params={"mode": "join"})
             said = parse_qs(urlparse(joined.headers["location"]).query)
-            assert said["public"] == ["1"] and said["scenery"] == ["night"] and said["hour"] == ["3"]
+            assert said["public"] == ["1"] and said["scenery"] == ["retro"] and said["hour"] == ["3"]
             assert not sessions["derby"]["public"] and not sessions["global"]["public"]
 
             first = (await client.get("/logins", params={"limit": 4})).json()
