@@ -2066,8 +2066,8 @@ see karts come in sizes; everything about its box is read at that size through `
 is how every kart drives, a pure step of its `KartState` by its driver's `KartControls` (the
 gas, the brake, the wheel, the drift key) that the Room runs and the driver's client predicts with: the gas
 and the brake along it (the brake backing it up once it stops; with neither it slows fast, to a
-stop from flat out in under two seconds, `COAST`), a turn as tight at any speed,
-the wheels taking back what slides across, and a boost. How its body then moves is `chassis.ts`, the
+stop from flat out in under two seconds, `COAST`), a turn as tight at any speed up to its own and,
+its nose coming round no faster than that, wider through a boost, the wheels taking back what slides across, and a boost. How its body then moves is `chassis.ts`, the
 same for every kart and whatever drives it (a `Chassis`, what of a `KartState` that is: where it is,
 its `pitch` and `roll` and how fast they're changing, `spin`, whether it's down on its tires, and
 how far up its flight has had it, `aloft`), from nothing but its box and where its tires stand (its
@@ -2093,11 +2093,11 @@ held over as it hops, or first goes over in the hop, is the hop's (`KartState.ho
 the key still held, at speed, it drifts that way whatever the wheel has done since. A hop the wheel
 stayed straight through lands in no drift, and one begins the way the wheel next goes over with the
 key held. A drift turns by the wheel from all but straight (held out of its way)
-to tighter than any turn without one (held into it, `DRIFT_TURN`), coming round to that turn
-from the one it began with over `DRIFT_EASE` (0.45 s, and up to 0.7 s with the wheel held full into
-it, the tightest turn coming on the most gently), so a hop's slight turn doesn't snap into the
-drift's as it lands. The brake held in one sharpens it (`BRAKE_DRIFT`, the tightest turn there is,
-about 9 m round to a drift's own 12.5), the kart slowed to 0.85 of its top speed and drifting on, its
+to tighter than any turn without one (held into it, `DRIFT_TURN`), and it bites as it begins and
+then settles into that turn (`DRIFT_BITE`: come round to within 0.2 s of landing, so a hop's slight
+turn doesn't snap into the drift's, about a third harder than it settles at, all of that gone by
+1.5 s). The brake held in one sharpens it (`BRAKE_DRIFT`, the tightest turn there is,
+about 9 m round to a settled drift's own 14), the kart slowed to 0.85 of its top speed and drifting on, its
 sparks building, with the gas held or let go. A drift comes to a spark blue, yellow and
 purple at 1, 2.25 and 3.5 `miniTurboTime`s of it on the ground (`SPARKS`); let go on a spark, it's a
 mini-turbo, its top speed raised by half over `TURBO.rise`, held as long as the spark gives

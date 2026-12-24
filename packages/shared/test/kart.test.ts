@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  DRIFT_BITE,
   Ground,
   KARTS,
   PAD,
@@ -50,7 +51,7 @@ test('a kart drifts, sparks blue, yellow and purple by its mini-turbo time, and 
   const hard = { gas: 1, brake: false, steer: 1, drift: true };
   drive(k, hard, TICK_DT, structures);
   assert.equal(k.drift?.way, 1);
-  // The drift's turn comes on over a moment: gentler than the wheel alone at first, tighter once in.
+  // The drift's turn comes on over a moment, bites, and settles, tighter than the wheel alone throughout.
   const turn = () => {
     const from = k.yaw;
     drive(k, hard, TICK_DT, structures);
@@ -58,17 +59,26 @@ test('a kart drifts, sparks blue, yellow and purple by its mini-turbo time, and 
   };
   const wheel = spec.speed / (spec.handling / 2); // radians a second, the wheel full over with no drift
   assert.ok(turn() < 0.6 * wheel, 'eased in');
-  drive(k, hard, 0.6, structures);
-  assert.ok(turn() > wheel, 'tighter than the wheel once it has come round');
+  drive(k, hard, DRIFT_BITE.rise, structures);
+  const bite = turn();
+  drive(k, hard, DRIFT_BITE.settle, structures);
+  const settled = turn();
+  assert.ok(bite > 1.15 * settled && settled > wheel, `bites at ${bite}, settles at ${settled}`);
   // Held on through a yellow spark and let go short of purple.
   const [, yellow] = SPARKS;
-  drive(k, { gas: 1, brake: false, steer: 0.5, drift: true }, yellow.after * spec.miniTurboTime, structures);
+  while (k.drift && k.drift.t < yellow.after * spec.miniTurboTime + 0.1)
+    drive(k, { gas: 1, brake: false, steer: 0.5, drift: true }, TICK_DT, structures);
   drive(k, gas, TICK_DT, structures);
   assert.equal(k.drift, null);
   assert.equal(k.turbo?.hold, yellow.hold);
   drive(k, gas, TURBO.rise, structures);
   assert.ok(speed(k) > TURBO.boost * spec.speed - 0.5, `boosted after its rise: ${speed(k)}`);
-  drive(k, gas, yellow.hold - 0.1, structures);
+  // Boosted, its nose comes round no faster than at its own speed, so it turns wider.
+  drive(k, { ...gas, steer: 1 }, 0.3, structures);
+  const from = k.yaw;
+  drive(k, { ...gas, steer: 1 }, TICK_DT, structures);
+  assert.ok(Math.abs((k.yaw - from) / TICK_DT - wheel) < 0.01, 'turned as fast as unboosted');
+  drive(k, gas, yellow.hold - 0.4 - TICK_DT, structures);
   assert.ok(speed(k) > TURBO.boost * spec.speed - 0.5, `held through a yellow spark's: ${speed(k)}`);
   drive(k, gas, TURBO.fall + 0.2, structures);
   assert.equal(k.turbo, null);
