@@ -168,7 +168,8 @@ const DRIFT_HOLD = 0.3; // of the wheel: held this far over or more, it's held a
 export const DRIFT_TURN = { wide: 0.2, neutral: 0.55, tight: 1.08 };
 // A drift bites as it begins and settles into that turn: from the turn it began with it comes round
 // over `rise` seconds on the ground, eased, so a hop's slight turn doesn't snap into the drift's as
-// it lands, and it turns up to `more` of its turn harder, all of that gone by `settle` seconds.
+// it lands, and it turns up to `more` of its turn harder, all of that gone by `settle` seconds. The
+// further the wheel is held into it the less it bites, and held full over, the sharpest, not at all.
 export const DRIFT_BITE = { rise: 0.2, more: 0.4, settle: 1.5 };
 // The brake held in a drift: how many times the drift's settled turn it turns at, in the place of
 // its bite, how much of that comes on or goes a second, and the share of its top speed it's slowed
@@ -400,21 +401,24 @@ function lockOf(k: KartState): number {
 }
 
 // A drift's turn with the wheel held `into` it (-1 full out of its way to 1 full into it): come
-// round to from the turn it began with, and harder than its settled turn (driftTurn) by its bite,
-// or by the brake where that's more.
+// round to from the turn it began with, and harder than its settled turn by its bite, or by the
+// brake where that's more.
 function drifting({ way, t, from, brake }: NonNullable<KartState['drift']>, into: number): number {
   const { rise, more, settle } = DRIFT_BITE;
   const left = Math.max(0, 1 - t / settle);
-  const turn = way * driftTurn(into) * (1 + Math.max(more * left * left, (BRAKE_DRIFT.turn - 1) * brake));
+  const biting = driftTurn(into, 1 + more * left * left);
+  const braked = driftTurn(into, 1) * (1 + (BRAKE_DRIFT.turn - 1) * brake);
+  const turn = way * Math.max(biting, braked);
   const through = Math.min(1, t / rise);
   return from + (turn - from) * through * through * (3 - 2 * through);
 }
 
-// A settled drift's share of the full turn with the wheel held `into` it: -1 full out of its way, 0
-// let be, 1 full into it.
-function driftTurn(into: number): number {
+// A drift's share of the full turn with the wheel held `into` it (-1 full out of its way, 0 let be, 1
+// full into it), `bite` times as hard as it settles at but for full into it.
+function driftTurn(into: number, bite: number): number {
   const { wide, neutral, tight } = DRIFT_TURN;
-  return neutral + (into < 0 ? neutral - wide : tight - neutral) * into;
+  const middle = neutral * bite;
+  return middle + (into < 0 ? middle - wide * bite : tight - middle) * into;
 }
 
 // The gas, the brake, both or neither along it, and the wheels taking back what slides across it.

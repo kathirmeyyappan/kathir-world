@@ -51,19 +51,26 @@ test('a kart drifts, sparks blue, yellow and purple by its mini-turbo time, and 
   const hard = { gas: 1, brake: false, steer: 1, drift: true };
   drive(k, hard, TICK_DT, structures);
   assert.equal(k.drift?.way, 1);
-  // The drift's turn comes on over a moment, bites, and settles, tighter than the wheel alone throughout.
-  const turn = () => {
+  // The drift's turn comes on over a moment: held into it, to a steady one tighter than the wheel
+  // alone, and let be, to one that bites and then settles.
+  const turn = (k: KartState, c: typeof hard) => {
     const from = k.yaw;
-    drive(k, hard, TICK_DT, structures);
+    drive(k, c, TICK_DT, structures);
     return (k.yaw - from) / TICK_DT;
   };
   const wheel = spec.speed / (spec.handling / 2); // radians a second, the wheel full over with no drift
-  assert.ok(turn() < 0.6 * wheel, 'eased in');
-  drive(k, hard, DRIFT_BITE.rise, structures);
-  const bite = turn();
-  drive(k, hard, DRIFT_BITE.settle, structures);
-  const settled = turn();
-  assert.ok(bite > 1.15 * settled && settled > wheel, `bites at ${bite}, settles at ${settled}`);
+  const eased = structuredClone(k);
+  assert.ok(turn(k, hard) < 0.6 * wheel, 'eased in');
+  const turns = (k: KartState, c: typeof hard) => {
+    drive(k, c, DRIFT_BITE.rise, structures);
+    const first = turn(k, c);
+    drive(k, c, DRIFT_BITE.settle, structures);
+    return [first, turn(k, c)] as const;
+  };
+  const [first, held] = turns(k, hard);
+  assert.ok(Math.abs(first - held) < 0.01 && held > wheel, `held in, turns at ${first}, then ${held}`);
+  const [bite, settled] = turns(eased, { ...hard, steer: 0 });
+  assert.ok(bite > 1.15 * settled, `let be, bites at ${bite}, settles at ${settled}`);
   // Held on through a yellow spark and let go short of purple.
   const [, yellow] = SPARKS;
   while (k.drift && k.drift.t < yellow.after * spec.miniTurboTime + 0.1)

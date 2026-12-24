@@ -2095,8 +2095,8 @@ stayed straight through lands in no drift, and one begins the way the wheel next
 key held. A drift turns by the wheel from all but straight (held out of its way)
 to tighter than any turn without one (held into it, `DRIFT_TURN`), and it bites as it begins and
 then settles into that turn (`DRIFT_BITE`: come round to within 0.2 s of landing, so a hop's slight
-turn doesn't snap into the drift's, about a third harder than it settles at, all of that gone by
-1.5 s). The brake held in one sharpens it (`BRAKE_DRIFT`, the tightest turn there is,
+turn doesn't snap into the drift's, about a third harder than it settles at with the wheel let be
+and no harder with it held full in, all of that gone by 1.5 s). The brake held in one sharpens it (`BRAKE_DRIFT`, the tightest turn there is,
 about 9 m round to a settled drift's own 14), the kart slowed to 0.85 of its top speed and drifting on, its
 sparks building, with the gas held or let go. A drift comes to a spark blue, yellow and
 purple at 1, 2.25 and 3.5 `miniTurboTime`s of it on the ground (`SPARKS`); let go on a spark, it's a

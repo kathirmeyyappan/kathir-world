@@ -43,7 +43,7 @@ export interface Driven {
   length: number;
   // A drift: m/s, the least it begins or carries on at; the share of its full turn it turns at
   // with the wheel held out of its way, let be, and held into it, once settled; its bite, how much
-  // harder it turns as it begins, with the seconds of it on the ground it takes to come round to
+  // harder it turns as it begins (none with the wheel held full into it), with the seconds of it on the ground it takes to come round to
   // that from the turn it began with and to settle; and the seconds of it on the ground to each
   // spark.
   drift: {
