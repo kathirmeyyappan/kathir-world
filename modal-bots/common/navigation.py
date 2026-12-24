@@ -10,7 +10,7 @@ from collections.abc import Mapping
 from .controls import TICK_RATE, Controls
 from .map.bodies import EYE_HEIGHT
 from .map.ground import Ground
-from .map.solids import Piece
+from .map.solids import Piece, Solids
 from .protocol import Vec3
 
 ARRIVE = 0.6  # metres across the floor from a node that count as there
@@ -26,6 +26,59 @@ HEADWAY = 0.5  # metres closer to the next node that count as getting somewhere
 # straight line to a node round a corner goes through whatever the path turned for.
 LOOKAHEAD = 2.5
 STRAIGHT_ON = 0.99  # the cosine between two steps of a path from which the second runs straight on
+CLEAR_OF = 1.2  # metres past a shut slab's plane from which a door swings back clear of the body
+FORGET = 6.0  # metres from a door it opened past which it leaves it open
+SHOWS_ALONG = (0.0, -0.5, 0.5, -0.9, 0.9)  # where along an open door it looks for something to click
+SHOWS_UP = (0.5, 0.85, 0.15)  # and how far up it
+
+
+class Latch:
+    """The door a bot last opened on its way (``Route``), to be shut behind it: ``shut`` clicks it
+    once the bot is through."""
+
+    def __init__(self, ground: Ground, solids: Solids):
+        self.ground = ground
+        self.solids = solids
+        self._door: tuple[str, Piece, float] | None = None  # its name, shut slab, and the side it came from
+        self._used_at = 0
+
+    def opened(self, name: str, slab: Piece, feet: Vec3) -> None:
+        self._door = (name, slab, math.copysign(1, _off_plane(slab, feet)))
+
+    def shut(self, eye: Vec3, tick: int, doors: Mapping[str, bool], controls: Controls) -> bool:
+        """Whether this tick's look and click went to shutting the door."""
+        if self._door is None:
+            return False
+        name, slab, side = self._door
+        feet = Vec3(eye.x, eye.y - EYE_HEIGHT, eye.z)
+        through = -side * _off_plane(slab, feet)
+        if math.hypot(feet.x - slab.x, feet.z - slab.z) > FORGET or (through > 0 and not doors.get(name, False)):
+            self._door = None
+            return False
+        if through < CLEAR_OF or tick - self._used_at < USE_EVERY:
+            return False
+        seen = self._seen(eye, self.ground.swung[name])
+        if seen is None:
+            return False
+        controls.look_at(eye, seen)
+        controls.use(name)
+        self._used_at = tick
+        return True
+
+    def _seen(self, eye: Vec3, slab: Piece) -> Vec3 | None:
+        """A spot on the open door with nothing in the way of a click from ``eye``: the frame often
+        hides its middle."""
+        for up in SHOWS_UP:
+            for along in SHOWS_ALONG:
+                lx, lz = (along * slab.hw, 0.0) if slab.hd < slab.hw else (0.0, along * slab.hd)
+                spot = Vec3(
+                    slab.x + lx * slab.cos + lz * slab.sin,
+                    slab.base + up * slab.height,
+                    slab.z - lx * slab.sin + lz * slab.cos,
+                )
+                if self.solids.clear(eye, spot):
+                    return spot
+        return None
 
 
 class Route:
@@ -33,7 +86,8 @@ class Route:
     was found for). Call ``steer`` on every snapshot; it sets the controls' move (relative to
     whatever they're looking at, so look first) and says when the walk is over. Given the room's
     ``doors`` (``WorldState.doors``), it stops at a shut one in the way, turns to it and clicks it
-    until it opens: for a path found with ``doors``, through doorways."""
+    until it opens: for a path found with ``doors``, through doorways. A ``latch`` is told of each it
+    opens."""
 
     def __init__(
         self,
@@ -42,9 +96,11 @@ class Route:
         tick: int,
         avatar: str = "standard",
         doors: Mapping[str, bool] | None = None,
+        latch: Latch | None = None,
     ):
         self.ground = ground
         self.doors = doors
+        self.latch = latch
         self._used_at: int | None = None  # when it last clicked a shut door in the way
         self.jumps = ground.jumps_of(avatar)
         self.path = path
@@ -117,6 +173,8 @@ class Route:
             if self._used_at is None or tick - self._used_at >= USE_EVERY:
                 controls.use(name)
                 self._used_at = tick
+                if self.latch is not None:
+                    self.latch.opened(name, slab, feet)
             return True
         if self._jumping and not self._jumped:
             # Line up on the take-off spot and stand there a moment, then go: the map's jump
@@ -196,6 +254,12 @@ class Route:
         prev, node = self.ground.nodes[self.path[self.next - 1]], self.ground.nodes[self.path[self.next]]
         along = (feet.x - node.x) * (node.x - prev.x) + (feet.z - node.z) * (node.z - prev.z)
         return along >= 0 and _across(feet, node) <= 2 * ARRIVE and abs(feet.y - node.y) <= 0.6
+
+
+def _off_plane(slab: Piece, p: Vec3) -> float:
+    """How far ``p`` is from the plane of ``slab``, signed by the side."""
+    lx, lz = slab.local(p.x, p.z)
+    return lz if slab.hd < slab.hw else lx
 
 
 def _across(a: Vec3, b: Vec3) -> float:

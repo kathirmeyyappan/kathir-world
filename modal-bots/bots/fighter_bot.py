@@ -139,6 +139,7 @@ from common import (
     Ground,
     Kart,
     Karts,
+    Latch,
     Player,
     Roads,
     RoomConnectionError,
@@ -570,6 +571,7 @@ class Fighter:
         self._found_for: Vec3 | None = None  # where the way it has, or is finding, leads
         self._next_find = 0
         self._doors: Mapping[str, bool] = {}  # the room's, open or shut (WorldState.doors)
+        self._latch = Latch(ground, solids)  # the door it shuts behind it, with the wits to
         self._aside_until = 0  # the tick until which it looks aside of its way, clear of a ladder
         self._hop: flight.Hop | None = None  # the hop by jetpack it's on
         self._next_hop = 0  # the tick from which it may take another
@@ -740,7 +742,12 @@ class Fighter:
         controls.look(self.aim.yaw + (math.pi / 2 if tick < self._aside_until and mark is None else 0), self.aim.pitch)
         if self._cheer(target, tick, controls):
             return asks
+        # Before the step, which walks by where it's looking; a tick spent on a door isn't one to fire on.
+        shutting = self._latch.shut(me.pos, tick, self._doors, controls)
         self._move(me, target, stinger is not None or self._watched(me, foes, tick), tick, controls)
+        if shutting:
+            controls.shoot(False)
+            return asks
         self._fire(me, target, mark, allies, tick, controls)
         return asks
 
@@ -1539,7 +1546,11 @@ class Fighter:
         self._goal, self._within = goal, within
         if self._finding is not None and self._finding.done():
             path, self._finding = (None if self._finding.cancelled() else self._finding.result()), None
-            self._route = Route(self.ground, path, tick, me.avatar, self._doors) if path else None
+            self._route = (
+                Route(self.ground, path, tick, me.avatar, self._doors, self._latch if self._sharp else None)
+                if path
+                else None
+            )
             # A way found for somewhere it has since stopped going is weighed against nothing.
             lasting = self._found_for is not None and _apart(self._found_for, goal) <= REPLAN
             if lasting and self._flies(me, goal, path, tick):

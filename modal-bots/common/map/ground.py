@@ -98,6 +98,8 @@ class Ground:
         # Every door's slab where it stands shut, by the door's id (a double door has two); the
         # graph walks through each as if it stood open.
         self.doors = tuple((str(d["id"]), piece_of(d["slab"])) for d in ground["doors"])
+        # Where a door stands once it's swung open (a leaf of it): what's clicked to shut it.
+        self.swung = {str(d["id"]): piece_of(d["swung"]) for d in ground["doors"]}
         # Where a player can stand (feet); for each, the neighbours they can walk straight to, and
         # the ones only a running jump reaches.
         self.nodes = tuple(Vec3(float(x), float(y), float(z)) for x, y, z in ground["nodes"])

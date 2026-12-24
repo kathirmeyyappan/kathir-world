@@ -33,7 +33,7 @@ from common.fighting import ARMS
 from common.map.ground import Region, load_ground
 from common.map.roads import load_roads
 from common.map.solids import load_solids
-from common.navigation import Route
+from common.navigation import Latch, Route
 
 ROOT = Path(__file__).resolve().parents[2]
 # Seconds a test waits for the next message from the server, which sends 30 a second: long enough
@@ -314,7 +314,7 @@ def test_a_route_walks_up_the_tower_stair_and_out_onto_a_balcony(room_server: st
     assert math.hypot(eye.x - 112, eye.z) > 20, "outside the wall"
 
 
-def test_a_route_told_the_doors_opens_the_pineapples_front_door_on_its_way_in(room_server: str) -> None:
+def test_a_route_opens_the_pineapples_front_door_on_its_way_in_and_shuts_it_behind(room_server: str) -> None:
     ground = load_ground()
     slab = next(slab for door, slab in ground.doors if door == "front")
     # Out from the doorway toward the middle of the world, and in from it, on the dune's floor.
@@ -333,6 +333,7 @@ def test_a_route_told_the_doors_opens_the_pineapples_front_door_on_its_way_in(ro
         stop = asyncio.Event()
         inputs = asyncio.create_task(run_input_loop(controls, stop))
         route: Route | None = None
+        latch = Latch(ground, load_solids())
         swung: list[Event] = []
         try:
             async with asyncio.timeout(30):
@@ -348,8 +349,9 @@ def test_a_route_told_the_doors_opens_the_pineapples_front_door_on_its_way_in(ro
                         assert start is not None
                         path = ground.path(start, goal, doors=True)
                         assert path is not None
-                        route = Route(ground, path, state.tick, doors=state.doors)
-                    if not route.steer(me.pos, state.tick, controls):
+                        route = Route(ground, path, state.tick, doors=state.doors, latch=latch)
+                    latch.shut(me.pos, state.tick, state.doors, controls)
+                    if not route.steer(me.pos, state.tick, controls) and len(swung) == 2:
                         return me.pos, swung
         finally:
             stop.set()
@@ -360,7 +362,7 @@ def test_a_route_told_the_doors_opens_the_pineapples_front_door_on_its_way_in(ro
             await person.close()
 
     eye, swung = asyncio.run(scenario())
-    assert [(e.data["id"], e.data["open"]) for e in swung] == [("front", True)], "it opened the door once"
+    assert [(e.data["id"], e.data["open"]) for e in swung] == [("front", True), ("front", False)], "opened, then shut"
     there = ground.nodes[goal]
     assert math.hypot(eye.x - there.x, eye.z - there.z) < 1, "and walked in"
 
