@@ -130,11 +130,11 @@ def test_a_driver_goes_round_a_kart_it_catches_and_lifts_behind_one_it_cant() ->
 
 def test_the_better_hop_off_a_drop_and_trick() -> None:
     car = load_karts().of("standard")
-    # Down an even fall a hop comes down as it does on the flat, so one that chains no
-    # drifts leaves the key be. Where
-    # the road drops away from level, the best hop off it, the wheel all but straight, and press
-    # again for the trick once they're clear of the road; the least drive on down it.
-    even = _kart(Vec3(0, -12, 60), 0, 20)
+    # Down an even fall a hop alone gets no higher than a trick asks for, so one that chains no
+    # drifts leaves the key be. Where the road drops away from level, the best hop off it, the
+    # wheel all but straight, and press again for the trick once they're clear of the road; the
+    # least drive on down it.
+    even = _kart(Vec3(0, -2.4, 12), 0, 20)
     down = dataclasses.replace(even, vel=Vec3(0, -4, 20))
     assert not Driver(_straight(fall=0.2), skill(0.6), car, random.Random(1)).keys(down, 0).drift
     line = _straight(fall=0.3, crest=63)

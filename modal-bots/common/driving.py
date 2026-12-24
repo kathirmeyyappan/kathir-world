@@ -580,7 +580,7 @@ class Driver:
             over = y + up * t - g * t * t / 2 - road
             if over <= 0:
                 break
-            if clear is None and over >= car.trick_clear + DROP_SPARE:
+            if clear is None and over >= car.trick_hopped + DROP_SPARE:
                 clear = t
         if clear is None or t - clear < DROP_WINDOW:
             return None
@@ -616,11 +616,11 @@ class Driver:
         return _even(steer), f < DROP_PRESS or at <= f < at + DROP_PRESS
 
     def _leap(self, now: _Now) -> float | None:
-        """m/s a hop begun now has it going up: the hop's on top of what the road's slope does, and
-        none (None) up a climb as fast as the hop."""
-        hop = self.kart.hop * self.kart.gravity / 2
-        rising = now.kart.vel.y
-        return None if rising >= hop else rising + hop
+        """m/s a hop begun now has it going up: the hop's on top of what the road's slope does, with
+        some of the fall down one taken out, and none (None) up a climb as fast as the hop."""
+        car, rising = self.kart, now.kart.vel.y
+        hop = car.hop * car.gravity / 2
+        return None if rising >= hop else rising + hop + min(car.hop_fall, max(0.0, -rising))
 
     def _hop(self, now: _Now, speed: float) -> float:
         """Seconds a hop begun now, at ``speed``, is in the air: longer where the road falls away

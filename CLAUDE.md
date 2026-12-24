@@ -2087,8 +2087,9 @@ tires touch push it up where they are, so one rolled slowly off a ledge tips ove
 back tires and slides off, one that lands crooked rocks level, and one that comes down at 10 m/s or
 more bounces (`REBOUND`), no more than a hop or a small jump does. It reports how fast it ran into
 what it hit and how fast it came down as it first touched. A drift is Space: a press hops it (`HOP`,
-up off the ground however that's sloped: 0.44 m up and down again in 0.42 s, the same down an even
-slope as on the flat), and the way the wheel is
+up off the ground: 0.44 m up and down again in 0.42 s on the flat, and down a slope springing as
+much harder as the kart is falling, up to `HOP.fall`, so it leaves the road dropping away under it by
+up to 1.3 m, 0.72 s in the air), and the way the wheel is
 held over as it hops, or first goes over in the hop, is the hop's (`KartState.hop`): landing with
 the key still held, at speed, it drifts that way whatever the wheel has done since. A hop the wheel
 stayed straight through lands in no drift, and one begins the way the wheel next goes over with the
@@ -2115,8 +2116,9 @@ flight has; once a
 trick is through (`TRICK.seconds`) another press is another, as many as the flight has room for,
 and landing after any is one boost like a mini-turbo's held for `TRICK.hold`. Only a flight is
 tricked in: one that has had the kart `TRICK.clear` (0.7 m) or more over the ground under it
-(`aloft`), over what a hop alone gives it on any even slope, so the top of a climb, a bump in the
-road and a hop down a hill are none, and a hop that carries on over a crest or off a ledge is one.
+(`aloft`), or in a flight it hopped into `TRICK.hopped` (1.3 m), as high as a hop alone gets on any
+even slope, so the top of a climb, a bump in the
+road and a hop down an even hill are none, and a hop that carries on over a crest or off a ledge is one.
 The press needn't be timed: one up to `TRICK.early` before the kart is that far up is the trick as it gets there
 (`KartState.press`), one anywhere up a ramp that's carrying it up as fast as a hop would makes no
 hop and keeps to the lip (but one that hops it is spent on the hop, and one a drift begins with on
