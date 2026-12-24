@@ -653,7 +653,9 @@ class Fighter:
         me = state.me
         assert me is not None
         tick = state.tick
-        self._doors = state.doors
+        if state.doors is not self._doors:
+            self._doors = state.doors
+            self.solids = self.solids.behind(self.ground.doors, state.doors)
         self._seen.append({p.id: p.pos for p in state.players.values()})
         for p in state.players.values():
             if self._bodies.get(p.id, (None, 0))[0] != p.body:

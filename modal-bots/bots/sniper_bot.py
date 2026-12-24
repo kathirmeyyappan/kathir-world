@@ -295,7 +295,9 @@ class Sniper:
         me = state.me
         assert me is not None
         tick = state.tick
-        self.doors = state.doors
+        if state.doors is not self.doors:
+            self.doors = state.doors
+            self.solids = self.solids.behind(self.ground.doors, state.doors)
         self.seen_at.append({p.id: p.pos for p in state.players.values()})
         quarry = self._quarry(state, tick)
         if tick >= self._next_sight_check:

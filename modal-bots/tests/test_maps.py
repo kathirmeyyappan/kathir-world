@@ -127,3 +127,17 @@ def _off(p: Vec3, a: Vec3, b: Vec3) -> float:
     ux, uz = b.x - a.x, b.z - a.z
     along = max(0.0, min(1.0, ((p.x - a.x) * ux + (p.z - a.z) * uz) / (ux * ux + uz * uz)))
     return math.hypot(p.x - a.x - ux * along, p.z - a.z - uz * along)
+
+
+def test_a_shut_door_is_in_the_way_of_sight() -> None:
+    ground = load_ground()
+    doors = {door: True for door, _ in ground.doors}
+    solids = load_solids().behind(ground.doors, doors)
+    slab = next(slab for door, slab in ground.doors if door == "front")
+    across = (slab.sin, slab.cos)  # square through the slab
+    a = Vec3(slab.x - across[0], slab.base + 1, slab.z - across[1])
+    b = Vec3(slab.x + across[0], slab.base + 1, slab.z + across[1])
+    assert solids.clear(a, b)
+    doors["front"] = False
+    assert not solids.clear(a, b)
+    assert load_solids().clear(a, b), "one room's doors are its own"
