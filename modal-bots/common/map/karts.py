@@ -18,7 +18,7 @@ class Driven:
     boosted: float  # and at the full of a boost
     rise: float  # seconds a boost takes to come up to its full
     fall: float  # and to fall from it once it has held there
-    turn: float  # metres: the radius of its turn with the wheel full over, at any speed
+    turn: float  # metres: the radius of its turn with the wheel full over, up to its speed
     air_turn: float  # of that turn, what it has in the air
     wheel: float  # per second: how fast the wheel follows the keys, a share of full over
     grip: float  # m/s² its tires hold across it: a turn that asks more slides wide
@@ -37,15 +37,26 @@ class Driven:
     length: float
     drift_from: float  # m/s: the least a drift begins or carries on at
     # The share of its full turn a drift turns at, with the wheel held out of its way, let be, and
-    # held into it.
+    # held into it, once it has settled.
     drift_wide: float
     drift_neutral: float
     drift_tight: float
-    # Seconds of a drift on the ground it takes to come round to that turn from the one it began
-    # with: with the wheel let be or held out of its way, and held full into it.
-    drift_ease: float
-    drift_ease_tight: float
+    # A drift's bite: how much harder than that it turns as it begins, the seconds of it on the
+    # ground it takes to come round to that from the turn it began with, and those to settle.
+    bite: float
+    bite_rise: float
+    bite_settle: float
     sparks: tuple[float, ...]  # seconds of a drift on the ground to each spark
+
+    def radius(self, speed: float) -> float:
+        """Metres: the radius of its turn with the wheel full over at ``speed``: its nose comes round
+        no faster at a boost's speed than at its own."""
+        return self.turn * max(1.0, speed / self.speed)
+
+    def bites(self, t: float) -> float:
+        """How many times its settled turn a drift turns at ``t`` seconds in, once come round."""
+        left = max(0.0, 1 - t / self.bite_settle)
+        return 1 + self.bite * left * left
 
 
 class Karts:
@@ -72,8 +83,9 @@ class Karts:
                 drift_wide=float(d["drift"]["wide"]),
                 drift_neutral=float(d["drift"]["neutral"]),
                 drift_tight=float(d["drift"]["tight"]),
-                drift_ease=float(d["drift"]["ease"]["turn"]),
-                drift_ease_tight=float(d["drift"]["ease"]["tight"]),
+                bite=float(d["drift"]["bite"]["more"]),
+                bite_rise=float(d["drift"]["bite"]["rise"]),
+                bite_settle=float(d["drift"]["bite"]["settle"]),
                 sparks=tuple(float(t) for t in d["drift"]["sparks"]),
             )
             for kart, d in karts["karts"].items()

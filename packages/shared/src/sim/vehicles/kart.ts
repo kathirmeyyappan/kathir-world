@@ -7,10 +7,11 @@
 // A drift: a press of the drift key hops the kart, and the way the wheel is held over as it hops,
 // or first goes over in the hop, is the hop's; landing with the key still held, at speed, it
 // drifts that way whatever the wheel has done since, turning tighter or wider as the wheel is held
-// into the turn or out of it. A hop the wheel stayed straight through lands in no drift, and one
-// begins the way the wheel next goes over. Drifting on the ground brings it to a spark, blue, then
-// yellow, then purple (SPARKS), and letting go of the key on one is a mini-turbo: its top speed
-// raised by half over TURBO.rise, held as long as the spark gives, and let down over TURBO.fall.
+// into the turn or out of it, hardest as it begins (DRIFT_BITE). A hop the wheel stayed straight
+// through lands in no drift, and one begins the way the wheel next goes over. Drifting on the ground
+// brings it to a spark, blue, then yellow, then purple (SPARKS), and letting go of the key on one is
+// a mini-turbo: its top speed raised by half over TURBO.rise, held as long as the spark gives, and
+// let down over TURBO.fall.
 // The brake held in a drift sharpens it (BRAKE_DRIFT), the tightest turn there is, for a little of
 // its speed.
 //
@@ -151,7 +152,7 @@ export function wearOf({ impact, landing }: KartStep): number {
 export const DRIFT_FROM = 0.4; // of its speed: the least a drift begins or carries on at
 
 // m/s²: how fast the wheels take back a slide sideways, every kart alike: past what turning full
-// over or drifting tight at its speed asks of them, so only a boosted turn, or ice, slides. A
+// over asks of them, boosted or not, so only a tight drift, boosted or braked, or ice, slides. A
 // footing that grips less than this (ice) grips as little along the kart as across it.
 export const TRACTION = 40;
 const REVERSE = 0.35; // of its speed: flat out backing up
@@ -164,15 +165,15 @@ const DRIFT_HOLD = 0.3; // of the wheel: held this far over or more, it's held a
 // In a drift, how tight it turns, as a share of its turn with the wheel full over: with the wheel
 // held out of the drift's way (all but straight, so a drift can be carried round a long bend),
 // let be, and held into it (tighter than any turn without one).
-export const DRIFT_TURN = { wide: 0.2, neutral: 0.58, tight: 1.2 };
-// Seconds of a drift on the ground it takes to come round to that turn from the one it began
-// with, eased, so a hop's slight turn doesn't snap into the drift's as it lands: `turn` with the
-// wheel let be or held out of the drift's way, and up to `tight` with it held full into it, so the
-// tightest turn there is comes on the most gently.
-export const DRIFT_EASE = { turn: 0.45, tight: 0.7 };
-// The brake held in a drift: how many times the drift's turn it turns at, how much of that comes on
-// or goes a second, and the share of its top speed it's slowed to, still drifting.
-export const BRAKE_DRIFT = { turn: 1.45, rate: 4, speed: 0.85 };
+export const DRIFT_TURN = { wide: 0.2, neutral: 0.55, tight: 1.08 };
+// A drift bites as it begins and settles into that turn: from the turn it began with it comes round
+// over `rise` seconds on the ground, eased, so a hop's slight turn doesn't snap into the drift's as
+// it lands, and it turns up to `more` of its turn harder, all of that gone by `settle` seconds.
+export const DRIFT_BITE = { rise: 0.2, more: 0.4, settle: 1.5 };
+// The brake held in a drift: how many times the drift's settled turn it turns at, in the place of
+// its bite, how much of that comes on or goes a second, and the share of its top speed it's slowed
+// to, still drifting.
+export const BRAKE_DRIFT = { turn: 1.6, rate: 4, speed: 0.85 };
 // A pivot, the wheel full over: the radians a second it turns on the spot at, all of it stopped and
 // none by `under` m/s, and the m/s it creeps forward at.
 export const PIVOT = { turn: 3, under: 3, creep: 0.6 };
@@ -304,7 +305,8 @@ export function stepKart(k: KartState, c: KartControls, dt: number, structures: 
     k.drift.brake += Math.max(-most, Math.min(most, Number(c.brake) - k.drift.brake));
   }
   const lock = lockOf(k);
-  k.yaw += ((lock * speed) / (spec.handling / 2) + PIVOT.turn * pivotOf(k)) * dt;
+  // Its nose comes round no faster at a boost's speed than at its own, so a boost widens a turn.
+  k.yaw += ((lock * Math.min(speed, spec.speed)) / (spec.handling / 2) + PIVOT.turn * pivotOf(k)) * dt;
   if (k.grounded && k.reel === 0) drive(k, spec, dt, structures);
   else k.pad = false;
   const tricky = k.aloft >= TRICK.clear; // whether the flight it may be about to land from is one to trick in
@@ -388,26 +390,28 @@ export function pivotOf(k: KartState): number {
   return k.wheel * Math.max(0, 1 - Math.abs(forwardSpeed(k)) / PIVOT.under);
 }
 
-// The share of its full turn it's turning at, a circle `handling` across at any speed, so slower
-// is no tighter, and backing up turns it the other way, as a car does: the wheel's, or in a drift
-// the drift's, come round to from the turn it began with (DRIFT_EASE) and sharpened by the brake;
-// less in the air.
+// The share of its full turn it's turning at, a circle `handling` across at any speed up to its own,
+// so slower is no tighter, and backing up turns it the other way, as a car does: the wheel's, or in
+// a drift the drift's; less in the air.
 function lockOf(k: KartState): number {
   const { drift, wheel } = k;
-  const lock = drift ? eased(drift, drift.way * wheel) * (1 + (BRAKE_DRIFT.turn - 1) * drift.brake) : wheel;
+  const lock = drift ? drifting(drift, drift.way * wheel) : wheel;
   return lock * (k.grounded ? 1 : AIR_STEER);
 }
 
-// A drift's turn with the wheel held `into` it (-1 full out of its way to 1 full into it), on its
-// way from the turn it began with to the one that gives (driftTurn).
-function eased({ way, t, from }: NonNullable<KartState['drift']>, into: number): number {
-  const over = DRIFT_EASE.turn + (DRIFT_EASE.tight - DRIFT_EASE.turn) * Math.max(0, into);
-  const through = Math.min(1, t / over);
-  return from + (way * driftTurn(into) - from) * through * through * (3 - 2 * through);
+// A drift's turn with the wheel held `into` it (-1 full out of its way to 1 full into it): come
+// round to from the turn it began with, and harder than its settled turn (driftTurn) by its bite,
+// or by the brake where that's more.
+function drifting({ way, t, from, brake }: NonNullable<KartState['drift']>, into: number): number {
+  const { rise, more, settle } = DRIFT_BITE;
+  const left = Math.max(0, 1 - t / settle);
+  const turn = way * driftTurn(into) * (1 + Math.max(more * left * left, (BRAKE_DRIFT.turn - 1) * brake));
+  const through = Math.min(1, t / rise);
+  return from + (turn - from) * through * through * (3 - 2 * through);
 }
 
-// A drift's share of the full turn with the wheel held `into` it: -1 full out of its way, 0 let
-// be, 1 full into it.
+// A settled drift's share of the full turn with the wheel held `into` it: -1 full out of its way, 0
+// let be, 1 full into it.
 function driftTurn(into: number): number {
   const { wide, neutral, tight } = DRIFT_TURN;
   return neutral + (into < 0 ? neutral - wide : tight - neutral) * into;

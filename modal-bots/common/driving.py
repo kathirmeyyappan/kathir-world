@@ -293,7 +293,7 @@ class Driver:
         self._grip = slips.grip if slips is not None else sure
         lane = self.traffic.way(near, forward, room, turning, mood, TICK_SECONDS, slide)
         # The turn that takes it to a point of its line a little way ahead, on that side of it.
-        lock = aim(line, i, s, x, z, yaw, speed, car.turn, lane.side)
+        lock = aim(line, i, s, x, z, yaw, speed, car.radius(speed), lane.side)
         # The most its line is taken at here, and the most it goes at itself: over the one it
         # brakes, and over the other it only lets the gas off, which a boost let go of falls from
         # slower than the gas would bring it down.
@@ -452,7 +452,7 @@ class Driver:
         for its line as the drift turns, and let go on the spark it was begun for, or on the next
         where it still comes out right from that one."""
         car, drift = self.kart, self._drift
-        steer = drift_wheel(car, self._key, now.lock)
+        steer = drift_wheel(car, self._key, now.lock, t)
         if drift is None or now.flying:
             return steer, False
         sparks = drift.sparks

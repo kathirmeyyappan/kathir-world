@@ -23,7 +23,7 @@ export interface KartSpec {
   blurb: string;
   speed: number; // m/s flat out on the gas: S, which a mini-turbo raises by half
   acceleration: number; // seconds from standing to `speed`
-  handling: number; // metres across the circle it turns at `speed` with the wheel full over
+  handling: number; // metres across the circle it turns at `speed`, or any slower, with the wheel full over
   weight: number; // how hard it shoves a kart it bumps, and how little it's shoved: the standard's 1
   miniTurboTime: number; // seconds of drifting to a blue spark, the yellow and the purple after it in step (kart.ts SPARKS)
   wrenches: number; // its health: what a wall, a kart or a shot takes off it, and at none it explodes

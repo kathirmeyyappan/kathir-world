@@ -5,7 +5,7 @@ import { GRAVITY, TICK_RATE } from '../constants';
 import { LIFT, STEP } from '../vehicles/chassis';
 import {
   AIR_STEER,
-  DRIFT_EASE,
+  DRIFT_BITE,
   DRIFT_FROM,
   DRIFT_TURN,
   HOP,
@@ -24,7 +24,7 @@ export interface Driven {
   boosted: number; // and at the full of a boost
   // A boost: seconds to come up to its full and to fall from it once it has held there.
   boost: { rise: number; fall: number };
-  turn: number; // metres: the radius of its turn with the wheel full over, at any speed
+  turn: number; // metres: the radius of its turn with the wheel full over, up to `speed`: past it, as much wider as it's faster
   airTurn: number; // of that turn, what it has in the air
   wheel: number; // per second: how fast the wheel follows the keys, a share of full over
   grip: number; // m/s² its tires hold across it: a turn that asks more slides wide
@@ -42,15 +42,16 @@ export interface Driven {
   width: number;
   length: number;
   // A drift: m/s, the least it begins or carries on at; the share of its full turn it turns at
-  // with the wheel held out of its way, let be, and held into it; the seconds of it on the ground
-  // it takes to come round to that turn from the one it began with, with the wheel let be or out
-  // of its way and held full into it; and the seconds of it on the ground to each spark.
+  // with the wheel held out of its way, let be, and held into it, once settled; its bite, how much
+  // harder it turns as it begins, with the seconds of it on the ground it takes to come round to
+  // that from the turn it began with and to settle; and the seconds of it on the ground to each
+  // spark.
   drift: {
     from: number;
     wide: number;
     neutral: number;
     tight: number;
-    ease: { turn: number; tight: number };
+    bite: { rise: number; more: number; settle: number };
     sparks: number[];
   };
 }
@@ -80,7 +81,7 @@ function drivenOf(id: KartId): Driven {
     drift: {
       from: DRIFT_FROM * speed,
       ...DRIFT_TURN,
-      ease: DRIFT_EASE,
+      bite: DRIFT_BITE,
       sparks: SPARKS.map((spark) => spark.after * miniTurboTime),
     },
   };

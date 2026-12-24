@@ -7,7 +7,7 @@ has been let go, and held for as long as the road it's on has room for.
 
 The model is the kart's own step (packages/shared/src/sim/vehicles/kart.ts) on the flat, at the
 speed it's going: the wheel following the keys, the nose turned by the wheel or by the drift
-(eased in from the turn it lands with), a share of that in the air, and the tires taking back
+(biting as it lands and then settling), a share of that in the air, and the tires taking back
 what it slides sideways, as little as the ice holds wherever the driver reads it (``Grip``).
 """
 
@@ -88,10 +88,10 @@ def aim(
     return 2 * math.sin(off) * turn / max(math.hypot(tx - x, tz - z), 1.0)
 
 
-def drift_wheel(car: Driven, way: int, lock: float) -> float:
-    """The wheel that gives a drift ``way`` the turn ``lock`` (a share of the kart's tightest),
-    or as near it as a drift turns."""
-    want = lock * way
+def drift_wheel(car: Driven, way: int, lock: float, t: float) -> float:
+    """The wheel that gives a drift ``way``, ``t`` seconds in, the turn ``lock`` (a share of the
+    kart's tightest), or as near it as a drift turns."""
+    want = lock * way / car.bites(t)
     spread = car.drift_tight - car.drift_neutral if want >= car.drift_neutral else car.drift_neutral - car.drift_wide
     return way * max(-1.0, min(1.0, (want - car.drift_neutral) / spread))
 
@@ -162,7 +162,8 @@ def _run(
             steer = float(way) if pressed else -way * lean
             pressed = False
         else:
-            steer = drift_wheel(car, way, aim(line, a, s, k.x, k.z, k.yaw, speed, car.turn))
+            lock = aim(line, a, s, k.x, k.z, k.yaw, speed, car.radius(speed))
+            steer = drift_wheel(car, way, lock, k.t or 0.0)
         _step(k, steer, speed, car, way, grip(a, side))
         a, s, side = _project(line, a, k.x, k.z)
         if not _on(line, a, side, car) or line.gap[a] or line.lift[a] < car.boosted + 2:
@@ -190,7 +191,7 @@ def _after(line: Line, a: int, k: Kart, speed: float, car: Driven, grip: Grip) -
     t = 0.0
     a, s, side = _project(line, a, k.x, k.z)
     while t < AFTER:
-        steer = max(-1.0, min(1.0, aim(line, a, s, k.x, k.z, k.yaw, speed, car.turn)))
+        steer = max(-1.0, min(1.0, aim(line, a, s, k.x, k.z, k.yaw, speed, car.radius(speed))))
         _step(k, steer, speed, car, 0, grip(a, side))
         a, s, side = _project(line, a, k.x, k.z)
         if not _on(line, a, side, car):
@@ -206,19 +207,18 @@ def _step(k: Kart, steer: float, speed: float, car: Driven, way: int, ground: fl
     k.wheel += max(-car.wheel * STEP, min(car.wheel * STEP, steer - k.wheel))
     if k.t is not None:
         into = way * k.wheel
-        over = car.drift_ease + (car.drift_ease_tight - car.drift_ease) * max(0.0, into)
-        through = min(1.0, k.t / over)
+        through = min(1.0, k.t / car.bite_rise)
         tight = (
             car.drift_neutral
             + (car.drift_neutral - car.drift_wide if into < 0 else car.drift_tight - car.drift_neutral) * into
         )
-        lock = k.began + (way * tight - k.began) * through * through * (3 - 2 * through)
+        lock = k.began + (way * tight * car.bites(k.t) - k.began) * through * through * (3 - 2 * through)
     else:
         lock = k.wheel
     if k.air > 0:
         lock *= car.air_turn
     forward = k.vx * math.sin(k.yaw) + k.vz * math.cos(k.yaw)
-    k.yaw += lock * forward / car.turn * STEP
+    k.yaw += lock * min(forward, car.speed) / car.turn * STEP
     if k.air <= 0:
         # On the ground: on at its speed along its nose, and what it slides across taken back.
         across = k.vx * math.cos(k.yaw) - k.vz * math.sin(k.yaw)
