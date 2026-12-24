@@ -2349,8 +2349,8 @@ damage it takes (`HEADSHOTS`, `sim/health.ts`: 2 for 65% of them, 2.5 for 30%, 3
 which in the `hit` it sends (`headshot`). Whatever says what one does says it as a range, least to
 most (`headshotRange`: the gun's 4 to 6, the sniper's 8 to 12, so one from a sniper doesn't always
 kill a body at full health). What any hurt takes, off a player or a kart, falls out of them as a
-number (`ui/DamageNumbers.ts`: "-2" in white, a headshot's with a small yellow "x2.5" after it),
-page text as the names are, out of sight behind walls and past where the eye sees: a player's from
+number (`ui/DamageNumbers.ts`: "-2", pale blue off a player and light grey off a kart, a
+headshot's with a small yellow "x2.5" after it), page text as the names are, out of sight behind walls and past where the eye sees: a player's from
 the `hit`, a kart's as it's seen to lose wrenches (`Driving.onKnock`), and its last as it blows up
 (`boom`).
 

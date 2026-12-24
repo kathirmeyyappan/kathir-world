@@ -991,6 +991,12 @@ body {
     0 0.1em 0 #000,
     0.1em 0.1em 0 #000;
 }
+#damage-numbers .player {
+  color: #a8d8ff;
+}
+#damage-numbers .kart {
+  color: #cfcfcf;
+}
 /* How many times over a headshot landed, beside what it took. */
 #damage-numbers span {
   margin-left: 0.25em;
