@@ -42,6 +42,7 @@ import {
   heldAt,
   dayAt,
   hashSeed,
+  asBody,
   stands,
   poundOf,
   poundPower,
@@ -1574,7 +1575,8 @@ export class Game {
     this.lastPos = { x: p.x, z: p.z };
     const feet = p.y - EYE_HEIGHT;
     const rides = cls === 'walker' && !this.dead && !self.climb && !self.riding && stands(self);
-    const riding = rides ? rideGround(WORLD_STRUCTURES, p.x, p.z, this.walkDir, feet) - feet : null;
+    const ground = () => rideGround(WORLD_STRUCTURES, p.x, p.z, this.walkDir, feet);
+    const riding = rides ? asBody(self, WORLD_STRUCTURES, ground) - feet : null;
     if ((this.riding === null) !== (riding === null)) this.stepEase += (this.riding ?? 0) - (riding ?? 0);
     this.riding = riding;
     const above = lift + (riding ?? 0) + this.stepEase; // metres the camera's eyes are over the body's eye point
