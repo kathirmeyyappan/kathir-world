@@ -56,9 +56,11 @@ In Proximity, suppose Alice speaks and Bob is 20 m away with his mic off and lis
   If Bob's queue fills, Go drops frames for him without holding up other listeners.
 - [Bob's browser](../packages/client/src/voice/spatial.ts) uses the game's existing player
   positions and his facing direction to pan Alice's voice. Her voice has full gain through
-  15 m and fades smoothly to zero at 80 m. Node removes the route at 80 m and requires a
-  distance under 79 m to open it again, so a player near the edge doesn't keep switching
-  in and out. Ghosts use the same rules as living players.
+  15 m and fades smoothly to zero at 80 m. If a wall or other solid structure blocks the
+  line between the players, the browser doubles the distance for volume alone. Full gain
+  then ends at 7.5 m and the voice fades to silence at 40 m. Node uses the actual distance
+  to remove the route at 80 m and reopen it below 79 m, so a player near the edge doesn't
+  keep switching in and out. Ghosts use the same rules as living players.
 
 In Static, Node skips the distance test and the browser skips panning and distance falloff.
 The same relay still enforces each listener's mutes. The room sends its choice in `welcome.game`
@@ -87,6 +89,11 @@ that speaker can still upload audio but the relay has no copies to send.
   **Player voices** controls listening independently. Check the listener's individual mutes, too.
 - **WebSocket.** This is a working fallback. To see which route each player uses, check the
   status under **Sound** on each device. Two players can use different routes in the same call.
+  When the relay supports upgrades, the browser tries WebRTC again after about 30 seconds.
+  It waits for a visible tab and a second with no voice traffic in either direction. Audio
+  stays on the same socket through setup and two WebRTC checks a second apart. Both replies
+  must arrive within 400 ms each while voice is quiet. Failed attempts leave the status
+  alone and space retries up to about five minutes apart. The mic and playback stay running.
 - **Reconnecting…** The [transport](../packages/client/src/voice/transport.ts) checks the voice
   socket every 10 seconds. A close or missing heartbeat reply triggers retries with increasing
   delays. After eight unsuccessful retries the mic switches off. If you're listening, the

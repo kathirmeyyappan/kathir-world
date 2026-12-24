@@ -3,7 +3,7 @@
 // under the pointer, a drag to slide it about, and a double
 // click on a place's name to teleport there. A change of view starts the framing afresh.
 // ELEVATION, a button of its own, lays the world's heights over the floor in whichever view
-// (Elevation.ts), with the scale they're coloured by under it. It's drawn as the world is, night or
+// (Elevation.ts), with the scale they're coloured by under it. It's drawn as the world is, Retro or
 // its day, or as another the buttons in its corner pick, until the world next turns. On touch the
 // views are one button and the sceneries another, each stepping at a tap, and there's no ELEVATION.
 import { SCENERIES, SCENERY_KINDS, type Area, type SceneryKind } from '@world/shared';
@@ -55,7 +55,7 @@ export class MenuMap {
   private showsHeights = false;
   private view: MinimapView; // the view the framing is for
   private readonly showScenery: (kind: SceneryKind) => void;
-  private world: SceneryKind = 'night'; // what the world was last drawn as
+  private world: SceneryKind = 'retro'; // what the world was last drawn as
   private picked: SceneryKind | null = null; // null: as the world is
 
   constructor(

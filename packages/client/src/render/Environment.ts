@@ -1,7 +1,7 @@
 // Static scenery: the ground's slab, its floor and the kerb along its edge built a chunk at a time
 // (Floor.ts) and streamed in by the loader, the ground past the edge OUTSIDE_HEIGHT below as one
 // plane under it all, all three drawn by one shader; and the sky. Each is drawn as the world's
-// lighting has it this frame (scenery/days.ts): by night the ground gridded under stars, by day painted as
+// lighting has it this frame (scenery/days.ts): in Retro the ground gridded under stars, by day painted as
 // the day's ground under its sun and clouds, and the fog and the lights with them. Sky billboards
 // live in SkyObject.ts.
 import {
@@ -20,6 +20,8 @@ import {
 import {
   CHUNK,
   DAY_IDS,
+  isNightScenery,
+  retroLightsAt,
   ICE,
   OUTSIDE_HEIGHT,
   STEP_UP,
@@ -250,7 +252,7 @@ export class Environment {
   private showCover(): void {
     const kind = this.lighting.kind;
     const cover = this.cover;
-    if (kind !== 'night' && cover && !this.covers.has(kind)) {
+    if (!isNightScenery(kind) && cover && !this.covers.has(kind)) {
       const material = this.groundMaterial(`cover-${kind}`, 0, true, 'worldCover');
       material.disableDepthWrite = true;
       const { engine, loader, ground, structures } = this;
@@ -272,13 +274,18 @@ export class Environment {
 
   // What the room's scenery has the day's air doing at `tick`: how it's falling.
   weather(scenery: Scenery, tick: number): void {
+    if (this.lighting.stars > 0) {
+      const { aurora, disco } = retroLightsAt(scenery, tick);
+      this.sky.setFloat('aurora', aurora);
+      this.sky.setFloat('disco', disco);
+    }
     const air = DAYS[this.lighting.day].air;
     this.falling = air ? fallingAt(air, scenery, tick) : STILL;
   }
 
   // The cover of the day the world reads as, if it has one.
   private get cover(): Cover | undefined {
-    return this.lighting.kind === 'night' ? undefined : DAYS[this.lighting.kind].cover;
+    return isNightScenery(this.lighting.kind) ? undefined : DAYS[this.lighting.kind].cover;
   }
 
   // The cover a foot at `feet` comes down in: the day's, wherever it lies on the bare floor, off
@@ -306,7 +313,7 @@ export class Environment {
   // shadow, a footprint) is drawn that high.
   heaped(x: number, z: number): number {
     const kind = this.lighting.kind;
-    return kind === 'night' ? 0 : (this.covers.get(kind)?.at(x, z, this.lies) ?? 0);
+    return isNightScenery(kind) ? 0 : (this.covers.get(kind)?.at(x, z, this.lies) ?? 0);
   }
 
   // The track in play, which the floor is drawn against: off it the floor and the roads are grey,
@@ -348,6 +355,8 @@ export class Environment {
     this.sky.setColor3('horizonColor', look.horizon);
     this.sky.setFloat('stars', look.stars);
     this.sky.setFloat('clouds', look.clouds);
+    this.sky.setFloat('moon', look.moon);
+    this.sky.setVector3('moonDir', look.moonDir);
     this.sky.setVector3('sunDir', look.sunDir);
     this.sky.setColor3('sunColor', look.sun);
     this.sky.setColor3('cloudColor', look.cloud);
@@ -471,6 +480,10 @@ export class Environment {
         'time',
         'stars',
         'clouds',
+        'aurora',
+        'disco',
+        'moon',
+        'moonDir',
         'sunDir',
         'sunColor',
         'cloudColor',

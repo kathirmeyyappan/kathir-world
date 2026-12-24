@@ -43,12 +43,12 @@ Visit [world.kathirm.com](https://world.kathirm.com) to give it a shot. And read
 
 <p>
   <a href="https://world.kathirm.com/assets/guide/gallery/pineapple-desert-dusk.jpg"><img src="https://world.kathirm.com/assets/guide/gallery/pineapple-desert-dusk-thumb.jpg" width="32%" alt="SpongeBob's house at dusk on a desert day" /></a>
-  <a href="https://world.kathirm.com/assets/guide/gallery/home-night.jpg"><img src="https://world.kathirm.com/assets/guide/gallery/home-night-thumb.jpg" width="32%" alt="The buildings by night" /></a>
+  <a href="https://world.kathirm.com/assets/guide/gallery/home-night.jpg"><img src="https://world.kathirm.com/assets/guide/gallery/home-night-thumb.jpg" width="32%" alt="The buildings in Retro" /></a>
   <a href="https://world.kathirm.com/assets/guide/gallery/home-tundra.jpg"><img src="https://world.kathirm.com/assets/guide/gallery/home-tundra-thumb.jpg" width="32%" alt="The buildings on a tundra day" /></a>
 </p>
 
 <p>
   <a href="https://world.kathirm.com/assets/guide/gallery/sunrise.jpg"><img src="https://world.kathirm.com/assets/guide/gallery/sunrise-thumb.jpg" width="32%" alt="Sunrise over the buildings" /></a>
-  <a href="https://world.kathirm.com/assets/guide/gallery/gang-night.jpg"><img src="https://world.kathirm.com/assets/guide/gallery/gang-night-thumb.jpg" width="32%" alt="The whole cast in karts by night" /></a>
-  <a href="https://world.kathirm.com/assets/guide/gallery/desert-dusk.mp4"><img src="https://world.kathirm.com/assets/guide/gallery/desert-dusk-play.jpg" width="32%" alt="Dusk on a desert day, into night (video)" /></a>
+  <a href="https://world.kathirm.com/assets/guide/gallery/gang-night.jpg"><img src="https://world.kathirm.com/assets/guide/gallery/gang-night-thumb.jpg" width="32%" alt="The whole cast in karts in Retro" /></a>
+  <a href="https://world.kathirm.com/assets/guide/gallery/desert-dusk.mp4"><img src="https://world.kathirm.com/assets/guide/gallery/desert-dusk-play.jpg" width="32%" alt="Dusk in Desert, fading into Retro (video)" /></a>
 </p>

@@ -137,13 +137,13 @@ export class Take {
   }
 
   // The scenery last asked for, which a world opened afresh is put back in.
-  private held: [DayId, 'night' | 'day' | number] | null = null;
+  private held: [DayId, 'night' | 'day' | number, number] | null = null;
 
   // Holds the world in a `day` at an hour (night, full day, or seconds into the clock's turn, night
   // first: HOURS in the shared package), from the next frame, and in every world opened after.
-  async scenery(day: DayId, at: 'night' | 'day' | number): Promise<void> {
-    this.held = [day, at];
-    await this.page.evaluate(([day, at]) => window.__film!.scenery(day, at), [day, at] as const);
+  async scenery(day: DayId, at: 'night' | 'day' | number, seed = 0): Promise<void> {
+    this.held = [day, at, seed];
+    await this.page.evaluate((args) => window.__film!.scenery(...args), this.held);
   }
 
   // Draws a sniper's scope over the view, or takes it away.

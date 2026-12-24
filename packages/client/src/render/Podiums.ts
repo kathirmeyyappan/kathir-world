@@ -1,7 +1,7 @@
 // The podiums' blocks as they're drawn (the shared package's content/podiums.ts, where the sim has
 // them as hidden boxes): each podium one mesh of its blocks, painted in a look of the scenery the
 // world is drawn in, one of the marks on their faces (1, 2 and 3, or a crown), a plate each a
-// hair off the face, and one of the rails along their edges, drawn in a look that has them. Night's
+// hair off the face, and one of the rails along their edges, drawn in a look that has them. Retro's
 // look gives way to a day's as the ground does (`Lighting.shown`): the day's is drawn over it, as
 // much there as the day's ground shows. All come and go through the loader, share their materials,
 // and are built as the structures are, so a podium costs two or three draws of a few hundred
@@ -79,7 +79,7 @@ const ice: Paint = (px, rng) => {
   }
 };
 
-// Night's: plates of black obsidian a metre square, each bevelled, lit along its top and left and
+// Retro's: plates of black obsidian a metre square, each bevelled, lit along its top and left and
 // dark along the others, with a glint slanting across it.
 const obsidian: Paint = (px, rng) => {
   const shades = ['#121019', '#0e0c14', '#16131f'];
@@ -103,7 +103,7 @@ const obsidian: Paint = (px, rng) => {
 // A scenery's look: what the blocks are painted in, and the colour of the rails along their edges
 // (null: none).
 const LOOKS: Record<SceneryKind, { paint: Paint; rails: string | null }> = {
-  night: { paint: obsidian, rails: '#aab2c8' },
+  retro: { paint: obsidian, rails: '#aab2c8' },
   grassland: { paint: planks, rails: null },
   tundra: { paint: ice, rails: null },
   desert: { paint: rock, rails: null },
@@ -232,9 +232,9 @@ interface Dressed {
   rails: Mesh;
 }
 
-// A podium as it's drawn: in night's look, and over that in the day's.
+// A podium as it's drawn: in Retro's look, and over that in the day's.
 interface Drawn {
-  night: Dressed;
+  retro: Dressed;
   day: Dressed;
 }
 
@@ -243,7 +243,7 @@ export class PodiumsView {
   private readonly looks = new Map<SceneryKind, Look>();
   private readonly drawn = new Set<Drawn>();
   private day: DayId = 'grassland';
-  private shown = 0; // how much of the day's look shows over night's, 0 to 1
+  private shown = 0; // how much of the day's look shows over Retro's, 0 to 1
 
   constructor(engine: Engine, loader: Loader) {
     this.scene = engine.scene;
@@ -268,10 +268,10 @@ export class PodiumsView {
           const plated = new Mesh('podium-marks', this.scene);
           plates(podium).applyToMesh(plated);
           plated.material = marked();
-          const night = { blocks, rails: railed };
+          const retro = { blocks, rails: railed };
           const day = { blocks: blocks.clone('podium-day'), rails: railed.clone('podium-day-rails') };
           meshes = [blocks, railed, day.blocks, day.rails, plated];
-          drawn = { night, day };
+          drawn = { retro, day };
           this.drawn.add(drawn);
           this.dress(drawn);
           for (const mesh of meshes) {
@@ -290,7 +290,7 @@ export class PodiumsView {
   }
 
   // Draws the blocks in the look of the scenery the world is drawn in: `day`'s, `shown` of the way
-  // there from night's (0: night's alone).
+  // there from Retro's (0: Retro's alone).
   show(day: DayId, shown: number): void {
     if (day === this.day && shown === this.shown) return;
     this.day = day;
@@ -298,10 +298,10 @@ export class PodiumsView {
     for (const drawn of this.drawn) this.dress(drawn);
   }
 
-  // Night's blocks stand whole under the day's until those are, and its rails, proud of both, go as
+  // Retro's blocks stand whole under the day's until those are, and its rails, proud of both, go as
   // the day's come.
-  private dress({ night, day }: Drawn): void {
-    this.wear(night, 'night', this.shown < 1 ? 1 : 0, 1 - this.shown);
+  private dress({ retro, day }: Drawn): void {
+    this.wear(retro, 'retro', this.shown < 1 ? 1 : 0, 1 - this.shown);
     this.wear(day, this.day, this.shown, this.shown);
   }
 

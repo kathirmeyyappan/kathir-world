@@ -195,9 +195,10 @@ none or a track (MUSIC), under which they can pause it and, on the shuffle, skip
 ### Scenery
 
 A room is in a scenery (`GameState.scenery`, `modes/scenery.ts`; Scenery in CLAUDE.md is how it's
-drawn): night, or one of the kinds of day, by a clock that turns from one to the other or held at
-one. Its master's SCENERY, under every mode's own settings, is `dynamic` (a clock, each of its
-days a kind dealt at random), `night` or a day by name, held at the hour the TIME under it says; in a game it's set in the lobby, in freeplay
+drawn). Retro belongs to the night cycle and Grassland, Tundra and Desert to the day cycle.
+A room master can choose `dynamic` for a running clock with a random scenery each day, or hold a
+scenery at an hour in its cycle. Retro’s auroras and disco lights follow room time even when the
+clock is held. In a game the master can change scenery in the lobby, in freeplay
 whenever, and a freeplay room can be made in one (`GameModeSpec.setup`, the home screen's field).
 It's dealt where the soundtrack is (`Game.stage`): as a game begins, and in a game of rounds as
 each does, so under `dynamic` every game and every race starts at a time of day of its own, on a

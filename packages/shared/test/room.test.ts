@@ -39,6 +39,11 @@ import {
   picked,
   stepTime,
   spellAt,
+  retroLightsAt,
+  sceneryIn,
+  isSceneryChange,
+  NIGHT_IDS,
+  DAY_IDS,
   type Scenery,
   iceAt,
   ICICLE,
@@ -358,24 +363,24 @@ test("a room has a master: whoever made it, told to everyone, whose leaving ends
   assert.equal(told(e).theme.pick, 'shuffle', "the theme is its master's to set");
   free.receive(idd, { t: 'settings', change: { theme: 'rake-hornpipe' } });
   assert.deepEqual(told(e).theme, { pick: 'rake-hornpipe', on: 'rake-hornpipe', paused: false });
-  free.receive(ide, { t: 'settings', change: picked('night') });
+  free.receive(ide, { t: 'settings', change: picked('retro') });
   assert.equal(told(e).scenery.pick, 'dynamic', 'as its scenery is');
   free.receive(idd, { t: 'settings', change: picked('tundra') });
   const { seed, ...held } = told(e).scenery;
   assert.deepEqual(held, { pick: 'tundra', day: 'tundra', time: heldAt(12) }, 'held at that day, at noon');
   assert.ok(Number.isInteger(seed), 'with a seed of its own');
-  free.receive(idd, { t: 'settings', change: { scenery: 'night', hour: 12 } });
-  assert.equal(told(e).scenery.pick, 'tundra', 'never night at noon');
+  free.receive(idd, { t: 'settings', change: { scenery: 'retro', hour: 12 } });
+  assert.equal(told(e).scenery.pick, 'tundra', 'never Retro at noon');
   const hours = (from: Parameters<typeof stepTime>[0], steps: number) =>
     Array.from({ length: 4 }, (_, i) => stepTime(from, steps * (i + 1)));
   assert.deepEqual(
     hours(picked('tundra'), 3).map(({ scenery, hour }) => `${scenery} ${hour}`),
-    ['tundra 13.5', 'tundra 15', 'tundra 16.5', 'night 18'],
-    'an hour stepped into the evening is night',
+    ['tundra 13.5', 'tundra 15', 'tundra 16.5', 'retro 18'],
+    'an hour stepped into the evening selects Retro',
   );
   assert.deepEqual(
-    hours({ scenery: 'night', hour: 23 }, 5).map(({ scenery, hour }) => `${scenery} ${hour}`),
-    ['night 1.5', 'night 4', 'grassland 6.5', 'grassland 9'],
+    hours({ scenery: 'retro', hour: 23 }, 5).map(({ scenery, hour }) => `${scenery} ${hour}`),
+    ['retro 1.5', 'retro 4', 'grassland 6.5', 'grassland 9'],
     'round midnight, and out of the night into the first day',
   );
   free.receive(ide, { t: 'settings', change: { audibility: 'static' } });
@@ -391,7 +396,7 @@ test("a room has a master: whoever made it, told to everyone, whose leaving ends
   free.leave(idd);
   assert.deepEqual(ends, [MASTER_LEFT, MASTER_LEFT], 'and ends with its master leaving');
 
-  const global = new Room('global', { seed: 1, scenery: picked('night') });
+  const global = new Room('global', { seed: 1, scenery: picked('retro') });
   const f = link();
   global.join('frank', f);
   assert.equal(told(f).master, null, 'nobody made global');
@@ -454,6 +459,42 @@ test("an icy day lays ice while it's light, along a road's sides far more than d
   assert.equal(structures.footing(side[0], 9, 0.5).surface, 'hard');
   structures.ice = ice;
   assert.equal(structures.footing(side[0], 9, 0.5).surface, 'ice');
+});
+
+test('Retro follows the night cycle in room links and across both twilight boundaries', () => {
+  const read = (query: string) => sceneryIn((key) => new URLSearchParams(query).get(key));
+  assert.deepEqual(read('scenery=retro'), { scenery: 'retro', hour: 0 });
+  assert.deepEqual(read('scenery=retro&hour=23.5'), { scenery: 'retro', hour: 23.5 });
+  assert.equal(read('scenery=retro&hour=12'), null);
+  for (const scenery of [...NIGHT_IDS, ...DAY_IDS]) {
+    for (const hour of [0, 6, 6.5, 12, 17.5, 18, 23.5]) {
+      const night = hour <= 6 || hour >= 18;
+      assert.equal(isSceneryChange({ scenery, hour }), night === NIGHT_IDS.some((id) => id === scenery));
+    }
+  }
+  assert.deepEqual(stepTime({ scenery: 'grassland', hour: 6.5 }, -1), { scenery: 'retro', hour: 6 });
+  assert.deepEqual(stepTime({ scenery: 'retro', hour: 18 }, -1), { scenery: 'grassland', hour: 17.5 });
+});
+
+test('Retro lights use the room seed and four-hour blocks even at a held midnight', () => {
+  const held: Scenery = { day: 'grassland', time: heldAt(0), seed: 0 };
+  const at = (seconds: number, seed = 0) => retroLightsAt({ ...held, seed }, seconds * TICK_RATE);
+  const block = 2 * HOURS.dawn;
+  assert.deepEqual(at(10), { aurora: 1, disco: 0 });
+  assert.deepEqual(at(block - 2), { aurora: 0.5, disco: 0 });
+  assert.deepEqual(at(block), { aurora: 0, disco: 0 });
+  assert.deepEqual(at(block + 2), { aurora: 0, disco: 0.5 });
+  assert.deepEqual(at(block + 20), at(20, 1));
+  assert.deepEqual(at(20, 4), { aurora: 0, disco: 0 });
+  let auroras = 0,
+    discos = 0;
+  for (let i = 0; i < 10000; i++) {
+    const { aurora, disco } = at(i * block + 50);
+    assert.ok(aurora + disco <= 1);
+    auroras += aurora;
+    discos += disco;
+  }
+  assert.ok(Math.abs(auroras - 5000) < 200 && Math.abs(discos - 2500) < 200);
 });
 
 test("weather's spells: one of its length somewhere in every stretch of the clock's hours, by the scenery's seed, a share of them hard", () => {
