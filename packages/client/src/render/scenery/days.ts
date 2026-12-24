@@ -1,13 +1,13 @@
-// What the world is drawn in (the shared package's modes/scenery.ts): night, and each kind of day.
+// What the world is drawn in (the shared package's modes/scenery.ts): Retro at night, and each kind of day.
 // A day is a row in DAYS: the colours of its sky, its haze and its light at noon and at twilight,
-// and how its ground is painted (shaders.ts, a `<id>Ground` function of GLSL); night is NIGHT
-// (night.ts), the world's own look. Everything else that's drawn knows nothing of this: whatever fades into
+// and how its ground is painted (shaders.ts, a `<id>Ground` function of GLSL); Retro is RETRO
+// (retro.ts), the world's own look. Everything else that's drawn knows nothing of this: whatever fades into
 // the distance reads the scene's own fog colour, and what's lit is lit by the scene's lights.
 import { Color3, Vector3 } from '@babylonjs/core';
 import { DAYBREAK, type DayId, type Footfall, type SceneryKind, type Spells } from '@world/shared';
 import { DESERT } from './desert';
 import { GRASSLAND } from './grassland';
-import { NIGHT } from './night';
+import { RETRO } from './retro';
 import { TUNDRA } from './tundra';
 
 type Rgb = readonly [r: number, g: number, b: number];
@@ -105,8 +105,10 @@ export const DAYS: Record<DayId, Day> = {
 };
 
 export function mapLook(kind: SceneryKind): MapLook {
-  return kind === 'night' ? NIGHT.map : DAYS[kind].map;
+  return kind === 'retro' ? RETRO.map : DAYS[kind].map;
 }
+
+export const DISC_ACROSS = (6.4 * Math.PI) / 180;
 
 // The way the sun and the moon each cross the sky, `through` its time up (0 rising, 1 setting): up
 // out of the east, over toward its own side, the sun's the south and the moon's the north, and
@@ -155,7 +157,7 @@ export class Lighting {
     arcAt(moon, 1, this.moonDir);
     const { noon, twilight } = DAYS[day];
     const [a, b, t] =
-      light < 0.5 ? [NIGHT.palette, twilight, smooth(light * 2)] : [twilight, noon, smooth(light * 2 - 1)];
+      light < 0.5 ? [RETRO.palette, twilight, smooth(light * 2)] : [twilight, noon, smooth(light * 2 - 1)];
     for (const name of COLOURS) {
       const [from, to] = [a[name], b[name]];
       this[name].set(from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t, from[2] + (to[2] - from[2]) * t);
@@ -163,9 +165,9 @@ export class Lighting {
     return this;
   }
 
-  // What the world reads as: its day once the day's ground shows (shaders.ts), and night until then.
+  // What the world reads as: its day once the day's ground shows (shaders.ts), and Retro until then.
   get kind(): SceneryKind {
-    return this.light > DAYBREAK ? this.day : 'night';
+    return this.light > DAYBREAK ? this.day : 'retro';
   }
 
   // How much of the day's ground shows, as the ground's shader has it (`dark`, shaders.ts): what

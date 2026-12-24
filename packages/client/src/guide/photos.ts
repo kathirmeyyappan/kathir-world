@@ -26,11 +26,11 @@ export const GALLERY: Photo[] = [
   { file: 'war-jets-pound', caption: 'War: a jetpack duel and Wario’s ground pound', video: true },
   { file: 'war-end', caption: 'War: the standoff and Tung’s shot', video: true },
   { file: 'pineapple-desert-dusk', caption: 'SpongeBob’s house at dusk on a desert day' },
-  { file: 'home-night', caption: 'The buildings by night' },
+  { file: 'home-night', caption: 'The buildings in Retro' },
   { file: 'home-tundra', caption: 'The buildings on a tundra day' },
   { file: 'sunrise', caption: 'Sunrise over the buildings' },
-  { file: 'gang-night', caption: 'The whole cast in karts by night' },
-  { file: 'desert-dusk', caption: 'Dusk on a desert day, into night', video: true },
+  { file: 'gang-night', caption: 'The whole cast in karts in Retro' },
+  { file: 'desert-dusk', caption: 'Dusk in Desert, fading into Retro', video: true },
 ];
 
 export function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = ''): HTMLElementTagNameMap[K] {

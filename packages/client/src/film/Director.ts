@@ -76,7 +76,7 @@ interface Actor {
 // What the director needs of the game.
 export interface Stage {
   direct(direction: Direction | null): void;
-  stage(day: DayId, at: 'night' | 'day' | number): void;
+  stage(day: DayId, at: 'night' | 'day' | number, seed: number): void;
   showSkyObjects(visible: boolean): void;
   redraw(): void;
   readonly loaded: boolean;
@@ -190,8 +190,8 @@ export class Director {
 
   // Holds the world in a `day` at an hour: night, full day, or `at` seconds into the clock's turn
   // (the shared package's HOURS: night first), from where it runs on.
-  scenery(day: DayId, at: 'night' | 'day' | number): void {
-    this.stage.stage(day, at);
+  scenery(day: DayId, at: 'night' | 'day' | number, seed = 0): void {
+    this.stage.stage(day, at, seed);
   }
 
   redraw(): void {

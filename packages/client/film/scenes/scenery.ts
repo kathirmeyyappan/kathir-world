@@ -10,7 +10,9 @@ const DAY: DayId = DAY_IDS.find((id) => id === process.env.SCENERY_DAY) ?? 'gras
 
 // Seconds into the clock's turn.
 const HOUR: Record<string, 'night' | 'day' | number> = {
-  night: 'night',
+  retro: 'night',
+  aurora: 'night',
+  disco: 'night',
   dusk: HOURS.night + HOURS.dawn * 0.3,
   half: HOURS.night + HOURS.dawn * 0.45,
   twilight: HOURS.night + HOURS.dawn * 0.65,
@@ -51,7 +53,7 @@ export default async function scenery(take: Take): Promise<void> {
     !only || !only.some((o) => o in of) || only.includes(name);
   for (const [hour, at] of Object.entries(HOUR)) {
     if (!wanted(hour, HOUR)) continue;
-    await take.scenery(DAY, at);
+    await take.scenery(DAY, at, hour === 'retro' ? 4 : hour === 'disco' ? 1 : 0);
     for (const [view, camera] of Object.entries(VIEWS)) {
       if (!wanted(view, VIEWS)) continue;
       await take.camera(camera);

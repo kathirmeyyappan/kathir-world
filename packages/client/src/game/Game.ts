@@ -6,7 +6,7 @@ import {
   GEAR,
   ITEMS,
   parseCommand,
-  MOON,
+  isNightScenery,
   SKY_OBJECTS,
   TICK_DT,
   INPUT_WAIT_TICKS,
@@ -167,7 +167,7 @@ import { poundRing } from '../render/PoundRing';
 import { footprintOf } from '../render/Prints';
 import { WallFrames, type HungFrame } from '../render/WallFrames';
 import { Viewmodel } from '../render/Weapons';
-import { MOON_ACROSS, placeSkyObjects, SkyObject } from '../render/SkyObject';
+import { placeSkyObjects, type SkyObject } from '../render/SkyObject';
 import { AreaTitle } from '../ui/AreaTitle';
 import { Bubble } from '../ui/Bubble';
 import { CommandHint } from '../ui/CommandHint';
@@ -362,7 +362,7 @@ export class Game {
     soundtrack: null,
     audibility: 'proximity',
     theme: { pick: 'shuffle', on: null, paused: false },
-    scenery: { pick: 'night', day: 'grassland', time: heldAt(0), seed: 0 },
+    scenery: { pick: 'retro', day: 'grassland', time: heldAt(0), seed: 0 },
   };
   private tick = 0;
   // The time of day the world is drawn at (render/scenery), following the room's scenery from its
@@ -832,16 +832,13 @@ export class Game {
         this.daytime = new Daytime(m.game.scenery, m.tick);
         // The sky is seeded by the room's key (the Modal session id), which welcome carries, so
         // everyone in a session shares one sky and a new session gets a new one.
-        this.sky = [
-          new SkyObject(this.engine, MOON, this.lighting.moonDir, MOON_ACROSS, () => this.lighting.moon),
-          ...placeSkyObjects(
-            this.engine,
-            SKY_OBJECTS,
-            createRng(hashSeed(m.room)),
-            moonRoad(),
-            () => this.lighting.stars,
-          ),
-        ];
+        this.sky = placeSkyObjects(
+          this.engine,
+          SKY_OBJECTS,
+          createRng(hashSeed(m.room)),
+          moonRoad(),
+          () => this.lighting.stars,
+        );
         const me = m.players.find((p) => p.id === m.id)!;
         this.body = me.body;
         WORLD_STRUCTURES.placeCubes(m.cubes);
@@ -1619,7 +1616,7 @@ export class Game {
       if (growth) for (const kind of Object.keys(PROPS) as PropKind[]) this.sfx.want(PROP_SOUNDS[kind]);
       this.props.follow(growth, this.tick);
       this.propsView.update(this.tick, dt, drawn);
-      this.time = { hour: hourAt(scenery, this.tick), day: this.lighting.kind !== 'night' };
+      this.time = { hour: hourAt(scenery, this.tick), day: !isNightScenery(this.lighting.kind) };
       this.clock.set(this.time);
     }
     this.environment.update(dt, centre);
@@ -2065,14 +2062,14 @@ export class Game {
 
   // Holds the world in a `day` at an hour whatever the room says: night, full day, or `at` seconds
   // into the clock's turn, from where it runs on.
-  stage(day: DayId, at: 'night' | 'day' | number): void {
+  stage(day: DayId, at: 'night' | 'day' | number, seed = 0): void {
     const time = typeof at === 'number' ? clockAt(at, this.tick) : heldAt(at === 'night' ? 0 : 12);
-    this.staged = { day, time, seed: 0 };
+    this.staged = { day, time, seed };
     this.daytime = new Daytime(this.staged, this.tick);
   }
 
   showSkyObjects(visible: boolean): void {
-    for (const object of this.sky) if (object.content !== MOON) object.mesh.setEnabled(visible);
+    for (const object of this.sky) object.mesh.setEnabled(visible);
   }
 
   // Hands the camera to a film (film/Director.ts), or back to the player with null. While it's
