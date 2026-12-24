@@ -113,6 +113,7 @@ export const VOICES: Record<AvatarId, Voice> = {
     kill: ['yoshi-enter', 'yoshi-kill-1'],
     boost: ['yoshi-boost-1', 'yoshi-boost-2', 'yoshi-boost-3'],
     flutter: ['yoshi-flutter-1', 'yoshi-flutter-2'],
+    death: ['mario-death'],
   },
   waluigi: {
     enter: ['waluigi-enter', 'waluigi-kill-3'],
