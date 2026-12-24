@@ -71,9 +71,20 @@ const SPRING = {
 const SPRING_STEP = 1 / 120; // seconds: the longest step the spring is run in, short enough to stay steady
 // Radians it leans over into the turn through a hop and through a drift; lifts its nose in a hop,
 // and as a boost rises and for `kick` seconds after; and is turned into a drift's turn, its tail
-// out: by `slip`, `steer` more or less with the wheel held into the drift or out of it, and half a
-// slip toward the wheel through the hop before. Each is eased there at `rate` per second.
-const LEAN = { hop: 0.2, drift: 0.08, nose: 0.12, boost: 0.07, kick: 0.15, slip: 0.3, steer: 0.1, rate: 12 };
+// out: by `slip`, `steer` more or less with the wheel held into the drift or out of it, `brake` more
+// as the brake sharpens it, and half a slip toward the wheel through the hop before. Each is eased
+// there at `rate` per second.
+const LEAN = {
+  hop: 0.2,
+  drift: 0.08,
+  nose: 0.12,
+  boost: 0.07,
+  kick: 0.15,
+  slip: 0.3,
+  steer: 0.1,
+  brake: 0.12,
+  rate: 12,
+};
 const FLASH_SECONDS = 0.12; // a knock's grey flash
 
 // What a kart is seen to have begun since the frame before.
@@ -319,7 +330,11 @@ export class KartMesh {
     const over = hop ? -hopped * LEAN.hop : drift ? -drift.way * LEAN.drift : 0;
     const rising = turbo !== null && turbo.t < TURBO.rise + LEAN.kick;
     const nose = hop ? LEAN.nose : rising ? LEAN.boost : 0;
-    const slip = drift ? drift.way * LEAN.slip + wheel * LEAN.steer : hop ? (hopped * LEAN.slip) / 2 : 0;
+    const slip = drift
+      ? drift.way * (LEAN.slip + LEAN.brake * drift.brake) + wheel * LEAN.steer
+      : hop
+        ? (hopped * LEAN.slip) / 2
+        : 0;
     const k = 1 - Math.exp(-LEAN.rate * dt);
     this.lean.roll += (over - this.lean.roll) * k;
     this.lean.nose += (nose - this.lean.nose) * k;

@@ -369,6 +369,9 @@ class Driver:
         if self._tricks and self._key == 0 and self._drop < 0 and self._air in (2, 3):
             # The wheel all but straight, so the key, still down as it lands, begins no drift.
             drift, steer = True, _even(steer)
+        if drift:
+            # The brake would sharpen a drift, not slow it.
+            gas = max(gas, 0.0)
         self._steer = steer
         return Keys(gas=gas, steer=steer, drift=drift)
 

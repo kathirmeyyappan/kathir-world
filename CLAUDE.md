@@ -2063,8 +2063,8 @@ its driver (`sizeFor`, `KartState.size`, set as it's dropped and every tick it's
 model's size for one no bigger than `SEATS` (as tall as Luigi, as wide as the standard body), and
 for a bigger one grown as many times as they're bigger, by up to `GROWTH` (a fifth), too little to
 see karts come in sizes; everything about its box is read at that size through `bodyOf`. `stepKart` (`kart.ts`)
-is how every kart drives, a pure step of its `KartState` by its driver's `KartControls` (gas or
-brake, the wheel, the drift key) that the Room runs and the driver's client predicts with: the gas
+is how every kart drives, a pure step of its `KartState` by its driver's `KartControls` (the
+gas, the brake, the wheel, the drift key) that the Room runs and the driver's client predicts with: the gas
 and the brake along it (the brake backing it up once it stops; with neither it slows fast, to a
 stop from flat out in under two seconds, `COAST`), a turn as tight at any speed,
 the wheels taking back what slides across, and a boost. How its body then moves is `chassis.ts`, the
@@ -2096,10 +2096,15 @@ key held. A drift turns by the wheel from all but straight (held out of its way)
 to tighter than any turn without one (held into it, `DRIFT_TURN`), coming round to that turn
 from the one it began with over `DRIFT_EASE` (0.45 s, and up to 0.7 s with the wheel held full into
 it, the tightest turn coming on the most gently), so a hop's slight turn doesn't snap into the
-drift's as it lands, a spark blue, yellow and
+drift's as it lands. The brake held in one sharpens it (`BRAKE_DRIFT`, the tightest turn there is,
+about 9 m round to a drift's own 12.5), the kart slowed to 0.85 of its top speed and drifting on, its
+sparks building, with the gas held or let go. A drift comes to a spark blue, yellow and
 purple at 1, 2.25 and 3.5 `miniTurboTime`s of it on the ground (`SPARKS`); let go on a spark, it's a
 mini-turbo, its top speed raised by half over `TURBO.rise`, held as long as the spark gives
-and let down over `TURBO.fall`, the kart slowing with it, so a boost is over when it says. A press
+and let down over `TURBO.fall`, the kart slowing with it, so a boost is over when it says. Out of a drift, the brake held
+with the gas or the drift key stops the kart and pivots it on the spot by the wheel, creeping
+forward (`PIVOT`, `pivotOf`: a turn round in about 2.6 s, smoking and skidding as a drift does);
+the brake alone backs it up. A press
 in the air, off a ramp or a ledge but not in a hop on the road (or every hop would be a boost), is a
 trick
 (`KartState.trick`), left or right the way the wheel is
@@ -2137,8 +2142,8 @@ any kart left lying about, only by using one from beside it (`InputFrame.use` wi
 `Garage.board`, within `BOARD_REACH`): what they hold and wear is put away till they get
 out with E (the `exit` action; never while the room's game keeps them in it, `Rules.seated`, when no
 way out is offered either), whatever move they were in stops, and they ride in its seat
-(`PlayerState.riding`), their frames driving it (`my` the gas, `mx` the wheel, the `drift`
-action held) and only what stands out of the seat hit by shots (`SEATED`); kit and bodies that
+(`PlayerState.riding`), their frames driving it (`my` the gas, `mx` the wheel, the `brake` and `drift`
+actions held) and only what stands out of the seat hit by shots (`SEATED`); kit and bodies that
 can't sit are refused till they get out. Everything that hurts is judged by how fast two things
 close square to where they touch, nothing under 10 m/s and in step with the speed from there, to
 the nearest quarter of a heart or a wrench:
@@ -2362,8 +2367,8 @@ whether that button `latches` (a tap on, a tap off, where the key is held), and 
 on (`PadInput`: the face buttons by compass point, each side's bumper and trigger as one `L` or
 `R`, `plus` and `minus`, a stick pressed in, the left stick pushed hard to a side; the sticks
 themselves are analog, read apart, and only named). An item's, a gear's, a class's and a kart's
-actions say only how each is used (`ActionModes`: a tap, a hold, a toggle). A kart's pedals are
-controls of their own (`gas`, `brake`), so a pad's buttons drive while its stick walks.
+actions say only how each is used (`ActionModes`: a tap, a hold, a toggle). A kart's gas is
+a control of its own (`gas`), as its brake is, so a pad's buttons drive while its stick walks.
 
 The client's input reads controls, never keys or buttons (`InputManager.isDown`, `wasPressed`; a
 touch button `hold`s or `press`es its control; `input/Pad.ts` reads the first standard-layout pad

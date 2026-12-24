@@ -33,6 +33,7 @@ class Controls:
         self._scope = False
         self._thrust = False
         self._run = False
+        self._brake = False
         self._drift = False
         self._exit = False
 
@@ -65,10 +66,11 @@ class Controls:
         """The keys of the kart the bot is sat in (sim/vehicles/kart.ts), each held until changed:
         the gas (1) or the brake (-1, which backs it up once it has stopped), the wheel (-1 full
         left to 1 full right), and the drift key, whose press hops it into a drift on the ground
-        and tricks it in the air."""
+        and tricks it in the air. The brake held in a drift sharpens it rather than stopping it."""
         if not math.isfinite(gas) or not math.isfinite(steer):
             raise ValueError("a kart's keys must be finite")
-        self.forward = max(-1.0, min(1.0, gas))
+        self.forward = max(0.0, min(1.0, gas))
+        self._brake = gas < 0
         self.right = max(-1.0, min(1.0, steer))
         self._drift = drift
 
@@ -144,6 +146,8 @@ class Controls:
             actions.append("thrust")
         if self._run:
             actions.append("run")
+        if self._brake:
+            actions.append("brake")
         if self._drift:
             actions.append("drift")
         if self._exit:

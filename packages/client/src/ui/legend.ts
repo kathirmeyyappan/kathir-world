@@ -52,7 +52,7 @@ const BOARDS: Record<PlayerClass, (p: PlayerState) => Entry[]> = {
 
 export const DRIVING: Entry[] = [
   [['gas'], 'gas'],
-  [['brake'], 'brake'],
+  [['brake'], 'brake / sharpen drift'],
   [['left', 'right'], 'steer'],
   [['drift'], 'drift / hop / trick'],
 ];

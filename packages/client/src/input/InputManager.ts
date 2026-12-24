@@ -251,9 +251,7 @@ export class InputManager {
     let mx = this.joystick.x + stick.x + axis(this.isDown('right'), this.isDown('left'));
     let my =
       this.joystick.y +
-      (steering === 'drive'
-        ? axis(this.isDown('gas'), this.isDown('brake'))
-        : stick.y + axis(this.isDown('forward'), this.isDown('back')));
+      (steering === 'drive' ? Number(this.isDown('gas')) : stick.y + axis(this.isDown('forward'), this.isDown('back')));
     const len = Math.hypot(mx, my);
     if (steering !== 'walk') {
       mx = Math.max(-1, Math.min(1, mx));

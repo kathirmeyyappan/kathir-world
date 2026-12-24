@@ -12,6 +12,7 @@ import {
   isDragonAvatar,
   isMusicId,
   KARTS,
+  pivotOf,
   toKrustyKrab,
   toPineapple,
   toTower,
@@ -577,9 +578,13 @@ export interface KartLoop {
   rate: number;
 }
 
-// The loops a kart is making this frame: its engine by its revs, and its drift's skid on the ground.
+// The loops a kart is making this frame: its engine by its revs, and the skid of a drift on the ground
+// or of a pivot.
 export function kartLoops(k: KartState): KartLoop[] {
-  const revs = Math.max(Math.abs(forwardSpeed(k)) / KARTS[k.kart].speed, ENGINE.pedal * Math.abs(k.keys.gas));
+  const revs = Math.max(
+    Math.abs(forwardSpeed(k)) / KARTS[k.kart].speed,
+    ENGINE.pedal * Math.max(k.keys.gas, Number(k.keys.brake)),
+  );
   const running = Math.min(1, revs / ENGINE.running);
   const loops: KartLoop[] = [
     { id: KART_SOUNDS.idle, level: 1 - running, rate: 1 },
@@ -589,7 +594,8 @@ export function kartLoops(k: KartState): KartLoop[] {
       rate: ENGINE.slow + (ENGINE.fast - ENGINE.slow) * revs,
     },
   ];
-  if (k.drift && k.grounded) loops.push({ id: KART_SOUNDS.drift, level: 1, rate: 1 });
+  const skid = k.drift && k.grounded ? 1 : Math.abs(pivotOf(k));
+  if (skid > 0) loops.push({ id: KART_SOUNDS.drift, level: skid, rate: 1 });
   return loops.filter((loop) => loop.level > 0);
 }
 

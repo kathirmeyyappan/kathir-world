@@ -1,14 +1,14 @@
 // What a kart gives off as it's driven, for anyone who sees it: through a drift on the ground,
-// smoke off each back tire, thickening up to its first spark; while the drift holds a spark
-// (kart.ts `sparkOf`), in that spark's colour, electricity crackling at the base of each back tire
-// (jagged bolts that flicker where they stand, over a glow) and sparks flying out from under it,
-// with a burst of both as each spark is reached; flames from its exhaust pipes through a boost,
+// smoke off each back tire, thickening up to its first spark, as there is through a pivot; while
+// the drift holds a spark (kart.ts `sparkOf`), in that spark's colour, electricity crackling at the
+// base of each back tire (jagged bolts that flicker where they stand, over a glow) and sparks flying
+// out from under it, with a burst of both as each spark is reached; flames from its exhaust pipes through a boost,
 // tinged the colour of the spark its drift was let go on; and a trick's twinkles, a burst of stars
 // round it that turns with its twirl and a trail of them left along its flight.
 // Drawn only: the sim decides the drift, the spark and the boost. Each is made the first time its
 // kart needs it, so a kart that never drifts or boosts carries none of them.
 import { Color3, Color4, DynamicTexture, Mesh, ParticleSystem, Texture, TransformNode, Vector3 } from '@babylonjs/core';
-import { KARTS, SPARKS, sparkOf, type KartState, type Spark } from '@world/shared';
+import { KARTS, SPARKS, pivotOf, sparkOf, type KartState, type Spark } from '@world/shared';
 import type { Engine } from '../Engine';
 import { FlameJet } from '../FlameJet';
 import { plusSprites, softDisc } from '../Poof';
@@ -274,10 +274,10 @@ export class KartEffects {
   update(kart: KartState, began: Began, dt: number): void {
     const spec = KARTS[kart.kart];
     const drifted = kart.drift && kart.grounded ? kart.drift.t : null; // seconds into a drift on the ground
-    if (drifted !== null) this.smoke ??= this.makeSmoke();
     const built = drifted === null ? 0 : Math.min(1, drifted / (SPARKS[0].after * spec.miniTurboTime));
-    for (const system of this.smoke ?? [])
-      system.emitRate = drifted === null ? 0 : SMOKE.rate * (SMOKE.first + (1 - SMOKE.first) * built);
+    const smoking = drifted === null ? Math.abs(pivotOf(kart)) : SMOKE.first + (1 - SMOKE.first) * built;
+    if (smoking > 0) this.smoke ??= this.makeSmoke();
+    for (const system of this.smoke ?? []) system.emitRate = SMOKE.rate * smoking;
     const spark = drifted === null ? null : sparkOf(drifted, spec);
     if (spark) this.sparks ??= this.makeSparks();
     for (const { system, rate, burst, tints } of this.sparks ?? []) {

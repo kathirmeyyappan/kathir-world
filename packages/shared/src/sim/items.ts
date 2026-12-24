@@ -17,7 +17,7 @@ export type ItemId = 'gun' | 'sniper' | 'flamethrower' | 'ice-blower' | 'firebre
 // The swaps are a climber's, not an item's: a tap to go round a ladder to its other face by its
 // left or its right (walker.ts). The run is a walker's too, held: its walk at RUN_MULTIPLIER
 // (walker.ts). The crouch, the pound, the strike, the tongue and the float are a look's own moves (avatars.ts).
-// The drift and getting out are a kart driver's (vehicles/garage.ts).
+// The brake, the drift and getting out are a kart driver's (vehicles/garage.ts).
 export type ItemAction =
   | 'shoot'
   | 'scope'
@@ -33,6 +33,7 @@ export type ItemAction =
   | 'strike'
   | 'tongue'
   | 'float'
+  | 'brake'
   | 'drift'
   | 'exit';
 export type ActionMode = 'tap' | 'hold' | 'toggle';
@@ -195,6 +196,7 @@ export function isItemAction(v: unknown): v is ItemAction {
     v === 'strike' ||
     v === 'tongue' ||
     v === 'float' ||
+    v === 'brake' ||
     v === 'drift' ||
     v === 'exit'
   );

@@ -83,6 +83,10 @@ def test_controls_build_frames_and_reset_one_shot_inputs() -> None:
     asyncio.run(controls.send_input())
     driving = connection.sent[2]["f"]
     assert (driving["my"], driving["mx"], driving["actions"]) == (1, -1, ["drift"])
+    controls.drive(gas=-1)
+    asyncio.run(controls.send_input())
+    braking = connection.sent[3]["f"]
+    assert (braking["my"], braking["actions"]) == (0, ["brake"])
 
 
 def test_chat_and_commands_hide_wire_messages() -> None:
