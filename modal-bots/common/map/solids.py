@@ -2,13 +2,14 @@
 server collides with (``packages/shared/src/sim/botMap/solids.ts``), for a bot that needs to see
 past walls or know where there's ground to stand on.
 
-``clear`` mirrors the sim's line of sight (``Structures.clear``) and ``ground_at`` its ground
+``clear`` mirrors the sim's line of sight (``Structures.clear``; doors only ``behind`` a room's) and ``ground_at`` its ground
 (``Structures.groundAt``); the map carries the sim's own answers to a few of each, which the tests
 hold these to.
 """
 
 from __future__ import annotations
 
+import copy
 import math
 from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
@@ -90,6 +91,15 @@ class Solids:
             box, inside = _part(part)
             for key in cells_over(*box):
                 self._floor.setdefault(key, []).append((inside, float(part.get("y", 0.0))))
+        self._doors: tuple[tuple[str, Piece], ...] = ()
+        self._open: Mapping[str, bool] = {}
+
+    def behind(self, doors: tuple[tuple[str, Piece], ...], is_open: Mapping[str, bool]) -> Solids:
+        """These solids in a room with ``doors`` (``Ground.doors``), seen as ``is_open``
+        (``WorldState.doors``) has them at each look."""
+        room = copy.copy(self)
+        room._doors, room._open = doors, is_open
+        return room
 
     def clear(self, a: Vec3, b: Vec3) -> bool:
         """Whether nothing stands between ``a`` and ``b``: a shot from one reaches the other."""
@@ -97,6 +107,8 @@ class Solids:
         if length < 1e-9:
             return True
         d = ((b.x - a.x) / length, (b.y - a.y) / length, (b.z - a.z) / length)
+        if any(not self._open.get(door, True) and slab.hit(a, d, length) for door, slab in self._doors):
+            return False
         return all(not self.pieces[i].hit(a, d, length) for i in self._along(a, b))
 
     def on_floor(self, x: float, z: float) -> bool:

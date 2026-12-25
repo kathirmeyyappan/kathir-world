@@ -9,7 +9,7 @@ from .map.ice import Ice, Icing, load_ice
 from .map.karts import Driven, Karts, load_karts
 from .map.roads import Middle, Roads, load_roads
 from .map.solids import Solids, load_solids
-from .navigation import Route
+from .navigation import Latch, Route
 from .protocol import (
     Cube,
     Drift,
@@ -42,6 +42,7 @@ __all__ = [
     "Item",
     "Kart",
     "Karts",
+    "Latch",
     "Message",
     "Middle",
     "Pickup",

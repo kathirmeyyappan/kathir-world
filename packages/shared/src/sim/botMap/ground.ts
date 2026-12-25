@@ -126,10 +126,12 @@ export interface GroundMap extends Simulated {
   indoors: number[]; // every node inside a building's wall, the stairs between its floors included
 }
 
-// A door's slab where it stands shut, without its looks, by the door's id: a double door is two.
+// A door's slab where it stands shut and where it swings to, without its looks, by the door's id:
+// a double door is two.
 interface Door {
   id: string;
   slab: Structure;
+  swung: Structure;
 }
 
 export interface MovesMap extends Simulated {
@@ -175,9 +177,9 @@ export function movesMapSource(): number {
 }
 
 function doors(): Door[] {
-  return NEAR_STRUCTURES.flatMap(({ material: _m, color: _c, ...slab }) =>
-    slab.door && !slab.door.open ? [{ id: slab.door.id, slab }] : [],
-  );
+  const pieces = NEAR_STRUCTURES.filter((s) => s.door).map(({ material: _m, color: _c, ...slab }) => slab);
+  // doorPieces lays each leaf shut, then open.
+  return pieces.flatMap((slab, i) => (slab.door!.open ? [] : [{ id: slab.door!.id, slab, swung: pieces[i + 1] }]));
 }
 
 function shapes(): Structure[] {

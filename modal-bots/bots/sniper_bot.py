@@ -65,6 +65,7 @@ from common import (
     Controls,
     Event,
     Ground,
+    Latch,
     Player,
     RoomConnectionError,
     Route,
@@ -285,17 +286,23 @@ class Sniper:
     last_shot: int = 0  # the tick it last fired
     seen_at: deque[dict[str, Vec3]] = field(default_factory=lambda: deque(maxlen=AIM_LAG_TICKS[1] + 3))
     route: Route | None = None
+    latch: Latch = field(init=False)  # the door it shuts behind it
     doors: Mapping[str, bool] = field(default_factory=dict)  # the room's, open or shut (WorldState.doors)
     arrived_at: int | None = None  # when it got to its spot
     replan_at: int = 0  # the tick it may pick a spot or find a way again (a second after the last)
     _sighted: Player | None = None
     _next_sight_check: int = 0
 
+    def __post_init__(self) -> None:
+        self.latch = Latch(self.ground, self.solids)
+
     def decide(self, state: WorldState, controls: Controls) -> None:
         me = state.me
         assert me is not None
         tick = state.tick
-        self.doors = state.doors
+        if state.doors is not self.doors:
+            self.doors = state.doors
+            self.solids = self.solids.behind(self.ground.doors, state.doors)
         self.seen_at.append({p.id: p.pos for p in state.players.values()})
         quarry = self._quarry(state, tick)
         if tick >= self._next_sight_check:
@@ -312,6 +319,7 @@ class Sniper:
             controls.look_at(self.bodies.eye_of(me), chest(target))
         elif self.route is not None and not self.route.done:
             controls.look_at(me.pos, self.route.ahead(me.pos))
+        shutting = self.latch.shut(me.pos, tick, self.doors, controls)
         if self.route is None or not self.route.steer(me.pos, tick, controls):
             controls.stop()
             if self.route is not None and self.arrived_at is None:
@@ -319,7 +327,7 @@ class Sniper:
         if target is None:
             self.in_sight = None
             controls.scope(False)
-        elif self._must_fight(me, target, tick):
+        elif not shutting and self._must_fight(me, target, tick):
             self._fire_when_ready(me, target, tick, controls)
         else:
             # Watched, not fought: kept in its sights, for the moment it has to.
@@ -407,7 +415,11 @@ class Sniper:
         cover = min(hidden, key=lambda i: _distance(me.pos, _eye(self.ground.nodes[i])))
         path = self.ground.path(start, cover, me.avatar, doors=True)
         if path is not None:
-            self.cover, self.route, self.arrived_at = cover, Route(self.ground, path, tick, me.avatar, self.doors), None
+            self.cover, self.route, self.arrived_at = (
+                cover,
+                Route(self.ground, path, tick, me.avatar, self.doors, self.latch),
+                None,
+            )
 
     def _plan(self, me: Player, quarry: list[Player], tick: int) -> None:
         """Pick a spot when it has none, or another floor's when it has waited there too long with
@@ -472,7 +484,7 @@ class Sniper:
         if path is None:
             self.spot = None
         else:
-            self.route = Route(self.ground, path, tick, me.avatar, self.doors)
+            self.route = Route(self.ground, path, tick, me.avatar, self.doors, self.latch)
 
     def wants_speed(self, me: Player) -> bool:
         """Whether a /speedy would help: it isn't sped up, and it's outdoors on its way with
