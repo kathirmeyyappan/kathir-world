@@ -7,6 +7,7 @@ import type { Element, ItemSpec } from '@world/shared';
 import type { Engine } from './Engine';
 import { FlameJet } from './FlameJet';
 import { plusSprites, softDisc } from './Poof';
+import { walled } from './walled';
 
 export interface Jet {
   set(on: boolean): void; // spraying or not
@@ -95,6 +96,12 @@ class IceJet implements Jet {
       ps.minEmitPower = ps.maxEmitPower = length / FLIGHT_SECONDS;
       ps.minLifeTime = ps.maxLifeTime = FLIGHT_SECONDS;
       ps.emitRate = count / FLIGHT_SECONDS;
+      const move = ps.updateFunction;
+      ps.updateFunction = (particles) => {
+        move(particles);
+        const nozzle = emitter.getWorldMatrix();
+        for (const p of particles) if (walled(nozzle, p.position)) p.size = 0;
+      };
       return ps;
     };
     const crystals = system('crystals');

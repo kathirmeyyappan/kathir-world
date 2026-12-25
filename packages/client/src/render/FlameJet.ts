@@ -3,9 +3,10 @@
 // with many more blocks, bigger, and crowded toward the middle of the cone, and a kart's boost a
 // short one from each exhaust pipe, tinged its drift's spark's colour. Cosmetic only; the server
 // decides who burns. One instance per muzzle (viewmodel or avatar), made by Jet.ts.
-import { Color3, Mesh, MeshBuilder, StandardMaterial, TransformNode } from '@babylonjs/core';
+import { Color3, Mesh, MeshBuilder, StandardMaterial, TransformNode, Vector3 } from '@babylonjs/core';
 import type { Engine } from './Engine';
 import type { Jet, JetLook } from './Jet';
+import { walled } from './walled';
 
 const COUNT = 16; // blocks in a jet of BASE_LENGTH or shorter; longer ones get more
 const FLIGHT_SECONDS = 0.35;
@@ -31,6 +32,7 @@ export class FlameJet implements Jet {
   private readonly spread: number; // how far out a block gets per metre along, at the cone's edge
   private readonly core: number; // how the blocks crowd the middle: 1 spreads them evenly, more bunches them
   private readonly width: number; // metres across the source: a line the blocks start along, or a point
+  private readonly front = new Vector3(); // a block's far side, as it's traced
   private on = false;
 
   // `length` and `halfAngle` are the item's cone (ItemSpec); `density` is how many times the usual
@@ -39,7 +41,7 @@ export class FlameJet implements Jet {
   constructor(
     engine: Engine,
     name: string,
-    parent: TransformNode,
+    private readonly parent: TransformNode,
     private readonly length: number,
     halfAngle: number,
     { density = 1, size = 1, core = 1, width = 0 }: JetLook = {},
@@ -76,6 +78,7 @@ export class FlameJet implements Jet {
 
   update(dt: number): void {
     if (!this.on) return;
+    const nozzle = this.parent.computeWorldMatrix(true);
     for (const p of this.particles) {
       p.t += dt / FLIGHT_SECONDS;
       if (p.t >= 1) {
@@ -86,6 +89,9 @@ export class FlameJet implements Jet {
       p.mesh.position.set(p.sx + p.ox * d * this.spread, p.oy * d * this.spread, d);
       const size = this.start + p.t * this.growth;
       p.mesh.scaling.setAll(size);
+      this.front.copyFrom(p.mesh.position).z += size / 2;
+      Vector3.TransformCoordinatesToRef(this.front, nozzle, this.front);
+      p.mesh.setEnabled(!walled(nozzle, this.front));
       p.mesh.rotation.set(p.spin * p.t * 6, p.spin * p.t * 4, p.t * 3);
       // yellow at the nozzle, orange in the middle, dark red and fading at the end
       const heat = 1 - p.t;
