@@ -180,13 +180,15 @@ test('a press in the air tricks a kart the way its wheel is held, or neither way
   assert.equal(k.trick, null);
   drive(k, gas, 1, structures);
   assert.equal(k.turbo, null);
-  // Nor is one in a hop down an even slope, whenever it comes: the hop is up off the slope's fall.
+  // Nor is one in a hop down an even slope, whenever it comes, though it springs higher off that
+  // than off the flat.
   const slope = world(ramp({ x: 0, z: 300 }, { x: 0, z: 0 }, 60, 9));
   for (let wait = 1; wait < 20; wait++) {
     const down = createKart('standard', 1, { x: 0, y: 59, z: 5 }, 0);
     drive(down, gas, 2, slope);
     drive(down, { ...gas, drift: true }, TICK_DT, slope);
     drive(down, gas, wait * TICK_DT, slope);
+    if (wait === 9) assert.ok(down.aloft > TRICK.clear, `${down.aloft} m off the slope`);
     drive(down, { ...gas, drift: true }, TICK_DT, slope);
     drive(down, gas, 1, slope);
     assert.equal(down.boosts, 0, `pressed ${wait} ticks into it`);
