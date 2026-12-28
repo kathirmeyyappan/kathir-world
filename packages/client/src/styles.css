@@ -3972,7 +3972,8 @@ body {
    thin rings: one glyph for every pad, whatever its buttons are lettered. */
 kbd:has(> .pad-face),
 kbd:has(> .pad-shoulder),
-kbd:has(> .pad-small) {
+kbd:has(> .pad-small),
+kbd:has(> .pad-dpad) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -4029,6 +4030,22 @@ kbd:has(> .pad-face) {
   stroke: currentColor;
   stroke-width: 2;
   stroke-linecap: round;
+}
+
+/* The D-pad: its outline with the arm meant filled in. */
+.pad-dpad {
+  display: block;
+  width: 1.2em;
+  height: 1.2em;
+}
+.pad-dpad path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+.pad-dpad path.on {
+  fill: currentColor;
 }
 
 /* Hints for keys a gamepad has no button for. */

@@ -43,6 +43,7 @@ export function cap(name: string): string {
   if (current !== 'pad' || !isPadInput(name)) return name;
   if (name === 'L' || name === 'R') return shoulder(name);
   if (name === 'plus' || name === 'minus') return small(name);
+  if (isDpad(name)) return dpad(name);
   if (!isFace(name)) return PAD_WORDS[name];
   const dots = (Object.entries(FACE_AT) as [Face, [number, number]][]).map(([face, [x, y]]) =>
     face === name ? `<circle cx="${x}" cy="${y}" r="4.2" class="on"/>` : `<circle cx="${x}" cy="${y}" r="3"/>`,
@@ -54,6 +55,12 @@ export function cap(name: string): string {
 // letter in it: the bumper and the trigger on that side alike.
 function shoulder(side: 'L' | 'R'): string {
   return `<svg class="pad-shoulder" viewBox="0 0 30 18" role="img" aria-label="${side}"><path d="M2 16 V9 Q2 2 9 2 H21 Q28 2 28 9 V16 Z"/><text x="15" y="13">${side}</text></svg>`;
+}
+
+// The D-pad's outline, the arm meant filled in.
+function dpad(arm: Dpad): string {
+  const turn = `rotate(${DPAD_TURN[arm]} 12 12)`;
+  return `<svg class="pad-dpad" viewBox="0 0 24 24" role="img" aria-label="${PAD_WORDS[arm]}"><path d="M8.5 1.5 H15.5 V8.5 H22.5 V15.5 H15.5 V22.5 H8.5 V15.5 H1.5 V8.5 H8.5 Z"/><path class="on" d="M8.5 1.5 H15.5 V10 H8.5 Z" transform="${turn}"/></svg>`;
 }
 
 // One of the two small round buttons in the middle of a pad, its sign in a ring: + the one on the
@@ -104,6 +111,15 @@ const FACE_AT: Record<Face, [number, number]> = {
   east: [19.5, 12],
   south: [12, 19.5],
 };
+
+type Dpad = Extract<PadInput, `D-${string}`>;
+
+// Degrees clockwise from the top arm to each.
+const DPAD_TURN: Record<Dpad, number> = { 'D-up': 0, 'D-right': 90, 'D-down': 180, 'D-left': 270 };
+
+function isDpad(input: PadInput): input is Dpad {
+  return Object.hasOwn(DPAD_TURN, input);
+}
 
 function isFace(input: PadInput): input is Face {
   return Object.hasOwn(FACE_AT, input);
