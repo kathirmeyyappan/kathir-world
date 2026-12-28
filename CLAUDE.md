@@ -2103,9 +2103,11 @@ sparks building, with the gas held or let go. A drift comes to a spark blue, yel
 purple at 1, 2.25 and 3.5 `miniTurboTime`s of it on the ground (`SPARKS`); let go on a spark, it's a
 mini-turbo, its top speed raised by half over `TURBO.rise`, held as long as the spark gives
 and let down over `TURBO.fall`, the kart slowing with it, so a boost is over when it says. Out of a drift, the brake held
-with the gas or the drift key stops the kart and pivots it on the spot by the wheel, creeping
-forward (`PIVOT`, `pivotOf`: a turn round in about 2.6 s, smoking and skidding as a drift does);
-the brake alone backs it up. A press
+with the gas or the drift key stops the kart and pivots it by the wheel (`PIVOT`, `pivotOf`): its
+nose comes round harder the slower it's going, eased in from the first touch of the brake, its
+tires sliding (about 80° round by the time it has stopped from flat out), until it's turning on
+the spot, creeping forward, a turn round in about 2.6 s, smoking and skidding harder as the pivot
+comes on; the brake alone backs it up. A press
 in the air, off a ramp or a ledge but not in a hop on the road (or every hop would be a boost), is a
 trick
 (`KartState.trick`), left or right the way the wheel is
