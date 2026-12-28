@@ -19,6 +19,8 @@ import {
   refusal,
   wordFor,
   type AvatarId,
+  type GearId,
+  type ItemId,
   type Area,
   type Family,
   type GameState,
@@ -60,6 +62,15 @@ export interface Section {
   groups: Group[];
 }
 
+// What there is to equip, and putting it all away.
+export type EquipmentId = ItemId | GearId | 'unequip';
+
+export interface Equipment {
+  id: EquipmentId;
+  name: string;
+  row: Row;
+}
+
 const TAKES_ARGS = "these commands can be called with args as shown. you'll have to use chat to tap into this.";
 
 // The skins menu's groups, in this order.
@@ -94,18 +105,13 @@ function sections(): Section[] {
     skins
       .filter((id) => AVATARS[id].family === f)
       .flatMap((id) => [command(AVATARS[id].command ?? id, AVATARS[id].blurb), ...inColours(id)]);
-  const items = ITEM_IDS.filter((id) => !ITEMS[id].own);
   return [
     {
       title: 'items',
       groups: [
         {
           title: 'equip',
-          rows: [
-            ...items.map((id) => command(id, ITEMS[id].blurb)),
-            ...GEAR_IDS.map((id) => command(id, GEAR[id].blurb)),
-            command('unequip', 'put away your weapon and gear.'),
-          ],
+          rows: equipment().map(({ row }) => row),
         },
         { title: 'vehicle', rows: KART_IDS.map((id) => command(KARTS[id].command, KARTS[id].blurb)) },
       ],
@@ -152,6 +158,16 @@ function sections(): Section[] {
         },
       ],
     },
+  ];
+}
+
+// Every weapon and piece of gear there's a command for, then unequip.
+export function equipment(): Equipment[] {
+  const items = ITEM_IDS.filter((id) => !ITEMS[id].own);
+  return [
+    ...items.map((id) => ({ id, name: ITEMS[id].name, row: command(id, ITEMS[id].blurb) })),
+    ...GEAR_IDS.map((id) => ({ id, name: id, row: command(id, GEAR[id].blurb) })),
+    { id: 'unequip', name: 'unequip', row: command('unequip', 'put away your weapon and gear.') },
   ];
 }
 

@@ -1,7 +1,7 @@
 // Touch replacements for the keyboard and mouse actions: one context button that selects when the
 // crosshair is on a cube and fires when holding a weapon, a scope button that only exists for items
 // that can scope, a swap button on a ladder, a button for a look's own move where it stands (a
-// crouch on the ground, a pound in the air, a strike, a tongue), and buttons for the chat and the commands.
+// crouch on the ground, a pound in the air, a strike, a tongue), and buttons for the item wheel, the chat and the commands.
 // Each is named by its control (the shared package's `CONTROLS`). Plain DOM, only mounted on touch
 // devices. The Game tells it what's true each frame; it never reads game state itself.
 import { ITEMS, type Control, type ItemId } from '@world/shared';
@@ -16,6 +16,7 @@ export interface MobileActionState {
   climbing: boolean; // on a ladder: SWAP goes round to its other face
   driving: boolean; // in a kart: there's no SELECT, its corner being the pedals' (a tap on the view opens a cube)
   out: boolean; // OUT ends something: gets a driver out of a kart they may leave, or parts a rider and the body they ride
+  equips: boolean; // ITEMS opens the item wheel
   move: { control: 'crouch' | 'pound' | 'strike' | 'tongue'; on: boolean } | null; // a look's own move where it stands, and whether it's on
 }
 
@@ -34,6 +35,7 @@ export class MobileActions {
   private readonly swap = document.getElementById('swap-button') as HTMLButtonElement | null;
   private readonly out = document.getElementById('out-button') as HTMLButtonElement | null;
   private readonly pound = document.getElementById('pound-button') as HTMLButtonElement | null;
+  private readonly items = document.getElementById('items-button') as HTMLButtonElement | null;
   private readonly chat = document.getElementById('chat-button') as HTMLButtonElement | null;
   private readonly commands = document.getElementById('commands-button') as HTMLButtonElement | null;
   private label = '';
@@ -46,6 +48,7 @@ export class MobileActions {
     tap(this.swap, () => handlers.onPress('swap-left'));
     tap(this.out, () => handlers.onPress('exit'));
     tap(this.pound, () => this.move && handlers.onPress(this.move));
+    tap(this.items, () => handlers.onPress('wheel'));
     tap(this.chat, handlers.onChat);
     tap(this.commands, handlers.onCommands);
   }
@@ -66,6 +69,7 @@ export class MobileActions {
     this.scope.classList.toggle('on', state.scoped);
     this.swap?.classList.toggle('hidden', !state.climbing);
     this.out?.classList.toggle('hidden', !state.out);
+    this.items?.classList.toggle('hidden', !state.equips);
     if (this.pound) {
       this.pound.classList.toggle('hidden', !state.move);
       this.pound.classList.toggle('on', !!state.move?.on);
