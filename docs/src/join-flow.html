@@ -70,7 +70,7 @@ text{fill:#e6e8ef;font-size:13px}
 <circle cx="160" cy="600" r="9" fill="#6ea8fe"/><text x="160" y="604" text-anchor="middle" class="step">6</text>
 <line x1="175" y1="600" x2="1385" y2="600" class="a nav"/><text x="700" y="592" text-anchor="middle" class="code nav">GET room-host/?room=global&amp;direct=1   (cookie attached automatically: same host)</text>
 <text x="1075" y="614" class="lbl2">cookie → x-modal-server-session-id, pinned</text>
-<line x1="1385" y1="630" x2="147" y2="630" class="a"/><text x="700" y="646" text-anchor="middle" class="lbl2">Node serves index.html (the lobby and launcher URLs in &lt;meta&gt; tags) + assets. Client sees ?direct=1 (connect here, no lobby), keeps ?lobby= for invites and ?home=, where it opens any home screen (exit, a failed join).</text>
+<line x1="1385" y1="630" x2="147" y2="630" class="a"/><text x="700" y="646" text-anchor="middle" class="lbl2">Node serves index.html (the lobby and launcher URLs in &lt;meta&gt; tags) + assets. Client sees ?direct=1 (connect here, no lobby), keeps ?lobby= for switching rooms and ?home=, where it opens any home screen (exit, a failed join).</text>
 
 <!-- 7 -->
 <circle cx="160" cy="690" r="9" fill="#6ea8fe"/><text x="160" y="694" text-anchor="middle" class="step">7</text>
@@ -82,7 +82,7 @@ text{fill:#e6e8ef;font-size:13px}
 <!-- footer -->
 <rect x="40" y="760" width="1480" height="164" class="panel"/>
 <text x="56" y="784" class="h">Notes</text>
-<text x="56" y="808" class="lbl">• The lobby redirects with the Modal session token once. The proxy turns it into an HttpOnly cookie. A pasted Room host URL lands on the home screen and joins via the lobby again; invites are lobby/join/&lt;room&gt;?mode=join.</text>
+<text x="56" y="808" class="lbl">• The lobby redirects with the Modal session token once. The proxy turns it into an HttpOnly cookie. A pasted Room host URL lands on the home screen and joins via the lobby again; invites are world.kathirm.com/?room=&lt;room&gt;.</text>
 <text x="56" y="830" class="lbl">• Cached sessions die on redeploy, 60 s idle or the 25 h token lifetime; the lobby checks before redirecting. Node closes a room 30 s after its last person leaves (bots don't count). </text>
 <text x="56" y="852" class="lbl">• No Room is kept warm: the launcher's /healthz ping makes the lobby start a 5 s throwaway session, which boots a container that then waits 5 min for the join. A cold session start queues (queue_timeout) instead of failing.</text>
 <text x="56" y="874" class="lbl">• Public rooms: a create with ?public=1 is kept so with its session. The home screen fetches lobby/rooms every 15 s; the lobby asks each public session's Room (GET /rooms) at most once in 10 s, and forgets one that says nothing.</text>

@@ -31,7 +31,7 @@ import { MODE_SETTINGS } from '../../modes';
 import { musicRows, TRACKS } from '../../modes/music';
 import { sceneryRows } from '../../modes/scenery';
 import { commandSections, type Row as Command } from '../commands';
-import { GLOBAL_ROOM, SERVED_BY_ROOM_HOST, leaveRoom, roomLink, switchRoom } from '../../net/lobby';
+import { GLOBAL_ROOM, SERVED_BY_ROOM_HOST, inviteLink, leaveRoom, switchRoom } from '../../net/lobby';
 import type { Picture } from '../../render/Picture';
 import type { ClockTime } from '../RoomClock';
 import type { Listed } from '../emblem';
@@ -224,7 +224,7 @@ function thisRoom(hooks: MenuHooks): Section {
       {
         kind: 'share',
         name: hooks.roomId,
-        link: roomLink(hooks.roomId),
+        link: inviteLink(hooks.roomId),
         // Anyone who opens the room host's address without its cookie is turned away before the page.
         note: SERVED_BY_ROOM_HOST ? 'send this link — the address bar only works for you' : undefined,
       },

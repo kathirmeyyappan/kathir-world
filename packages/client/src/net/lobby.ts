@@ -150,23 +150,26 @@ export function madeOf(query: URLSearchParams): Making {
   };
 }
 
-// The link into a running room: a friend's invite, or with `you`, this player's own way to another
-// room under their name and in their skin. On Pages or in dev the page itself takes ?room= (the
-// home screen joins it); the room host's page only works with its session's cookie, so from there
-// the link goes through the lobby, which finds the room's session.
-export function roomLink(roomId: string, you?: Joiner): string {
-  const lobby = lobbyUrl();
-  if (lobby && SERVED_BY_ROOM_HOST) return lobbyJoin(lobby, roomId, you, 'join');
-  const url = new URL(location.href);
-  url.search = '';
-  url.searchParams.set('room', roomId);
-  for (const [key, value] of you ? joinQuery(you) : []) url.searchParams.set(key, value);
-  return url.toString();
+// A friend's invite into a room: the home page with its code filled in. The launcher the room host
+// names comes before HOME, which can be a dev page only this player can open.
+export function inviteLink(roomId: string): string {
+  const url = new URL(pageMeta('world-home') ?? HOME ?? location.pathname, location.href);
+  url.search = new URLSearchParams({ room: roomId }).toString();
+  return url.href;
 }
 
-// To another room as `you`: the page goes where that room's link goes, and joins it there.
+// To another room as `you`. On Pages or in dev the page itself takes ?room=&name= (the home screen
+// joins it); the room host's page only works with its session's cookie, so from there it's through
+// the lobby, which finds the room's session.
 export function switchRoom(roomId: string, you: Joiner): void {
-  location.href = roomLink(roomId, you);
+  const lobby = lobbyUrl();
+  if (lobby && SERVED_BY_ROOM_HOST) {
+    location.href = lobbyJoin(lobby, roomId, you, 'join');
+    return;
+  }
+  const query = joinQuery(you);
+  query.set('room', roomId);
+  location.search = query.toString();
 }
 
 // Who's joining: their name, their skin (null for the standard body), and its color by name: one
@@ -178,14 +181,8 @@ export interface Joiner {
   color: string | null;
 }
 
-function lobbyJoin(
-  lobby: string,
-  roomId: string,
-  you: Joiner | undefined,
-  mode: JoinMode,
-  making = NOTHING_MADE,
-): string {
-  const query = you ? joinQuery(you) : new URLSearchParams();
+function lobbyJoin(lobby: string, roomId: string, you: Joiner, mode: JoinMode, making = NOTHING_MADE): string {
+  const query = joinQuery(you);
   query.set('mode', mode);
   madeQuery(query, making);
   return `${lobby}/join/${encodeURIComponent(roomId)}?${query}`;

@@ -2528,8 +2528,9 @@ spends on (fog, frost, jets, ice, MSAA, bloom), and it goes with the square of t
 A rename is the `rename` message: the Room cleans the name as it does a joining player's, refuses
 another within `RENAME_SECONDS`, and tells the room. Names ride in every snapshot, so the roster, the
 labels over heads and the bots follow; a name is only a name, giving its player nothing. Switching rooms
-is a page load through `roomLink` (`net/lobby.ts`), the link an invite is, with the player's name and
-skin on it.
+is a page load (`switchRoom`, `net/lobby.ts`) with the player's name and skin on it, so it joins at
+once. An invite (`inviteLink`) is the home page with the room's code alone (`?room=`), which waits
+filled in on the form for whoever opens it to pick a name and a skin.
 
 The home screen (`app/home.ts`) has under its title a line of news (`.home-news` in `index.html`:
 "new:", a one-liner that is Kathir's to give, as a changelog row's content is, and the link to the
