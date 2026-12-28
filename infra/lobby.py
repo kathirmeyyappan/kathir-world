@@ -37,7 +37,7 @@ if TYPE_CHECKING:
 # What the rooms Dict holds per room code: the live session's id, its proxy token, the game mode
 # the room was created in (empty for freeplay), "1" under `public` if it was created public (listed
 # by GET /rooms), what its scenery was set to as it was created and the hour it's held at (empty for
-# the room's own choice), and when the session was started (seconds since the epoch).
+# the room's own choice), and when someone was last sent to it (seconds since the epoch).
 Session = dict[str, str]
 
 ROOM_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,23}$")
@@ -102,7 +102,7 @@ async def start_session(room_id: str, game: str, public: str, scenery: str, hour
         "public": public,
         "scenery": scenery,
         "hour": hour,
-        "started": str(time.time()),
+        "sent": str(time.time()),
     }
     await rooms.put.aio(room_id, entry_info)
     return entry_info
@@ -123,13 +123,18 @@ async def hosted_rooms(room_url: str, token: str) -> list[Any]:
 
 async def public_rooms() -> list[Any]:
     """Every public room that's running, as its Room server tells of it. Asking a session keeps it
-    from idling out, so a room that says nothing once it has had time to boot is forgotten, and is
-    never asked again."""
+    from idling out, so a room that says nothing once whoever was last sent to it has had time to
+    arrive is forgotten, and is never asked again."""
     room_url = cast(str, await room_server().get_url.aio()).rstrip("/")
-    public = [(room_id, entry) async for room_id, entry in rooms.items.aio() if entry.get("public")]
+    public = [
+        (room_id, entry) async for room_id, entry in rooms.items.aio() if entry.get("public") or room_id == GLOBAL_ROOM
+    ]
     answers = await asyncio.gather(*(hosted_rooms(room_url, entry["token"]) for _, entry in public))
     for (room_id, entry), answer in zip(public, answers, strict=True):
-        if not answer and time.time() - float(entry.get("started", 0)) > ROOM_BOOT_SECONDS:
+        if answer or time.time() - float(entry.get("sent", 0)) <= ROOM_BOOT_SECONDS:
+            continue
+        # A join may have put a new session here, or been sent to this one, while it was asked.
+        if await rooms.get.aio(room_id) == entry:
             await rooms.pop.aio(room_id, None)
     return [room for answer in answers for room in answer]
 
@@ -259,6 +264,8 @@ def build_api(
                 "" if always_open else scenery,
                 "" if always_open else hour,
             )
+        elif bot != "1":
+            await rooms.put.aio(room_id, {**entry_info, "sent": str(time.time())})
         lobby_url = (await lobby.get_web_url.aio() or "").rstrip("/")
         params = {
             "modal_session_token": entry_info["token"],
@@ -297,8 +304,8 @@ def build_api(
 
     @api.get("/rooms", response_model=None)
     async def listed_rooms() -> list[Any]:
-        """The public rooms running now, for the home screen's list: each with its code, game mode
-        and how many people and bots are in it. Every home page asks every few seconds, so the
+        """The public rooms running now, global among them, for the home screen: each with its code,
+        game mode and how many people and bots are in it. Every home page asks every few seconds, so the
         Room servers are asked at most once in ROOMS_CACHE_SECONDS."""
         if time.monotonic() - listing["at"] > ROOMS_CACHE_SECONDS:
             listing["at"] = time.monotonic()

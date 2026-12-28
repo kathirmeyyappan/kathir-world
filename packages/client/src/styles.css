@@ -450,9 +450,17 @@ body {
   padding: 0 18px;
 }
 .home-tab-panel #home-global {
+  position: relative;
   margin-top: 0;
   padding: 20px 12px;
   font-size: 12px;
+}
+#home-global .count {
+  position: absolute;
+  right: 8px;
+  bottom: 3px;
+  font: 15px var(--mono);
+  color: rgba(255, 255, 255, 0.6);
 }
 /* The OR's rule sits as far under JOIN GLOBAL as the panel's top is over it. */
 .home-tab-panel .divider {

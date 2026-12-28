@@ -61,7 +61,7 @@ function cell(text: string, className = ''): HTMLTableCellElement {
 function row(login: Login): HTMLTableRowElement {
   const tr = document.createElement('tr');
   const look = `${login.avatar || 'standard'}${login.color ? ` (${login.color})` : ''}`;
-  // Global is never listed, but anyone can join it
+  // Global is never created public, but anyone can join it
   const privacy = login.public || login.room === 'global' ? 'public' : 'private';
   const avatar = cell(look);
   const mode = cell(login.game || 'freeplay', 'mode');
