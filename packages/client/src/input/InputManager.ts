@@ -23,8 +23,8 @@ const TOUCH_LOOK_MULTIPLIER = 3; // a thumb travels far fewer pixels than a mous
 // event past this many pixels is treated as such a glitch, not a flick.
 const LOCK_SETTLE_MS = 150;
 const MAX_EVENT_MOTION = 400;
-const LEAN_PX = 32; // the mouse's travel from the middle to leaning all the way over
-const STICK_LEAN = 0.75; // of the right stick's travel, to lean all the way over
+const LEAN_PX = 45; // the mouse's travel from the middle to leaning all the way over
+const STICK_LEAN = 0.55; // of the right stick's travel, to lean all the way over
 const REST_MS = 350; // the mouse still or the stick let go this long lets the lean go, so letting go of everything at once still picks
 const SPRING = 18; // how fast a lean let go comes back to the middle, 1/s
 const SETTLED = 0.02; // of a lean, near enough the middle to be there

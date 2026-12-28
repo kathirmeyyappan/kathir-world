@@ -39,7 +39,7 @@ const GAP = 6; // between two slices
 const UNEQUIP_SPAN = 90;
 const ICON_PIXEL = 2.5;
 const CLOSE_PIXEL = 4;
-const KNOB_REACH = INNER + 22; // wholly onto a slice
+const KNOB_REACH = INNER + 0.75 * (OUTER - INNER);
 
 interface Slice {
   id: EquipmentId;
