@@ -15,8 +15,9 @@
 // The brake held in a drift sharpens it (BRAKE_DRIFT), the tightest turn there is, for a little of
 // its speed.
 //
-// A pivot: the brake held with the gas or the drift key slows the kart and, once it's all but
-// stopped, turns it on the spot by the wheel, creeping forward (PIVOT).
+// A pivot: the brake held with the gas or the drift key stops the kart, its nose coming round by
+// the wheel ever harder as it slows and its tires sliding (PIVOT), until it's turning on the spot,
+// creeping forward.
 //
 // A trick: a press of the drift key in a flight (off a ramp, a crest or a ledge; a hop alone is none) tricks
 // it left or right, the way the wheel is held, or with it held neither way, neither: a trick
@@ -177,9 +178,10 @@ export const DRIFT_BITE = { rise: 0.2, more: 0.4, settle: 1.5 };
 // its bite, how much of that comes on or goes a second, and the share of its top speed it's slowed
 // to, still drifting.
 export const BRAKE_DRIFT = { turn: 1.6, rate: 4, speed: 0.85 };
-// A pivot, the wheel full over: the radians a second it turns on the spot at, all of it stopped and
-// none by `under` m/s, and the m/s it creeps forward at.
-export const PIVOT = { turn: 3, under: 3, creep: 0.6 };
+// A pivot, the wheel full over: the radians a second it turns at stopped, over what the wheel turns
+// it rolling, a share of that e times less for each `ease` m/s it's still going; the m/s² its tires
+// hold across it, little enough that it slides through the turn; and the m/s it creeps forward at.
+export const PIVOT = { turn: 2.6, ease: 12, grip: 15, creep: 0.6 };
 export const AIR_STEER = 0.3; // of its turn, in the air
 // Run into at `from` m/s or more, square to what it hit, a kart reels for `seconds`: its tires do
 // nothing, neither driving it nor slowing it, so it rolls back off the wall as it bounced and the
@@ -392,10 +394,10 @@ function halted({ drift, keys }: KartState): boolean {
   return !drift && keys.brake && (keys.gas > 0 || keys.drift);
 }
 
-// How hard it's turning on the spot (PIVOT), -1 full left to 1 full right: 0 out of a pivot.
+// How hard it's pivoting (PIVOT), -1 full left to 1 full right: 0 out of a pivot.
 export function pivotOf(k: KartState): number {
   if (!halted(k) || !k.grounded || k.reel > 0) return 0;
-  return k.wheel * Math.max(0, 1 - Math.abs(forwardSpeed(k)) / PIVOT.under);
+  return k.wheel * Math.exp(-Math.hypot(k.vel.x, k.vel.z) / PIVOT.ease);
 }
 
 // The share of its full turn it's turning at, a circle `handling` across at any speed up to its own,
@@ -470,7 +472,7 @@ function drive(k: KartState, spec: KartSpec, dt: number, structures: Structures)
   else if (brake) toward(-REVERSE * spec.speed, accel);
   else if (gas > 0) toward(top, along < top ? push * gas : boosted / TURBO.fall);
   else toward(0, COAST * accel);
-  const grip = Math.min(TRACTION, surface.grip);
+  const grip = Math.min(brake && halted(k) ? PIVOT.grip : TRACTION, surface.grip);
   across -= Math.sign(across) * Math.min(Math.abs(across), grip * dt);
   k.vel.x = f.x * along + r.x * across;
   k.vel.z = f.z * along + r.z * across;
