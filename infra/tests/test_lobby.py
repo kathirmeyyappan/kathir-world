@@ -73,6 +73,13 @@ def test_join_starts_a_room_only_when_asked(monkeypatch: pytest.MonkeyPatch, tmp
         }
         return sessions[room_id]
 
+    class Rooms:
+        class put:
+            @staticmethod
+            async def aio(room_id: str, entry: dict[str, str]) -> None:
+                sessions[room_id] = entry
+
+    monkeypatch.setattr(lobby, "rooms", Rooms)
     monkeypatch.setattr(lobby, "room_server", lambda: Server())
     monkeypatch.setattr(lobby, "live_session", live_session)
     monkeypatch.setattr(lobby, "start_session", start_session)
@@ -109,10 +116,11 @@ def test_join_starts_a_room_only_when_asked(monkeypatch: pytest.MonkeyPatch, tmp
             joined = await client.get("/join/derby", params={"mode": "join", "game": "shootout"})
             for seated in (made, joined):
                 assert parse_qs(urlparse(seated.headers["location"]).query)["game"] == ["racing"]
+            assert "sent" in sessions["derby"], "a join into a running room keeps it from being forgotten"
             # Only the join that started the room is told it made it.
             assert "made=1" in made.headers["location"] and "made" not in joined.headers["location"]
-            # A room is public, and in a scenery, if its creator said so, which every join is handed;
-            # global never is.
+            # A room is created public, and in a scenery, if its creator said so, which every join is
+            # handed; global never is.
             await client.get("/join/open", params={"mode": "create", "public": "1", "scenery": "retro", "hour": "3"})
             joined = await client.get("/join/open", params={"mode": "join"})
             said = parse_qs(urlparse(joined.headers["location"]).query)
@@ -140,15 +148,17 @@ def test_join_starts_a_room_only_when_asked(monkeypatch: pytest.MonkeyPatch, tmp
 
 
 def test_rooms_lists_the_public_rooms_running_and_forgets_the_closed(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Only public rooms' servers are asked. One that says nothing is forgotten once it has had time
-    to boot, so it's never asked again, and a new one is left to."""
+    """Only public rooms' servers, and global's, are asked. One that says nothing is forgotten once
+    whoever was last sent to it has had time to arrive, so it's never asked again; a new one is left
+    to, and so is one a join gave a new session while its old one was asked."""
     from infra import lobby
 
     kept = {
-        "open": {"token": "a", "public": "1", "started": "0"},
-        "closed": {"token": "b", "public": "1", "started": "0"},
-        "booting": {"token": "c", "public": "1", "started": str(time.time())},
-        "secret": {"token": "d", "public": "", "started": "0"},
+        "open": {"token": "a", "public": "1", "sent": "0"},
+        "closed": {"token": "b", "public": "1", "sent": "0"},
+        "booting": {"token": "c", "public": "1", "sent": str(time.time())},
+        "secret": {"token": "d", "public": "", "sent": "0"},
+        "global": {"token": "e", "public": "", "sent": "0"},
     }
     asked: list[str] = []
 
@@ -159,6 +169,11 @@ def test_rooms_lists_the_public_rooms_running_and_forgets_the_closed(monkeypatch
                 for item in list(kept.items()):
                     yield item
 
+        class get:
+            @staticmethod
+            async def aio(room_id: str) -> dict[str, str] | None:
+                return kept.get(room_id)
+
         class pop:
             @staticmethod
             async def aio(room_id: str, default: None) -> None:
@@ -166,6 +181,8 @@ def test_rooms_lists_the_public_rooms_running_and_forgets_the_closed(monkeypatch
 
     async def hosted_rooms(room_url: str, token: str) -> list[Any]:
         asked.append(token)
+        if token == "e":
+            kept["global"] = {"token": "f", "public": "", "sent": str(time.time())}
         return [{"room": "open", "game": "racing", "people": 2, "bots": 1}] if token == "a" else []
 
     async def get_url() -> str:
@@ -182,7 +199,7 @@ def test_rooms_lists_the_public_rooms_running_and_forgets_the_closed(monkeypatch
             again = await client.get("/rooms")
         assert first.json() == again.json() == [{"room": "open", "game": "racing", "people": 2, "bots": 1}]
         assert first.headers["access-control-allow-origin"] == "*"
-        assert sorted(asked) == ["a", "b", "c"], "asked once, the second answer from the first"
-        assert sorted(kept) == ["booting", "open", "secret"]
+        assert sorted(asked) == ["a", "b", "c", "e"], "asked once, the second answer from the first"
+        assert sorted(kept) == ["booting", "global", "open", "secret"]
 
     asyncio.run(run())

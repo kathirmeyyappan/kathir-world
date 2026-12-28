@@ -19,6 +19,7 @@ import {
   type AvatarId,
   type GameModeId,
   type KartId,
+  type RoomListing,
 } from '@world/shared';
 import { audition } from '../audio/Sfx';
 import { VOICES, take } from '../audio/voices';
@@ -45,6 +46,7 @@ import {
 } from '../net/lobby';
 import type { BodyView, Shown } from '../render/BodyView';
 import { nameColour } from '../render/liveries';
+import { counted } from '../ui/counted';
 import { BOOK, CAMERA, GITHUB, pixelSvg } from '../ui/pixelIcons';
 import { Choice } from './Choice';
 import { SCENERY_CHOICES } from '../modes/scenery';
@@ -289,26 +291,32 @@ export function showHome(): Promise<HomeResult> {
       if (e.code === 'Enter') roomInput.value ? joinTyped() : roomInput.focus();
     });
     globalBtn.addEventListener('click', () => attempt(GLOBAL_ROOM, 'join'));
-    // The public rooms running, each a button that joins it: looked up as the form shows, then every
-    // ROOMS_EVERY_MS while it's up. Until the lobby has answered (it may be waking) the row says it's
-    // loading, and it and the form while it's away are checked every ROOMS_RETRY_MS, so neither a cold
-    // start nor a join that fell back to the form leaves its list empty for a whole period.
+    // The public rooms running, each a button that joins it, and on global's own button who's in it:
+    // looked up as the form shows, then every ROOMS_EVERY_MS while it's up. Until the lobby has
+    // answered (it may be waking) the row says it's loading, and it and the form while it's away are
+    // checked every ROOMS_RETRY_MS, so neither a cold start nor a join that fell back to the form
+    // leaves its list empty for a whole period.
     const roomsRow = document.getElementById('home-rooms-row')!;
+    const globalCount = globalBtn.querySelector('.count')!;
     const listRooms = async () => {
       let next = ROOMS_RETRY_MS;
       if (!root.classList.contains('hidden')) {
         const running = await publicRooms();
         if (running) {
           next = ROOMS_EVERY_MS;
-          roomsRow.dataset.state = running.length === 0 ? 'none' : 'some';
+          const global = running.find(({ room }) => room === GLOBAL_ROOM);
+          globalCount.textContent = global?.people ? countOf(global) : '';
+          const others = running.filter((listing) => listing !== global);
+          roomsRow.dataset.state = others.length === 0 ? 'none' : 'some';
           document.getElementById('home-rooms')!.replaceChildren(
-            ...running.map(({ room, game, people, bots }) => {
+            ...others.map((listing) => {
+              const { room, game } = listing;
               const button = document.createElement('button');
               const span = (className: string, textContent: string) =>
                 Object.assign(document.createElement('span'), { className, textContent });
               const mode = span('mode', GAME_MODES[game].name);
               mode.dataset.game = game;
-              button.append(span('code', room), mode, span('count', `${people} online · ${bots} bots`));
+              button.append(span('code', room), mode, span('count', countOf(listing)));
               button.addEventListener('click', () => attempt(room, 'join'));
               return button;
             }),
@@ -354,6 +362,10 @@ export function showHome(): Promise<HomeResult> {
     }
     void listRooms();
   });
+}
+
+function countOf({ people, bots }: RoomListing): string {
+  return `${people} online · ${counted(bots, 'bot')}`;
 }
 
 // What a dropdown choice joins as.

@@ -108,10 +108,10 @@ function sceneryOf(url: URL): SceneryChange | undefined {
 }
 
 // The code a join says its room is listed under (?public=1 beside ?room=), or null: what the room's
-// creator picked, handed on as its game mode is. The global room has a button of its own.
+// creator picked, handed on as its game mode is. The global room is always public.
 function publicCode(url: URL): string | null {
   const room = url.searchParams.get('room');
-  return url.searchParams.get('public') === '1' && room !== GLOBAL_ROOM ? room : null;
+  return url.searchParams.get('public') === '1' || room === GLOBAL_ROOM ? room : null;
 }
 
 // The public rooms running here: behind Modal the asking session's own, on a bare server all.

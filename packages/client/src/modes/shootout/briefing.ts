@@ -1,8 +1,9 @@
 // A shootout's rules as its players are told them at its start (MODE_BRIEFING).
 import { POINTS } from '@world/shared';
+import { counted } from '../../ui/counted';
 import { gain, loss, type Said } from '../../ui/GameBanner';
 
-const points = (n: number) => `${n} point${n === 1 ? '' : 's'}`;
+const points = (n: number) => counted(n, 'point');
 
 export const SHOOTOUT_BRIEFING: Said = {
   rows: [
