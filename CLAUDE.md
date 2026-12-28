@@ -3082,8 +3082,8 @@ The Room spawns them once, with `caller: 'room'`.
   `modal run modal-bots/app.py --bot <registry-key> --room <room> --seconds <n>`, which picks the
   bot's worker (`--name` renames it, and `--target kat,bob` aims a combat bot).
 - Both workers share the same image, CPU allocation, Secret, and timeout, and run many bots to a
-  container: they're async, so up to `MAX_BOTS_PER_CONTAINER` bots share one
-  event loop, the autoscaler adds a container past `TARGET_BOTS_PER_CONTAINER`, and
+  container: they're async, so up to a worker's `MAX_..._BOTS_PER_CONTAINER` bots share one
+  event loop, the autoscaler adds a container past its `TARGET_..._BOTS_PER_CONTAINER`, and
   `MAX_BOT_CONTAINERS` bounds the fleet. A bot must never block the loop (no sync sleeps or I/O).
   If a bot truly needs a GPU, different dependencies, or a different timeout, define a separate
   Modal worker intentionally rather than adding conditionals to the existing ones.

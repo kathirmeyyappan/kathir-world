@@ -10,11 +10,15 @@ ROOT = Path(__file__).resolve().parent.parent
 BOT_TIMEOUT_SECONDS = 3600
 MAX_BOT_SECONDS = 3500
 
-# Bots are async and cheap (a WebSocket plus 30 Hz JSON), so one container runs many on its event
-# loop. The autoscaler adds a container past TARGET_BOTS_PER_CONTAINER; a container takes up to
-# MAX_BOTS_PER_CONTAINER; MAX_BOT_CONTAINERS bounds the whole fleet whatever chat asks for.
-TARGET_BOTS_PER_CONTAINER = 16
-MAX_BOTS_PER_CONTAINER = 64
+# Bots are async, so one container runs many on its event loop, which one thread steps: BOT_CPU
+# (physical cores, two threads each) reserves that thread whole. The autoscaler adds a container
+# past a worker's TARGET; a container takes up to its MAX, lower for combat bots, which think more
+# each tick; MAX_BOT_CONTAINERS bounds each worker's fleet whatever chat asks for.
+BOT_CPU = 0.5
+TARGET_DUMB_BOTS_PER_CONTAINER = 16
+MAX_DUMB_BOTS_PER_CONTAINER = 32
+TARGET_COMBAT_BOTS_PER_CONTAINER = 8
+MAX_COMBAT_BOTS_PER_CONTAINER = 16
 MAX_BOT_CONTAINERS = 10
 
 app = modal.App("kathir-world-bots")
