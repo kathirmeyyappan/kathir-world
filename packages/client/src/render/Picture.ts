@@ -39,6 +39,7 @@ const KEPT_UP = 0.02; // at most this share late (a GC pause or two) counts as k
 const PROBE_AFTER_MS = 20000; // a size held with little to spare is tried past again after keeping up this long
 const RETRY_MS = 60000; // after a step finer fails, how long before trying again; doubles each time
 const RETRY_MAX_MS = 8 * 60000; // and never longer: a machine that can't go finer is tried this often for good
+const REPORT_MS = 10000; // how often the frames dropped are logged
 const PIXELS_KEY = 'world.pixels';
 const FRAME_RATE_KEY = 'world.fps';
 const CEILING_KEY = 'world.pixels-ceiling-2'; // a step coarser than the finest size the page has died at here
@@ -57,11 +58,15 @@ export class Picture {
   private probeAt = Infinity; // when auto may next try a step finer
   private probing = false; // the level drawn is a step finer under trial
   private retryMs = RETRY_MS;
+  private drawn = 0; // frames since the last report, and how many of them were late
+  private dropped = 0;
+  private reportedAt: number;
   private readonly main: boolean;
 
   // Only the `main` picture (the game's) reads a trial left marked as a death and marks its own.
   constructor(touch: boolean, now: number, main: boolean) {
     this.main = main;
+    this.reportedAt = now;
     this.frameRate = FRAME_RATE;
     if (
       touch &&
@@ -169,6 +174,7 @@ export class Picture {
   // coarser, next to none for a while earns a try at finer, and a step finer that keeps up through a
   // whole window is kept and tries the next one at once.
   frame(now: number, interval: number, late: boolean): void {
+    if (this.main && interval <= PAUSE_MS) this.report(now, late);
     if (this.pixels !== 'auto') return;
     if (this.holdUntil === Infinity) this.holdUntil = now + SETTLE_MS;
     if (now < this.holdUntil || interval > PAUSE_MS) return;
@@ -197,6 +203,17 @@ export class Picture {
       this.probeAt = now + PROBE_AFTER_MS;
       drop(TRIAL_KEY);
     }
+  }
+
+  // Logs the late frames of every REPORT_MS that had more than one, by the measure auto goes by.
+  private report(now: number, late: boolean): void {
+    this.drawn++;
+    if (late) this.dropped++;
+    if (now - this.reportedAt < REPORT_MS) return;
+    if (this.dropped > 1)
+      console.log(`dropped ${this.dropped}/${this.drawn} frames in the last 10s (pixel size ${this.current}×)`);
+    this.drawn = this.dropped = 0;
+    this.reportedAt = now;
   }
 
   private step(to: number, now: number): void {
