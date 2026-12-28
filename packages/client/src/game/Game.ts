@@ -526,6 +526,10 @@ export class Game {
     this.commandsMenu.refused = this.wheel.refused = this.hud.refused = (row) => this.refusedCommand(row);
     this.commandsMenu.onUse = (row) => this.useCommand(row, () => this.commandsMenu.set(false));
     this.commandsMenu.onPoint = (row) => this.wantCommand(row.tap, false);
+    this.wheel.onOpen = () => {
+      this.hud.clearMoveHint();
+      this.commandHint.clear();
+    };
     this.wheel.onPick = (row) => this.useCommand(row, () => {});
     this.wheel.onDismiss = () => this.input.hold('wheel', false);
     // Chat, the commands and the menu are what the nudge points at: one found, it's done with.

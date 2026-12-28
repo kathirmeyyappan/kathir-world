@@ -2404,7 +2404,9 @@ commands card lists them by too. One is picked by leaning toward it and letting 
 is up; back in the middle picks nothing), by its number (`slot-0` to `slot-9`; a second number in the
 same hold picks too, so a gun and a jetpack are one hold), or by a tap. A pick only sends the thing's
 command, through `Game.useCommand` as the commands card does, so what refuses it is what refuses
-the command, greyed on the wheel the same way. The touch button and the legend's cell are there
+the command, greyed on the wheel the same way. What's said over the view (the hints, the title, the
+warnings, a game's line) is out of sight while it's up (styles.css), and a look's moves and the
+commands' nudge are gone for good. The touch button and the legend's cell are there
 while there's anything to equip (`canEquip`, `ui/legend.ts`). A new weapon or piece of gear is on it
 from its row in `ITEMS` or `GEAR`, and doesn't build until it has an icon (`ICONS` there, drawn in
 `ui/pixelIcons.ts`).

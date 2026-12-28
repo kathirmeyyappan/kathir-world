@@ -2310,6 +2310,23 @@ body {
   width: min(460px, 88vmin);
   animation: item-wheel-in 0.12s ease-out;
 }
+/* What's said over the view makes way for the wheel. */
+#app:has(> #item-wheel:not(.hidden))
+  > :is(
+    #item-hint,
+    #move-hint,
+    #command-hint,
+    #fuel,
+    #gear,
+    #area-title,
+    #condition,
+    #hit-notice,
+    #use-prompt,
+    #game-banner,
+    #alert
+  ) {
+  visibility: hidden;
+}
 @keyframes item-wheel-in {
   from {
     opacity: 0;
@@ -3660,6 +3677,14 @@ body {
   /* Under the game's points, which stand in the corner beside it. */
   #game-banner {
     top: max(30%, 220px, calc(var(--under-hearts) + 56px));
+  }
+  /* What's left in the tank and the gear stand over the buttons, which reach the middle. */
+  #fuel,
+  #item-hint ~ #gear {
+    bottom: 178px;
+  }
+  #fuel:not(.hidden) ~ #gear {
+    bottom: 204px;
   }
   /* Small enough for each of the nudge's lines to stay on one row. */
   #command-hint .text {

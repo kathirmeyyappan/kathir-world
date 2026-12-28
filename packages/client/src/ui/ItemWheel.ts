@@ -47,6 +47,7 @@ export class ItemWheel {
   private numbered = false; // picked by number since the control was pressed
   // Why the room's game refuses a row's command right now, or null (commands.ts `refusedBy`).
   refused: ((row: Row) => string | null) | null = null;
+  onOpen: (() => void) | null = null;
   onPick: ((row: Row) => void) | null = null;
   onDismiss: (() => void) | null = null; // tapped away, or a slice tapped
 
@@ -123,6 +124,7 @@ export class ItemWheel {
     this.open = open;
     this.pointed = null;
     this.el.classList.toggle('hidden', !open);
+    if (open) this.onOpen?.();
   }
 }
 

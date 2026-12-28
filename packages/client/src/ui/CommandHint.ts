@@ -34,6 +34,11 @@ export class CommandHint {
     this.el.addEventListener('click', () => this.retire());
   }
 
+  // Gone if it's up; still to come if it isn't yet.
+  clear(): void {
+    if (this.until !== null) this.retire();
+  }
+
   // Off for good on this device, and gone now if it's up.
   retire(): void {
     if (this.done) return;
