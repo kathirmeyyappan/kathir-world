@@ -11,15 +11,15 @@ BOT_TIMEOUT_SECONDS = 3600
 MAX_BOT_SECONDS = 3500
 
 # Bots are async, so one container runs many on its event loop, which one thread steps: BOT_CPU
-# (physical cores, two threads each) reserves that thread whole. The autoscaler adds a container
-# past a worker's TARGET; a container takes up to its MAX, lower for combat bots, which think more
-# each tick; MAX_BOT_CONTAINERS bounds each worker's fleet whatever chat asks for.
+# (physical cores, two threads each) reserves that thread whole. A container takes up to its
+# worker's MAX, all at once where a game asks for its bots together, so that's how many the thread
+# keeps up with: a racer that misses frames has its kart's keys let go. Past a TARGET the autoscaler
+# adds a container; MAX_BOT_CONTAINERS bounds each worker's fleet whatever chat asks for.
 BOT_CPU = 0.5
-TARGET_DUMB_BOTS_PER_CONTAINER = 16
-MAX_DUMB_BOTS_PER_CONTAINER = 32
+MAX_DUMB_BOTS_PER_CONTAINER = 4
 TARGET_COMBAT_BOTS_PER_CONTAINER = 8
 MAX_COMBAT_BOTS_PER_CONTAINER = 16
-MAX_BOT_CONTAINERS = 10
+MAX_BOT_CONTAINERS = 40
 
 app = modal.App("kathir-world-bots")
 bot_config = modal.Secret.from_name("kathir-world-bots-config")

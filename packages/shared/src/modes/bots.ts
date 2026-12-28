@@ -69,9 +69,10 @@ export function botLooks(skins: BotSkins, unfit: readonly AvatarId[]): BotLook[]
   );
 }
 
-// Seconds past its countdown that a game's start waits for the bots it asked for, before it begins
-// without the ones that haven't come, which are taken in as they do.
-export const BOT_WAIT = 10;
+// The most seconds a game's start waits for the bots it asked for, before it's counted down without
+// the ones that haven't come, which are taken in as they do. Long enough for a host with every
+// container cold.
+export const BOT_WAIT = 15;
 
 // What a game's bots are called, the first of them bot 1.
 export function botName(index: number): string {

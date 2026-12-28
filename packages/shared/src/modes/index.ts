@@ -15,7 +15,7 @@ import type { Soundtrack, Theme } from './soundtracks';
 import { VOICE_RANGE } from '../sim/constants';
 
 export * from './bots';
-export { CEREMONY_SECONDS, RESULTS_SECONDS, START_SECONDS, begun, type Phase } from './game';
+export { CEREMONY_SECONDS, RESULTS_SECONDS, START_SECONDS, begun, underWay, type Phase } from './game';
 export { MASTER_LEFT, type GameMode, type Joining, type ModeRoom } from './mode';
 export { FREEPLAY_DYING, placeOf, placings } from './rules';
 export type { Dying, Rules, Side, Sight, Standing } from './rules';
@@ -128,7 +128,7 @@ export interface GameState {
   // in a room whose maker isn't in it yet.
   master: string | null;
   phase: Phase | null; // where the game is (game.ts); null in freeplay, which has no game to be anywhere in
-  until: number | null; // the tick the phase's clock runs out at, where it has one: the start's countdown
+  until: number | null; // the tick the phase's clock runs out at, where it has one: the wait for its bots, the countdown
   bots: GameBot[]; // the bots its game brings (bots.ts), as set: the first is bot 1. None in freeplay
   botSkins: BotSkins; // the skins they're drawn from (bots.ts)
   soundtrack: Soundtrack | null; // the music its game is played to (soundtracks.ts); null in freeplay

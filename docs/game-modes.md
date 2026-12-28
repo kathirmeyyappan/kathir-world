@@ -64,15 +64,16 @@ which is null in freeplay, where there's no game to be anywhere in).
    `RESPAWN_AREAS`, with no death screen and no death sound (No hearts, below). And whoever joins
    is a player. The room's default bots come as they do in freeplay, and bots can be called.
 2. **Starting.** The master presses START GAME, which is there to press once the mode's own
-   condition to start holds. Everyone is told "Game is starting in 5", counted down
-   (`START_SECONDS`, against `GameState.until`), still in the lobby. The lobby's bots are killed
+   condition to start holds. The lobby's bots are killed
    (as `/kill-bots` does), no bot of a player's calling is seated from here until the lobby is
    back, and the bots' commands are refused until then (Refused commands, below). The game's own
    bots (A game's bots, below) are asked of the host now, each by the name it's to come as
-   (`Game.gather`, `ModeRoom.call`); one that comes by one of those names is taken in (`awaits`)
-   and, once counted down, the start waits for the ones still to come (`gathered`: `until` is null
-   meanwhile, and the banner says "Waiting for the game's bots to join...") for ten seconds more
-   (`BOT_WAIT`), and then begins without them.
+   (`Game.gather`, `ModeRoom.call`), and one that comes by one of those names is taken in
+   (`awaits`). Until they're all here (the phase `gathering`, skipped where none is awaited) the
+   banner says how many have come, over an emblem for each, dim until it's here. It waits for
+   fifteen seconds at the most (`BOT_WAIT`), and goes on without the rest. Then (`starting`)
+   everyone is counted down to the game, "3, Game is starting" (`START_SECONDS`), still in the
+   lobby. Both clocks are `GameState.until`.
 3. **Playing.** The world is cleared (karts, frost, hearts left lying, the bots' seats) and every
    player gets a new body: full hearts, nothing held or worn, in the look they had if it's one on
    foot and the standard body if it isn't. The roster's kills and deaths start from nothing. The
@@ -758,5 +759,5 @@ on to brake with.
 
 ## To settle
 
-- Whether the first race's five seconds on the grid follow the game's own "game is starting in 5",
+- Whether the first race's five seconds on the grid follow the game's own "game is starting",
   counted in the lobby as every mode's is, or stand in for it. As written, they follow it.

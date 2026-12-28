@@ -19,7 +19,6 @@ from common.deployment import (
     MAX_COMBAT_BOTS_PER_CONTAINER,
     MAX_DUMB_BOTS_PER_CONTAINER,
     TARGET_COMBAT_BOTS_PER_CONTAINER,
-    TARGET_DUMB_BOTS_PER_CONTAINER,
     app,
     bot_config,
     bot_image,
@@ -35,7 +34,7 @@ worker = app.function(
 
 
 @worker
-@modal.concurrent(max_inputs=MAX_DUMB_BOTS_PER_CONTAINER, target_inputs=TARGET_DUMB_BOTS_PER_CONTAINER)
+@modal.concurrent(max_inputs=MAX_DUMB_BOTS_PER_CONTAINER)
 async def run_dumb_bot(
     bot: str,
     room: str,

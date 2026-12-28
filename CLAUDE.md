@@ -3102,8 +3102,9 @@ The Room spawns them once, with `caller: 'room'`.
   bot's worker (`--name` renames it, and `--target kat,bob` aims a combat bot).
 - Both workers share the same image, CPU allocation, Secret, and timeout, and run many bots to a
   container: they're async, so up to a worker's `MAX_..._BOTS_PER_CONTAINER` bots share one
-  event loop, the autoscaler adds a container past its `TARGET_..._BOTS_PER_CONTAINER`, and
-  `MAX_BOT_CONTAINERS` bounds the fleet. A bot must never block the loop (no sync sleeps or I/O).
+  event loop, all at once where a game asks for its bots together, the autoscaler adds a container
+  past the combat worker's `TARGET_COMBAT_BOTS_PER_CONTAINER`, and `MAX_BOT_CONTAINERS` bounds each
+  worker's fleet. A bot must never block the loop (no sync sleeps or I/O).
   If a bot truly needs a GPU, different dependencies, or a different timeout, define a separate
   Modal worker intentionally rather than adding conditionals to the existing ones.
 - When adding a Python dependency, update both `modal-bots/pyproject.toml` and `bot_image` in
