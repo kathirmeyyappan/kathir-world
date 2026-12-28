@@ -3,7 +3,9 @@
 // stylesheet picks the colours.
 const NS = 'http://www.w3.org/2000/svg';
 
-export function pixelSvg(rows: string[], cls: string, classes: Record<string, string> = {}): SVGSVGElement {
+export type PixelArt = string[];
+
+export function pixelSvg(rows: PixelArt, cls: string, classes: Record<string, string> = {}): SVGSVGElement {
   const svg = document.createElementNS(NS, 'svg');
   svg.setAttribute('viewBox', `0 0 ${rows[0].length} ${rows.length}`);
   svg.setAttribute('class', `pixel ${cls}`);
@@ -138,3 +140,83 @@ export const GITHUB = [
 
 // 8x8 cross: what closes a card.
 export const CLOSE = ['##....##', '###..###', '.######.', '..####..', '..####..', '.######.', '###..###', '##....##'];
+
+// What the item wheel shows of each thing on it: fire ('f'), ice ('i') and the sign's red ('r') in their own colours.
+export const PISTOL = [
+  '.##.........#...',
+  '.##############.',
+  '.##############.',
+  '.#############..',
+  '.######..#......',
+  '..####.#.#......',
+  '..####..#.......',
+  '.####...........',
+  '.####...........',
+  '.####...........',
+];
+export const RIFLE = [
+  '.........#######..........',
+  '........#########.........',
+  '.........#######..........',
+  '..........#...#...........',
+  '###....###################',
+  '#################.........',
+  '################..........',
+  '####..##.#................',
+  '###...##..................',
+  '......##..................',
+];
+export const FLAMETHROWER = [
+  '...............f....',
+  '..............ff.f..',
+  '.............fff.ff.',
+  '############.ffffff.',
+  '##############fffff.',
+  '############.ffffff.',
+  '.##..###.....fff.f..',
+  '.##..###......ff....',
+  '.....###............',
+  '.....###............',
+];
+export const ICE_BLOWER = [
+  '................i...',
+  '.............i.iii..',
+  '............iii.i...',
+  '############.i....i.',
+  '##############.i.iii',
+  '############..iii.i.',
+  '.##..###.....i.i....',
+  '.##..###....iii..i..',
+  '.....###.....i......',
+  '.....###............',
+];
+export const JETPACK = [
+  '..##.....##..',
+  '.####...####.',
+  '.####...####.',
+  '.###########.',
+  '.####...####.',
+  '.####...####.',
+  '.###########.',
+  '.####...####.',
+  '..##.....##..',
+  '.ffff...ffff.',
+  '..ff.....ff..',
+  '..f.......f..',
+];
+export const PROHIBITED = [
+  '....rrrrrr....',
+  '...rrrrrrrr...',
+  '..rrr....rrr..',
+  '.rrrr.....rrr.',
+  'rrrrrr.....rrr',
+  'rr..rrr.....rr',
+  'rr...rrr....rr',
+  'rr....rrr...rr',
+  'rr.....rrr..rr',
+  'rrr.....rrrrrr',
+  '.rrr.....rrrr.',
+  '..rrr....rrr..',
+  '...rrrrrrrr...',
+  '....rrrrrr....',
+];

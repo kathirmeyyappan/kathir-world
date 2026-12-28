@@ -2340,7 +2340,7 @@ sat in a kart and its hit shape agree only roughly.
 A weapon is a row in `ITEMS` (`packages/shared/src/sim/items.ts`: range, damage, cooldown, its
 actions and their keys (a shot has none: it's a click, or the touch FIRE button), the shape of its
 fire, its `element` and its tank), a shape in the client's
-`render/Weapons.ts`, and a sound in `audio/Sfx.ts` (`ITEM_SOUNDS`). A hold weapon with an element
+`render/Weapons.ts`, an icon on the item wheel (see Controls), and a sound in `audio/Sfx.ts` (`ITEM_SOUNDS`). A hold weapon with an element
 gets its tank on the back and its jet at the nozzle from that alone, on every avatar and in the
 viewmodel (`render/Jet.ts`: blocks of fire, or for ice the "+" crystals of a corpse's poof, drawn as
 one particle system; a cone from a point, or from a line across a dragon's mouth, `DragonLook.mouth`). What a hit does besides its damage is the Room's (`room.ts`, `applyActions`;
@@ -2394,6 +2394,24 @@ screen: any element marked `data-pad-card`) a pad moves through with a highlight
 the stick or the D-pad takes it to the nearest button that way, wherever the Tab key would go,
 `confirm` presses it and `close` goes back; it starts in the part marked `data-pad-start` (the
 menu's tabs) and shows only while the pad is in use, so a new card needs only the mark.
+
+The item wheel (`ui/ItemWheel.ts`: Tab, a pad's D-pad up, or the touch ITEMS button) is a ring of
+everything there is to equip, up while its control is held (on touch, from one tap to the next) with
+the game playing on under it. Unequip has the bottom, 90° whatever else is there, and the rest share
+what's left, numbered clockwise from it in the order of `equipment()` (`ui/commands.ts`), which the
+commands card lists them by too. One is picked by letting go with the
+wheel's dot on it (`InputManager.lean`, which has the mouse and the right stick, and the look
+neither, while the wheel is up; a small flick takes the dot out onto the ring, and it springs back
+to the middle once the mouse rests or the stick is let go; off the ring it picks nothing), by its number (`slot-0` to `slot-9`; a second number in the
+same hold picks too, so a gun and a jetpack are one hold), or by a tap. A pick only sends the thing's
+command, through `Game.useCommand` as the commands card does, so what refuses it is what refuses
+the command, greyed on the wheel the same way. What's said over the view (the hints, the title, the
+warnings, a game's line) is out of sight while it's up (styles.css); a look's moves are gone for
+good, and the commands' nudge comes up again after its delay. It opens, and the touch button and
+the legend's cell are there, only while there's anything on it to equip (`ItemWheel.offers`: never for
+a dragon, a driver, either of a pair or the eaten, nor where the room's game refuses every slice). A
+new weapon or piece of gear is on it from its row in `ITEMS` or `GEAR`, and doesn't build until it has
+an icon (`ICONS` there, drawn in `ui/pixelIcons.ts`).
 
 ## Menu
 
@@ -2476,7 +2494,7 @@ L is the bare view (`ui/bareView.ts`, on a mouse device): everything laid over t
 so the picture is the world alone, and brought back by the same key, the game playing on under it.
 It's one rule (`#app.bare`, styles.css) that hides whatever stands in `#app` but the view, what's
 part of seeing it (the crosshair, the sniper's scope, the view frosted over, the iris, a hit's or
-a heal's flash at the edges) and what the player opens themselves (the menu, the commands, a cube's
+a heal's flash at the edges) and what the player opens themselves (the menu, the commands, the item wheel, a cube's
 card, the death screen, and the chat while it's typed in), so a new overlay is put away with the
 rest, and one that's part of seeing or that the player opens goes in that rule's list.
 
@@ -2528,8 +2546,9 @@ spends on (fog, frost, jets, ice, MSAA, bloom), and it goes with the square of t
 A rename is the `rename` message: the Room cleans the name as it does a joining player's, refuses
 another within `RENAME_SECONDS`, and tells the room. Names ride in every snapshot, so the roster, the
 labels over heads and the bots follow; a name is only a name, giving its player nothing. Switching rooms
-is a page load through `roomLink` (`net/lobby.ts`), the link an invite is, with the player's name and
-skin on it.
+is a page load (`switchRoom`, `net/lobby.ts`) with the player's name and skin on it, so it joins at
+once. An invite (`inviteLink`) is the home page with the room's code alone (`?room=`), which waits
+filled in on the form for whoever opens it to pick a name and a skin.
 
 The home screen (`app/home.ts`) has under its title a line of news (`.home-news` in `index.html`:
 "new:", a one-liner that is Kathir's to give, as a changelog row's content is, and the link to the

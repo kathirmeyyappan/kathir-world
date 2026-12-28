@@ -18,7 +18,7 @@ import { CROWN, GHOST, KNIFE, ROBOT, SKULL, pixelSvg, showSpeaker } from './pixe
 
 import { cap, capped, isKey } from '../input/controls';
 import { IS_TOUCH } from '../input/touch';
-import { roomLink } from '../net/lobby';
+import { inviteLink } from '../net/lobby';
 import { commandRows, completionsOf, correctionOf, type Completion, type Other, type Row } from './commands';
 import { counted } from './counted';
 import { emblemBadge, type Listed } from './emblem';
@@ -111,10 +111,7 @@ export class Hud {
     // (styles.css): one puts the hint away, until the next thing it has to say. On the click, the
     // last event of a tap: gone any sooner, the hint would leave the tap's click to the world under it.
     this.itemHint.addEventListener('click', () => this.itemHint.classList.add('hidden'));
-    this.moveHint.addEventListener('click', () => {
-      window.clearTimeout(this.moveHintTimer);
-      this.moveHint.classList.add('hidden');
-    });
+    this.moveHint.addEventListener('click', () => this.clearMoveHint());
 
     // The legend wraps onto more rows when it's too long for one, and what stacks up from the bottom
     // in the middle of the screen (the hints, the fuel bar, the gear panel) stands that much higher
@@ -127,7 +124,7 @@ export class Hud {
 
     this.roomCode.textContent = roomId;
     this.roomCode.addEventListener('click', () => {
-      navigator.clipboard?.writeText(roomLink(roomId)).then(() => this.tip(this.roomCode, 'copied'));
+      navigator.clipboard?.writeText(inviteLink(roomId)).then(() => this.tip(this.roomCode, 'copied'));
     });
 
     const hold = () => (this.rosterHeld = performance.now() + ROSTER_HELD_MS);
@@ -457,6 +454,11 @@ export class Hud {
       this.moveHintBottom = bottom;
       document.documentElement.style.setProperty('--move-hint-bottom', `${bottom}px`);
     }
+  }
+
+  clearMoveHint(): void {
+    window.clearTimeout(this.moveHintTimer);
+    this.moveHint.classList.add('hidden');
   }
 
   // Stands the move hint clear of what it shares the top of the view with: under the hearts, the

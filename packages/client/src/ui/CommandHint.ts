@@ -1,8 +1,8 @@
 // Onboarding nudge: a banner across the screen pointing at the commands (C) and the menu (M), its
-// keys tapping down and up in turn. It comes up once, DELAY_MS into play, and counts itself down
-// for SHOW_MS; after that, or once the player has opened chat, the commands or the menu, whichever
-// comes first, it's retired and this device never shows it again. Pure DOM, driven once a frame by
-// the Game.
+// keys tapping down and up in turn. It comes up DELAY_MS into play, and counts itself down for
+// SHOW_MS (cut short by the item wheel, it comes up again as long after); after that, or once the
+// player has opened chat, the commands or the menu, whichever comes first, it's retired and this
+// device never shows it again. Pure DOM, driven once a frame by the Game.
 import { kbd } from '../input/controls';
 import { IS_TOUCH } from '../input/touch';
 import { gearIcon } from './menu/gearIcon';
@@ -32,6 +32,14 @@ export class CommandHint {
     // It lies across the middle of a small screen, where it takes a tap (styles.css) that puts it
     // away: on the click, so the tap's click isn't left to the world under it.
     this.el.addEventListener('click', () => this.retire());
+  }
+
+  // Puts it away if it's up, to come up again after its delay.
+  clear(): void {
+    if (this.done || this.until === null) return;
+    this.until = null;
+    this.from = performance.now();
+    this.el.classList.remove('on');
   }
 
   // Off for good on this device, and gone now if it's up.
