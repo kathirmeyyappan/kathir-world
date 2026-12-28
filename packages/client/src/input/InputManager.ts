@@ -13,7 +13,7 @@ import {
   type ItemAction,
 } from '@world/shared';
 import { useDevice } from './controls';
-import { Pad } from './Pad';
+import { Pad, type Stick } from './Pad';
 
 const LOOK_SENSITIVITY = 0.002;
 const TOUCH_LOOK_MULTIPLIER = 3; // a thumb travels far fewer pixels than a mouse
@@ -23,6 +23,9 @@ const TOUCH_LOOK_MULTIPLIER = 3; // a thumb travels far fewer pixels than a mous
 // event past this many pixels is treated as such a glitch, not a flick.
 const LOCK_SETTLE_MS = 150;
 const MAX_EVENT_MOTION = 400;
+const LEAN_PX = 70; // the mouse's travel from the middle to leaning all the way over
+const STICK_LEAN = 0.5; // of the right stick's travel, to count as leaning
+const LEAN_LINGER_MS = 200; // a stick let go keeps its lean this long, so letting go of everything at once still picks
 const PAD_LOOK_SPEED = 3.2; // rad/s the view turns with the right stick full over, before its curve
 
 // How a frame's movement is read: a walker's one direction, no faster on a diagonal; a dragon's
@@ -46,6 +49,11 @@ export class InputManager {
   private weaker = 0; // ticks they've pushed less hard than that since
   lookScale = 1; // <1 while scoped
   joystick = { x: 0, y: 0 };
+  // While something is picked by leaning toward it (the item wheel), which way and how far, up to 1:
+  // the mouse and the right stick move this and leave the look alone. Null the rest of the time.
+  lean: Stick | null = null;
+  private stickLeaned = -Infinity; // when the right stick last leaned
+  private stickSpent = false; // the right stick is still over from a lean, and turns nothing until it's let go
   pointerLocked = false;
   fireHeld = false; // mouse button while the pointer is locked, or the touch FIRE button
   // A control pressed afresh by a key or a pad, blocked or not (a key held down repeats into none):
@@ -72,7 +80,7 @@ export class InputManager {
       useDevice('keyboard');
       if (!e.repeat) for (const control of CONTROLS_BY_KEY.get(e.code) ?? []) this.onPress?.(control);
       if (this.blocked) return;
-      if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
+      if (e.code === 'Space' || e.code === 'Tab' || e.code.startsWith('Arrow')) e.preventDefault();
       this.keys.add(e.code);
       for (const control of CONTROLS_BY_KEY.get(e.code) ?? []) this.pressed.add(control);
     });
@@ -197,8 +205,9 @@ export class InputManager {
     const now = performance.now();
     const dt = Math.min(0.1, (now - this.lastUpdate) / 1000);
     this.lastUpdate = now;
-    this.readPad(dt);
-    if (this.fixedCamera === null) {
+    this.readPad(dt, now);
+    if (this.lean) this.leanBy(this.lookDx / LEAN_PX, -this.lookDy / LEAN_PX);
+    else if (this.fixedCamera === null) {
       const k = LOOK_SENSITIVITY * this.lookScale;
       this.yaw += this.lookDx * k;
       this.pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, this.pitch + this.lookDy * k));
@@ -206,9 +215,36 @@ export class InputManager {
     this.lookDx = this.lookDy = 0;
   }
 
+  // Starts a lean from the middle, or ends it.
+  setLeaning(on: boolean): void {
+    if (on === (this.lean !== null)) return;
+    this.lean = on ? { x: 0, y: 0 } : null;
+    this.stickLeaned = -Infinity;
+    if (!on) this.stickSpent = true;
+  }
+
+  private leanBy(dx: number, dy: number): void {
+    if (!this.lean) return;
+    const x = this.lean.x + dx;
+    const y = this.lean.y + dy;
+    const over = Math.max(1, Math.hypot(x, y));
+    this.lean = { x: x / over, y: y / over };
+  }
+
+  // The right stick's lean is where it's held, and gone once it's been let go.
+  private leanStick(stick: Stick, now: number): void {
+    if (Math.hypot(stick.x, stick.y) >= STICK_LEAN) {
+      this.lean = stick;
+      this.stickLeaned = now;
+    } else if (now - this.stickLeaned > LEAN_LINGER_MS) {
+      if (this.stickLeaned > -Infinity) this.lean = { x: 0, y: 0 };
+      this.stickLeaned = -Infinity;
+    }
+  }
+
   // The pad's presses as controls, and its right stick turning the view: faster the further over,
   // on a curve so a small push aims finely.
-  private readPad(dt: number): void {
+  private readPad(dt: number, now: number): void {
     const { pressed, active } = this.pad.read();
     if (active) useDevice('pad');
     if (import.meta.env.DEV && pressed.length > 0) console.debug('pad:', pressed.join(' '));
@@ -219,6 +255,9 @@ export class InputManager {
       }
     if (this.blocked) return;
     const { x, y } = this.pad.right;
+    if (this.lean) return this.leanStick(this.pad.right, now);
+    if (x === 0 && y === 0) this.stickSpent = false;
+    if (this.stickSpent) return;
     const turn = (PAD_LOOK_SPEED * dt) / LOOK_SENSITIVITY;
     this.lookDx += Math.sign(x) * x * x * turn;
     this.lookDy -= Math.sign(y) * y * y * turn;

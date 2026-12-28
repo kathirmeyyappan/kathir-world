@@ -174,6 +174,7 @@ import { AreaTitle } from '../ui/AreaTitle';
 import { Bubble } from '../ui/Bubble';
 import { CommandHint } from '../ui/CommandHint';
 import { CommandsMenu } from '../ui/CommandsMenu';
+import { ItemWheel } from '../ui/ItemWheel';
 import { refusedBy, teleportRow, type Row as CommandRow } from '../ui/commands';
 import { Alert } from '../ui/Alert';
 import { Iris } from '../ui/Iris';
@@ -195,7 +196,7 @@ import { GearHud } from '../ui/GearHud';
 import { Hearts } from '../ui/Hearts';
 import { HitNotice } from '../ui/HitNotice';
 import { Hud, type Wrenches } from '../ui/Hud';
-import { legendOf } from '../ui/legend';
+import { canEquip, legendOf } from '../ui/legend';
 import { Minimap } from '../ui/Minimap';
 import { Overlay } from '../ui/Overlay';
 import { NameTags } from '../ui/NameTags';
@@ -403,6 +404,7 @@ export class Game {
   private readonly commandHint = new CommandHint();
   private readonly areaTitle = new AreaTitle();
   private readonly commandsMenu = new CommandsMenu();
+  private readonly wheel = new ItemWheel();
   private readonly nowPlaying = new NowPlaying();
   private readonly clock = new RoomClock();
   private time: ClockTime = { hour: 0, day: false }; // the room's, as the world is drawn
@@ -521,9 +523,11 @@ export class Game {
       conn.send({ t: 'chat', text });
       this.commandsMenu.set(false); // typed over the commands: the card goes, so what it did is in view
     };
-    this.commandsMenu.refused = this.hud.refused = (row) => this.refusedCommand(row);
+    this.commandsMenu.refused = this.wheel.refused = this.hud.refused = (row) => this.refusedCommand(row);
     this.commandsMenu.onUse = (row) => this.useCommand(row, () => this.commandsMenu.set(false));
     this.commandsMenu.onPoint = (row) => this.wantCommand(row.tap, false);
+    this.wheel.onPick = (row) => this.useCommand(row, () => {});
+    this.wheel.onDismiss = () => this.input.hold('wheel', false);
     // Chat, the commands and the menu are what the nudge points at: one found, it's done with.
     // The commands free the mouse for their buttons; the world has it back when they go.
     this.commandsMenu.onOpenChange = (open) => {
@@ -596,7 +600,8 @@ export class Game {
     // frame's actions like any key. A click only opens the cube under the crosshair, and only
     // when the press started on it: a hold that began as a shot stays a shot.
     canvas.addEventListener('click', () => {
-      if (!this.isBlocked() && this.hovered && !this.mouseFiring) this.overlay.show(this.hovered.content);
+      if (!this.isBlocked() && !this.wheel.isOpen && this.hovered && !this.mouseFiring)
+        this.overlay.show(this.hovered.content);
     });
     // On touch a finger on the world drags the look, so a tap (down and up in place) is the press
     // that uses the door under the crosshair; the FIRE button, when there is one, uses it too.
@@ -636,7 +641,8 @@ export class Game {
   // release. Scope is the local toggle, reported while on so the server's state follows it.
   private itemActions(): ItemAction[] {
     // The pad's fire is the drift in a kart.
-    const mouse = this.input.fireHeld || (!this.prediction?.state.riding && this.input.isDown('shoot'));
+    const trigger = this.input.fireHeld || (!this.prediction?.state.riding && this.input.isDown('shoot'));
+    const mouse = trigger && !this.wheel.isOpen;
     if (mouse && !this.mouseWasHeld) {
       // A press on a door or a toy uses it, and one on a cube selects it; neither is a shot.
       if (this.hoveredUse) this.use = this.hoveredUse;
@@ -820,6 +826,7 @@ export class Game {
     else if (control === 'fullscreen') toggleFullscreen();
     else if (control === 'perspective') this.view.toggle();
     else if (control === 'bare') toggleBareView();
+    else if (control.startsWith('slot-') && this.input.isDown('wheel')) this.wheel.pick(Number(control.slice(5)));
     else if (control === 'scope' && this.held && ITEMS[this.held.id].actions.scope) this.setScoped(!this.scoped);
   }
 
@@ -1451,6 +1458,8 @@ export class Game {
     const locked = this.lockedCamera;
     this.input.fixedCamera = locked && Math.atan2(locked.to.x - locked.from.x, locked.to.z - locked.from.z);
     this.input.update();
+    this.wheel.update(this.isBlocked() ? null : this.input.isDown('wheel'), this.input.lean, this.prediction.state);
+    this.input.setLeaning(this.wheel.isOpen);
     this.padCursor.update();
     this.holdLook(dt);
     const sampled = this.interp.sample(performance.now(), this.myId);
@@ -1886,6 +1895,7 @@ export class Game {
       canFire: this.canFire(),
       climbing: !!self.climb,
       driving: !!self.riding,
+      equips: !this.dead && canEquip(self),
       out: self.riding ? !kept : !!pair,
       move: this.dead || self.riding || carried ? null : this.ownMove(steed ?? self),
     });

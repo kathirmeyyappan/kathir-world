@@ -93,6 +93,7 @@ export const CONTROL_SHEETS: { title: string; keys: [string, string][] }[] = [
       [keys('run'), 'hold to run'],
       [keys('jump'), 'jump'],
       [keys('pound'), 'special move (character dependent)'],
+      [keys('wheel'), 'hold for the item wheel; move the mouse or press a number to pick'],
       ['Mouse', 'look; click to shoot, open a door or read a cube'],
       ...SHARED,
     ],

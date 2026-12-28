@@ -30,8 +30,12 @@ export type PadInput =
   | 'L-stick'
   | 'R-stick';
 
+// A number key, for the slot of the item wheel it picks.
+export type SlotControl = `slot-${0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9}`;
+
 export type Control =
   | ItemAction
+  | SlotControl
   | 'move'
   | 'forward'
   | 'back'
@@ -44,6 +48,7 @@ export type Control =
   | 'bare'
   | 'fullscreen'
   | 'map'
+  | 'wheel'
   | 'commands'
   | 'chat'
   | 'menu'
@@ -99,6 +104,17 @@ export const CONTROLS: Record<Control, Binding> = {
   bare: { keys: ['KeyL'], touch: null, pad: [] },
   fullscreen: { keys: ['KeyO'], touch: null, pad: [] },
   map: { keys: ['KeyP'], touch: null, pad: [] },
+  wheel: { keys: ['Tab'], touch: 'ITEMS', latches: true, pad: ['D-up'] },
+  'slot-0': number(0),
+  'slot-1': number(1),
+  'slot-2': number(2),
+  'slot-3': number(3),
+  'slot-4': number(4),
+  'slot-5': number(5),
+  'slot-6': number(6),
+  'slot-7': number(7),
+  'slot-8': number(8),
+  'slot-9': number(9),
   commands: { keys: ['KeyC'], touch: 'CMDS', pad: ['minus'] },
   chat: { keys: ['Enter'], touch: 'CHAT', pad: [] },
   menu: { keys: ['KeyM'], touch: null, pad: ['plus'] },
@@ -111,6 +127,11 @@ export const CONTROLS: Record<Control, Binding> = {
   'nav-left': { keys: [], touch: null, pad: ['D-left', 'L-left'] },
   'nav-right': { keys: [], touch: null, pad: ['D-right', 'L-right'] },
 };
+
+// A number's key, over the letters or on the keypad.
+function number(n: number): Binding {
+  return { keys: [`Digit${n}`, `Numpad${n}`], key: String(n), touch: null, pad: [] };
+}
 
 export function isControl(v: unknown): v is Control {
   return typeof v === 'string' && Object.hasOwn(CONTROLS, v);

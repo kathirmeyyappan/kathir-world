@@ -70,6 +70,7 @@ body {
     #heal-flash,
     #menu,
     #commands,
+    #item-wheel,
     #info-overlay,
     #death,
     #disconnected,
@@ -92,7 +93,17 @@ body {
   visibility: visible;
 }
 @media (pointer: coarse) {
-  #app.ceremony :is(#menu-button, #pad, #jump-button, #action-button, #pound-button, #chat-button, #commands-button) {
+  #app.ceremony
+    :is(
+      #menu-button,
+      #pad,
+      #jump-button,
+      #action-button,
+      #pound-button,
+      #items-button,
+      #chat-button,
+      #commands-button
+    ) {
     visibility: visible;
   }
 }
@@ -2285,6 +2296,98 @@ body {
   display: none;
 }
 
+/* The item wheel (ItemWheel.ts): a ring round the crosshair, over everything but the cards. Only on
+   touch does it take anything itself, a tap anywhere being a pick or a way out. */
+#item-wheel {
+  position: fixed;
+  inset: 0;
+  z-index: 110;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+#item-wheel > svg {
+  width: min(460px, 88vmin);
+  animation: item-wheel-in 0.12s ease-out;
+}
+@keyframes item-wheel-in {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+}
+#item-wheel .slice {
+  transition: transform 0.08s ease-out;
+}
+#item-wheel .slice path {
+  fill: rgba(11, 13, 20, 0.92);
+  stroke: rgba(var(--accent-rgb), 0.45);
+  stroke-width: 3;
+}
+#item-wheel .pixel {
+  shape-rendering: crispEdges;
+}
+#item-wheel .icon {
+  fill: #dfe3ea;
+}
+#item-wheel .icon .flame {
+  fill: #ff8a3c;
+}
+#item-wheel .icon .ice {
+  fill: #a5e8ff;
+}
+#item-wheel text {
+  text-anchor: middle;
+  fill: rgba(255, 255, 255, 0.85);
+}
+#item-wheel .name {
+  font: 19px var(--mono);
+}
+#item-wheel .number {
+  font: 10px var(--pixel);
+  fill: var(--accent);
+}
+#item-wheel .slice.held path {
+  stroke: var(--accent);
+}
+#item-wheel .slice.held :is(.icon, .name) {
+  fill: var(--accent-soft);
+}
+#item-wheel .slice.on {
+  transform: translate(var(--out-x), var(--out-y));
+}
+#item-wheel .slice.on path {
+  fill: rgba(40, 84, 126, 0.95);
+  stroke: #fff;
+}
+#item-wheel .slice.on :is(.icon, .name, .number) {
+  fill: #fff;
+}
+#item-wheel .slice.refused {
+  opacity: 0.4;
+}
+#item-wheel .knob {
+  fill: var(--accent);
+  stroke: #000;
+  stroke-width: 3;
+}
+#item-wheel .cross {
+  display: none;
+  fill: rgba(255, 255, 255, 0.7);
+}
+:root:not([data-device='keyboard']) #item-wheel .number {
+  display: none;
+}
+:root[data-device='touch'] #item-wheel {
+  pointer-events: auto;
+}
+:root[data-device='touch'] #item-wheel .knob {
+  display: none;
+}
+:root[data-device='touch'] #item-wheel .cross {
+  display: block;
+}
+
 /* Sniper scope: black outside a circle, hairlines inside. The crosshair stays on top. */
 #scope {
   position: fixed;
@@ -3209,6 +3312,12 @@ body {
   background: rgba(190, 196, 206, 0.5);
   border-color: #dfe3ea;
 }
+/* ITEMS, beside FIRE. */
+#items-button {
+  bottom: 122px;
+  right: 118px;
+  width: 84px;
+}
 /* A column in the top-right corner: CHAT, CMDS, and under them a kart's OUT, out of reach of the
    thumbs that drive it. */
 #chat-button,
@@ -3259,9 +3368,9 @@ body {
   #chat-input.hidden + #chat-hint {
     display: none;
   }
-  /* Chat sits above the pad; the log stays short so it doesn't cover the world. */
+  /* Chat sits above the pad and ITEMS; the log stays short so it doesn't cover the world. */
   #chat {
-    bottom: 150px;
+    bottom: 174px;
     width: min(300px, 60vw);
   }
   #chat-log li {
@@ -3420,6 +3529,12 @@ body {
     bottom: 16px;
     width: 72px;
     height: 72px;
+  }
+  /* Beside SCOPE. */
+  #items-button {
+    right: 176px;
+    bottom: 96px;
+    width: 72px;
   }
   /* The bar no taller than leaves OUT clear above it on the shortest screen. */
   #pedals {
