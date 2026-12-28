@@ -2353,6 +2353,9 @@ body {
 #item-wheel .icon .ice {
   fill: #a5e8ff;
 }
+#item-wheel .icon .red {
+  fill: #ff3b4e;
+}
 #item-wheel text {
   text-anchor: middle;
   fill: rgba(255, 255, 255, 0.85);

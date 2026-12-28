@@ -6,7 +6,17 @@
 import type { PlayerState } from '@world/shared';
 import type { Stick } from '../input/Pad';
 import { equipment, type EquipmentId, type Row } from './commands';
-import { CLOSE, FLAMETHROWER, HAND, ICE_BLOWER, JETPACK, PISTOL, RIFLE, pixelSvg, type PixelArt } from './pixelIcons';
+import {
+  CLOSE,
+  FLAMETHROWER,
+  ICE_BLOWER,
+  JETPACK,
+  PISTOL,
+  PROHIBITED,
+  RIFLE,
+  pixelSvg,
+  type PixelArt,
+} from './pixelIcons';
 
 // A dragon's breaths are its own, never drawn by command, so they're never on the wheel.
 const ICONS: Record<EquipmentId, PixelArt | null> = {
@@ -15,11 +25,11 @@ const ICONS: Record<EquipmentId, PixelArt | null> = {
   flamethrower: FLAMETHROWER,
   'ice-blower': ICE_BLOWER,
   jetpack: JETPACK,
-  unequip: HAND,
+  unequip: PROHIBITED,
   firebreath: null,
   frostbreath: null,
 };
-const ICON_CLASSES = { f: 'flame', i: 'ice' };
+const ICON_CLASSES = { f: 'flame', i: 'ice', r: 'red' };
 
 // In the drawing's units, its middle at the origin. Angles are degrees clockwise from the top.
 const OUTER = 196;

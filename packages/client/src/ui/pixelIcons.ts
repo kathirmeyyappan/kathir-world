@@ -141,7 +141,7 @@ export const GITHUB = [
 // 8x8 cross: what closes a card.
 export const CLOSE = ['##....##', '###..###', '.######.', '..####..', '..####..', '.######.', '###..###', '##....##'];
 
-// What the item wheel shows of each thing on it: fire ('f') and ice ('i') in their own colours.
+// What the item wheel shows of each thing on it: fire ('f'), ice ('i') and the sign's red ('r') in their own colours.
 export const PISTOL = [
   '.##.........#...',
   '.##############.',
@@ -204,15 +204,19 @@ export const JETPACK = [
   '..ff.....ff..',
   '..f.......f..',
 ];
-export const HAND = [
-  '....#.#...',
-  '..#.#.#.#.',
-  '..#.#.#.#.',
-  '..#.#.#.#.',
-  '#.#######.',
-  '#########.',
-  '.########.',
-  '..######..',
-  '..######..',
-  '...####...',
+export const PROHIBITED = [
+  '....rrrrrr....',
+  '...rrrrrrrr...',
+  '..rrr....rrr..',
+  '.rrrr.....rrr.',
+  'rrrrrr.....rrr',
+  'rr..rrr.....rr',
+  'rr...rrr....rr',
+  'rr....rrr...rr',
+  'rr.....rrr..rr',
+  'rrr.....rrrrrr',
+  '.rrr.....rrrr.',
+  '..rrr....rrr..',
+  '...rrrrrrrr...',
+  '....rrrrrr....',
 ];
