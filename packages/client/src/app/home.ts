@@ -3,8 +3,8 @@
 // using, private or public, in a game mode picked from those there are, with its line under it, the player on the right (their
 // name, and a skin from a dropdown shown on a turning stage with the name over its head, as the
 // guide and the menu show bodies, on foot or sat in a kart). Resolves with a live Connection. Also honours
-// ?room=&name=&avatar=&color= for invite links (a join) and tests, and ?error=&tab=&code= for a join
-// the lobby turned away, which it sends back here.
+// ?room= for invite links (its code filled in), with &name=&avatar=&color= to join it at once, and
+// ?error=&tab=&code= for a join the lobby turned away, which it sends back here.
 import {
   GAME_MODES,
   GAME_MODE_IDS,
@@ -331,7 +331,8 @@ export function showHome(): Promise<HomeResult> {
       });
     });
 
-    // On the room host, ?room= is where the lobby sent this page; anywhere else it's an invite.
+    // On the room host, ?room= is where the lobby sent this page; anywhere else it's an invite,
+    // which waits on the form unless it says who's joining.
     const remembered = SERVED_BY_ROOM_HOST ? rememberedRoom() : null;
     if (refused) {
       // Turned away on the way to another room: this tab is out of the one it was in.
@@ -339,7 +340,8 @@ export function showHome(): Promise<HomeResult> {
       history.replaceState(null, '', location.pathname);
       showForm(refused);
       roomInput.focus();
-    } else if (params.get('room')) attempt(params.get('room')!, SERVED_BY_ROOM_HOST ? null : 'join');
+    } else if (params.get('room') && (SERVED_BY_ROOM_HOST || params.has('name')))
+      attempt(params.get('room')!, SERVED_BY_ROOM_HOST ? null : 'join');
     else if (remembered) {
       nameInput.value = remembered.name || nameInput.value;
       skin.choose(choiceOf(remembered.avatar, remembered.color));

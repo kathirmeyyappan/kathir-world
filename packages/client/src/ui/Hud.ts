@@ -18,7 +18,7 @@ import { CROWN, GHOST, KNIFE, ROBOT, SKULL, pixelSvg, showSpeaker } from './pixe
 
 import { cap, capped, isKey } from '../input/controls';
 import { IS_TOUCH } from '../input/touch';
-import { roomLink } from '../net/lobby';
+import { inviteLink } from '../net/lobby';
 import { commandRows, completionsOf, correctionOf, type Completion, type Other, type Row } from './commands';
 import { emblemBadge, type Listed } from './emblem';
 import type { LegendCell } from './legend';
@@ -126,7 +126,7 @@ export class Hud {
 
     this.roomCode.textContent = roomId;
     this.roomCode.addEventListener('click', () => {
-      navigator.clipboard?.writeText(roomLink(roomId)).then(() => this.tip(this.roomCode, 'copied'));
+      navigator.clipboard?.writeText(inviteLink(roomId)).then(() => this.tip(this.roomCode, 'copied'));
     });
 
     const hold = () => (this.rosterHeld = performance.now() + ROSTER_HELD_MS);
