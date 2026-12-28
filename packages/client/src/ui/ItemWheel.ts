@@ -1,8 +1,9 @@
 // The item wheel: a ring of everything there is to equip, up while its control is held (on touch,
 // from a tap on ITEMS to the next tap). Unequip has the bottom, always as big, and the rest share
-// what's left clockwise from there, numbered. One is picked by leaning toward it (the mouse or the
-// right stick) and letting go, by its number, or by a tap, and picking it only sends its chat
-// command (`onPick`), so the Room's answer is the one it gives the command typed.
+// what's left clockwise from there, numbered. One is picked by letting go with the dot on it (the
+// mouse or the right stick moves the dot, which springs back to the middle once they rest), by its
+// number, or by a tap, and picking it only sends its chat command (`onPick`), so the Room's answer
+// is the one it gives the command typed.
 import type { PlayerState } from '@world/shared';
 import type { Stick } from '../input/Pad';
 import { equipment, type EquipmentId, type Row } from './commands';
@@ -38,8 +39,7 @@ const GAP = 6; // between two slices
 const UNEQUIP_SPAN = 90;
 const ICON_PIXEL = 2.5;
 const CLOSE_PIXEL = 4;
-const LEANS = 0.45; // how far over a lean has to be to point at a slice
-const KNOB_REACH = 60;
+const KNOB_REACH = INNER + 22; // wholly onto a slice
 
 interface Slice {
   id: EquipmentId;
@@ -106,7 +106,8 @@ export class ItemWheel {
     this.set(true);
     const { x, y } = lean ?? { x: 0, y: 0 };
     this.knob.setAttribute('transform', `translate(${x * KNOB_REACH} ${-y * KNOB_REACH})`);
-    this.pointed = Math.hypot(x, y) < LEANS ? null : this.at((Math.atan2(x, y) * 180) / Math.PI);
+    const onRing = Math.hypot(x, y) * KNOB_REACH >= INNER;
+    this.pointed = onRing ? this.at((Math.atan2(x, y) * 180) / Math.PI) : null;
     for (const slice of this.slices) {
       slice.el.classList.toggle('on', slice === this.pointed);
       slice.el.classList.toggle('held', slice.id === me.item?.id || slice.id === me.gear?.id);

@@ -23,9 +23,12 @@ const TOUCH_LOOK_MULTIPLIER = 3; // a thumb travels far fewer pixels than a mous
 // event past this many pixels is treated as such a glitch, not a flick.
 const LOCK_SETTLE_MS = 150;
 const MAX_EVENT_MOTION = 400;
-const LEAN_PX = 70; // the mouse's travel from the middle to leaning all the way over
-const STICK_LEAN = 0.5; // of the right stick's travel, to count as leaning
-const LEAN_LINGER_MS = 200; // a stick let go keeps its lean this long, so letting go of everything at once still picks
+const LEAN_PX = 32; // the mouse's travel from the middle to leaning all the way over
+const STICK_LEAN = 0.75; // of the right stick's travel, to lean all the way over
+const REST_MS = 350; // the mouse still or the stick let go this long lets the lean go, so letting go of everything at once still picks
+const SPRING = 18; // how fast a lean let go comes back to the middle, 1/s
+const SETTLED = 0.02; // of a lean, near enough the middle to be there
+const NUDGE_PX = 3; // the mouse's travel in a frame that takes hold of a lean on its way back
 const PAD_LOOK_SPEED = 3.2; // rad/s the view turns with the right stick full over, before its curve
 
 // How a frame's movement is read: a walker's one direction, no faster on a diagonal; a dragon's
@@ -52,7 +55,8 @@ export class InputManager {
   // While something is picked by leaning toward it (the item wheel), which way and how far, up to 1:
   // the mouse and the right stick move this and leave the look alone. Null the rest of the time.
   lean: Stick | null = null;
-  private stickLeaned = -Infinity; // when the right stick last leaned
+  private leaned = -Infinity; // when the mouse or the stick last moved it
+  private stickLeaned = -Infinity; // when the right stick was last all the way over
   private stickSpent = false; // the right stick is still over from a lean, and turns nothing until it's let go
   pointerLocked = false;
   fireHeld = false; // mouse button while the pointer is locked, or the touch FIRE button
@@ -206,7 +210,7 @@ export class InputManager {
     const dt = Math.min(0.1, (now - this.lastUpdate) / 1000);
     this.lastUpdate = now;
     this.readPad(dt, now);
-    if (this.lean) this.leanBy(this.lookDx / LEAN_PX, -this.lookDy / LEAN_PX);
+    if (this.lean) this.leanMouse(this.lean, now, dt);
     else if (this.fixedCamera === null) {
       const k = LOOK_SENSITIVITY * this.lookScale;
       this.yaw += this.lookDx * k;
@@ -223,22 +227,31 @@ export class InputManager {
     if (!on) this.stickSpent = true;
   }
 
-  private leanBy(dx: number, dy: number): void {
-    if (!this.lean) return;
-    const x = this.lean.x + dx;
-    const y = this.lean.y + dy;
-    const over = Math.max(1, Math.hypot(x, y));
-    this.lean = { x: x / over, y: y / over };
+  // The mouse's lean goes with it, and whatever leaned, it springs back to the middle once let go.
+  private leanMouse(lean: Stick, now: number, dt: number): void {
+    const out = Math.hypot(lean.x, lean.y);
+    const springing = out > 0 && now - this.leaned > REST_MS;
+    if (Math.hypot(this.lookDx, this.lookDy) > (springing ? NUDGE_PX : 0)) {
+      const x = lean.x + this.lookDx / LEAN_PX;
+      const y = lean.y - this.lookDy / LEAN_PX;
+      const over = Math.max(1, Math.hypot(x, y));
+      this.lean = { x: x / over, y: y / over };
+      this.leaned = now;
+    } else if (springing) {
+      const left = out < SETTLED ? 0 : Math.exp(-SPRING * dt);
+      this.lean = { x: lean.x * left, y: lean.y * left };
+    }
   }
 
-  // The right stick's lean is where it's held, and gone once it's been let go.
-  private leanStick(stick: Stick, now: number): void {
-    if (Math.hypot(stick.x, stick.y) >= STICK_LEAN) {
-      this.lean = stick;
-      this.stickLeaned = now;
-    } else if (now - this.stickLeaned > LEAN_LINGER_MS) {
-      if (this.stickLeaned > -Infinity) this.lean = { x: 0, y: 0 };
-      this.stickLeaned = -Infinity;
+  // The right stick's lean is where it's held, but not followed back as it's let go.
+  private leanStick({ x, y }: Stick, now: number): void {
+    const over = Math.hypot(x, y);
+    if (over >= STICK_LEAN) {
+      this.lean = { x: x / over, y: y / over };
+      this.leaned = this.stickLeaned = now;
+    } else if (over > 0 && now - this.stickLeaned > REST_MS) {
+      this.lean = { x, y };
+      this.leaned = now;
     }
   }
 

@@ -3279,12 +3279,20 @@ body {
   bottom: 178px;
   width: 84px;
 }
-/* SWAP, on a ladder, and a look's own move (CROUCH, or POUND in the air): a square beside JUMP, to its left. */
-#swap-button,
-#pound-button {
+/* ITEMS, beside JUMP. */
+#items-button {
   bottom: 26px;
   right: 118px;
-  width: 84px;
+  width: min(84px, calc(100vw - 260px)); /* clear of the pad on a narrow phone */
+  padding: 0;
+}
+/* SWAP, on a ladder, and a look's own move (CROUCH, or POUND in the air): a square over ITEMS, as
+   high as FIRE beside it. */
+#swap-button,
+#pound-button {
+  bottom: 82px;
+  right: 118px;
+  width: min(84px, calc(100vw - 260px));
   height: 84px;
   padding: 0;
 }
@@ -3331,12 +3339,6 @@ body {
 #drift-button.active {
   background: rgba(190, 196, 206, 0.5);
   border-color: #dfe3ea;
-}
-/* ITEMS, beside FIRE. */
-#items-button {
-  bottom: 122px;
-  right: 118px;
-  width: 84px;
 }
 /* A column in the top-right corner: CHAT, CMDS, and under them a kart's OUT, out of reach of the
    thumbs that drive it. */
@@ -3531,30 +3533,27 @@ body {
   }
   #action-button,
   #scope-button {
+    right: 16px;
     bottom: 96px;
     width: 72px;
-  }
-  #action-button {
-    right: 16px;
   }
   #action-button.disabled {
     line-height: 11px;
   }
   #scope-button {
+    bottom: 144px;
+  }
+  #items-button {
     right: 96px;
+    bottom: 16px;
+    width: 72px;
   }
   #swap-button,
   #pound-button {
     right: 96px;
-    bottom: 16px;
+    bottom: 64px;
     width: 72px;
     height: 72px;
-  }
-  /* Beside SCOPE. */
-  #items-button {
-    right: 176px;
-    bottom: 96px;
-    width: 72px;
   }
   /* The bar no taller than leaves OUT clear above it on the shortest screen. */
   #pedals {
