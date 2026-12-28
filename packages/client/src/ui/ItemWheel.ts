@@ -4,7 +4,7 @@
 // mouse or the right stick moves the dot, which springs back to the middle once they rest), by its
 // number, or by a tap, and picking it only sends its chat command (`onPick`), so the Room's answer
 // is the one it gives the command typed.
-import type { PlayerState } from '@world/shared';
+import { captive, classOf, paired, type PlayerState } from '@world/shared';
 import type { Stick } from '../input/Pad';
 import { equipment, type EquipmentId, type Row } from './commands';
 import {
@@ -59,7 +59,7 @@ export class ItemWheel {
   refused: ((row: Row) => string | null) | null = null;
   onOpen: (() => void) | null = null;
   onPick: ((row: Row) => void) | null = null;
-  onDismiss: (() => void) | null = null; // tapped away, or a slice tapped
+  onDismiss: (() => void) | null = null; // put away with its control still held: a tap, or nothing left to equip
 
   constructor() {
     const all = equipment();
@@ -92,11 +92,19 @@ export class ItemWheel {
     return this.open;
   }
 
-  // Once a frame: whether the wheel's control is held, or null while something else has the keys,
-  // which puts the wheel away with nothing picked; which way the player leans; and their body.
+  // Whether there's anything on it for a body to equip: the Room refuses a dragon, a driver, either
+  // of a pair and the eaten, and the room's game may refuse every slice.
+  offers(me: PlayerState): boolean {
+    if (!classOf(me.avatar).kit || me.riding || paired(me) || captive(me)) return false;
+    return this.slices.some(({ row }) => !this.refused?.(row));
+  }
+
+  // Once a frame: whether the wheel's control is held, or null while the wheel can't be used, which
+  // puts it away with nothing picked; which way the player leans; and their body.
   update(held: boolean | null, lean: Stick | null, me: PlayerState): void {
     if (!held) {
       const pick = held === false && this.open ? this.pointed : null;
+      if (held === null && this.open) this.onDismiss?.();
       this.set(false);
       this.numbered = false;
       if (pick) this.onPick?.(pick.row);

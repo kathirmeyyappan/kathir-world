@@ -10,7 +10,6 @@ import {
   classOf,
   controlName,
   moveControls,
-  paired,
   type Control,
   type PlayerClass,
   type PlayerState,
@@ -65,15 +64,10 @@ export const GET_OUT: Entry = [['exit'], 'get out'];
 const GET_OFF: Entry = [['exit'], 'get off'];
 const SHAKE_OFF: Entry = [['exit'], 'shake off'];
 
-// Whether there's anything for the item wheel to do: the Room refuses a dragon, a driver and either of a pair.
-export function canEquip(p: PlayerState): boolean {
-  return classOf(p.avatar).kit && !p.riding && !paired(p) && !captive(p);
-}
-
 // `kept`: the room's game keeps a driver in their kart (the shared package's `Rules.seated`).
 // `steed`: the body they ride, whose controls are theirs for as long as they do; ridden, there's
-// only the one that throws their rider off, once it would.
-export function legendOf(p: PlayerState, kept: boolean, steed: PlayerState | null): LegendCell[] {
+// only the one that throws their rider off, once it would. `equips`: the item wheel would open.
+export function legendOf(p: PlayerState, kept: boolean, steed: PlayerState | null, equips: boolean): LegendCell[] {
   const own = (): Entry[] =>
     steed
       ? [...BOARDS[classOf(steed.avatar).id](steed), GET_OFF]
@@ -83,7 +77,7 @@ export function legendOf(p: PlayerState, kept: boolean, steed: PlayerState | nul
           : []
         : BOARDS[classOf(p.avatar).id](p);
   const board = p.riding ? [...DRIVING, ...(kept ? [] : [GET_OUT])] : own();
-  return [...board, ...(canEquip(p) ? [EQUIP] : []), ...COMMON].flatMap(([controls, does]) => cellOf(controls, does));
+  return [...board, ...(equips ? [EQUIP] : []), ...COMMON].flatMap(([controls, does]) => cellOf(controls, does));
 }
 
 // Each control's key cap, but the mouse's, which is said in words ("Click select"), and a name

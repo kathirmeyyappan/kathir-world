@@ -196,7 +196,7 @@ import { GearHud } from '../ui/GearHud';
 import { Hearts } from '../ui/Hearts';
 import { HitNotice } from '../ui/HitNotice';
 import { Hud, type Wrenches } from '../ui/Hud';
-import { canEquip, legendOf } from '../ui/legend';
+import { legendOf } from '../ui/legend';
 import { Minimap } from '../ui/Minimap';
 import { Overlay } from '../ui/Overlay';
 import { NameTags } from '../ui/NameTags';
@@ -830,7 +830,8 @@ export class Game {
     else if (control === 'fullscreen') toggleFullscreen();
     else if (control === 'perspective') this.view.toggle();
     else if (control === 'bare') toggleBareView();
-    else if (control.startsWith('slot-') && this.input.isDown('wheel')) this.wheel.pick(Number(control.slice(5)));
+    else if (control.startsWith('slot-') && this.canEquip && this.input.isDown('wheel'))
+      this.wheel.pick(Number(control.slice(5)));
     else if (control === 'scope' && this.held && ITEMS[this.held.id].actions.scope) this.setScoped(!this.scoped);
   }
 
@@ -838,6 +839,10 @@ export class Game {
     return (
       this.dead || this.overlay.isVisible() || this.hud.isChatOpen() || this.commandsMenu.isOpen || this.menu.isOpen
     );
+  }
+
+  private get canEquip(): boolean {
+    return !this.isBlocked() && !!this.prediction && this.wheel.offers(this.prediction.state);
   }
 
   private syncBlocked(): void {
@@ -1462,7 +1467,7 @@ export class Game {
     const locked = this.lockedCamera;
     this.input.fixedCamera = locked && Math.atan2(locked.to.x - locked.from.x, locked.to.z - locked.from.z);
     this.input.update();
-    this.wheel.update(this.isBlocked() ? null : this.input.isDown('wheel'), this.input.lean, this.prediction.state);
+    this.wheel.update(this.canEquip ? this.input.isDown('wheel') : null, this.input.lean, this.prediction.state);
     this.input.setLeaning(this.wheel.isOpen);
     this.padCursor.update();
     this.holdLook(dt);
@@ -1551,7 +1556,7 @@ export class Game {
     }
     // Whether the room's game keeps them in the kart they drive: no way out is offered then.
     const kept = rulesOf(this.game).seated(this.game, this.myId);
-    this.hud.setKeys(legendOf(self, kept, steed));
+    this.hud.setKeys(legendOf(self, kept, steed, !this.dead && this.wheel.offers(self)));
     this.mobile.setKart(driven);
     if (self.avatar !== this.look) {
       if (this.look) this.say(this.myId, 'enter');
@@ -1899,7 +1904,7 @@ export class Game {
       canFire: this.canFire(),
       climbing: !!self.climb,
       driving: !!self.riding,
-      equips: !this.dead && canEquip(self),
+      equips: !this.dead && this.wheel.offers(self),
       out: self.riding ? !kept : !!pair,
       move: this.dead || self.riding || carried ? null : this.ownMove(steed ?? self),
     });
