@@ -2385,7 +2385,7 @@ mouse nor the right stick turns it. The device is the one the player last used
 for a name, `say` for a line of help written with its controls in braces (`'{pound} in the air to
 ground pound'`, `'{hold crouch} to crouch'`), `actionHelp` for a set of actions; on the client
 `nameOf` in plain words, `kbd` and `capped` for key caps (a face button drawn as four rings in a
-diamond, the one meant filled, `cap`), `buttonOf` for a touch button's label, and `isKey`; and in
+diamond, the one meant filled, and the D-pad as a cross, the arm meant filled, `cap`), `buttonOf` for a touch button's label, and `isKey`; and in
 the page a `data-control` (a cap, named afresh as the device changes) or a `data-button` (a touch
 button). A new control is a row, and a key or a button moved is that row changed. The browser
 takes no gamepad press as the player's gesture, so the start press, sound and fullscreen still
@@ -2402,7 +2402,7 @@ what's left, numbered clockwise from it in the order of `equipment()` (`ui/comma
 commands card lists them by too. One is picked by letting go with the
 wheel's dot on it (`InputManager.lean`, which has the mouse and the right stick, and the look
 neither, while the wheel is up; a small flick takes the dot out onto the ring, and it springs back
-to the middle once the mouse rests or the stick is let go; off the ring it picks nothing), by its number (`slot-0` to `slot-9`; a second number in the
+to the middle as soon as the mouse rests or the stick is let go; off the ring it picks nothing), by its number (`slot-0` to `slot-9`; a second number in the
 same hold picks too, so a gun and a jetpack are one hold), or by a tap. A pick only sends the thing's
 command, through `Game.useCommand` as the commands card does, so what refuses it is what refuses
 the command, greyed on the wheel the same way. What's said over the view (the hints, the title, the
