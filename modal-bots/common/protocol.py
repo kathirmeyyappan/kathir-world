@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass, field, fields
+from functools import lru_cache
 from typing import Any, TypeAlias, TypeVar
 
 
@@ -161,6 +162,12 @@ class Event:
 Message: TypeAlias = Welcome | Snapshot | Event
 
 
+# The messages kept once decoded. A room sends the same snapshot to everyone in it, so its bots in
+# one process decode each once between them; as many as a few rooms' bots are behind by.
+MESSAGES_KEPT = 32
+
+
+@lru_cache(maxsize=MESSAGES_KEPT)
 def decode(payload: str | bytes) -> Message:
     try:
         data = json.loads(payload, parse_constant=_invalid_constant)

@@ -1043,8 +1043,8 @@ test("a game's bots: each added at the last one's level in a look of its own and
       ['racer', 'dumb', 'bot 2', looks[1]],
     ],
   );
-  for (let i = 0; i <= START_SECONDS * TICK_RATE; i++) room.step();
-  assert.deepEqual([game().phase, game().until], ['starting', null], 'counted down, and waiting for them');
+  const givesUp = room.tick + BOT_WAIT * TICK_RATE;
+  assert.deepEqual([game().phase, game().until], ['gathering', givesUp], 'waiting for them');
   assert.equal(room.join('circle-bot', link(), { bot: true }), null, 'no bot but its own');
   const bot = room.join('bot 1', link(), { bot: true })!;
   assert.deepEqual(
@@ -1052,8 +1052,10 @@ test("a game's bots: each added at the last one's level in a look of its own and
     [bot, null],
     'which of its bots has come, for the bot to read its level by',
   );
+  while (game().phase === 'gathering') room.step();
+  assert.ok(room.tick >= givesUp, 'going on without bot 2, which was slow');
   while (game().phase === 'starting') room.step();
-  assert.ok(room.tick >= (START_SECONDS + BOT_WAIT) * TICK_RATE, 'begun without bot 2, which was slow');
+  assert.ok(room.tick >= givesUp + START_SECONDS * TICK_RATE, 'once counted down');
   assert.deepEqual(
     game().racers.map((racer) => racer.name),
     ['bot 1', 'alice'],
@@ -1088,6 +1090,11 @@ test("a game's bots: each added at the last one's level in a look of its own and
     'whose state is told whole until the lobby is back: its racers as they stood as its bots go',
   );
   assert.equal(room.join('bot 1', link(), { bot: true }), null, 'one that comes once it is over has missed it');
+  room.receive(ida, { t: 'game', do: 'start' });
+  for (const name of ['bot 1', 'bot 2']) room.join(name, link(), { bot: true });
+  room.step();
+  assert.equal(game().phase, 'starting', 'counted down as soon as the last of them is here');
+  room.receive(ida, { t: 'game', do: 'end' });
   assert.deepEqual(
     game().bots.map(({ level, id }) => [level, id]),
     [

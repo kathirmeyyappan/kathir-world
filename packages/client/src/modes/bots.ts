@@ -9,6 +9,7 @@ import {
   botName,
   colourCalled,
   isBotSkins,
+  type Appearance,
   type BotSkins,
   type GameBot,
   type Worn,
@@ -74,9 +75,7 @@ export function restyling(hooks: ModeHooks): string | null {
 export function botEntry(hooks: ModeHooks, bot: GameBot): Entry {
   const place = hooks.game().bots.findIndex((other) => other.key === bot.key);
   const listed =
-    bot.id === null
-      ? { id: bot.key, name: botName(place), appearance: { avatar: bot.look.avatar, color: paintOf(bot.look) } }
-      : hooks.listed(bot.id);
+    bot.id === null ? { id: bot.key, name: botName(place), appearance: appearanceOf(bot.look) } : hooks.listed(bot.id);
   const mine = settable(hooks);
   return {
     ...listed,
@@ -87,6 +86,11 @@ export function botEntry(hooks: ModeHooks, bot: GameBot): Entry {
     },
     ...(mine && bot.id === null && { restyle: () => hooks.set({ bot: place, look: 'another' }) }),
   };
+}
+
+// How a bot in `look` appears before it has come.
+export function appearanceOf(look: Worn): Appearance {
+  return { avatar: look.avatar, color: paintOf(look) };
 }
 
 // The colour a look is drawn in: the standard body's named colour, a look's own of those it comes

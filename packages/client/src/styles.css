@@ -2071,7 +2071,6 @@ body {
   color: #ff5a4e;
 }
 #game-banner .line {
-  white-space: pre-line;
   animation: game-banner-flash 1.6s steps(4) infinite alternate;
 }
 /* One read at a glance (a count, GO!): its first line of text big, steady. */
@@ -2081,9 +2080,26 @@ body {
      letter spacing comes after it, so the same again before it centres the ink in the box. */
   text-indent: 7px;
 }
-#game-banner .line.big::first-line {
+#game-banner .line.big > :first-child {
   font-size: 44px;
   line-height: 60px;
+}
+/* Who the game waits for, by their emblems: dim until they're here. */
+#game-banner .crew {
+  display: flex;
+  gap: 4px;
+}
+#game-banner .crew .emblem {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  opacity: 0.25;
+  filter: grayscale(1);
+  transition: opacity 0.2s;
+}
+#game-banner .crew .emblem.here {
+  opacity: 1;
+  filter: none;
 }
 /* Time running out. */
 #game-banner .line.urgent {
@@ -3687,6 +3703,10 @@ body {
   /* Under the game's points, which stand in the corner beside it. */
   #game-banner {
     top: max(30%, 220px, calc(var(--under-hearts) + 56px));
+  }
+  /* A line for each bot that joins would run up over the wait for them. */
+  #app:has(#game-banner .crew:not(:empty)) #chat-log {
+    visibility: hidden;
   }
   /* What's left in the tank and the gear stand over the buttons, which reach the middle. */
   #fuel,

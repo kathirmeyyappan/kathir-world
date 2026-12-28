@@ -27,22 +27,27 @@ import { kindOf, placings, type Allowed, type Dying, type Rules } from './rules'
 import { isSceneryChange, settingOf } from './scenery';
 import { deal, isMusicChange, type Soundtrack } from './soundtracks';
 
-// Seconds from the master's START to the game, counted down for everyone.
-export const START_SECONDS = 5;
+// Seconds counted down for everyone to the game, once whoever its start waits for is here.
+export const START_SECONDS = 3;
 // Seconds a game's results stand alone before its ceremony, and seconds that runs before everyone
 // is back in the lobby.
 export const RESULTS_SECONDS = 5;
 export const CEREMONY_SECONDS = 15;
 const CROWD = 64; // the spots of a podium's crowd that the dead come back among
 
-// Where a game is: waiting in its lobby, counting down to its start, being played, or over: its
-// results standing, and then its ceremony, everyone on a podium (content/podiums.ts) with its
-// winners shown off.
-export type Phase = 'lobby' | 'starting' | 'playing' | 'results' | 'ceremony';
+// Where a game is: waiting in its lobby, started and waiting for its bots to come, counting down to
+// its beginning, being played, or over: its results standing, and then its ceremony, everyone on a
+// podium (content/podiums.ts) with its winners shown off.
+export type Phase = 'lobby' | 'gathering' | 'starting' | 'playing' | 'results' | 'ceremony';
 
 // Whether a game in `phase` has begun and its lobby isn't back: its points and its sides stand.
 export function begun(phase: Phase | null): boolean {
   return phase === 'playing' || phase === 'results' || phase === 'ceremony';
+}
+
+// Whether a game in `phase` has been started and isn't over.
+export function underWay(phase: Phase | null): boolean {
+  return phase === 'gathering' || phase === 'starting' || phase === 'playing';
 }
 
 // What a mode says of its own game, where its answer is a value.
@@ -102,7 +107,6 @@ export abstract class Game extends GameMode {
   protected bots: GameBot[] = [];
   private botSkins: BotSkins = 'all'; // the skins its bots are drawn from
   private readonly awaited = new Map<string, GameBot>();
-  private givenUp = 0; // the tick from which the start no longer waits for them
   private keys = 0; // how many bots it has ever had, for the next one's key
   private readonly soundtrack: Soundtrack = { pick: 'random', on: null };
   private readonly heard: MusicId[] = []; // every piece dealt, oldest first
@@ -125,7 +129,7 @@ export abstract class Game extends GameMode {
       soundtrack: { ...this.soundtrack },
       podium: this.podium,
       // Its lobby's theme is heard until the game is.
-      theme: { ...this.theme, on: this.phase === 'lobby' || this.phase === 'starting' ? this.theme.on : null },
+      theme: { ...this.theme, on: begun(this.phase) ? null : this.theme.on },
     };
   }
 
@@ -135,7 +139,7 @@ export abstract class Game extends GameMode {
   // own bots that comes once it's over has missed the game it was asked for.
   override joining({ bot, name }: Joiner): Joining {
     const lobby = this.phase === 'lobby';
-    if (!bot) return lobby || this.phase === 'starting' ? 'player' : 'ghost';
+    if (!bot) return begun(this.phase) ? 'ghost' : 'player';
     const over = this.phase === 'results' || this.phase === 'ceremony';
     if (this.awaits(name)) return lobby || over ? { away: 'its game is over' } : 'player';
     return lobby ? 'player' : { away: 'a game is on' };
@@ -270,15 +274,14 @@ export abstract class Game extends GameMode {
     return this.bots.find((bot) => bot.id === id);
   }
 
-  // Its bots are asked for as its start is counted down, each by the name it's to come as and in
-  // its look; one still here from somewhere else isn't asked for again.
+  // Its bots are asked for as it's started, each by the name it's to come as and in its look; one
+  // still here from somewhere else isn't asked for again.
   private gather(): void {
     this.awaited.clear();
     this.bots.forEach((bot, i) => {
       bot.id = null;
       if (this.room.call(this.plays, botName(i), bot.look)) this.awaited.set(botName(i), bot);
     });
-    this.givenUp = this.room.tick() + (START_SECONDS + BOT_WAIT) * TICK_RATE;
   }
 
   // Whether a bot called `name` is one the game asked for that isn't here.
@@ -286,22 +289,15 @@ export abstract class Game extends GameMode {
     return this.awaited.has(name);
   }
 
-  // Whether every bot the game asked for has come, or been waited for long enough: its start
-  // waits for them.
-  private gathered(): boolean {
-    return this.awaited.size === 0 || this.room.tick() >= this.givenUp;
-  }
-
-  // The clock a phase is on runs out: the countdown into the game, once whoever it waits for is
-  // here (with no clock meanwhile); the game, where its mode gives it one, into its results; those
-  // into its ceremony; and that back into the lobby.
+  // Every bot the game asked for has come, or the clock a phase is on runs out: the wait for them
+  // into the countdown; that into the game; the game, where its mode gives it one, into its
+  // results; those into its ceremony; and that back into the lobby.
   override step(): void {
     super.step();
-    if (this.until !== null && this.room.tick() < this.until) return;
-    if (this.phase === 'starting') {
-      if (this.gathered()) this.begin();
-      else if (this.until !== null) this.to('starting');
-    } else if (this.until === null) return;
+    if (this.phase === 'gathering' && this.awaited.size === 0) return this.countDown();
+    if (this.until === null || this.room.tick() < this.until) return;
+    if (this.phase === 'gathering') this.countDown();
+    else if (this.phase === 'starting') this.begin();
     else if (this.phase === 'playing') this.finish();
     else if (this.phase === 'results') this.celebrate();
     else if (this.phase === 'ceremony') this.toLobby();
@@ -378,8 +374,13 @@ export abstract class Game extends GameMode {
 
   private start(): void {
     this.room.dropBots();
-    this.to('starting', this.room.tick() + START_SECONDS * TICK_RATE);
     this.gather();
+    if (this.awaited.size === 0) this.countDown();
+    else this.to('gathering', this.room.tick() + BOT_WAIT * TICK_RATE);
+  }
+
+  private countDown(): void {
+    this.to('starting', this.room.tick() + START_SECONDS * TICK_RATE);
   }
 
   // The game begins: on a world with nothing left on it from the lobby, with everyone here taken

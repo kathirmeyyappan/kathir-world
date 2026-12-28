@@ -98,10 +98,12 @@ import {
   growthAt,
   iceAt,
   iceShift,
+  underWay,
   type Audibility,
 } from '@world/shared';
 import { Footsteps } from '../audio/Footsteps';
 import { Conductor } from './Conductor';
+import { appearanceOf } from '../modes/bots';
 import { Driving } from './Driving';
 import { TOY_PLAYS, TOY_SHOWN } from './toys';
 import { Rescuers } from '../render/lakitu/Rescuers';
@@ -1044,7 +1046,7 @@ export class Game {
   // The room's game as the Room tells of it, in its welcome and whenever it changes. A game back in
   // its lobby with no results shown was ended by its room master.
   private setGame(game: GameState): void {
-    const ended = (this.game.phase === 'starting' || this.game.phase === 'playing') && game.phase === 'lobby';
+    const ended = underWay(this.game.phase) && game.phase === 'lobby';
     const voice = this.conn.voice;
     if (voice && voice.audibility !== game.audibility) {
       voice.audibility = game.audibility;
@@ -1067,10 +1069,11 @@ export class Game {
   }
 
   // What the game has standing over the view right now (ui/GameBanner.ts): in its lobby, what
-  // everyone is waiting on, through its start, the count down to it, then what the mode's game has
-  // to say (`showing`), and for a ghost it says nothing to and shows no leaderboard, what they are.
+  // everyone is waiting on, through its start, which of its bots have come and the count down to it,
+  // then what the mode's game has to say (`showing`), and for a ghost it says nothing to and shows
+  // no leaderboard, what they are.
   private standing(showing: Showing): BannerLine | null {
-    const { phase, until } = this.game;
+    const { phase, until, bots } = this.game;
     if (phase === 'lobby') {
       if (!this.master()) return { text: 'Waiting for room master to organize and start the game...' };
       return {
@@ -1079,13 +1082,17 @@ export class Game {
           : `Go to the menu (press ${nameOf('menu')}) to start the game.`,
       };
     }
-    if (phase === 'starting')
+    if (phase === 'gathering' && until !== null) {
+      const come = bots.filter((bot) => bot.id !== null).length;
+      const left = Math.max(1, secondsUntil(until, this.tick));
       return {
-        text:
-          until === null
-            ? "Waiting for the game's bots to join..."
-            : `Game is starting in ${Math.max(1, secondsUntil(until, this.tick))}`,
+        text: `${come}/${bots.length}\nWaiting for bots... ${left}`,
+        tone: 'big',
+        crew: bots.map((bot) => ({ who: appearanceOf(bot.look), here: bot.id !== null })),
       };
+    }
+    if (phase === 'starting' && until !== null)
+      return { text: `${Math.max(1, secondsUntil(until, this.tick))}\nGame is starting`, tone: 'big' };
     // A game on a clock counts its last seconds down, big, over whatever its mode would say.
     if (phase === 'playing' && until !== null) {
       const left = secondsUntil(until, this.tick);
