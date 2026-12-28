@@ -20,6 +20,7 @@ import { cap, capped, isKey } from '../input/controls';
 import { IS_TOUCH } from '../input/touch';
 import { roomLink } from '../net/lobby';
 import { commandRows, completionsOf, correctionOf, type Completion, type Other, type Row } from './commands';
+import { counted } from './counted';
 import { emblemBadge, type Listed } from './emblem';
 import type { LegendCell } from './legend';
 import { nameColour } from '../render/liveries';
@@ -612,7 +613,7 @@ export class Hud {
   private renderPlayers(): void {
     const me = this.players.get(this.myId);
     const bots = [...this.players.values()].filter((p) => p.bot).length;
-    this.roomCount.textContent = `${this.players.size} online${bots ? ` (${bots} bot${bots === 1 ? '' : 's'})` : ''}`;
+    this.roomCount.textContent = `${this.players.size} online${bots ? ` (${counted(bots, 'bot')})` : ''}`;
     this.playerMe.replaceChildren(...(me ? [rosterRow(me, true, this.myId === this.master)] : []));
     // Everyone else, a side's players together (in the sides' order, those on none after them).
     const others = [...this.players]

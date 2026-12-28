@@ -46,6 +46,7 @@ import {
 } from '../net/lobby';
 import type { BodyView, Shown } from '../render/BodyView';
 import { nameColour } from '../render/liveries';
+import { counted } from '../ui/counted';
 import { BOOK, CAMERA, GITHUB, pixelSvg } from '../ui/pixelIcons';
 import { Choice } from './Choice';
 import { SCENERY_CHOICES } from '../modes/scenery';
@@ -362,7 +363,7 @@ export function showHome(): Promise<HomeResult> {
 }
 
 function countOf({ people, bots }: RoomListing): string {
-  return `${people} online · ${bots} bots`;
+  return `${people} online · ${counted(bots, 'bot')}`;
 }
 
 // What a dropdown choice joins as.
