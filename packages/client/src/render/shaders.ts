@@ -194,11 +194,14 @@ void main() {
 `;
 
 // A day's cover (scenery/Cover.ts): the ground's own vertices, each as high over its mesh's floor
-// as the cover lies there (its y), sunk a hair so its foot is under the floor, flat wherever an icy
-// day's ice may come to lie (`ponds`), and never as high as the camera.
+// as the ground there (uv.x) and the cover on it come to (its y), sunk a hair so its foot is under
+// the ground, none of it wherever an icy day's ice may come to lie (`ponds`), and never as high as
+// the camera.
 export const COVER_VERTEX = `
 precision highp float;
 attribute vec3 position;
+attribute vec3 normal;
+attribute vec2 uv;
 uniform mat4 worldViewProjection;
 uniform mat4 world;
 uniform vec3 cameraPos;
@@ -215,10 +218,11 @@ void main() {
     float off = ${COVER_PONDS.reach.toFixed(3)} - latticeNoise(position.xz / ${ICE.land.scale.toFixed(1)}, ponds.yz).x;
     dry = smoothstep(${COVER_PONDS.shore[0].toFixed(3)}, ${COVER_PONDS.shore[1].toFixed(3)}, off);
   }
-  float height = min(position.y * dry, max(cameraPos.y - world[3].y - ${COVER_UNDER_EYE.toFixed(3)}, 0.0));
-  vec4 local = vec4(position.x, height - ${COVER_SUNK.toFixed(3)}, position.z, 1.0);
+  float ground = uv.x;
+  float height = min((position.y - ground) * dry, max(cameraPos.y - world[3].y - ground - ${COVER_UNDER_EYE.toFixed(3)}, 0.0));
+  vec4 local = vec4(position.x, ground + height - ${COVER_SUNK.toFixed(3)}, position.z, 1.0);
   vWorld = (world * local).xyz;
-  vNormal = vec3(0.0, 1.0, 0.0);
+  vNormal = normal;
   vRim = 0.0;
   vSide = ${FLOOR_SIDE.toFixed(1)};
   vOver = 0.0;
@@ -259,8 +263,8 @@ uniform vec3 fogColor;
 uniform vec3 hazeColor;
 uniform float fogScale; // 1 normally, small while scoped so the far end is visible
 uniform float time;
-// A patch of the ground bent into ripples (render/GroundRipple.ts): shaded by how it's bent, which
-// is all its normals say, as if lit low from one side, and glowing reliefGlow as a pool round
+// A patch of the ground bent into ripples (render/GroundRipple.ts): shaded by how it's bent, as
+// uneven ground is by how it lies, both as if lit low from one side, and glowing reliefGlow as a pool round
 // reliefCentre (at reliefStrength, brightest in the middle and gone at reliefRadius) and a little
 // more on its crests (vRim, each vertex's share of one), all by vSide, each vertex's share of the
 // bending. 0 everywhere else.
@@ -417,9 +421,8 @@ void main() {
     col *= dayLight;
   }
   if (dark > 0.0) col = mix(col, retroGround(s, lamps), dark);
+  if (side < 0.5 || relief > 0.5) col *= reliefShade(normalize(vNormal));
   if (relief > 0.5) {
-    vec3 n = normalize(vNormal);
-    col *= reliefShade(n);
     float out_ = length(vWorld.xz - reliefCentre) / reliefRadius;
     col += reliefGlow * vSide * reliefLight(out_, vRim, reliefStrength);
   }

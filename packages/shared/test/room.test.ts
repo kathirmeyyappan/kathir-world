@@ -2623,7 +2623,7 @@ test('a room has at most two karts for each player in it', () => {
   assert.equal(typeof room.garage.drop(me, 'standard', room.playerCount), 'string', 'a third refused');
 });
 
-test('a kart dropped on a climb of stacked pieces, as a graded road is banked, lands on the climb', () => {
+test('a kart dropped on a climb of stacked pieces, as a graded road is banked, lands on the climb, and is got out of onto it', () => {
   // Lengths 4 m long, each rising 0.8 m: a wedge on a block as high as the lengths before it.
   const climb = new Structures(
     [0, 1, 2, 3].flatMap((k): Structure[] => [
@@ -2636,6 +2636,13 @@ test('a kart dropped on a climb of stacked pieces, as a graded road is banked, l
   assert.ok(typeof kart !== 'string');
   for (let i = 0; i < TICK_RATE; i++) tick(room);
   assert.ok(Math.abs(kart.pos.y - climb.groundAt(kart.pos.x, kart.pos.z, 10)) < 0.05, 'on the climb, not under it');
+  const me = room.players[0];
+  me.pos = { x: kart.pos.x, y: kart.pos.y + KARTS.standard.body.height + EYE_HEIGHT, z: kart.pos.z };
+  tick(room);
+  assert.equal(me.riding, kart.id);
+  driving(room, me.id, 0, ['exit']);
+  const feet = me.pos.y - EYE_HEIGHT;
+  assert.ok(Math.abs(feet - climb.groundAt(me.pos.x, me.pos.z, 10)) < 0.05, `on the climb, not the kart: ${feet}`);
 });
 
 test('a kart is got into by walking into it, driven, and got out of with E, what the driver held put away meanwhile; a bot gets into one only by using it', () => {

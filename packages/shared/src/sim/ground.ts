@@ -270,6 +270,11 @@ export class Ground {
     return ground <= maxT ? { t: ground, top: false } : null;
   }
 
+  // The floors' parts near (x, z): every one within NEAR of it.
+  near(x: number, z: number): readonly WorldPart[] {
+    return this.slabs.flatMap((slab) => slab.near(x, z));
+  }
+
   // The parts of the floors that reach into the box, each once.
   partsIn(box: Bounds): WorldPart[] {
     return this.slabs.flatMap((slab) => slab.partsIn(box));
@@ -282,7 +287,7 @@ export class Ground {
     let best: WorldPart | null = null;
     let bestD = Infinity;
     // Off the index (a walker turned back from a dragon far out), the nearest of all of them.
-    const near = this.slabs.flatMap((slab) => slab.near(pos.x, pos.z));
+    const near = this.near(pos.x, pos.z);
     for (const part of near.length > 0 ? near : this.parts) {
       const d = partDistance(pos.x, pos.z, part);
       if (d < bestD) {

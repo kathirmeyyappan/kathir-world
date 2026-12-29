@@ -12,7 +12,7 @@ import { onOutsideGround } from './ground';
 import { LATTICE, latticeNoise, type Shift } from './lattice';
 import { ROADS, ROAD_WIDTH } from './outline';
 import { offRoad } from './roadMiddles';
-import type { Structure } from './structures';
+import { isUnevenFloor, type Structure } from './structures';
 
 export interface Ice {
   cover: number; // how much of a full day's ice there is: above 0, up to 1
@@ -59,11 +59,13 @@ export function iceAt(scenery: Scenery, tick: number): Ice | null {
 }
 
 // Whether the ground at (x, z), `y` high, is iced: a bare floor's (`on` null, and not the ground
-// past the edge) or the top of a piece, which only a road's bank or deck has ice on.
+// past the edge, or its uneven ground) or the top of a piece, which only a road's bank or deck has
+// ice on.
 export function icedAt(ice: Ice, x: number, y: number, z: number, on: Structure | null): boolean {
-  if (on === null ? onOutsideGround(y) : !banks().has(on)) return false;
+  const floor = on === null || isUnevenFloor(on);
+  if (floor ? onOutsideGround(y) : !banks().has(on)) return false;
   const off = offRoad(x, y, z);
-  return iced(ice, x, z, on === null ? off : Math.min(off, ROAD_HALF));
+  return iced(ice, x, z, floor ? off : Math.min(off, ROAD_HALF));
 }
 
 // Whether ground at (x, z) is iced: a road's, `off` its middle in metres, or with `off` past half

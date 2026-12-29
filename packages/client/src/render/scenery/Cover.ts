@@ -1,6 +1,6 @@
 // What a day heaps on the grounds with height of its own (days.ts, a Day's `cover`), as meshes, a
 // CHUNK square at a time: the floor bulged up, drawn in the floor's own look, so what's painted on
-// a slope is painted on a real one. It's only drawn. The sim's floor is flat under it and whoever
+// a slope is painted on a real one. It's only drawn. The sim's floor runs on under it and whoever
 // stands there stands in it, and it writes no depth, so whatever is drawn on the floor after it
 // (frost, a ring) shows through it as it would on the flat. It keeps off whatever isn't open
 // floor: the edge, the roads, anything built and the plots buildings stand on.
@@ -17,6 +17,7 @@ import {
   type Shift,
   type Structures,
 } from '@world/shared';
+import { groundSlope, riseAt } from '../Floor';
 import type { Loader } from '../Loader';
 import type { Cover } from './days';
 
@@ -135,8 +136,9 @@ function dry(x: number, z: number, ponds: Shift): number {
 }
 
 // Chunk (cx, cz)'s cover on `slab` as a mesh, each vertex as high over the slab's floor as the
-// cover lies there, with those heights row by row, or null where none does: a loader's job,
-// yielding after each row of samples.
+// ground and the cover on it come to there, with how much of that is ground (uv.x) and which way
+// the ground faces, and the cover's own heights row by row, or null where none lies: a loader's
+// job, yielding after each row of samples.
 function* coverChunk(
   cover: Cover,
   slab: Slab,
@@ -173,13 +175,20 @@ function* coverChunk(
     yield;
   }
   const positions: number[] = [];
+  const normals: number[] = [];
+  const uvs: number[] = [];
   const indices: number[] = [];
   const vertex = new Int32Array(SAMPLES * SAMPLES).fill(-1);
   const corner = (i: number, j: number): number => {
     const k = j * SAMPLES + i;
     if (vertex[k] < 0) {
       vertex[k] = positions.length / 3;
-      positions.push(at(i + BORDER, cx), heights[k], at(j + BORDER, cz));
+      const [x, z] = [at(i + BORDER, cx), at(j + BORDER, cz)];
+      const ground = riseAt(slab, structures, x, z);
+      const slope = groundSlope(slab, structures, x, z);
+      positions.push(x, ground + heights[k], z);
+      normals.push(-slope.x, 1, -slope.z);
+      uvs.push(ground, 0);
     }
     return vertex[k];
   };
@@ -188,10 +197,11 @@ function* coverChunk(
       const k = j * SAMPLES + i;
       if (heights[k] + heights[k + 1] + heights[k + SAMPLES] + heights[k + SAMPLES + 1] <= 0) continue;
       const [a, b, c, d] = [corner(i, j), corner(i + 1, j), corner(i + 1, j + 1), corner(i, j + 1)];
-      indices.push(a, c, b, a, d, c);
+      // Split as the ground under it is (sim/structures.ts), so it lies on it.
+      indices.push(a, d, b, b, d, c);
     }
   if (indices.length === 0) return null;
-  return { data: Object.assign(new VertexData(), { positions, indices }), heights };
+  return { data: Object.assign(new VertexData(), { positions, normals, uvs, indices }), heights };
 }
 
 // Whether (x, z) is open floor of `slab`: inside its edge, off every road, with nothing built on
@@ -199,6 +209,6 @@ function* coverChunk(
 function isOpen(slab: Slab, structures: Structures, x: number, z: number): boolean {
   if (slab.edge(x, z) > -EDGE) return false;
   if (offRoad(x, slab.top, z) < Infinity) return false;
-  if (!structures.fits(x, z, slab.top, CLEAR)) return false;
+  if (!structures.fits(x, z, structures.floor(x, z).y, CLEAR)) return false;
   return fromPlots(PLOTS, x, z) > 0;
 }

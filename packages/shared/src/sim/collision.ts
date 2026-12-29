@@ -16,7 +16,7 @@ import type { Ground } from './ground';
 import { icedAt, type Ice } from './ice';
 import type { Course } from './vehicles/rescue';
 import { WORLD_GROUND } from './outline';
-import { ladderRun, surfaceOf, validateStructure, type Ladder, type Structure } from './structures';
+import { isUnevenFloor, ladderRun, surfaceOf, validateStructure, type Ladder, type Structure } from './structures';
 import { surfaceOfStructure, type SurfaceId } from './surfaces';
 import type { Vec3 } from './types';
 
@@ -197,6 +197,21 @@ export class Structures {
     return this.under(x, z, reach).y;
   }
 
+  // The bare floor at (x, z), whatever stands on it: its height, as the floor is drawn, and the
+  // piece that is where its ground is uneven there (content/islands.ts), else null; past the edge,
+  // the ground there.
+  floor(x: number, z: number): { y: number; piece: number | null } {
+    const best = { y: this.ground.height(x, z), piece: null as number | null };
+    for (const i of this.nearIndices(x, z, x, z, best.y, best.y)) {
+      if (!isUnevenFloor(this.list[i])) continue;
+      const p = this.placed[i];
+      const [lx, lz] = local(p, x, z);
+      const y = p.base + p.top(lx, lz);
+      if (Math.abs(lx) <= p.hw && Math.abs(lz) <= p.hd && y > best.y) [best.y, best.piece] = [y, i];
+    }
+    return best;
+  }
+
   // What's underfoot at (x, z) for feet that reach up to `reach`: the ground there (groundAt), the
   // piece it is, its surface and its slope. It's ice wherever the top is frosted (the floor's
   // included) under the spot or, with `radius`, under any of a body that wide round it: a foot on
@@ -265,14 +280,15 @@ export class Structures {
   }
 
   // The lowest underside over (x, z) at or above `from`, or Infinity: up the height bands from the
-  // one `from` is in, until the bands left all start above the best so far.
+  // one `from` is in, until the bands left all start above the best so far. A piece no higher than
+  // `from` there (terrain where it meets the floor, a ramp's foot) is ground, over nobody.
   ceilingAt(x: number, z: number, from: number): number {
     let ceiling = Infinity;
     for (let b = Math.max(band(from), this.lowBand); b <= this.highBand; b++) {
       for (const p of this.near(x, z, x, z, b * CELL, b * CELL)) {
         const [lx, lz] = local(p, x, z);
         if (Math.abs(lx) > p.hw || Math.abs(lz) > p.hd) continue;
-        if (p.base >= from && p.base < ceiling) ceiling = p.base;
+        if (p.base >= from && p.base < ceiling && p.base + p.top(lx, lz) > from) ceiling = p.base;
       }
       if (ceiling <= (b + 1) * CELL) break;
     }
@@ -300,7 +316,8 @@ export class Structures {
 
   // Where a body `height` tall and `radius` wide stands getting off something whose feet are at
   // `at`, facing `yaw`: the first spot it fits on ground within a step of `at`, tried from `from`
-  // metres along the way it faces (behind it, negative) on toward `to`; or null where none does.
+  // metres along the way it faces (behind it, negative) on toward `to`; or null where none does. A
+  // rise beside it that it could step up onto is ground, as it is to a body walking.
   stepOff(at: Vec3, yaw: number, from: number, to: number, height: number, radius: number): Vec3 | null {
     const fx = Math.sin(yaw);
     const fz = Math.cos(yaw);
@@ -308,7 +325,8 @@ export class Structures {
       const x = at.x + fx * d;
       const z = at.z + fz * d;
       const y = this.groundAt(x, z, at.y + STEP_UP);
-      if (Math.abs(y - at.y) <= STEP_UP && this.fits(x, z, y, height, radius)) return { x, y, z };
+      if (Math.abs(y - at.y) > STEP_UP || !this.fits(x, z, y, height)) continue;
+      if (!this.touches(x, z, { head: y + height, reach: y + STEP_UP, radius })) return { x, y, z };
     }
     return null;
   }
@@ -583,12 +601,17 @@ export class Structures {
       const lz = Math.max(-p.hd, Math.min(p.hd, oz + dz * t));
       return o.y + d.y * t <= p.base + p.top(lx, lz) + 1e-9;
     };
-    for (let t = t0; t <= t1; t += RAY_STEP) {
-      if (!under(t)) continue;
+    let above = t0; // the last sample over the top
+    for (let t = t0; t <= t1;) {
+      if (!under(t)) {
+        above = t;
+        // What the ray has landed on already may lie under this top by less than a step: try there too.
+        t = best && t < t1 && t + RAY_STEP > t1 ? t1 : t + RAY_STEP;
+        continue;
+      }
       let face: Face | null;
       if (t > t0) {
         // Under a sloped top from above: narrow the crossing down between this sample and the last.
-        let above = t - RAY_STEP;
         for (let k = 0; k < 12; k++) {
           const mid = (above + t) / 2;
           if (under(mid)) t = mid;
