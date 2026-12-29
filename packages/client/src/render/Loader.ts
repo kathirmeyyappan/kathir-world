@@ -93,6 +93,24 @@ export class Loader {
     this.things.push({ item, status: 'pending' });
   }
 
+  // Does a job at a spot in its turn among the rest, once, and says when it's done: for what
+  // something else decides the need of (an interior's parts, Interiors.ts).
+  once(at: Pick<Loadable, 'x' | 'z' | 'r'>, job: () => Job): Promise<void> {
+    return new Promise((done, fail) =>
+      this.add({
+        ...at,
+        load: function* () {
+          try {
+            yield* job();
+            done();
+          } catch (e: unknown) {
+            fail(e);
+          }
+        },
+      }),
+    );
+  }
+
   // Once a frame, with the player at (x, z): lets one far thing go and brings back what's come within
   // reach, CHECKS things a frame; begins the nearest pending things while there's room for them;
   // then steps the jobs that aren't waiting, round and round, until they're all waiting or done or

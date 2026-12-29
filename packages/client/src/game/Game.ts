@@ -17,7 +17,6 @@ import {
   touchesPickup,
   shutAt,
   WORLD_GROUND,
-  WORLD_OUTLINE,
   DOOR_REACH,
   lookVector,
   movesHelp,
@@ -96,6 +95,7 @@ import {
   hourAt,
   growthAt,
   iceAt,
+  minesDepth,
   iceShift,
   underWay,
   type Audibility,
@@ -159,6 +159,8 @@ import { FrostLayer } from '../render/Frost';
 import { Loader } from '../render/Loader';
 import { Models } from '../render/models/Models';
 import { buildBoostPads } from '../render/BoostPads';
+import { MINES_AIR } from '../render/mines/look';
+import { Mines } from '../render/mines/Mines';
 import { buildSkyline } from '../render/Skyline';
 import { PodiumsView } from '../render/Podiums';
 import { buildStructures } from '../render/Structures';
@@ -473,11 +475,12 @@ export class Game {
     buildStructures(this.engine, WORLD_STRUCTURES, this.loader);
     buildBoostPads(this.engine, ROAD_PADS, this.loader);
     this.podiums = new PodiumsView(this.engine, this.loader);
-    buildSkyline(this.engine, WORLD_OUTLINE, ROAD_RAISED.flat(), WORLD_STRUCTURES.list, this.loader);
+    buildSkyline(this.engine, WORLD_GROUND, ROAD_RAISED.flat(), WORLD_STRUCTURES.list, this.loader);
     this.frost = new FrostLayer(this.engine, WORLD_STRUCTURES.list, WORLD_GROUND);
     this.propsView = new PropsView(this.engine, this.props);
     this.interiors = new Interiors(INTERIOR_BUILDINGS, (door) => this.models.ajar(door));
     this.models = new Models(this.engine, this.loader, this.interiors);
+    new Mines(this.engine, this.environment, this.loader, this.interiors);
     this.driving = new Driving(this.engine);
     this.rescuers = new Rescuers(this.engine.scene);
     this.starter = new Starter(this.engine);
@@ -1641,7 +1644,9 @@ export class Game {
       const scenery = this.staged ?? this.game.scenery;
       this.daytime.follow(scenery, this.tick, dt);
       this.environment.light(
-        this.lighting.set(this.daytime.day, this.daytime.light, this.daytime.sun, this.daytime.moon),
+        this.lighting
+          .set(this.daytime.day, this.daytime.light, this.daytime.sun, this.daytime.moon)
+          .under(MINES_AIR, minesDepth(this.camera.position) / MINES_AIR.deep),
       );
       this.podiums.show(this.lighting.day, this.lighting.shown);
       // Ice is underfoot as the room has it, and drawn once the ground is the day it lies on.

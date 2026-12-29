@@ -11,11 +11,14 @@ import {
   OUTSIDE_HEIGHT,
   hexagonCorners,
   topOf,
+  type Ground,
+  type Hollow,
   type Raised,
   type Structure,
   type WorldPart,
 } from '@world/shared';
 import type { Engine } from './Engine';
+import { dugOut } from './hollows';
 import type { Loader } from './Loader';
 import { perScene } from './perScene';
 import { over, raisedGround } from './RaisedGround';
@@ -50,7 +53,7 @@ const blackIn = perScene((scene) => {
 
 export function buildSkyline(
   engine: Engine,
-  floor: readonly WorldPart[],
+  ground: Ground,
   raised: readonly Raised[],
   structures: readonly Structure[],
   loader: Loader,
@@ -64,7 +67,7 @@ export function buildSkyline(
     tile.shapes.push(shape);
     tiles.set(key, tile);
   };
-  for (const part of floor) put(...middleOf(part), () => slab(part));
+  for (const part of ground.parts) put(...middleOf(part), () => slab(part, ground.hollows));
   for (const length of raised) {
     const { x, z } = over(length);
     put(x, z, () => bare(raisedGround(within(length)).data()));
@@ -154,9 +157,9 @@ function middleOf(p: WorldPart): [number, number] {
   return [p.x + r * Math.cos(mid), p.z + r * Math.sin(mid)];
 }
 
-// A part of the floor as its slab, INSIDE the real one: its top, and its sides down to the ground
-// past the edge.
-function slab(p: WorldPart): Shape {
+// A part of the floor as its slab, INSIDE the real one: its top, but for what's dug out of it, and
+// its sides down to the ground past the edge.
+function slab(p: WorldPart, hollows: readonly Hollow[]): Shape {
   const shape: Shape = { positions: [], indices: [] };
   const [top, foot] = [topOf(p) - INSIDE, OUTSIDE_HEIGHT];
   // The slab under a run of edges, each from its left end to its right as the part runs: a top
@@ -164,7 +167,11 @@ function slab(p: WorldPart): Shape {
   const ribbon = (edges: [left: [number, number], right: [number, number]][]) => {
     for (let k = 0; k + 1 < edges.length; k++) {
       const [[a, b], [c, d]] = [edges[k], edges[k + 1]];
-      quad(shape, [a[0], top, a[1]], [b[0], top, b[1]], [d[0], top, d[1]], [c[0], top, c[1]]);
+      for (const piece of dugOut([a, b, d, c], hollows))
+        fan(
+          shape,
+          piece.map(([x, z]) => [x, top, z]),
+        );
       for (const [p0, p1] of [
         [a, c],
         [b, d],
@@ -217,7 +224,11 @@ function slab(p: WorldPart): Shape {
 }
 
 function quad(shape: Shape, a: Spot, b: Spot, c: Spot, d: Spot): void {
+  fan(shape, [a, b, c, d]);
+}
+
+function fan(shape: Shape, corners: readonly Spot[]): void {
   const first = shape.positions.length / 3;
-  shape.positions.push(...a, ...b, ...c, ...d);
-  shape.indices.push(first, first + 1, first + 2, first, first + 2, first + 3);
+  for (const corner of corners) shape.positions.push(...corner);
+  for (let k = 2; k < corners.length; k++) shape.indices.push(first, first + k - 1, first + k);
 }

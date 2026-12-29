@@ -172,20 +172,9 @@ export class Models {
         let mesh: Mesh | null = null;
         interiors.add(`${model.name}:${part.floor}`, {
           load: () =>
-            new Promise<void>((done, fail) =>
-              loader.add({
-                x,
-                z,
-                load: function* () {
-                  try {
-                    mesh = yield* fetchPart(scene, model, part, parent);
-                    done();
-                  } catch (e: unknown) {
-                    fail(e);
-                  }
-                },
-              }),
-            ),
+            loader.once({ x, z }, function* () {
+              mesh = yield* fetchPart(scene, model, part, parent);
+            }),
           unload: () => {
             mesh?.dispose(false, true);
             mesh = null;

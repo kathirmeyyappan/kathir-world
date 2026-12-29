@@ -65,6 +65,7 @@ export * from './content/krustyKrabProfile';
 export { toTower } from './content/tower';
 export { ROAD_PADS, ROAD_RAISED } from './content/roads';
 export { UNEVEN_CELL } from './content/islands';
+export * from './content/yamlMines';
 export * from './sim/vehicles/karts';
 export * from './sim/vehicles/chassis';
 export * from './sim/vehicles/kart';

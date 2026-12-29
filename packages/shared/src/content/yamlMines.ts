@@ -7,9 +7,13 @@
 // into its walls. The sim is given that as three hidden terrains on one grid, the rock under both
 // levels, the rock between them and the rock over them, and the client draws the same triangles
 // (client render/mines/).
+import type { InteriorBuilding, Opening } from '../sim/interiors';
 import { latticeNoise, type Shift } from '../sim/lattice';
-import { MINES_HOLLOW, MINES_YAW, atMines } from '../sim/outline';
+import { MINES_HOLLOW, MINES_YAW, atMines, onMinesPlan } from '../sim/outline';
+import type { Region } from '../sim/regions';
+import { hashSeed, createRng } from '../sim/rng';
 import type { Structure, Terrain } from '../sim/structures';
+import type { Vec3 } from '../sim/types';
 
 // The plan's grid: metres between its samples, and where it starts and stops.
 export const MINES_CELL = 1.5;
@@ -125,14 +129,17 @@ function way(...bends: Bend[]): Way {
   }
   return line;
 }
-// Metres a spot is off a way, and its height where it's nearest.
-function beside(line: Way, u: number, v: number): { off: number; height: number } {
-  let best = { off: Infinity, height: 0 };
+// Metres a spot is off a way, and where it's nearest the way's height and the metres along it.
+function beside(line: Way, u: number, v: number): { off: number; height: number; along: number } {
+  let best = { off: Infinity, height: 0, along: 0 };
+  let along = 0;
   for (let k = 1; k < line.length; k++) {
     const [au, av, from] = line[k - 1];
     const [bu, bv, to] = line[k];
     const { off, at } = segment([u, v], [au, av], [bu, bv]);
-    if (off < best.off) best = { off, height: mix(from, to, at) };
+    const length = Math.hypot(bu - au, bv - av);
+    if (off < best.off) best = { off, height: mix(from, to, at), along: along + length * at };
+    along += length;
   }
   return best;
 }
@@ -189,6 +196,10 @@ const eastWay = way(
 );
 const wayDown = way([90, 26, HALL.floor], [101, 18, -16.5], [97, 9, -18.6], [85, 6, -21.2], [71, 8, DEEP.floor]);
 
+// Each way's size, and the metres daylight gets into it before it's down to a third.
+const THROAT = { half: 5.2, high: 8, lights: 9 };
+const WEST = { half: 2.6, high: 4, lights: 4 };
+const EAST = { half: 2.8, high: 4.5, lights: 4 };
 const LEDGE_HALF = 2; // metres either side of its middle that the ledge is walked on
 const LEDGE_DROP = 3; // metres it drops for each past that, down to the hall's floor
 
@@ -201,10 +212,10 @@ const mouthFloor = (u: number, v: number): number =>
 
 const UPPER: Room[] = [
   chamber([MOUTH.u, MOUTH.v], MOUTH.ru, MOUTH.rv, mouthFloor, MOUTH.high),
-  tunnel(throat, 4.5, 6.5),
+  tunnel(throat, THROAT.half, THROAT.high),
   chamber([HALL.u, HALL.v], HALL.ru, HALL.rv, hallFloor, HALL.high),
-  tunnel(westWay, 2.6, 4),
-  tunnel(eastWay, 2.8, 4.5),
+  tunnel(westWay, WEST.half, WEST.high),
+  tunnel(eastWay, EAST.half, EAST.high),
 ];
 const LOWER: Room[] = [
   tunnel(wayDown, 3.6, 5.5),
@@ -251,6 +262,9 @@ function rockAt(u: number, v: number): Rock {
   } else if (open(lower) && !open(upper)) {
     upper.floor = Math.max(upper.floor, lower.roof);
     upper.roof = Math.max(upper.roof, lower.roof);
+  } else if (open(upper) && lower.roof > upper.floor) {
+    // The lower opens into the upper, and the floor there is whichever's is lower.
+    lower.floor = Math.min(lower.floor, upper.floor);
   }
   const hill = hillTop(u, v);
   // None of the rock under a level's roof comes out of the hill, and out past its foot a way out's
@@ -283,7 +297,79 @@ function layer(top: (r: Rock) => number, under?: (r: Rock) => number): Terrain {
   };
 }
 
+// --- What grows in it --------------------------------------------------------------------------
+
+// Rock grown down from the roofs and up from the floors by the walls, longer the deeper in it is:
+// `long` metres from its foot, sunk in the rock, down where that's negative. The client draws each
+// as a cone in the rock's own mesh; the tall ones off a floor are solid (below), and nothing that
+// hangs comes low enough to be walked into.
+export interface Spike {
+  u: number;
+  v: number;
+  y: number; // its foot, over the island's floor
+  long: number;
+  radius: number; // at its foot
+  upper: boolean; // which level it's in
+}
+const APART = 2; // metres between the spots one could grow at
+const HEADROOM = 4; // metres clear under whatever hangs
+const FOOT = 0.5; // metres of one that's in the rock
+const OFF_WAY = 1.6; // metres clear of the sides of a way that one grows up at
+const SOLID = 1.1; // metres tall that one is solid from
+
+function spikes(rooms: Room[], ways: readonly { line: Way; half: number }[], upper: boolean): Spike[] {
+  const grown: Spike[] = [];
+  const dice = createRng(hashSeed(upper ? 'yaml-mines' : 'yaml-mines-deep'));
+  for (let gu = MINES_GRID.u0; gu < MINES_GRID.u1; gu += APART)
+    for (let gv = MINES_GRID.v0; gv < MINES_GRID.v1; gv += APART) {
+      const [du, dv, hangs, length, grows, height] = Array.from({ length: 6 }, () => dice());
+      const [u, v] = [gu + APART * du, gv + APART * dv];
+      if (v < 1.5) continue; // the mouth's own lip
+      const { floor, roof } = levelAt(rooms, u, v);
+      const inside = Math.max(...rooms.map((room) => room(u, v).in));
+      if (roof - floor < 2 || inside < 0.4) continue;
+      const deep = clamp(-floor / -DEEP.floor, 0.12, 1);
+      const thick = 0.5 + 0.5 * lumps(u, v, 9, true); // they grow in clumps
+      if (hangs < 0.25 + 0.6 * thick) {
+        const long = Math.min(roof - floor - HEADROOM, (0.5 + 4.2 * length ** 2.2) * (0.6 + 0.7 * thick));
+        if (long > 0.4) grown.push({ u, v, y: roof + FOOT, long: -(long + FOOT), radius: 0.14 + 0.13 * long, upper });
+      }
+      const clear = ways.every(({ line, half }) => beside(line, u, v).off > half + OFF_WAY);
+      if (clear && inside < 3.4 && grows < 0.3 + 0.5 * thick) {
+        const long = Math.min(roof - floor - 1.5, (0.5 + 3.6 * height ** 1.6) * (0.45 + 0.85 * deep));
+        if (long > 0.3) grown.push({ u, v, y: floor - FOOT, long: long + FOOT, radius: 0.2 + 0.17 * long, upper });
+      }
+    }
+  return grown;
+}
+export const MINES_SPIKES: Spike[] = [
+  ...spikes(
+    UPPER,
+    [
+      { line: throat, half: THROAT.half - 2.5 },
+      { line: westWay, half: WEST.half },
+      { line: eastWay, half: EAST.half },
+      { line: wayDown, half: 2 },
+    ],
+    true,
+  ),
+  ...spikes(LOWER, [{ line: wayDown, half: 2.4 }], false),
+];
+
+// What of one is bumped into: a post up its middle, as wide as it is a third of the way up.
+const posts: Structure[] = MINES_SPIKES.filter(({ long }) => long - FOOT >= SOLID).map(({ u, v, y, long, radius }) => ({
+  kind: 'box',
+  ...atMines(u, v),
+  y,
+  w: 1.2 * radius,
+  d: 1.2 * radius,
+  h: 0.8 * long,
+  yaw: MINES_YAW + u,
+  hidden: true,
+}));
+
 export const YAML_MINES: Structure[] = [
+  ...posts,
   layer((r) => r.lower.floor),
   layer(
     (r) => r.upper.floor,
@@ -294,3 +380,105 @@ export const YAML_MINES: Structure[] = [
     (r) => r.upper.roof,
   ),
 ];
+
+// Where a teleport here lands: the middle of the main hall.
+export const MINES_HALL: Region = { kind: 'disc', ...atMines(66, 28), r: 7, y: HALL.floor };
+
+// --- Its ways in -----------------------------------------------------------------------------
+
+// Where each way in goes out of the daylight: a plane across it, everything past which is the inside
+// (client render/mines/), drawn only from in there or through it. `at` is a spot in the plane on
+// the way's middle, `out` the way out of the hill there, and `lit` the metres daylight has come by
+// then.
+interface WayIn {
+  at: Spot;
+  out: Spot;
+  lit: number;
+  way: Way;
+  inward: 1 | -1; // whether the way runs in or out
+  along: number; // metres along the way to the plane
+  room: { half: number; high: number; lights: number };
+}
+function wayIn(line: Way, inward: 1 | -1, past: number, lit: number, room: WayIn['room']): WayIn {
+  let along = 0;
+  for (let k = 1; k < line.length; k++) {
+    const [[au, av], [bu, bv]] = [line[k - 1], line[k]];
+    const length = Math.hypot(bu - au, bv - av);
+    if (along + length < past) {
+      along += length;
+      continue;
+    }
+    const t = (past - along) / length;
+    const [du, dv] = [(-inward * (bu - au)) / length, (-inward * (bv - av)) / length];
+    return { at: [mix(au, bu, t), mix(av, bv, t)], out: [du, dv], lit, way: line, inward, along: past, room };
+  }
+  throw new Error('a way in past its end');
+}
+const lengthOf = (line: Way): number => beside(line, line[line.length - 1][0], line[line.length - 1][1]).along;
+const THROAT_IN = wayIn(throat, 1, 10.5, 10, THROAT);
+const WEST_IN = wayIn(westWay, -1, lengthOf(westWay) - 14, 4, WEST);
+const EAST_IN = wayIn(eastWay, -1, lengthOf(eastWay) - 18.5, 4, EAST);
+const WAYS_IN = [THROAT_IN, WEST_IN, EAST_IN];
+
+// Metres in from a way in's plane, along its way, at a spot of the plan.
+const past = (w: WayIn, u: number, v: number): number => w.inward * (beside(w.way, u, v).along - w.along);
+
+// Which side of the ways in a spot of the upper level is on: the plane it's cut by, where it's near
+// one, or null well inside.
+const MOUTH_BACK = 15.6; // v past every bit of the mouth, and short of the hall
+export function minesPlane(u: number, v: number): { at: Spot; out: Spot } | null {
+  if (v < MOUTH_BACK) return THROAT_IN;
+  if (u < 13 && v > 20) return WEST_IN;
+  if (u > 98 && v > 29) return EAST_IN;
+  return null;
+}
+
+// How much daylight reaches a spot of the upper level, 1 under the open sky.
+export function daylightIn(u: number, v: number): number {
+  const plane = minesPlane(u, v);
+  const outside = plane !== null && (u - plane.at[0]) * plane.out[0] + (v - plane.at[1]) * plane.out[1] > 0;
+  if (outside && plane === THROAT_IN) return Math.exp(-Math.max(0, v) / THROAT_IN.room.lights);
+  return Math.max(...WAYS_IN.map((w) => Math.exp(-Math.max(0, w.lit + past(w, u, v)) / w.room.lights)));
+}
+
+// Metres in past the nearest way in a spot of the world is: 0 or less anywhere outside, the mouth
+// and the tops of the ways out among it.
+export function minesDepth({ x, y, z }: Vec3): number {
+  const [u, v] = onMinesPlan(x, z);
+  const [i, j] = [(u - MINES_GRID.u0) / MINES_CELL, (v - MINES_GRID.v0) / MINES_CELL];
+  if (i < 0 || j < 0 || i >= cols - 1 || j >= rows - 1) return 0;
+  const near = [0, 1].flatMap((dj) => [0, 1].map((di) => MINES_ROCK[Math.floor(j) + dj][Math.floor(i) + di]));
+  const roof = Math.max(...near.map((r) => r.upper.roof));
+  if (y > roof || y > Math.max(...near.map((r) => r.hill))) return 0;
+  if (y < UNDER_MOUTH) return DEEP_IN;
+  const plane = minesPlane(u, v);
+  if (plane && (u - plane.at[0]) * plane.out[0] + (v - plane.at[1]) * plane.out[1] >= 0) return 0;
+  return Math.min(DEEP_IN, ...WAYS_IN.map((w) => Math.max(1e-3, past(w, u, v))));
+}
+const UNDER_MOUTH = -8; // metres: under the mouth's floor and over the Deep's roof
+const DEEP_IN = 40; // what's further in than any way in is told apart by
+
+function openingOf({ at: [u, v], out: [du, dv], way: line, room }: WayIn): Opening {
+  const { height } = beside(line, u, v);
+  const half = room.half + 1.5;
+  const [low, high] = [height - 1, height + room.high + 1.5];
+  const corner = (side: number, y: number): Vec3 => ({ ...atMines(u - dv * half * side, v + du * half * side), y });
+  const [a, b] = [atMines(u, v), atMines(u + du, v + dv)];
+  return {
+    corners: [corner(-1, low), corner(1, low), corner(1, high), corner(-1, high)],
+    out: { x: b.x - a.x, y: 0, z: b.z - a.z },
+  };
+}
+
+// The inside as an interior (sim/interiors.ts): dark enough that nothing of it shows from more than
+// `sight` metres off.
+export const MINES_INSIDE = 'yaml-mines';
+export const YAML_MINES_INTERIORS: InteriorBuilding = {
+  ...middle,
+  r: Math.hypot(MINES_GRID.u1 - MINES_GRID.u0, MINES_GRID.v1 - MINES_GRID.v0) / 2,
+  bottom: DEEP.floor,
+  top: HILL_HEIGHT,
+  holds: (at) => minesDepth(at) > 0,
+  sight: 60,
+  interiors: [{ id: MINES_INSIDE, openings: WAYS_IN.map(openingOf), shows: [] }],
+};
