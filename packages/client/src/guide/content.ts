@@ -264,8 +264,7 @@ export const PLACES: Place[] = [
   {
     id: 'yaml-mines',
     grounds: NORTH_ISLAND,
-    summary:
-      'A cave in a hill on the north island, with a lounge in its main hall and the Deep under its mouth. Two tunnels lead out of the back.',
+    summary: 'Inspired by one of the meeting rooms at the Modal New York office. Made it into an actual mine (kinda).',
     facts: [],
     photos: [
       { file: 'yaml-mines-outside', caption: 'The mouth, from the roads' },
