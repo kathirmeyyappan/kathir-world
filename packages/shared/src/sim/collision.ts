@@ -688,9 +688,10 @@ function rise(p: Placed, lx: number, lz: number, ax: number, az: number): number
   return span > 1e-9 ? (p.top(x1, z1) - p.top(x0, z0)) / span : 0;
 }
 
-// The nearest of `spots` to `at`, the earliest of any as near.
+// The nearest of `spots` to `at`, each straight up or down from it or out beside it (where a step up
+// counts for nothing), the earliest of any as near.
 function nearest(at: Vec3, spots: (Vec3 | null)[]): Vec3 {
-  const off = (p: Vec3) => Math.hypot(p.x - at.x, p.y - at.y, p.z - at.z);
+  const off = (p: Vec3) => Math.hypot(p.x - at.x, p.z - at.z) || Math.abs(p.y - at.y);
   return spots.filter((p) => p !== null).reduce((best, p) => (off(p) < off(best) ? p : best));
 }
 
