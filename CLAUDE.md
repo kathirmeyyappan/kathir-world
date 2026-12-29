@@ -1091,7 +1091,8 @@ staircases. List a landmark's there when it's worth navigating by.
 
 A named place is a row in `AREAS` (`content/areas.ts`), the one list of them: its `name`, its
 `grounds`, and its `arrival`, the region a teleport there lands in. The title across the screen as
-you move into it, its name on every map (`MapCanvas.drawNames`: tiny, in one line or two, and only
+you move into it, its name on every map (`MapCanvas.drawNames`: tiny, in one line or two, under the
+middle of its grounds or at its `sign` (the YAML Mines' is before their mouth), and only
 while its grounds are drawn wide enough for it, one up high (`above`: the terrace) only with your
 feet past `HIGH_UP` or the heights showing, and one that `covers` others, the Main Area, only until
 all of theirs fit), its card in the guide and what `/teleport` calls it

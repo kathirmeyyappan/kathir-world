@@ -748,6 +748,8 @@ export const YAML_MINES: Structure[] = [
   ...walk,
 ];
 
+// Where its name goes on a map: before the mouth.
+export const MINES_SIGN = atMines(MOUTH.u, -10);
 // Where a teleport here lands: the middle of the main hall.
 export const MINES_HALL: Region = { kind: 'disc', ...atMines(66, 28), r: 7, y: HALL.floor };
 

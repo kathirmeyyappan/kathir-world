@@ -235,13 +235,13 @@ export class MapCanvas {
   private namesOn(t: Transform, high: boolean): Named[] {
     const covered = new Set(AREAS.flatMap((area) => area.covers ?? []));
     const names = AREAS.filter(({ above }) => above === undefined || high).map((area): Named => {
-      const { x, z, r: metres } = area.grounds;
-      const r = metres / t.scale;
+      const r = area.grounds.r / t.scale;
       const spill = covered.has(area) ? NAME.spill : NAME.alone;
       const lines = linesOf(area.name.toUpperCase(), (2 * r * spill) / NAME.px);
+      const { x, z } = area.sign ?? area.grounds;
       const [px, py] = this.toPixel(t, x, z);
       const width = Math.max(0, ...lines.map((line) => line.length)) * NAME.px;
-      return { area, lines, x: px, y: py + r * NAME.under, width, height: lines.length * NAME.line };
+      return { area, lines, x: px, y: area.sign ? py : py + r * NAME.under, width, height: lines.length * NAME.line };
     });
     const hidden = new Set<Area>();
     for (const { area } of names) {
