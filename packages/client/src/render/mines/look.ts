@@ -7,8 +7,9 @@
 import { MINES_CARPET, MINES_YAW, atMines } from '@world/shared';
 import { TEXEL, glslOf } from '../scenery/colours';
 import type { Underground } from '../scenery/days';
-import { PAINTINGS, onAtlas } from './art';
+import { CELLS, SIZE } from './art';
 import { OF, SEAM } from './facets';
+import { CELL, SCRIBBLES } from './scribbles';
 
 // The ground shader's `side` for the mines' meshes (rock.ts), whose uv is what a facet is of (OF) and
 // how much of the daylight gets there, and whose colour is the light of the lamps on it and how much
@@ -41,7 +42,6 @@ const c = glslOf({
   screen: [0.012, 0.045, 0.04],
   white: [0.86, 0.95, 0.88],
   ochre: [0.72, 0.3, 0.12],
-  charcoal: [0.045, 0.04, 0.04],
   chalk: [0.9, 0.86, 0.74],
   // The cave's own light, by night and by day, and what it fades to.
   glowNight: [0.24, 0.36, 0.38],
@@ -66,32 +66,27 @@ export const MINES_VERTEX = {
 attribute vec4 color;
 varying vec3 vPlan; // where it is on the mines' plan, u, up and v
 varying vec3 vPlanNormal;
+attribute vec2 uv2;
 varying vec4 vLamps;
+varying vec2 vScribble; // pixels across the scribble it's got and down it
 `,
   main: `
   vec3 off = vWorld - vec3(${X.toFixed(4)}, 0.0, ${Z.toFixed(4)});
   vPlan = ${turned('off')};
   vPlanNormal = ${turned('vNormal')};
   vLamps = color;
+  vScribble = uv2;
 `,
 };
 
 const isOf = (kind: number) => `(of > ${f1(kind - 0.5)} && of < ${f1(kind + 0.5)})`;
-// Where a pixel is across a painting and down it, and where on the atlas that is.
-const paintingAt = ({ region, axis, left, right, low, high }: (typeof PAINTINGS)[number]): string => {
-  const [[x0, y0], [x1, y1]] = [onAtlas(region, 0, 0), onAtlas(region, 1, 1)];
-  const v2 = (a: number, b: number) => `vec2(${a.toFixed(5)}, ${b.toFixed(5)})`;
-  return `
-    s = (vec2(vPlan.${axis === 0 ? 'x' : 'z'}, vPlan.y) - ${v2(left, high)}) / ${v2(right - left, low - high)};
-    at = ${v2(x0, y0)} + s * ${v2(x1 - x0, y1 - y0)};`;
-};
-
 // Needs `time`, `daylight` and `dayLight`, the texels' noise, the lattice's and the grid (shaders.ts).
 export const MINES_LOOK = `
 uniform sampler2D minesArt; // every picture in there (art.ts), once the inside is here
 varying vec3 vPlan;
 varying vec3 vPlanNormal;
 varying vec4 vLamps;
+varying vec2 vScribble;
 
 float hash31(vec3 p) {
   p = fract(p * vec3(0.1031, 0.1137, 0.1379));
@@ -215,19 +210,22 @@ vec3 minesFurnished(float of, vec3 n) {
   return ${c.shell} * (0.95 + 0.08 * fine);
 }
 
-// Rock where one of the paintings is on it, worn where the rock's grain stands up, and how far in
-// from the painting's edge the pixel is, a share of the way to where it's all there.
-vec4 minesPainted(float k, vec3 col, vec3 light) {
-  vec2 s;
-  vec2 at;
-  ${PAINTINGS.map((painting, k) => `if (k < ${k}.5) {${paintingAt(painting)}\n  }`).join(' else ')}
-  float edge = min(min(s.x, s.y), min(1.0 - s.x, 1.0 - s.y));
-  float in_ = step(0.0, edge);
-  vec3 paint = texture2D(minesArt, at).rgb * in_ * (0.7 + 0.3 * step(0.3, hash31(floor(vPlan / 0.07))));
+// Rock with a scribble on it, \`k\` which and in what (scatter.ts), worn where the rock's grain stands up.
+vec3 minesScribbled(float k, vec3 col, vec3 light) {
+  float pigment = floor((k + 0.5) / ${f1(SCRIBBLES.length)});
+  k -= pigment * ${f1(SCRIBBLES.length)};
+  float deep = floor((k + 0.5) / ${f1(CELLS.many)});
+  k -= deep * ${f1(CELLS.many)};
+  float down = floor((k + 0.5) / ${f1(CELLS.across)});
+  const vec2 size = vec2(${f1(CELL.w)}, ${f1(CELL.h)});
+  vec2 at = vec2(k - down * ${f1(CELLS.across)}, down) * size + clamp(vScribble, vec2(0.5), size - 0.5);
+  vec3 drawn = texture2D(minesArt, (at + vec2(0.0, ${f1(CELLS.y)})) / ${f1(SIZE)}).rgb;
+  float paint = deep < 0.5 ? drawn.r : deep < 1.5 ? drawn.g : drawn.b;
+  vec2 in_ = step(vec2(0.0), vScribble) * step(vScribble, size);
+  paint = min(1.0, 1.5 * paint) * in_.x * in_.y * (0.75 + 0.25 * step(0.3, hash31(floor(vPlan / 0.03))));
   light = light * 1.1 + 0.36;
-  col = mix(col, ${c.ochre} * light, paint.r);
-  col = mix(col, ${c.charcoal} * light, paint.g);
-  return vec4(mix(col, ${c.chalk} * light, paint.b), smoothstep(0.0, 0.08, edge));
+  vec3 colour = pigment < 0.5 ? ${c.chalk} * light : pigment < 1.5 ? ${c.ochre} * light : minesMineral(vPlan);
+  return mix(col, colour, paint);
 }
 
 // Whatever of the mines isn't the hill's ground, \`of\` what (facets.ts), with \`sky\` of the daylight on it.
@@ -242,7 +240,7 @@ vec3 minesRock(float of, float sky) {
   light += sky * mix(dayLight, ${c.nightLight}, night) * (0.72 + 0.2 * n.y - 0.24 * n.z);
   light *= vLamps.a;
 
-  if (of > ${f1(OF.carpet - 0.5)} && of < ${f1(OF.painted - 0.5)}) {
+  if (of > ${f1(OF.carpet - 0.5)} && of < ${f1(OF.scribbled - 0.5)}) {
     // In lamplight more than the cave's own, so its colours are its own.
     light = mix(light, vec3(dot(light, vec3(0.36, 0.38, 0.26))), 0.7);
     return minesFurnished(of, n) * 1.5 * light / (0.5 + light);
@@ -262,12 +260,9 @@ vec3 minesRock(float of, float sky) {
   float shade = 0.1 + 0.75 * hash21(vec2(floor(bed), 7.0)) + 0.08 * (step(0.88, speck) - step(speck, 0.1));
   vec3 col = mix(${c.rockDark}, ${c.rock}, shade) * light * 1.75;
 
+  if (of > ${f1(OF.scribbled - 0.5)}) col = minesScribbled(of - ${f1(OF.scribbled)}, col, light);
+
   vec2 seam = minesSeam();
-  if (of > ${f1(OF.painted - 0.5)}) {
-    vec4 painted = minesPainted(of - ${f1(OF.painted)}, col, light);
-    col = painted.rgb;
-    seam.y *= 1.0 - painted.a; // the seams thin out to nothing at one
-  }
   float soft = min(fwidth(seam.x), length(fwidth(vPlan))); // it steps from one triangle of theirs to the next
   if (seam.y > 0.0 && seam.x < seam.y + soft) {
     float in_ = 1.0 - smoothstep(seam.y - soft, seam.y + soft, seam.x);

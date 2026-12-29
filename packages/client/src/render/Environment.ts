@@ -428,7 +428,7 @@ export class Environment {
     const shaders = { vertex, fragment: 'worldGround' };
     const mat = new ShaderMaterial(`${name}Mat`, this.engine.scene, shaders, {
       needAlphaTesting: last, // the queue drawn between what's solid and what's seen through
-      attributes: ['position', 'normal', 'uv', 'color'],
+      attributes: ['position', 'normal', 'uv', 'uv2', 'color'],
       defines,
       uniforms: [
         'world',

@@ -19,7 +19,7 @@ export type Spot = readonly [u: number, y: number, v: number]; // on the plan, y
 export type Axis = 0 | 1 | 2; // of a Spot
 
 // What a facet is of (look.ts): the hill and its rock, what shines by itself, and what's furnished.
-// Rock from `painted` up has a painting on it, the one that far along in PAINTINGS (art.ts).
+// Rock from `scribbled` up has a scribble on it (scatter.ts).
 export const OF = {
   ground: 0,
   rock: 1,
@@ -37,7 +37,7 @@ export const OF = {
   metal: 13,
   shell: 14,
   keys: 15,
-  painted: 16,
+  scribbled: 16,
 } as const;
 export type Triple = [number, number, number];
 
@@ -64,7 +64,7 @@ export const SEAM = { side: 6, shift: [12, 88] } as const;
 const NEAR_SEAM = 2; // metres from a seam that its light reaches
 
 // Metres a spot is off the nearest seam in its triangle.
-function offSeam([u, y, v]: Spot): number {
+export function offSeam([u, y, v]: Spot): number {
   const [p, q] = [(u + 0.7 * y) / SEAM.side, (v - 0.4 * y) / SEAM.side];
   const [i, j] = [Math.floor(p), Math.floor(q)];
   const at = (di: number, dj: number) => latticeNoise(i + di, j + dj, SEAM.shift);
@@ -95,24 +95,26 @@ export function along(axis: Axis, far: number): Spot {
   return [axis === 0 ? far : 0, axis === 1 ? far : 0, axis === 2 ? far : 0];
 }
 
+// A flat piece of something, through its corners in order round it, facing `out`.
+export interface Facet {
+  corners: readonly Spot[];
+  out: Spot;
+  of: number;
+  sky?: (at: Spot) => number; // how much daylight there is at a corner, none unless given
+  open?: (at: Spot) => number; // how much of all light gets into it, all unless given
+  lamps?: (at: Spot, out: Spot) => Triple; // the lamps' light on it, or for what shines by itself its own look
+  scribble?: (at: Spot) => readonly [x: number, y: number]; // where it is on the scribble it's got, in pixels
+}
+
 export class Facets {
   private readonly positions: number[] = [];
   private readonly normals: number[] = [];
   private readonly uvs: number[] = [];
+  private readonly uvs2: number[] = [];
   private readonly colors: number[] = [];
   private readonly indices: number[] = [];
 
-  // One through some corners in order round it, facing `out`: how much daylight there is at each,
-  // how much of all light gets into it, and the light of the lamps on it, or for what shines by
-  // itself whatever its own look goes by.
-  add(
-    corners: readonly Spot[],
-    out: Spot,
-    of: number,
-    sky: (at: Spot) => number,
-    open: (at: Spot) => number,
-    lamps: (at: Spot, out: Spot) => Triple = lampsAt,
-  ): void {
+  add({ corners, out, of, sky = () => 0, open = () => 1, lamps = lampsAt, scribble }: Facet): void {
     const first = this.positions.length / 3;
     const [cos, sin] = [Math.cos(MINES_YAW), Math.sin(MINES_YAW)];
     for (const corner of corners) {
@@ -120,6 +122,7 @@ export class Facets {
       this.positions.push(x, corner[1], z);
       this.normals.push(out[0] * cos + out[2] * sin, out[1], out[2] * cos - out[0] * sin);
       this.uvs.push(of, sky(corner));
+      this.uvs2.push(...(scribble?.(corner) ?? [0, 0]));
       this.colors.push(...lamps(corner, out), open(corner));
     }
     for (let k = 1; k + 1 < corners.length; k++) this.indices.push(first, first + k, first + k + 1);
@@ -143,18 +146,12 @@ export class Facets {
           [at[axis], at[b], at[c]] = [spans[axis][side], spans[b][p], spans[c][q]];
           return [at[0], at[1], at[2]];
         });
-        this.add(
-          corners,
-          along(axis, way),
-          of,
-          () => sky,
-          () => 1,
-        );
+        this.add({ corners, out: along(axis, way), of, sky: () => sky });
       }
   }
 
   data(): VertexData {
-    const { positions, normals, uvs, colors, indices } = this;
-    return Object.assign(new VertexData(), { positions, normals, uvs, colors, indices });
+    const { positions, normals, uvs, uvs2, colors, indices } = this;
+    return Object.assign(new VertexData(), { positions, normals, uvs, uvs2, colors, indices });
   }
 }

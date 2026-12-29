@@ -183,21 +183,15 @@ function drawPart(facets: Facets, piece: Furniture, part: Part): void {
       });
       const out: [number, number, number] = [0, 0, 0];
       out[axis] = 2 * side - 1;
-      facets.add(corners, way(turned(still, out)), part.of, () => 0, openAt);
+      facets.add({ corners, out: way(turned(still, out)), of: part.of, open: openAt });
     }
 }
 
 function drawScreen(facets: Facets, piece: Furniture, { of, out, right, up, shows }: Screen): void {
   const spot = spotOf(piece);
   const shown = new Map(SQUARE.map(([p, q]) => [spot([out, right[p], up[q]]), shows(1 - p, 1 - q)] as const));
-  facets.add(
-    [...shown.keys()],
-    wayOf(piece)([1, 0, 0]),
-    of,
-    () => 0,
-    () => 1,
-    (at) => shown.get(at) ?? [0, 0, 0],
-  );
+  const lamps = (at: Spot): Triple => shown.get(at) ?? [0, 0, 0];
+  facets.add({ corners: [...shown.keys()], out: wayOf(piece)([1, 0, 0]), of, lamps });
 }
 
 export function furnish(facets: Facets): void {
@@ -246,17 +240,11 @@ function grow(facets: Facets, { u, v, y, long, radius, way }: Crystal, k: number
       [high0, glow(SHOULDER, 0)],
       [tip, glow(1, 0.5)],
     ]);
+    const lamps = (spot: Spot): Triple => along.get(spot) ?? [0, 0, 0];
     for (const [corners, n] of [
       [[low0, low1, high1, high0], out],
       [[high0, high1, tip], point],
     ] as const)
-      facets.add(
-        corners,
-        [n[0], n[1], n[2]],
-        OF.crystal,
-        () => 0,
-        () => 1,
-        (spot) => along.get(spot) ?? [0, 0, 0],
-      );
+      facets.add({ corners, out: [n[0], n[1], n[2]], of: OF.crystal, lamps });
   }
 }

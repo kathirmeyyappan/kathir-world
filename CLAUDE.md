@@ -553,11 +553,19 @@ couch across from two lawn chairs, a television at the end between them, all of 
 times life size), computers along one wall and racks along the other. `MINES_FURNITURE` is where each
 piece is, the way it faces and its size, and `BULK` the boxes each kind is to the sim, hidden; what it's
 drawn as is the client's (`render/mines/furniture.ts`, a kind's boxes and what its screens show). None
-of what it shows is live: the television's diagram and the paintings on the walls (`PAINTINGS`,
-`render/mines/art.ts`) are strokes and letters drawn by code into one 1024² picture as the inside is
-built, 5 MB with its mips, let go with it. A painting is what it draws, its place in that picture and
-the box on the plan its rock is in, and is its paint's red, green and blue for ochre, charcoal and
-chalk, laid on the rock by the shader.
+of what it shows is live: the television's diagram (`render/mines/sessions.ts`) and what's scribbled
+on the walls are strokes and letters drawn by code (`render/mines/pen.ts`) into one 1024² picture as
+the inside is built (`render/mines/art.ts`), 5 MB with its mips, let go with it.
+
+The scribbles (`SCRIBBLES`, `render/mines/scribbles.ts`) are code, most of it for Modal and much of
+that this repo's own, sums and the odd creature. Each is a row, its lines of writing or a drawing,
+in one of three pigments (chalk, ochre and the mineral's own colour), 84 of them, as many as the
+picture has cells for (a cell in its red, one in its green and one in its blue). `render/mines/scatter.ts`
+deals 180 over the walls all through the cave, seeded, so everyone has them in the same places: each
+where the rock is flat enough to have all of it, clear of the seams, fewer the higher up, and never
+two alike within 24 m. `rock.ts` cuts the walls into bands (`BAND`) so there's room for more than one
+up them. How many and how big is `MANY` and `PIXEL` there. A new one takes another's row, or a
+bigger picture.
 
 It's drawn by `render/mines/`, in the ground's own shader with `MINES` defined
 (`Environment.hillGround`), so the hill is the scenery's ground risen, by night, by day and with a
@@ -569,7 +577,7 @@ colour drifts across the cave and, slowly, with time, brighter by night. In the 
 fades to the cave's own air rather than the sky's (`Lighting.under`, by `minesDepth`, metres past
 the nearest way in). It comes in three: from afar one coarse hill (about 700 triangles, let go past
 `SKYLINE_REACH`), within `NEAR` the hill and its mouth as they are (9,600 triangles in 4 meshes),
-and past a plane across each way in, the inside, an interior (14,000 triangles in 3 meshes, furniture and all, and the timber
+and past a plane across each way in, the inside, an interior (15,500 triangles in 3 meshes, furniture and all, and the timber
 marked as its) built within 25 m of a way in and drawn only from inside or through one. The inside's rock is drawn before anything
 else (`Engine.drawEarly`), since it hides the rest of the world. Its bots' map is the solids alone:
 the ground they walk by doesn't cover the island, so no bot finds its way in.

@@ -122,13 +122,7 @@ function plugsOf(): VertexData {
   const facets = new Facets();
   for (const { corners, out } of MINES_WAYS_IN) {
     const set = corners.map(([u, y, v]) => [u - out[0] * PLUG_BACK, y, v - out[2] * PLUG_BACK] as const);
-    facets.add(
-      set,
-      out,
-      OF.rock,
-      ([u, , v]) => daylightIn(u, v),
-      () => PLUG_SHADE,
-    );
+    facets.add({ corners: set, out, of: OF.rock, sky: ([u, , v]) => daylightIn(u, v), open: () => PLUG_SHADE });
   }
   return facets.data();
 }

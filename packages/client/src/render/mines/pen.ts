@@ -4,7 +4,8 @@ import { createRng } from '@world/shared';
 
 export type Point = readonly [x: number, y: number];
 
-// Each character's strokes on a grid 4 across and 6 down, a digit each for x and y.
+// Each character's strokes on a grid 4 across (3 for most small letters) and 6 down to the line it
+// stands on, a digit each for x and y.
 const LETTERS: Record<string, string> = {
   A: '062046 1434',
   B: '06003041423303 3344453606',
@@ -32,6 +33,32 @@ const LETTERS: Record<string, string> = {
   X: '0046 4006',
   Y: '002340 2326',
   Z: '00400646',
+  a: '12223336 341405162635',
+  b: '0006 0312223335261605',
+  c: '3322120305162635',
+  d: '3036 3322120305162635',
+  e: '04343322120305162635',
+  f: '30201116 0232',
+  g: '3237281807 3322120305162635',
+  h: '0006 0312223336',
+  i: '122226 1636 1020',
+  j: '1222271807 1020',
+  k: '0006 320436',
+  l: '0010152636',
+  m: '0206 03122326 23324346',
+  n: '0206 0312223336',
+  o: '122233352616050312',
+  p: '0208 0312223335261605',
+  q: '3238 3322120305162635',
+  r: '0206 03122233',
+  s: '33221203142435261605',
+  t: '10152636 0232',
+  u: '0205162635 3236',
+  v: '022642',
+  w: '0216243642',
+  x: '0236 3206',
+  y: '0205162635 3237281807',
+  z: '02320636',
   0: '100105163645413010 4105',
   1: '112026 1636',
   2: '01103041420646',
@@ -66,10 +93,38 @@ const LETTERS: Record<string, string> = {
   '#': '1016 3036 0242 0444',
   '@': '343212144441301001051646',
   '!': '2024 2526',
+  '?': '01103041422324 2526',
+  '%': '4006 0010110100 3545463635',
+  '^': '022042',
+  '~': '04133443',
+  '→': '0343 214325',
+  '±': '2024 0242 0646',
+  '·': '2324',
+  '×': '0244 4204',
+  '²': '0010110212',
+  ᵀ: '0020 1012',
+  '√': '03132640',
+  '∫': '403021251606',
+  '∞': '03123443321403',
+  '∂': '10304244361605041343',
+  '∇': '00402600',
+  '≤': '400244 0646',
+  '≠': '0242 0444 3016',
+  Σ: '4000230646',
+  α: '4214051636254342',
+  θ: '100105163645413010 0343',
+  λ: '001046 2206',
+  μ: '0206 05163645 4246',
+  π: '0242 1216 3236',
+  φ: '2026 1201051636453212',
 };
-const ADVANCE = 5.6; // of the grid, from one character to the next
-const SMALL = 0.8; // a small letter is a capital this much the size
+const GAP = 1.6; // of the grid, from one character to the next
 const THIN = 0.15; // of its height, the widest a letter's strokes are
+
+// How far across the grid a character goes, and how many pixels some lettering does, its capitals `high`.
+const across = (char: string): number => (/[a-ln-ux-z]/.test(char) ? 3 : 4);
+export const wide = (words: string, high: number): number =>
+  ([...words].reduce((sum, char) => sum + across(char) + GAP, -GAP) * high) / 6;
 
 export interface Hand {
   wide: number; // pixels across a stroke
@@ -141,19 +196,15 @@ export class Pen {
 
   // Lettering, its capitals `high` pixels, from its top left corner or, `centred`, its top's middle.
   text(words: string, x: number, y: number, high: number, centred = false): void {
-    const unit = high / 6;
-    const sized = (char: string) => (/[a-z]/.test(char) ? SMALL * unit : unit);
-    const long = [...words].reduce((sum, char) => sum + ADVANCE * sized(char), 0) - (ADVANCE - 4) * unit;
-    let at = centred ? x - long / 2 : x;
+    const scale = high / 6;
+    let at = centred ? x - wide(words, high) / 2 : x;
     for (const char of words) {
-      const scale = sized(char);
-      const strokes = LETTERS[char.toUpperCase()]?.split(' ') ?? [];
-      for (const line of strokes)
+      for (const line of LETTERS[char]?.split(' ') ?? [])
         this.stroke(
-          (line.match(/../g) ?? []).map(([gx, gy]): Point => [at + +gx * scale, y + high - (6 - +gy) * scale]),
+          (line.match(/../g) ?? []).map(([gx, gy]): Point => [at + +gx * scale, y + +gy * scale]),
           Math.min(this.hand.wide, THIN * high),
         );
-      at += ADVANCE * scale;
+      at += (across(char) + GAP) * scale;
     }
   }
 
