@@ -471,6 +471,7 @@ export const MINES_STONE: PlanBox[] = ARCHES.flatMap(({ from, to, high }) => [
   { u: [to, to + STONE], y: [-1, high], v: STONE_V },
   { u: [from - STONE - 0.3, to + STONE + 0.3], y: [high, high + STONE], v: [STONE_V[0] - 0.2, STONE_V[1]] },
 ]);
+export const MINES_ARCHES: Structure[] = MINES_STONE.map((stone) => ({ ...block(stone), hidden: true }));
 // In under it, two posts with the beam across them and a block under each end of that.
 const portals = ARCHES.flatMap(({ from, to, high }) => [
   timber([from, from + POST], [0.3, 0.3 + POST], [-1, high - POST]),
@@ -491,7 +492,7 @@ export const MINES_LANTERNS: { u: number; v: number; y: number }[] = [
     }),
   ),
 ];
-// The board over the middle one, for its name in lights (client render/mines/sign.ts), stood on its
+// The board over the middle one, for its name in lights (client render/mines/lights.ts), stood on its
 // lintel.
 export const MINES_BOARD = {
   u: (ARCHES[1].from + ARCHES[1].to) / 2,
@@ -501,11 +502,14 @@ export const MINES_BOARD = {
   v: -0.2,
 };
 const [boardLeft, boardRight] = [MINES_BOARD.u - MINES_BOARD.w / 2, MINES_BOARD.u + MINES_BOARD.w / 2];
+// In two planks, each too low for snow to drift down its front and bury the name.
 const board = [
-  timber(
-    [boardLeft, boardRight],
-    [MINES_BOARD.v, 0.3],
-    [MINES_BOARD.y - MINES_BOARD.h / 2, MINES_BOARD.y + MINES_BOARD.h / 2],
+  ...[-MINES_BOARD.h / 2, 0].map((from) =>
+    timber(
+      [boardLeft, boardRight],
+      [MINES_BOARD.v, 0.3],
+      [MINES_BOARD.y + from, MINES_BOARD.y + from + MINES_BOARD.h / 2],
+    ),
   ),
   ...[boardLeft + 1, boardRight - 1.6].map((u) =>
     timber([u, u + 0.6], [0.3, 1.8], [ARCHES[1].high + STONE - 0.1, MINES_BOARD.y + 1]),
@@ -590,7 +594,7 @@ export const YAML_MINES: Structure[] = [
     (r) => r.upper.roof,
   ),
   ...posts,
-  ...MINES_STONE.map((stone) => ({ ...block(stone), hidden: true })),
+  ...MINES_ARCHES,
   ...portals,
   ...board,
   ...PROPS.flatMap(props),
