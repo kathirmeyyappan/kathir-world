@@ -428,7 +428,7 @@ export class Environment {
     const shaders = { vertex, fragment: 'worldGround' };
     const mat = new ShaderMaterial(`${name}Mat`, this.engine.scene, shaders, {
       needAlphaTesting: last, // the queue drawn between what's solid and what's seen through
-      attributes: ['position', 'normal', 'uv', 'color'],
+      attributes: ['position', 'normal', 'uv', 'uv2', 'uv3', 'color'],
       defines,
       uniforms: [
         'world',
@@ -455,7 +455,7 @@ export class Environment {
         'roadCorner',
         'roadSize',
       ],
-      samplers: ['trackMask', 'roadMask', 'roadDashes'],
+      samplers: ['trackMask', 'roadMask', 'roadDashes', 'minesArt'],
     });
     mat.setFloat('sideOf', side);
     mat.setFloat('relief', 0);

@@ -1,0 +1,252 @@
+// What stands on the floor of the YAML Mines' main hall as it's drawn (the shared package's
+// content/yamlMinesFurniture.ts says where each is), and the crystals grown in it: boxes and prisms
+// in the rock's own mesh and shader (look.ts), lit as the rock is.
+import type { VertexData } from '@babylonjs/core';
+import {
+  COUCH,
+  HALL,
+  LAMP,
+  MINES_CARPET,
+  MINES_CRYSTALS,
+  MINES_FURNITURE,
+  TELEVISION,
+  crystalsOf,
+  type Crystal,
+  type FrameBox,
+  type Furnishing,
+  type Furniture,
+} from '@world/shared';
+import { TELEVISED, onAtlas } from './art';
+import { Facets, OF, type Spot, type Triple } from './facets';
+
+// A box of a piece, in its frame, which may be turned: `tilt` radians back over its back bottom edge,
+// or `lean` to its right over the middle of its foot.
+interface Part extends FrameBox {
+  of: number;
+  tilt?: number;
+  lean?: number;
+}
+// What a piece shows on a flat face a hair proud of `out`: what each pixel of it goes by, at shares
+// of the way across it and down it as it's looked at.
+interface Screen {
+  of: number;
+  out: number;
+  right: FrameBox['right'];
+  up: FrameBox['up'];
+  shows: (across: number, down: number) => Triple;
+}
+
+// The same to the right and the left.
+const pair = (part: Part): Part[] => [part, { ...part, right: [-part.right[1], -part.right[0]] }];
+const row = (many: number, at: (k: number) => Part): Part[] => Array.from({ length: many }, (_, k) => at(k));
+
+const half = COUCH.long / 2;
+const CUSHIONS = 4;
+const cushion = (2 * half - 0.64) / CUSHIONS;
+const seatOf = (k: number): FrameBox['right'] => [
+  -half + 0.32 + k * cushion + 0.02,
+  -half + 0.32 + (k + 1) * cushion - 0.02,
+];
+const SLATS = 5;
+const PARTS: Record<Furnishing, Part[]> = {
+  couch: [
+    { of: OF.cloth, out: [-0.52, 0.5], right: [-half + 0.05, half - 0.05], up: [0.1, 0.32] },
+    ...pair({ of: OF.wood, out: [0.36, 0.46], right: [half - 0.2, half - 0.1], up: [0, 0.1] }),
+    { of: OF.cloth, out: [-0.58, -0.34], right: [-half + 0.05, half - 0.05], up: [0.1, 0.9] },
+    ...pair({ of: OF.cloth, out: [-0.58, 0.54], right: [half - 0.3, half], up: [0.1, 0.68] }),
+    ...row(CUSHIONS, (k) => ({ of: OF.cloth, out: [-0.32, 0.58], right: seatOf(k), up: [0.32, COUCH.seat + 0.02] })),
+    ...row(CUSHIONS, (k) => ({ of: OF.cloth, out: [-0.26, -0.04], right: seatOf(k), up: [0.5, 1], tilt: 0.16 })),
+    { of: OF.shell, out: [-0.06, 0.06], right: [half - 0.95, half - 0.45], up: [0.5, 0.92], tilt: 0.3 },
+    { of: OF.shell, out: [-0.06, 0.06], right: [-half + 0.4, -half + 0.9], up: [0.5, 0.92], tilt: 0.34 },
+  ],
+  'lawn-chair': [
+    // Its back a fan of slats, the middle one tallest.
+    ...row(SLATS, (k) => {
+      const at = (k - (SLATS - 1) / 2) * 0.155;
+      const top = 1.18 - 1.4 * at * at;
+      return { of: OF.slats, out: [-0.3, -0.265], right: [at - 0.066, at + 0.066], up: [0.24, top], tilt: 0.36 };
+    }),
+    ...row(5, (k) => {
+      const at = -0.24 + 0.135 * k;
+      return { of: OF.slats, out: [at, at + 0.115], right: [-0.36, 0.36], up: [0.25 + 0.03 * k, 0.28 + 0.03 * k] };
+    }),
+    ...pair({ of: OF.slats, out: [-0.52, 0.46], right: [0.35, 0.49], up: [0.58, 0.615] }),
+    ...pair({ of: OF.slats, out: [0.3, 0.4], right: [0.37, 0.42], up: [0, 0.58] }),
+    ...pair({ of: OF.slats, out: [-0.46, -0.37], right: [0.37, 0.42], up: [0, 0.58] }),
+    ...pair({ of: OF.slats, out: [-0.44, 0.36], right: [0.32, 0.36], up: [0.14, 0.25] }),
+  ],
+  television: [
+    { of: OF.wood, out: [-0.35, 0.35], right: [-2.3, 2.3], up: [0.08, 0.6] },
+    ...pair({ of: OF.metal, out: [-0.25, 0.25], right: [1.9, 2.05], up: [0, 0.08] }),
+    { of: OF.metal, out: [-0.1, 0.1], right: [-0.5, 0.5], up: [0.6, TELEVISION.from] },
+    {
+      ...{ of: OF.wood, out: [-0.22, 0.12], up: [TELEVISION.from, TELEVISION.to] },
+      right: [-TELEVISION.across / 2, TELEVISION.across / 2],
+    },
+    { of: OF.metal, out: [-0.35, -0.22], right: [-1.7, 1.7], up: [1.5, 3.6] },
+    ...[-0.5, 0.5].map((lean): Part => {
+      const right = [0.12 * Math.sign(lean) - 0.015, 0.12 * Math.sign(lean) + 0.015] as const;
+      return { of: OF.metal, out: [-0.07, -0.04], right, up: [TELEVISION.to, TELEVISION.to + 1.3], lean };
+    }),
+    { of: OF.shell, out: [-0.15, 0.04], right: [-0.24, 0.24], up: [TELEVISION.to, TELEVISION.to + 0.1] },
+  ],
+  table: [
+    { of: OF.wood, out: [-0.45, 0.45], right: [-0.8, 0.8], up: [0.36, 0.42] },
+    ...pair({ of: OF.wood, out: [-0.4, -0.32], right: [0.67, 0.75], up: [0, 0.36] }),
+    ...pair({ of: OF.wood, out: [0.32, 0.4], right: [0.67, 0.75], up: [0, 0.36] }),
+    // A laptop, its screen to the couch, and a mug.
+    { of: OF.keys, out: [-0.1, 0.18], right: [-0.2, 0.2], up: [0.42, 0.44] },
+    { of: OF.metal, out: [-0.115, -0.1], right: [-0.2, 0.2], up: [0.43, 0.7] },
+    { of: OF.shell, out: [-0.05, 0.03], right: [0.42, 0.5], up: [0.42, 0.52] },
+  ],
+  lamp: [
+    { of: OF.metal, out: [-0.16, 0.16], right: [-0.16, 0.16], up: [0, 0.04] },
+    { of: OF.metal, out: [-0.02, 0.02], right: [-0.02, 0.02], up: [0.04, LAMP.from] },
+    { of: OF.lantern, out: [-0.18, 0.18], right: [-0.18, 0.18], up: [LAMP.from, LAMP.to] },
+  ],
+  desk: [
+    { of: OF.wood, out: [-0.45, 0.4], right: [-1.1, 1.1], up: [0.72, 0.78] },
+    ...pair({ of: OF.metal, out: [-0.4, 0.34], right: [1, 1.06], up: [0, 0.72] }),
+    // A wide screen on its stand, an old deep one beside it, and what they're of.
+    { of: OF.metal, out: [-0.2, -0.14], right: [-0.32, 0.74], up: [0.94, 1.54] },
+    { of: OF.metal, out: [-0.26, -0.02], right: [0.09, 0.33], up: [0.78, 0.8] },
+    { of: OF.metal, out: [-0.24, -0.2], right: [0.17, 0.25], up: [0.8, 1.2] },
+    { of: OF.shell, out: [-0.36, 0.02], right: [-0.96, -0.46], up: [0.84, 1.28] },
+    { of: OF.shell, out: [-0.28, -0.04], right: [-0.86, -0.56], up: [0.78, 0.84] },
+    { of: OF.keys, out: [0.1, 0.28], right: [-0.02, 0.5], up: [0.78, 0.805] },
+    { of: OF.shell, out: [-0.3, 0.2], right: [0.68, 0.92], up: [0, 0.55] },
+  ],
+  rack: [{ of: OF.metal, out: [-0.45, 0.45], right: [-0.4, 0.4], up: [0, 2.2] }],
+};
+
+// Those of a piece, `seed` telling one of its kind from another.
+function screensOf(what: Furnishing, seed: number): Screen[] {
+  const with_ = (other: number) => (across: number, down: number) => [across, down, other] as Triple;
+  switch (what) {
+    case 'television': {
+      const { across, from, to } = TELEVISION;
+      const right = [-across / 2 + 0.13, across / 2 - 0.13] as const;
+      const shows = (s: number, t: number) => [...onAtlas(TELEVISED, s, t), 0] as Triple;
+      return [{ of: OF.picture, out: 0.125, right, up: [from + 0.13, to - 0.13], shows }];
+    }
+    case 'table':
+      return [{ of: OF.code, out: -0.097, right: [-0.18, 0.18], up: [0.45, 0.68], shows: with_(0.5) }];
+    case 'desk':
+      return [
+        { of: OF.code, out: -0.135, right: [-0.29, 0.71], up: [0.97, 1.51], shows: with_(seed) },
+        { of: OF.code, out: 0.025, right: [-0.91, -0.51], up: [0.91, 1.23], shows: with_(seed + 40) },
+      ];
+    case 'rack':
+      return [{ of: OF.leds, out: 0.455, right: [-0.35, 0.35], up: [0.12, 2.08], shows: with_(seed) }];
+    default:
+      return [];
+  }
+}
+
+type Local = readonly [out: number, right: number, up: number];
+const turned = ({ out, right, up, tilt = 0, lean = 0 }: Part, [o, r, y]: Local): Local => {
+  const [po, py] = [o - out[0], y - up[0]];
+  const pr = r - (right[0] + right[1]) / 2;
+  if (lean !== 0)
+    return [o, r - pr + pr * Math.cos(lean) + py * Math.sin(lean), up[0] + py * Math.cos(lean) - pr * Math.sin(lean)];
+  return [out[0] + po * Math.cos(tilt) - py * Math.sin(tilt), r, up[0] + py * Math.cos(tilt) + po * Math.sin(tilt)];
+};
+// A spot of a piece's frame, and a way in it, on the plan.
+const spotOf =
+  ({ u, v, faces: [du, dv], size }: Furniture) =>
+  ([o, r, y]: Local): Spot => [u + size * (du * o + dv * r), HALL.floor + size * y, v + size * (dv * o - du * r)];
+const wayOf =
+  ({ faces: [du, dv] }: Furniture) =>
+  ([o, r, y]: Local): Spot => [du * o + dv * r, y, dv * o - du * r];
+
+const SQUARE = [
+  [0, 0],
+  [1, 0],
+  [1, 1],
+  [0, 1],
+] as const;
+// Metres over the floor by which all the light there is gets to something stood on it.
+const SHADED = 0.6;
+const openAt = ([, y]: Spot): number => 0.55 + 0.45 * Math.min(1, (y - HALL.floor) / SHADED);
+
+function drawPart(facets: Facets, piece: Furniture, part: Part): void {
+  const [spot, way] = [spotOf(piece), wayOf(piece)];
+  const spans = [part.out, part.right, part.up];
+  const still = { ...part, out: [0, 0], right: [0, 0], up: [0, 0] } as const;
+  for (const axis of [0, 1, 2] as const)
+    for (const side of [0, 1] as const) {
+      if (axis === 2 && side === 0 && part.up[0] === 0) continue;
+      const [b, c] = [(axis + 1) % 3, (axis + 2) % 3];
+      const corners = SQUARE.map(([p, q]) => {
+        const at: [number, number, number] = [0, 0, 0];
+        [at[axis], at[b], at[c]] = [spans[axis][side], spans[b][p], spans[c][q]];
+        return spot(turned(part, at));
+      });
+      const out: [number, number, number] = [0, 0, 0];
+      out[axis] = 2 * side - 1;
+      facets.add({ corners, out: way(turned(still, out)), of: part.of, open: openAt });
+    }
+}
+
+function drawScreen(facets: Facets, piece: Furniture, { of, out, right, up, shows }: Screen): void {
+  const spot = spotOf(piece);
+  const shown = new Map(SQUARE.map(([p, q]) => [spot([out, right[p], up[q]]), shows(1 - p, 1 - q)] as const));
+  const lamps = (at: Spot): Triple => shown.get(at) ?? [0, 0, 0];
+  facets.add({ corners: [...shown.keys()], out: wayOf(piece)([1, 0, 0]), of, lamps });
+}
+
+export function furnish(facets: Facets): void {
+  facets.box(MINES_CARPET, OF.carpet, 0, (axis, way) => axis === 1 && way < 0);
+  for (const [k, piece] of MINES_FURNITURE.entries()) {
+    for (const part of PARTS[piece.what]) drawPart(facets, piece, part);
+    for (const screen of screensOf(piece.what, k)) drawScreen(facets, piece, screen);
+  }
+}
+
+const SIDES = 6;
+const SHOULDER = 0.76; // of the way along a crystal that it starts to its point
+
+export function crystals(): VertexData {
+  const facets = new Facets();
+  for (const cluster of MINES_CRYSTALS)
+    for (const [k, crystal] of crystalsOf(cluster).entries()) grow(facets, crystal, k);
+  return facets.data();
+}
+
+// A crystal: a prism, a little wider at the shoulder than at its foot, cut to a point.
+function grow(facets: Facets, { u, v, y, long, radius, way }: Crystal, k: number): void {
+  // Two ways square to it and to each other.
+  const flat = Math.hypot(way[0], way[2]) || 1;
+  const p: Spot = way[0] === 0 && way[2] === 0 ? [1, 0, 0] : [way[2] / flat, 0, -way[0] / flat];
+  const q: Spot = [way[1] * p[2] - way[2] * p[1], way[2] * p[0] - way[0] * p[2], way[0] * p[1] - way[1] * p[0]];
+  const at = (share: number, wide: number, turn: number): Spot => {
+    const [a, b] = [radius * wide * Math.cos(turn), radius * wide * Math.sin(turn)];
+    return [
+      u + way[0] * share * long + a * p[0] + b * q[0],
+      y + way[1] * share * long + a * p[1] + b * q[1],
+      v + way[2] * share * long + a * p[2] + b * q[2],
+    ];
+  };
+  const tip = at(1, 0, 0);
+  for (let side = 0; side < SIDES; side++) {
+    const [from, to] = [side, side + 1].map((n) => (2 * Math.PI * n) / SIDES + k);
+    const middle = (from + to) / 2;
+    const out = [0, 1, 2].map((n) => Math.cos(middle) * p[n] + Math.sin(middle) * q[n]);
+    const point = [0, 1, 2].map((n) => 0.8 * out[n] + 0.6 * way[n]);
+    const [low0, low1, high0, high1] = [at(0, 0.8, from), at(0, 0.8, to), at(SHOULDER, 1, from), at(SHOULDER, 1, to)];
+    const glow = (share: number, edge: number): Triple => [share, edge, 0];
+    const along = new Map<Spot, Triple>([
+      [low0, glow(0, 0)],
+      [low1, glow(0, 1)],
+      [high1, glow(SHOULDER, 1)],
+      [high0, glow(SHOULDER, 0)],
+      [tip, glow(1, 0.5)],
+    ]);
+    const lamps = (spot: Spot): Triple => along.get(spot) ?? [0, 0, 0];
+    for (const [corners, n] of [
+      [[low0, low1, high1, high0], out],
+      [[high0, high1, tip], point],
+    ] as const)
+      facets.add({ corners, out: [n[0], n[1], n[2]], of: OF.crystal, lamps });
+  }
+}
