@@ -546,6 +546,8 @@ clusters off its floors, its walls and its roofs (`MINES_CRYSTALS`, each on the 
 one off a floor 1.1 m or taller is a post to the sim. What's built in it (the timber frames, the walk, the
 board over the middle arch) is structures like any other. It's all worked out as the module loads,
 so keep what's done to a spot of the grid cheap (about 110 ms in Node; time it when it changes).
+`MINES_ROOMS` is each room again as a line, its floor's height along it and its size, for the maps and the
+guide's floor plans to draw.
 After changing the plan, walk every way through it with `stepPlayer` in a scratch script and look
 for spots of the hollow with nothing under them.
 
@@ -2694,9 +2696,14 @@ rows each time `MapCanvas` draws it until it's all there, coloured by the root o
 road's bank reads beside the tower), with its scale (`Elevation.legend`, which each page styles) and
 the height under the pointer. Any map shows it by handing `MapCanvas.draw` or `drawWorld` the
 picture; the menu's map does too. Its photos are in `public/assets/guide/places/`, filmed with `npm run film -- places`
-(`film/scenes/places.ts`, a shot to each file by name, each place on a day of its own; the rooms and floor plans of SpongeBob's house
+(`film/scenes/places.ts`, a shot to each file by name, each place on a day of its own; the rooms of SpongeBob's house
 are from before it) and halved to 1600 × 900, each with a 480 × 270 `-thumb` for its gallery: a
-place's first is shown big on its card, and the world's own (`WORLD_PHOTOS`) stand under the map. The Gallery tab is the game as it's
+place's first is shown big on its card, and the world's own (`WORLD_PHOTOS`) stand under the map. After a
+place's photos, where it has rooms enough to get lost in, come its floor plans (`guide/plans.ts`, each a
+`Drawing` among the photos, its names hidden while it's a thumb): every floor from above with its front at
+the bottom, and the whole of it cut open, seen from the front. They're drawn as they're shown, from what the
+place is built from (the YAML Mines' `MINES_ROOMS`, the pineapple's profile), so moving a room there moves it
+in the plan; the pineapple's room walls alone are measured off its model, in `plans.ts`. The Gallery tab is the game as it's
 played, three photos to a row (`GALLERY` in `guide/photos.ts`, `public/assets/guide/gallery/`, filmed
 with `npm run film` (see Filming) and halved to its 1x pixels, 1600 × 900 with a 480 × 270 `-thumb`), the gallery page
 (`world.kathirm.com/gallery/`, `packages/client/gallery/index.html` and `src/gallery/`) is that tab alone, and the README's Photo Gallery
@@ -2723,7 +2730,8 @@ strokes `move`, `detour`, `look`, `turn` and `shot`, a crosshair and labels) on 
 canvas, coloured by the `.diagram` rules in `guide.css`. Never colour or size a mark inline or add
 one outside the kit; a mark a diagram needs that the kit lacks is a method and a rule there. Labels
 are plain words like the rest of the guide's, no numbers, short (a line is about 25 characters),
-with `note` for anything beyond the headline. Screenshot every diagram at desktop and phone width
+with `note` for anything beyond the headline. A floor plan (above) is on the same canvas in marks of its own
+(`solid`, `floors`, `stairs`, `doorway`, `thing`, `pointer`). Screenshot every diagram at desktop and phone width
 before the PR and check nothing overlaps. This is the guide's style only; the architecture diagrams
 in `docs/` keep their own.
 

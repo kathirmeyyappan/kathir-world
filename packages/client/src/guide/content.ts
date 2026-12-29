@@ -8,6 +8,7 @@ import {
   KARTS,
   KRUSTY_KRAB_GROUNDS,
   MAIN_DISC,
+  NORTH_ISLAND,
   controlName,
   type AvatarId,
   type BotFlag,
@@ -24,7 +25,8 @@ import {
   TRACK_LENGTH,
 } from '@world/shared';
 import { DRIVING, GET_OUT } from '../ui/legend';
-import type { Photo } from './photos';
+import type { Drawing, Photo, Picture } from './photos';
+import { plan, type PlanId } from './plans';
 import type { AbilityId } from './stats';
 
 export interface Entry {
@@ -197,10 +199,23 @@ export const RESUME_CUBE: Entry = plain(
 );
 
 export interface Place extends Omit<Entry, 'title'> {
-  id: 'pineapple' | 'krusty-krab' | 'welcome-building' | 'anime-building' | 'building4' | 'tower' | 'terrace';
+  id:
+    | 'pineapple'
+    | 'krusty-krab'
+    | 'yaml-mines'
+    | 'welcome-building'
+    | 'anime-building'
+    | 'building4'
+    | 'tower'
+    | 'terrace';
   grounds: Disc; // its area's, whose name is its title (the shared package's content/areas.ts)
-  photos: Photo[];
+  photos: Picture[];
 }
+
+const floorPlan = (id: PlanId, of: string): Drawing => ({
+  draw: () => plan(id, `Floor plan: ${of}`),
+  caption: `Floor plan: ${of}`,
+});
 
 export const MUSIC_TEXT = 'These are the selected soundtracks used as music in the game.';
 
@@ -228,9 +243,10 @@ export const PLACES: Place[] = [
       { file: 'pineapple-kitchen', caption: 'The kitchen' },
       { file: 'pineapple-bathroom', caption: 'The bathroom' },
       { file: 'pineapple-bedroom', caption: 'The bedroom' },
-      { file: 'pineapple-plan-ground-floor', caption: 'Floor plan: the ground floor' },
-      { file: 'pineapple-plan-first-floor', caption: 'Floor plan: the first floor, round the bedroom' },
-      { file: 'pineapple-plan-library', caption: 'Floor plan: the library' },
+      floorPlan('houseFront', 'cut open, from the front'),
+      floorPlan('houseGround', 'the ground floor, from above'),
+      floorPlan('houseUpstairs', 'the first floor, from above'),
+      floorPlan('houseLibrary', 'the library, from above'),
     ],
   },
   {
@@ -243,6 +259,24 @@ export const PLACES: Place[] = [
       { file: 'krusty-krab-end', caption: 'The rope net under one of its arches' },
       { file: 'krusty-krab-inside', caption: 'The dining room' },
       { file: 'krusty-krab-boat', caption: 'The cashier’s boat, under the menu and the order window' },
+    ],
+  },
+  {
+    id: 'yaml-mines',
+    grounds: NORTH_ISLAND,
+    summary:
+      'A cave in a hill on the north island, with a lounge in its main hall and the Deep under its mouth. Two tunnels lead out of the back.',
+    facts: [],
+    photos: [
+      { file: 'yaml-mines-outside', caption: 'The mouth, from the roads' },
+      { file: 'yaml-mines-outside-night', caption: 'The same in Retro' },
+      { file: 'yaml-mines-hall', caption: 'The lounge, in the main hall' },
+      { file: 'yaml-mines-scribbles', caption: 'Scribbles on a wall of the Deep' },
+      { file: 'yaml-mines-desks', caption: 'The computers' },
+      { file: 'yaml-mines-deep', caption: 'The Deep' },
+      floorPlan('minesFront', 'cut open, from the front'),
+      floorPlan('minesUpper', 'the mouth and the main hall, from above'),
+      floorPlan('minesDeep', 'the Deep, from above'),
     ],
   },
   {
