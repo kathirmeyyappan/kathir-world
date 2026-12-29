@@ -3,13 +3,13 @@ import { DAY_IDS, ICE, LEVELS, OUTSIDE_HEIGHT } from '@world/shared';
 import { BASE_FOG_DENSITY } from './Engine';
 import { FLOOR_SIDE, KERB_HEIGHT, KERB_WIDTH } from './Floor';
 import { CELL, DASHES, EDGE_STEP, HEIGHT_STEP, TRACK_HALF } from './RoadMasks';
-import { HILL_SIDE, MINES_LOOK } from './mines/look';
+import { MINES_LOOK, MINES_VERTEX } from './mines/look';
 import { ASPHALT } from './scenery/asphalt';
 import { BANKS } from './scenery/banks';
 import { COVER_PONDS, COVER_SUNK, COVER_UNDER_EYE } from './scenery/Cover';
 import { DAYS, DISC_ACROSS } from './scenery/days';
 import { ICE_GROUND } from './scenery/ice';
-import { TEXEL } from './scenery/colours';
+import { OF } from './mines/facets';
 import { LATTICE_NOISE } from './scenery/lattice';
 import { RETRO } from './scenery/retro';
 
@@ -184,6 +184,9 @@ varying vec3 vNormal;
 varying float vRim;
 varying float vSide;
 varying float vOver;
+#ifdef MINES
+${MINES_VERTEX.head}
+#endif
 void main() {
   vec4 wp = world * vec4(position, 1.0);
   vWorld = wp.xyz;
@@ -191,6 +194,9 @@ void main() {
   vRim = uv.x;
   vSide = uv.y;
   vOver = position.y;
+#ifdef MINES
+${MINES_VERTEX.main}
+#endif
   gl_Position = worldViewProjection * vec4(position, 1.0);
 }
 `;
@@ -258,7 +264,7 @@ varying float vSide;
 // Metres over its mesh's own origin: for a slab's (Floor.ts), over that slab's floor.
 varying float vOver;
 // 0 the floor, 1 the ground past the edge, 2 the kerb, 3 a risen road, 4 the YAML Mines' hill and the
-// rock of its cave (mines/rock.ts); below 0 each vertex's own (vSide, a slab's meshes carrying the
+// rock of its cave (mines/rock.ts, whose material alone is compiled with MINES); below 0 each vertex's own (vSide, a slab's meshes carrying the
 // floor and the kerb both, Floor.ts).
 uniform float sideOf;
 uniform vec3 cameraPos;
@@ -322,7 +328,9 @@ ${ASPHALT}
 ${BANKS}
 ${DAY_IDS.map((id) => DAYS[id].ground).join('\n')}
 ${ICE_GROUND}
+#ifdef MINES
 ${MINES_LOOK}
+#endif
 
 vec3 dayGround(Surface s) {
 ${DAY_IDS.slice(1)
@@ -344,13 +352,15 @@ void main() {
     return;
   }
   vec3 n = normalize(vNormal);
-  // The mines' rock, which the hill's ground gives way to in patches a texel or a few across.
-  bool hill = side > ${HILL_SIDE - 0.5};
-  vec2 texel = floor(p / ${TEXEL});
-  if (hill && vRim > 0.15 + 0.7 * vnoise(texel / 7.0) + 0.1 * hash21(texel)) {
-    gl_FragColor = vec4(mix(minesRock(vWorld, n, vSide), minesFog(vSide, dist), fog), 1.0);
+#ifdef MINES
+  const bool hill = true;
+  if (vRim > ${(0.5 * OF.rock).toFixed(1)}) {
+    gl_FragColor = vec4(mix(minesRock(vRim, vSide), minesFog(vSide, dist), fog), 1.0);
     return;
   }
+#else
+  const bool hill = false;
+#endif
   // On the kerb: lit along both rims of the drop, the top with the band of the face under it and
   // the toe with the band over it, so the border reads as bold seen from above or from the drop;
   // its inner face the grid's colour; and the drop between them gridded.
@@ -375,8 +385,7 @@ void main() {
   float offTrack = 0.0;
   float border = 0.0;
   bool kerbTop = side > 1.5 && !risen && !hill && vOver > ${(KERB_HEIGHT - 0.001).toFixed(3)};
-  // The hill is the ground where it's gentle and a face of rock where it's steep.
-  bool turf = hill && n.y > 0.66 + 0.12 * hash21(texel) + 0.1 * (vnoise(texel / 9.0) - 0.5);
+  bool turf = hill && n.y > 0.62; // the hill's ledges, and not the faces up to them
   bool up = side < 0.5 || top || kerbTop || turf;
   if (trackOn > 0.5 && up) {
     float reading = trackReading();
@@ -423,6 +432,11 @@ void main() {
     if (risen) s.road = 1.0;
     else if (side > 1.5 && !hill) s.road = step(roadReading().x, ${(TRACK_HALF + 2 * KERB_WIDTH).toFixed(1)});
   }
+  Surface lamplit = s; // as Retro's lights are laid on it
+#ifdef MINES
+  lamplit.up = 1.0; // the hill's faces are lit as the ground is
+  s.detail *= turf ? 1.0 : 0.5;
+#endif
   // The ground is Retro's or the day's, one giving way to the other in a moment halfway through
   // dusk: the day's ground goes dark, and only then do Retro's lights come on.
   float dark = 1.0 - smoothstep(0.48, 0.58, daylight);
@@ -434,10 +448,11 @@ void main() {
     if (ice.x > 0.0 && (side < 0.5 || top)) col = icedOver(col, s, road);
     col *= dayLight;
   }
-  if (dark > 0.0) col = mix(col, retroGround(s, lamps), dark);
+  if (dark > 0.0) col = mix(col, retroGround(lamplit, lamps), dark);
   if (side < 0.5 || relief > 0.5) col *= reliefShade(n);
-  // A hill is far steeper than any ripple of the floor: half the shade is all it needs.
-  if (hill) col *= turf ? mix(1.0, reliefShade(n), 0.5) : 1.0 + 0.2 * dot(n.xz, vec2(${RELIEF_LIGHT.x.toFixed(2)}, ${RELIEF_LIGHT.z.toFixed(2)}));
+#ifdef MINES
+  col *= hillShade(dot(n, normalize(vec3(${RELIEF_LIGHT.x.toFixed(2)}, 1.2, ${RELIEF_LIGHT.z.toFixed(2)}))));
+#endif
   if (relief > 0.5) {
     float out_ = length(vWorld.xz - reliefCentre) / reliefRadius;
     col += reliefGlow * vSide * reliefLight(out_, vRim, reliefStrength);

@@ -1,21 +1,24 @@
-// The YAML Mines' rock as meshes: every surface of it there's air against, cut from the same
-// triangles the sim collides with (the shared package's content/yamlMines.ts), so what's drawn is
-// what's bumped into. It comes in two: the `outside` (the hill, the cave's mouth and the ends of
-// the ways out, seen from the island) and the `inside`, everything past the planes across the ways
-// in.
-import { VertexData } from '@babylonjs/core';
+// The YAML Mines' rock as meshes, in flat facets: every surface of it there's air against, from the
+// samples the sim collides with (the shared package's content/yamlMines.ts), each moved a little about
+// the surface it's on so no facet is quite like the next. It comes in two: the `outside` (the hill,
+// the cave's mouth and the ends of the ways out, seen from the island) and the `inside`, everything
+// past the planes across the ways in.
+import type { VertexData } from '@babylonjs/core';
 import {
+  ARCHES,
   MINES_CELL,
   MINES_GRID,
+  MINES_LANTERNS,
   MINES_ROCK,
   MINES_SPIKES,
-  MINES_YAW,
-  atMines,
+  MINES_STONE,
   daylightIn,
+  inDaylight,
   insideHill,
   minesPlane,
   type Spike,
 } from '@world/shared';
+import { Facets, OF, type Axis, type Spot } from './facets';
 
 export type MinesPart = 'outside' | 'inside';
 
@@ -27,22 +30,22 @@ const HEIGHTS = MINES_ROCK.map((row) =>
 );
 
 const UNDER = 0.4; // metres the hill's foot is drawn on down under the ground
-const TURF = 5; // metres in from the hill's foot that the ground outside gives way to bare rock over
+const MOVED = 0.3; // of a cell that a sample is moved by, at most
+const CROWDED = 3.2; // metres between a floor and the roof over it that light gets into it all in
+const FAR_STEP = 3; // cells to each of the far hill's
 
-// A corner of a piece of a surface: where it is on the plan, the rock's heights there and how each
-// rises along u and v.
+// A corner of a piece of a surface: where it is on the plan and the rock's heights there.
 interface Corner {
   u: number;
   v: number;
   heights: number[];
-  rises: number[];
-  node: number; // the sample it is, or -1 for one cut between samples
 }
 
-// Each surface: which height it's at, whether it faces up, what's over 0 everywhere it's
-// drawn, and whether the light of day can get to it (the upper level's).
+// Each surface: which height it's at, the one across the air from it, whether it faces up, what's over 0
+// everywhere it's drawn, and whether the light of day can get to it (the upper level's).
 interface Face {
   height: number;
+  across: number;
   up: boolean;
   where: ((c: Corner) => number)[];
   upper: boolean;
@@ -53,36 +56,30 @@ const over = (a: number, b: number) => (c: Corner) => c.heights[a] - c.heights[b
 const parted = (c: Corner) => over(FLOOR, LOW_ROOF)(c) + 1e-3;
 const joined = (c: Corner) => -parted(c);
 const underHill = (c: Corner) => c.heights[HILL] + UNDER;
+const low = { upper: false, part: 'inside' } as const;
 const FACES: Face[] = [
-  { height: HILL, up: true, where: [over(HILL, ROOF), underHill], upper: true, part: 'outside' },
-  { height: ROOF, up: false, where: [parted, over(HILL, ROOF), over(ROOF, FLOOR)], upper: true, part: null },
-  { height: FLOOR, up: true, where: [parted, over(ROOF, FLOOR), underHill], upper: true, part: null },
-  { height: LOW_ROOF, up: false, where: [parted, over(LOW_ROOF, LOW_FLOOR)], upper: false, part: 'inside' },
-  { height: LOW_FLOOR, up: true, where: [parted, over(LOW_ROOF, LOW_FLOOR)], upper: false, part: 'inside' },
-  { height: ROOF, up: false, where: [joined, over(ROOF, LOW_FLOOR)], upper: false, part: 'inside' },
-  { height: LOW_FLOOR, up: true, where: [joined, over(ROOF, LOW_FLOOR)], upper: false, part: 'inside' },
+  { height: HILL, across: HILL, up: true, where: [over(HILL, ROOF), underHill], upper: true, part: 'outside' },
+  {
+    height: ROOF,
+    across: FLOOR,
+    up: false,
+    where: [parted, over(HILL, ROOF), over(ROOF, FLOOR)],
+    upper: true,
+    part: null,
+  },
+  { height: FLOOR, across: ROOF, up: true, where: [parted, over(ROOF, FLOOR), underHill], upper: true, part: null },
+  { height: LOW_ROOF, across: LOW_FLOOR, up: false, where: [parted, over(LOW_ROOF, LOW_FLOOR)], ...low },
+  { height: LOW_FLOOR, across: LOW_ROOF, up: true, where: [parted, over(LOW_ROOF, LOW_FLOOR)], ...low },
+  { height: ROOF, across: LOW_FLOOR, up: false, where: [joined, over(ROOF, LOW_FLOOR)], ...low },
+  { height: LOW_FLOOR, across: ROOF, up: true, where: [joined, over(ROOF, LOW_FLOOR)], ...low },
 ];
 
-// A spike's shape: how wide it is at shares of the way to its tip, and the sides to it.
-const RINGS = [
-  [0, 1],
-  [0.3, 0.52],
-  [0.68, 0.24],
-  [1, 0],
-] as const;
-const SIDES = 6;
-
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
-function between(a: Corner, b: Corner, t: number): Corner {
-  const mix = (p: number[], q: number[]) => p.map((v, k) => lerp(v, q[k], t));
-  return {
-    u: lerp(a.u, b.u, t),
-    v: lerp(a.v, b.v, t),
-    heights: mix(a.heights, b.heights),
-    rises: mix(a.rises, b.rises),
-    node: -1,
-  };
-}
+const between = (a: Corner, b: Corner, t: number): Corner => ({
+  u: lerp(a.u, b.u, t),
+  v: lerp(a.v, b.v, t),
+  heights: a.heights.map((height, k) => lerp(height, b.heights[k], t)),
+});
 
 // The part of a piece where `f`, which runs evenly across it, is over 0.
 function cut(piece: Corner[], f: (c: Corner) => number): Corner[] {
@@ -99,97 +96,62 @@ function cut(piece: Corner[], f: (c: Corner) => number): Corner[] {
   return kept.length >= 3 ? kept : [];
 }
 
-// A mesh in the making, one vertex to each sample of a surface however many pieces share it.
-class Mesh {
-  readonly positions: number[] = [];
-  readonly normals: number[] = [];
-  readonly uvs: number[] = [];
-  readonly indices: number[] = [];
-  private readonly known = new Map<number, number>();
-
-  add(piece: Corner[], face: Face): void {
-    const [first, ...rest] = piece.map((corner) => this.vertex(corner, face));
-    for (let k = 0; k + 1 < rest.length; k++) this.indices.push(first, rest[k], rest[k + 1]);
-  }
-
-  private vertex(c: Corner, face: Face): number {
-    const key = 2 * (5 * c.node + face.height) + (face.upper ? 1 : 0);
-    const known = c.node < 0 ? undefined : this.known.get(key);
-    if (known !== undefined) return known;
-    const n = this.positions.length / 3;
-    if (c.node >= 0) this.known.set(key, n);
-    const { x, z } = atMines(c.u, c.v);
-    this.positions.push(x, c.heights[face.height], z);
-    const [du, dv] = [c.rises[2 * face.height], c.rises[2 * face.height + 1]];
-    const [cos, sin] = [Math.cos(MINES_YAW), Math.sin(MINES_YAW)];
-    const way = (face.up ? 1 : -1) / Math.hypot(du, 1, dv);
-    this.normals.push(-(du * cos + dv * sin) * way, way, (du * sin - dv * cos) * way);
-    // How much of it is the cave's bare rock rather than the ground's, and how much daylight gets
-    // to it (shaders.ts, HILL_SIDE).
-    const rock = face.height === HILL ? 0 : face.height === FLOOR ? insideHill(c.u, c.v) / TURF : 1;
-    this.uvs.push(Math.max(0, Math.min(1, rock)), face.upper ? daylightIn(c.u, c.v) : 0);
-    return n;
-  }
-
-  // A spike of the rock: rings round it, each narrower than a cone's would be and a little askew.
-  grow({ u, v, y, long, radius, upper }: Spike): void {
-    const foot = this.positions.length / 3;
-    const { x, z } = atMines(u, v);
-    const sky = upper ? daylightIn(u, v) : 0;
-    const askew = (k: number) => 0.25 * radius * Math.sin(9.1 * u + 5.3 * v + 2.4 * k);
-    RINGS.forEach(([up, wide], ring) => {
-      for (let k = 0; k < (wide > 0 ? SIDES : 1); k++) {
-        const a = MINES_YAW + u + (2 * Math.PI * (k + 0.5 * ring)) / SIDES;
-        const w = radius * wide * (1 + 0.18 * Math.sin(3 * a + u));
-        const lean = Math.min(1, 3 * up);
-        this.positions.push(
-          x + w * Math.cos(a) + lean * askew(ring),
-          y + long * up,
-          z + w * Math.sin(a) + lean * askew(ring + 7),
-        );
-        const rise = Math.sign(long) * Math.min(1, radius / Math.abs(long));
-        const n = Math.hypot(1, rise);
-        this.normals.push(Math.cos(a) / n, rise / n, Math.sin(a) / n);
-        this.uvs.push(1, sky);
-      }
-      if (ring === 0) return;
-      const [below, here] = [foot + (ring - 1) * SIDES, foot + ring * SIDES];
-      for (let k = 0; k < SIDES; k++) {
-        const next = (k + 1) % SIDES;
-        if (wide === 0) this.indices.push(below + k, here, below + next);
-        else this.indices.push(below + k, here + k, below + next, below + next, here + k, here + next);
-      }
-    });
-  }
-
-  data(): VertexData {
-    const { positions, normals, uvs, indices } = this;
-    return Object.assign(new VertexData(), { positions, normals, uvs, indices });
-  }
+// The way a flat piece faces, up or down.
+function facing([a, b, ...rest]: readonly Spot[], up: boolean): Spot {
+  const c = rest[rest.length - 1];
+  const [p, q] = [b, c].map((to) => [to[0] - a[0], to[1] - a[1], to[2] - a[2]]);
+  const n = [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]];
+  const long = (Math.hypot(...n) || 1) * (n[1] > 0 === up ? 1 : -1);
+  return [n[0] / long, n[1] / long, n[2] / long];
 }
 
-// One of the rock's meshes, as a loader's job (Loader.ts) that yields after each row of the plan:
-// with a sample to every `step` of the plan's own, the sim's own triangles at 1.
-export function* minesRock(part: MinesPart, step: number): Generator<void, VertexData> {
-  const mesh = new Mesh();
-  const [rows, cols] = [HEIGHTS.length, HEIGHTS[0].length];
-  const at = (i: number, j: number) => HEIGHTS[Math.max(0, Math.min(rows - 1, j))][Math.max(0, Math.min(cols - 1, i))];
-  const corner = (i: number, j: number): Corner => ({
-    u: MINES_GRID.u0 + i * MINES_CELL,
-    v: MINES_GRID.v0 + j * MINES_CELL,
-    heights: at(i, j),
-    rises: at(i, j).flatMap((_, k) => [
-      (at(i + step, j)[k] - at(i - step, j)[k]) / (2 * step * MINES_CELL),
-      (at(i, j + step)[k] - at(i, j - step)[k]) / (2 * step * MINES_CELL),
-    ]),
-    node: j * cols + i,
-  });
-  const row = (j: number) => Array.from({ length: Math.ceil(cols / step) }, (_, k) => corner(k * step, j));
+function lay(facets: Facets, piece: Corner[], face: Face): void {
+  const corners = piece.map(({ u, v, heights }): Spot => [u, heights[face.height], v]);
+  const gap = new Map(piece.map((c, k) => [corners[k], Math.abs(over(face.across, face.height)(c))]));
+  const middle = (k: 0 | 2) => corners.reduce((sum, at) => sum + at[k] / corners.length, 0);
+  const ground = face.height === HILL || (face.height === FLOOR && insideHill(middle(0), middle(2)) < 0);
+  facets.add(
+    corners,
+    facing(corners, face.up),
+    ground ? OF.ground : OF.rock,
+    (at) => (face.upper ? daylightIn(at[0], at[2]) : 0),
+    (at) => (ground ? 1 : 0.4 + 0.6 * Math.min(1, (gap.get(at) ?? CROWDED) / CROWDED)),
+  );
+}
+
+const hash = (a: number, b: number): number => {
+  const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
+  return s - Math.floor(s);
+};
+const { cols, rows } = MINES_GRID;
+const heightsAt = (i: number, j: number) => HEIGHTS[Math.min(rows, j)][Math.min(cols, i)];
+// The rock at a corner of the grid, moved off it unless it's of the cliff's front, which is square.
+function cornerAt(i: number, j: number): Corner {
+  const [u, v] = [MINES_GRID.u + i * MINES_CELL, MINES_GRID.v + j * MINES_CELL];
+  if (i === 0 || j === 0 || i >= cols || j >= rows || (v > -MINES_CELL && v < 4 * MINES_CELL))
+    return { u, v, heights: heightsAt(i, j) };
+  const [du, dv] = [2 * MOVED * (hash(i, j) - 0.5), 2 * MOVED * (hash(j, i + 0.5) - 0.5)];
+  // On the triangles the sim has between the samples, each cell's split from its low u's far corner.
+  const [i0, j0] = [du < 0 ? i - 1 : i, dv < 0 ? j - 1 : j];
+  const [tu, tv] = [i + du - i0, j + dv - j0];
+  const [a, b, c, d] = [heightsAt(i0, j0), heightsAt(i0 + 1, j0), heightsAt(i0, j0 + 1), heightsAt(i0 + 1, j0 + 1)];
+  const heights = a.map((at, k) =>
+    tu + tv <= 1
+      ? at + (b[k] - at) * tu + (c[k] - at) * tv
+      : d[k] + (c[k] - d[k]) * (1 - tu) + (b[k] - d[k]) * (1 - tv),
+  );
+  return { u: u + du * MINES_CELL, v: v + dv * MINES_CELL, heights };
+}
+
+// One of the rock's meshes, as a loader's job (Loader.ts) that yields after each row of the plan.
+export function* minesRock(part: MinesPart): Generator<void, VertexData> {
+  const facets = new Facets();
+  const row = (j: number) => Array.from({ length: cols + 1 }, (_, i) => cornerAt(i, j));
   let near = row(0);
-  for (let j = step; j < rows; j += step) {
+  for (let j = 1; j <= rows; j++) {
     const far = row(j);
-    for (let k = 0; k + 1 < near.length; k++) {
-      const [a, b, c, d] = [near[k], near[k + 1], far[k + 1], far[k]];
+    for (let i = 0; i < cols; i++) {
+      const [a, b, c, d] = [near[i], near[i + 1], far[i + 1], far[i]];
       // The hill is all outside, and the level under the mouth's all inside; the upper one is cut
       // between them at the planes across the ways in.
       const plane = minesPlane((a.u + c.u) / 2, (a.v + c.v) / 2);
@@ -203,19 +165,98 @@ export function* minesRock(part: MinesPart, step: number): Generator<void, Verte
         ]) {
           let piece = triangle;
           for (const f of face.part ? face.where : [...face.where, ours]) if (piece.length > 0) piece = cut(piece, f);
-          if (piece.length > 0) mesh.add(piece, face);
+          if (piece.length > 0) lay(facets, piece, face);
         }
       }
     }
     near = far;
     yield;
   }
-  if (step > 1) return mesh.data();
   for (const [k, spike] of MINES_SPIKES.entries()) {
     if (k % 32 === 0) yield;
-    const plane = spike.upper ? minesPlane(spike.u, spike.v) : null;
-    const out = !!plane && (spike.u - plane.at[0]) * plane.out[0] + (spike.v - plane.at[1]) * plane.out[1] > 0;
-    if (out === (part === 'outside')) mesh.grow(spike);
+    if ((spike.upper && inDaylight(spike.u, spike.v)) === (part === 'outside')) grow(facets, spike);
   }
-  return mesh.data();
+  if (part === 'outside') for (const stone of MINES_STONE) facets.box(stone, OF.stone, 1);
+  return facets.data();
+}
+
+// A spike's shape: how wide it is at shares of the way to its tip, and the sides to it.
+const RINGS = [
+  [0, 1],
+  [0.34, 0.5],
+  [1, 0],
+] as const;
+const SIDES = 5;
+
+// A spike of the rock, each ring of it a little askew of the last.
+function grow(facets: Facets, { u, v, y, long, radius, upper }: Spike): void {
+  const askew = (k: number) => 0.3 * radius * Math.sin(9.1 * u + 5.3 * v + 2.4 * k);
+  const at = (ring: number, k: number): Spot => {
+    const [up, wide] = RINGS[ring];
+    const a = u + (2 * Math.PI * (k + 0.5 * ring)) / SIDES;
+    const lean = Math.min(1, 3 * up);
+    return [
+      u + radius * wide * Math.cos(a) + lean * askew(ring),
+      y + long * up,
+      v + radius * wide * Math.sin(a) + lean * askew(ring + 7),
+    ];
+  };
+  const sky = upper ? daylightIn(u, v) : 0;
+  // Out from its middle, whichever way round its corners go.
+  const side = (corners: Spot[]): void => {
+    const n = facing(corners, true);
+    const outward = (corners[0][0] - u) * n[0] + (corners[0][2] - v) * n[2] >= 0 ? 1 : -1;
+    facets.add(
+      corners,
+      [n[0] * outward, n[1] * outward, n[2] * outward],
+      OF.rock,
+      () => sky,
+      (spot) => 0.6 + 0.4 * Math.min(1, Math.abs(spot[1] - y) / 1.5),
+    );
+  };
+  for (let k = 0; k < SIDES; k++) {
+    side([at(0, k), at(0, k + 1), at(1, k)]);
+    side([at(1, k), at(0, k + 1), at(1, k + 1)]);
+    side([at(1, k), at(1, k + 1), at(2, 0)]);
+  }
+}
+
+// The lanterns of a part, each on its hook.
+export function lanterns(part: MinesPart): VertexData {
+  const facets = new Facets();
+  for (const { u, v, y } of MINES_LANTERNS) {
+    if ((v < MINES_CELL || inDaylight(u, v)) !== (part === 'outside')) continue;
+    const hung = (axis: Axis, way: number) => axis === 1 && way > 0;
+    facets.box({ u: [u - 0.04, u + 0.04], y: [y - 0.45, y], v: [v - 0.04, v + 0.04] }, OF.stone, 0, hung);
+    facets.box({ u: [u - 0.22, u + 0.22], y: [y - 1.05, y - 0.45], v: [v - 0.22, v + 0.22] }, OF.lantern, 0);
+  }
+  return facets.data();
+}
+
+// The hill from afar: its outside alone, at a few cells to each of its own, its arches dark.
+export function* farHill(): Generator<void, VertexData> {
+  const facets = new Facets();
+  const [hill] = FACES;
+  const at = (i: number, j: number): Corner => ({
+    u: MINES_GRID.u + Math.min(cols, i) * MINES_CELL,
+    v: MINES_GRID.v + Math.min(rows, j) * MINES_CELL,
+    heights: heightsAt(i, j),
+  });
+  for (let j = 0; j < rows; j += FAR_STEP) {
+    for (let i = 0; i < cols; i += FAR_STEP) {
+      const [a, b, c, d] = [at(i, j), at(i + FAR_STEP, j), at(i + FAR_STEP, j + FAR_STEP), at(i, j + FAR_STEP)];
+      for (const triangle of [
+        [a, b, d],
+        [c, d, b],
+      ]) {
+        const piece = cut(triangle, underHill);
+        if (piece.length > 0) lay(facets, piece, hill);
+      }
+    }
+    yield;
+  }
+  for (const { from, to, high } of ARCHES)
+    facets.box({ u: [from, to], y: [0, high], v: [-0.4, 0] }, OF.rock, 0, (axis, way) => axis !== 2 || way > 0);
+  for (const stone of MINES_STONE) facets.box(stone, OF.stone, 1);
+  return facets.data();
 }

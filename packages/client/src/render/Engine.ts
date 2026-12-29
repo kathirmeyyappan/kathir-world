@@ -34,7 +34,7 @@ export class Engine {
   readonly engine: BabylonEngine;
   readonly scene: Scene;
   readonly picture: Picture;
-  private readonly glowing = new Set<number>(); // the meshes that glow (`glow`), by uniqueId
+  private readonly glowing = new Map<number, Color3 | null>(); // the meshes that glow (`glow`), by uniqueId
   private readonly halo: GlowLayer;
   private readonly key: DirectionalLight;
   private readonly fill: HemisphericLight;
@@ -81,10 +81,11 @@ export class Engine {
     this.halo = new GlowLayer('glow', this.scene, { mainTextureRatio: 0.25, blurKernelSize: 24 });
     this.halo.intensity = 0.8;
     this.halo.customEmissiveColorSelector = (mesh, _subMesh, material, result) => {
-      if (this.glowing.has(mesh.uniqueId) && material instanceof StandardMaterial) {
-        const level = (material.emissiveTexture?.level ?? 1) * this.clearTo(mesh);
-        const { r, g, b } = material.emissiveColor;
-        result.set(r * level, g * level, b * level, material.alpha);
+      const own = material instanceof StandardMaterial ? material : null;
+      const colour = this.glowing.get(mesh.uniqueId) ?? (this.glowing.has(mesh.uniqueId) && own?.emissiveColor);
+      if (colour) {
+        const level = (own?.emissiveTexture?.level ?? 1) * this.clearTo(mesh);
+        result.set(colour.r * level, colour.g * level, colour.b * level, own?.alpha ?? 1);
       } else result.set(0, 0, 0, 1);
     };
 
@@ -122,10 +123,11 @@ export class Engine {
     this.fill.groundColor.copyFrom(bounce);
   }
 
-  // Gives a mesh a soft halo of its own light (its material's emissive colour and texture), hidden
-  // by anything in front of it and thinned by the fog as the mesh is.
-  glow(mesh: AbstractMesh): void {
-    this.glowing.add(mesh.uniqueId);
+  // Gives a mesh a soft halo of its own light (its material's emissive colour and texture, or for one
+  // in a shader of its own the `colour` given), hidden by anything in front of it and thinned by the
+  // fog as the mesh is.
+  glow(mesh: AbstractMesh, colour: Color3 | null = null): void {
+    this.glowing.set(mesh.uniqueId, colour);
     mesh.onDisposeObservable.add(() => this.glowing.delete(mesh.uniqueId));
   }
 

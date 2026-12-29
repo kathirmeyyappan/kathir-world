@@ -144,7 +144,7 @@ export class Environment {
   // it lies in, and writing no depth, so each of its triangles covers the ones before it.
   private createPaint(roads: readonly Road[]): void {
     if (roads.length === 0) return;
-    const material = this.groundMaterial('paint', RISEN_SIDE, true);
+    const material = this.groundMaterial('paint', RISEN_SIDE, { last: true });
     material.disableDepthWrite = true;
     nudge(material);
     const mesh = new Mesh('road-paint', this.engine.scene);
@@ -284,7 +284,7 @@ export class Environment {
     const kind = this.lighting.kind;
     const cover = this.cover;
     if (!isNightScenery(kind) && cover && !this.covers.has(kind)) {
-      const material = this.groundMaterial(`cover-${kind}`, 0, true, 'worldCover');
+      const material = this.groundMaterial(`cover-${kind}`, 0, { last: true, vertex: 'worldCover' });
       material.disableDepthWrite = true;
       const { engine, loader, ground, structures } = this;
       this.covers.set(kind, new CoverField(`cover-${kind}`, cover, material, engine.scene, loader, ground, structures));
@@ -418,12 +418,18 @@ export class Environment {
   }
 
   // A material in the ground's shader, drawing its meshes as `side`; `last`, after everything
-  // solid has been drawn; its vertices placed by `vertex`, the ground's own unless given.
-  private groundMaterial(name: string, side: number, last = false, vertex = 'worldGround'): ShaderMaterial {
+  // solid has been drawn; its vertices placed by `vertex`, the ground's own unless given; compiled
+  // with whatever it `defines`.
+  private groundMaterial(
+    name: string,
+    side: number,
+    { last = false, vertex = 'worldGround', defines = [] as string[] } = {},
+  ): ShaderMaterial {
     const shaders = { vertex, fragment: 'worldGround' };
     const mat = new ShaderMaterial(`${name}Mat`, this.engine.scene, shaders, {
       needAlphaTesting: last, // the queue drawn between what's solid and what's seen through
-      attributes: ['position', 'normal', 'uv'],
+      attributes: ['position', 'normal', 'uv', 'color'],
+      defines,
       uniforms: [
         'world',
         'worldViewProjection',
@@ -488,7 +494,7 @@ export class Environment {
 
   // The ground's look for the YAML Mines' hill and its cave (render/mines/).
   hillGround(): ShaderMaterial {
-    return this.groundMaterial('mines', HILL_SIDE);
+    return this.groundMaterial('mines', HILL_SIDE, { defines: ['#define MINES'] });
   }
 
   releaseGround(mat: ShaderMaterial): void {
