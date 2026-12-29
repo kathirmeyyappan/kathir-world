@@ -1064,12 +1064,12 @@ export class Room {
     }
   }
 
-  // Takes `seat` to a spot for their feet, or by name (whatever its case) to another player, any one
-  // of those called that, or else to a place.
+  // Takes `seat` to a spot for their feet, or as near it as they fit, or by name (whatever its case)
+  // to another player, any one of those called that, or else to a place.
   private teleport(seat: Seat, to: Vec3 | string | null): void {
     const me = seat.state;
     if (to === null) return this.refuse(seat, TELEPORT_USAGE);
-    if (typeof to !== 'string') return placeWalker(me, { ...to, y: to.y + EYE_HEIGHT });
+    if (typeof to !== 'string') return placeWalker(me, this.clearSpot(to));
     const called = this.players.filter((p) => p !== me && p.name.toLowerCase() === to.toLowerCase());
     if (called.length > 0) return placeWalker(me, this.beside(called[Math.floor(this.rng() * called.length)]));
     const area = areaCalled(to);
@@ -1301,6 +1301,14 @@ export class Room {
       if (this.cubes.every((c) => Math.hypot(c.pos.x - spot.x, c.pos.z - spot.z) >= SPAWN_CUBE_MARGIN)) break;
     }
     return spot;
+  }
+
+  // Where a walker sent to `feet` goes, clear of whatever is there (Structures.clearOf): the eye point.
+  private clearSpot(feet: Vec3): Vec3 {
+    const clear = this.structures.as('walker', () =>
+      this.structures.clearOf(feet, EYE_HEIGHT + CAPSULE_TOP, PLAYER_RADIUS),
+    );
+    return { ...clear, y: clear.y + EYE_HEIGHT };
   }
 
   // Where a walker's feet put down at `feet` come to rest (Structures.settle).

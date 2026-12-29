@@ -318,30 +318,66 @@ export class Structures {
   // fit (buried in a slope, inside a wall), the shorter move of up onto the top of what it's in and
   // out beside it.
   settle(feet: Vec3, height: number, radius: number): Vec3 {
-    const y = Math.max(feet.y, this.groundAt(feet.x, feet.z, feet.y + STEP_UP));
-    if (this.fits(feet.x, feet.z, y, height)) return { x: feet.x, y, z: feet.z };
-    let up = y;
-    while (!this.fits(feet.x, feet.z, up, height)) {
-      const top = this.topOfWhatsIn(feet.x, feet.z, up, height);
-      if (top <= up) break;
-      up = top;
-    }
-    const side = { x: feet.x, y, z: feet.z };
-    this.move(side, 0, 0, { head: y + height, reach: y + STEP_UP, radius });
-    side.y = Math.max(y, this.groundAt(side.x, side.z, y + STEP_UP));
-    const out = Math.hypot(side.x - feet.x, side.z - feet.z);
-    return this.fits(side.x, side.z, side.y, height) && out < up - y ? side : { x: feet.x, y: up, z: feet.z };
+    const at = { ...feet, y: Math.max(feet.y, this.groundAt(feet.x, feet.z, feet.y + STEP_UP)) };
+    return this.fits(at.x, at.z, at.y, height)
+      ? at
+      : nearest(at, [this.clearAbove(at, height), this.clearBeside(at, height, radius)]);
   }
 
-  // The highest top at (x, z) of anything a body there, feet at `feet` and `height` tall, is in.
-  private topOfWhatsIn(x: number, z: number, feet: number, height: number): number {
-    let top = feet;
+  // Where a body `height` tall and `radius` wide goes when sent to `feet`, whatever is there: just
+  // there if it fits, in the air or not; and where it doesn't, the shortest move out of what it's in,
+  // straight up, straight down (never under the floor) or out beside it.
+  clearOf(feet: Vec3, height: number, radius: number): Vec3 {
+    const at = { ...feet, y: Math.max(feet.y, this.ground.height(feet.x, feet.z)) };
+    if (this.fits(at.x, at.z, at.y, height)) return at;
+    const [up, down] = [this.clearAbove(at, height), this.clearBelow(at, height)];
+    return nearest(at, [up, down, this.clearBeside(at, height, radius)]);
+  }
+
+  // The lowest a body fits at or over `at`, on top of whatever it's in there.
+  private clearAbove(at: Vec3, height: number): Vec3 {
+    let y = at.y;
+    while (!this.fits(at.x, at.z, y, height)) {
+      const { top } = this.whatsIn(at.x, at.z, y, height);
+      if (top <= y) break;
+      y = top;
+    }
+    return { ...at, y };
+  }
+
+  // The highest a body fits at or under `at`, its head against whatever it's in there, or null with
+  // no room for it over the floor.
+  private clearBelow(at: Vec3, height: number): Vec3 | null {
+    let y = at.y;
+    while (!this.fits(at.x, at.z, y, height)) {
+      y = this.whatsIn(at.x, at.z, y, height).base - height - 1e-6;
+      if (!(y >= this.ground.height(at.x, at.z))) return null;
+    }
+    return { ...at, y };
+  }
+
+  // Where a body at `at` stands pushed out of the side of whatever it's in, or null where it doesn't
+  // fit there either.
+  private clearBeside(at: Vec3, height: number, radius: number): Vec3 | null {
+    const side = { ...at };
+    this.move(side, 0, 0, { head: at.y + height, reach: at.y + STEP_UP, radius });
+    side.y = Math.max(at.y, this.groundAt(side.x, side.z, at.y + STEP_UP));
+    return this.fits(side.x, side.z, side.y, height) ? side : null;
+  }
+
+  // The lowest underside and the highest top at (x, z) of everything a body there, feet at `feet` and
+  // `height` tall, is in.
+  private whatsIn(x: number, z: number, feet: number, height: number): { base: number; top: number } {
+    const all = { base: Infinity, top: feet };
     for (const p of this.near(x, z, x, z, feet, feet + height)) {
       const [lx, lz] = local(p, x, z);
-      if (Math.abs(lx) <= p.hw && Math.abs(lz) <= p.hd && p.base < feet + height)
-        top = Math.max(top, p.base + p.top(lx, lz));
+      if (Math.abs(lx) > p.hw || Math.abs(lz) > p.hd || p.base >= feet + height) continue;
+      const top = p.base + p.top(lx, lz);
+      if (top <= feet + 1e-6) continue;
+      all.base = Math.min(all.base, p.base);
+      all.top = Math.max(all.top, top);
     }
-    return top;
+    return all;
   }
 
   // The ladder a walker at (x, z) with its feet at `feet`, looking along `yaw`, can take hold of:
@@ -650,6 +686,12 @@ function rise(p: Placed, lx: number, lz: number, ax: number, az: number): number
   const [x1, z1] = [clampX(lx + ax * HAND), clampZ(lz + az * HAND)];
   const span = Math.hypot(x1 - x0, z1 - z0);
   return span > 1e-9 ? (p.top(x1, z1) - p.top(x0, z0)) / span : 0;
+}
+
+// The nearest of `spots` to `at`, the earliest of any as near.
+function nearest(at: Vec3, spots: (Vec3 | null)[]): Vec3 {
+  const off = (p: Vec3) => Math.hypot(p.x - at.x, p.y - at.y, p.z - at.z);
+  return spots.filter((p) => p !== null).reduce((best, p) => (off(p) < off(best) ? p : best));
 }
 
 // World (x, z) in a structure's local frame.

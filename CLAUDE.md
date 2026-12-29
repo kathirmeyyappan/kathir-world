@@ -1030,7 +1030,9 @@ feet past `HIGH_UP` or the heights showing, and one that `covers` others, the Ma
 all of theirs fit), its card in the guide and what `/teleport` calls it
 (`wordFor`: SpongeBob's House is `spongebobs-house`) all come from that row, so a place is renamed,
 moved or added there alone (a building's name is in `BUILDING_NAMES`). `/teleport` takes a player's
-whole name in any case, one at random of those sharing it, before a place's.
+whole name in any case, one at random of those sharing it, before a place's. A spot inside
+something solid lands its player the shortest move out of it, straight up, straight down or out
+beside it (`Structures.clearOf`).
 
 ## Scenery
 
