@@ -316,7 +316,8 @@ export class Structures {
 
   // Where a body `height` tall and `radius` wide stands getting off something whose feet are at
   // `at`, facing `yaw`: the first spot it fits on ground within a step of `at`, tried from `from`
-  // metres along the way it faces (behind it, negative) on toward `to`; or null where none does.
+  // metres along the way it faces (behind it, negative) on toward `to`; or null where none does. A
+  // rise beside it that it could step up onto is ground, as it is to a body walking.
   stepOff(at: Vec3, yaw: number, from: number, to: number, height: number, radius: number): Vec3 | null {
     const fx = Math.sin(yaw);
     const fz = Math.cos(yaw);
@@ -324,7 +325,8 @@ export class Structures {
       const x = at.x + fx * d;
       const z = at.z + fz * d;
       const y = this.groundAt(x, z, at.y + STEP_UP);
-      if (Math.abs(y - at.y) <= STEP_UP && this.fits(x, z, y, height, radius)) return { x, y, z };
+      if (Math.abs(y - at.y) > STEP_UP || !this.fits(x, z, y, height)) continue;
+      if (!this.touches(x, z, { head: y + height, reach: y + STEP_UP, radius })) return { x, y, z };
     }
     return null;
   }
