@@ -511,8 +511,8 @@ wire: server and client both build the world from that file.
   `worldTop: true` on them so their tops map alike. The same goes for anything else the client
   draws: never lay a decal, glow or second mesh exactly on a surface.
 - Client cost: the renderer merges pieces with the same look in the same 48 m square into one mesh,
-  so draw calls stay in the tens however many pieces there are. The world's 16,384 pieces (5,820
-  drawn; the house's rooms and shell are 7,516 hidden pieces, the Krusty Krab 175, the YAML Mines 41, the islands' uneven
+  so draw calls stay in the tens however many pieces there are. The world's 16,419 pieces (5,820
+  drawn; the house's rooms and shell are 7,516 hidden pieces, the Krusty Krab 175, the YAML Mines 76, the islands' uneven
   ground 140 and the roads' 2,703: their risen banks, a block and a wedge to each 4 m of a graded
   climb, their decks and their boost pads) render as
   about 90 meshes (about 15 in view at once; the roads' built ramps are 12 pieces in 9 of them, a
@@ -540,23 +540,36 @@ there (`Room`). `rockAt` is all of that at a corner of the grid. The sim is give
 hidden terrains (the rock under both levels, between them, and over them), standing in the ground
 dug away under it (`MINES_HOLLOW`), and the client draws the same samples, so a room is moved,
 widened or added on the plan alone. Spikes grow from the roofs and by the walls (`MINES_SPIKES`,
-445, seeded, longer the deeper), clear of the ways and none hanging within 4 m of a floor; one off
-a floor 1.1 m or taller is a post to the sim. What's built in it (the timber frames, the walk, the
+439, seeded, longer the deeper), clear of the ways and the lounge and none hanging within 4 m of a
+floor, and crystals of the minerals stand in clusters off its floors and roofs (`MINES_CRYSTALS`);
+one off a floor 1.1 m or taller is a post to the sim. What's built in it (the timber frames, the walk, the
 board over the middle arch) is structures like any other. It's all worked out as the module loads,
 so keep what's done to a spot of the grid cheap (about 110 ms in Node; time it when it changes).
 After changing the plan, walk every way through it with `stepPlayer` in a scratch script and look
 for spots of the hollow with nothing under them.
 
+The main hall is furnished (`content/yamlMinesFurniture.ts`): a lounge in the middle of a carpet (a
+couch across from two lawn chairs, a television at the end between them, all of it `LOUNGE.size`
+times life size), computers along one wall and racks along the other. `MINES_FURNITURE` is where each
+piece is, the way it faces and its size, and `BULK` the boxes each kind is to the sim, hidden; what it's
+drawn as is the client's (`render/mines/furniture.ts`, a kind's boxes and what its screens show). None
+of what it shows is live: the television's diagram and the paintings on the walls (`PAINTINGS`,
+`render/mines/art.ts`) are strokes and letters drawn by code into one 1024² picture as the inside is
+built, 5 MB with its mips, let go with it. A painting is what it draws, its place in that picture and
+the box on the plan its rock is in, and is its paint's red, green and blue for ochre, charcoal and
+chalk, laid on the rock by the shader.
+
 It's drawn by `render/mines/`, in the ground's own shader with `MINES` defined
 (`Environment.hillGround`), so the hill is the scenery's ground risen, by night, by day and with a
 track in play. `rock.ts` lays the rock in flat facets, each corner moved a little within the
-surface it's on; `facets.ts` bakes how much daylight, lantern light and shade reaches each corner,
-so nothing in there is a light (`MINES_LANTERNS` are where they hang); `look.ts` paints it, rock in beds with seams of mineral whose
+surface it's on; `facets.ts` bakes how much daylight, lamplight (the lanterns', the lounge's, the
+crystals') and shade reaches each corner, and says what each facet is of (`OF`), so nothing in there is
+a light (`MINES_LANTERNS` are where those hang); `look.ts` paints it, rock in beds with seams of mineral whose
 colour drifts across the cave and, slowly, with time, brighter by night. In the dark everything
 fades to the cave's own air rather than the sky's (`Lighting.under`, by `minesDepth`, metres past
 the nearest way in). It comes in three: from afar one coarse hill (about 700 triangles, let go past
 `SKYLINE_REACH`), within `NEAR` the hill and its mouth as they are (9,600 triangles in 4 meshes),
-and past a plane across each way in, the inside, an interior (20,500 triangles, and the timber
+and past a plane across each way in, the inside, an interior (14,000 triangles in 3 meshes, furniture and all, and the timber
 marked as its) built within 25 m of a way in and drawn only from inside or through one. The inside's rock is drawn before anything
 else (`Engine.drawEarly`), since it hides the rest of the world. Its bots' map is the solids alone:
 the ground they walk by doesn't cover the island, so no bot finds its way in.

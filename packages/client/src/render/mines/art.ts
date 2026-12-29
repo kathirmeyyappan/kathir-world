@@ -533,12 +533,26 @@ function canvas(w: number, h: number): CanvasRenderingContext2D {
   return ctx;
 }
 
-// The atlas, as a loader's job (Loader.ts) that yields between its pictures.
+// The atlas, as a loader's job (Loader.ts) that yields between its pictures. Each is read back as it's
+// painted, which is when the browser draws it.
 export function* minesArt(scene: Scene): Generator<void, Texture> {
+  const pixels = new Uint8Array(4 * SIZE * SIZE);
+  const read = ({ x, y, w, h }: Region, from: CanvasRenderingContext2D) => {
+    const { data } = from.getImageData(x, y, w, h);
+    for (let row = 0; row < h; row++)
+      pixels.set(data.subarray(4 * row * w, 4 * (row + 1) * w), 4 * ((y + row) * SIZE + x));
+  };
   const ctx = canvas(SIZE, SIZE);
   ctx.save();
   televise(new Pen(ctx, { wide: 1.1 }));
   ctx.restore();
+  read(TELEVISED, ctx);
+  yield;
+  const wires = canvas(TELEVISED.w, TELEVISED.h);
+  alongWires(wires);
+  const runs = wires.getImageData(0, 0, TELEVISED.w, TELEVISED.h).data;
+  for (let y = 0; y < TELEVISED.h; y++)
+    for (let x = 0; x < TELEVISED.w; x++) pixels[4 * (y * SIZE + x) + 3] = runs[4 * (y * TELEVISED.w + x)];
   for (const [k, { region, wide, paint }] of PAINTINGS.entries()) {
     yield;
     const { x, y, w, h } = region;
@@ -550,25 +564,10 @@ export function* minesArt(scene: Scene): Generator<void, Texture> {
     ctx.globalCompositeOperation = 'lighter';
     paint(new Pen(ctx, { wide, shaky: 0.9, seed: k + 3 }));
     ctx.restore();
+    read(region, ctx);
   }
   yield;
-  const pixels = ctx.getImageData(0, 0, SIZE, SIZE).data;
-  const wires = canvas(TELEVISED.w, TELEVISED.h);
-  alongWires(wires);
-  const runs = wires.getImageData(0, 0, TELEVISED.w, TELEVISED.h).data;
-  for (let k = 3; k < pixels.length; k += 4) pixels[k] = 0;
-  for (let y = 0; y < TELEVISED.h; y++)
-    for (let x = 0; x < TELEVISED.w; x++) pixels[4 * (y * SIZE + x) + 3] = runs[4 * (y * TELEVISED.w + x)];
-  yield;
-  const picture = RawTexture.CreateRGBATexture(
-    new Uint8Array(pixels.buffer),
-    SIZE,
-    SIZE,
-    scene,
-    true,
-    false,
-    Texture.TRILINEAR_SAMPLINGMODE,
-  );
+  const picture = RawTexture.CreateRGBATexture(pixels, SIZE, SIZE, scene, true, false, Texture.TRILINEAR_SAMPLINGMODE);
   picture.wrapU = picture.wrapV = Texture.CLAMP_ADDRESSMODE;
   return picture;
 }
