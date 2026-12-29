@@ -4,7 +4,7 @@
 // (Interiors.ts), built as someone comes to one of them, drawn only from inside or through one, and
 // let go again. Where it isn't drawn each way in is a dark hole.
 import { Color3, Mesh, type Scene, type ShaderMaterial, type VertexData } from '@babylonjs/core';
-import { MINES_INSIDE, MINES_WAYS_IN, YAML_MINES_INTERIORS } from '@world/shared';
+import { MINES_INSIDE, MINES_WAYS_IN, YAML_MINES_INTERIORS, daylightIn } from '@world/shared';
 import type { Engine } from '../Engine';
 import type { Environment } from '../Environment';
 import type { Interiors } from '../Interiors';
@@ -18,6 +18,7 @@ import { Facets, OF } from './facets';
 // it's fog where one gives way to the other.
 const NEAR = 160;
 const PLUG_BACK = 0.6; // metres in past a way in's plane that the dark across it stands
+const PLUG_SHADE = 0.4; // of the light on the rock round it, what's on it
 
 const LIGHTS_GLOW = new Color3(0.2, 0.75, 0.16);
 const LANTERN_GLOW = new Color3(0.8, 0.45, 0.12);
@@ -102,7 +103,8 @@ function gone(meshes: Mesh[]): [] {
   return [];
 }
 
-// The dark across each way in: rock no light gets to.
+// The dark across each way in: rock in the shade, as lit by the day as what's round it, so from where
+// it's seen it's the tunnel's own dim end.
 function plugsOf(): VertexData {
   const facets = new Facets();
   for (const { corners, out } of MINES_WAYS_IN) {
@@ -111,8 +113,8 @@ function plugsOf(): VertexData {
       set,
       out,
       OF.rock,
-      () => 0,
-      () => 0,
+      ([u, , v]) => daylightIn(u, v),
+      () => PLUG_SHADE,
     );
   }
   return facets.data();

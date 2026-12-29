@@ -137,7 +137,7 @@ vec3 minesRock(float of, float sky) {
   vec3 col = mix(${c.rockDark}, ${c.rock}, shade) * light * 1.75;
 
   vec2 seam = minesSeam();
-  float soft = fwidth(seam.x);
+  float soft = min(fwidth(seam.x), length(fwidth(vPlan))); // it steps from one triangle of theirs to the next
   if (seam.y > 0.0 && seam.x < seam.y + soft) {
     float in_ = 1.0 - smoothstep(seam.y - soft, seam.y + soft, seam.x);
     float core = 1.0 - smoothstep(0.35 * seam.y - soft, 0.35 * seam.y + soft, seam.x);

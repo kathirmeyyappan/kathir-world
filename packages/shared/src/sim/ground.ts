@@ -104,6 +104,10 @@ export function hollow(corners: Hollow['corners'], floor: number): Hollow {
   const [xs, zs] = [corners.map(([x]) => x), corners.map(([, z]) => z)];
   const middle = (v: number[]) => (Math.min(...v) + Math.max(...v)) / 2;
   const [x, z] = [middle(xs), middle(zs)];
+  corners.forEach(([ax, az], k) => {
+    const [[bx, bz], [cx, cz]] = [corners[(k + 1) % corners.length], corners[(k + 2) % corners.length]];
+    if ((bx - ax) * (cz - bz) - (bz - az) * (cx - bx) <= 0) throw new Error(`a hollow turns in at ${bx}, ${bz}`);
+  });
   return { corners, floor, x, z, r: Math.max(...corners.map(([cx, cz]) => Math.hypot(cx - x, cz - z))) };
 }
 

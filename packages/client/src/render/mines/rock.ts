@@ -55,6 +55,8 @@ const over = (a: number, b: number) => (c: Corner) => c.heights[a] - c.heights[b
 // Where there's rock between the levels, and where there's none: the lower one opens into the upper.
 const parted = (c: Corner) => over(FLOOR, LOW_ROOF)(c) + 1e-3;
 const joined = (c: Corner) => -parted(c);
+const indoors = (c: Corner) => insideHill(c.u, c.v);
+const outdoors = (c: Corner) => -indoors(c);
 const underHill = (c: Corner) => c.heights[HILL] + UNDER;
 const low = { upper: false, part: 'inside' } as const;
 const FACES: Face[] = [
@@ -105,11 +107,9 @@ function facing([a, b, ...rest]: readonly Spot[], up: boolean): Spot {
   return [n[0] / long, n[1] / long, n[2] / long];
 }
 
-function lay(facets: Facets, piece: Corner[], face: Face): void {
+function lay(facets: Facets, piece: Corner[], face: Face, ground: boolean): void {
   const corners = piece.map(({ u, v, heights }): Spot => [u, heights[face.height], v]);
   const gap = new Map(piece.map((c, k) => [corners[k], Math.abs(over(face.across, face.height)(c))]));
-  const middle = (k: 0 | 2) => corners.reduce((sum, at) => sum + at[k] / corners.length, 0);
-  const ground = face.height === HILL || (face.height === FLOOR && insideHill(middle(0), middle(2)) < 0);
   facets.add(
     corners,
     facing(corners, face.up),
@@ -153,7 +153,7 @@ export function* minesRock(part: MinesPart): Generator<void, VertexData> {
     for (let i = 0; i < cols; i++) {
       const [a, b, c, d] = [near[i], near[i + 1], far[i + 1], far[i]];
       // The hill is all outside, and the level under the mouth's all inside; the upper one is cut
-      // between them at the planes across the ways in.
+      // between them at the planes across the ways in. A way's floor is the hill's ground up to its foot.
       const plane = minesPlane((a.u + c.u) / 2, (a.v + c.v) / 2);
       const out = (p: Corner) => (plane ? (p.u - plane.at[0]) * plane.out[0] + (p.v - plane.at[1]) * plane.out[1] : -1);
       const ours = part === 'outside' ? out : (p: Corner) => -out(p);
@@ -165,7 +165,13 @@ export function* minesRock(part: MinesPart): Generator<void, VertexData> {
         ]) {
           let piece = triangle;
           for (const f of face.part ? face.where : [...face.where, ours]) if (piece.length > 0) piece = cut(piece, f);
-          if (piece.length > 0) lay(facets, piece, face);
+          if (piece.length === 0) continue;
+          if (part === 'inside' || face.height !== FLOOR) lay(facets, piece, face, face.height === HILL);
+          else
+            for (const ground of [true, false]) {
+              const half = cut(piece, ground ? outdoors : indoors);
+              if (half.length > 0) lay(facets, half, face, ground);
+            }
         }
       }
     }
@@ -250,7 +256,7 @@ export function* farHill(): Generator<void, VertexData> {
         [c, d, b],
       ]) {
         const piece = cut(triangle, underHill);
-        if (piece.length > 0) lay(facets, piece, hill);
+        if (piece.length > 0) lay(facets, piece, hill, true);
       }
     }
     yield;

@@ -42,9 +42,9 @@ export const HILL_FOOT: readonly Spot[] = [
   [-3, 11],
   [-2, 24],
   [2, 36],
-  [15, 42.5],
-  [28, 41],
-  [38, 45],
+  [14, 41.5],
+  [28, 44.5],
+  [38, 46.5],
   [50, 49],
   [62, 48.5],
   [74, 49],
@@ -219,6 +219,7 @@ const BROW = [5.4, 8.4, 5.4]; // metres of cliff over each
 const THROAT_TOP = -1.4;
 const SILL = 0.2; // metres over the island's floor that a way out comes up to
 const LEDGE = -3 * MINES_CELL; // the height of the way out off the hall's back wall
+const SHY = 0.06; // metres the rock is under the boards of the landing laid over it
 // The walk up the hall's back wall to it, between these two lines.
 const WALK = { from: 38.8, to: 42 } as const;
 const throat = way(
@@ -231,13 +232,14 @@ const throat = way(
   [48, 31, HALL.floor],
 );
 // Up out of the throat, and out of the hill's back left.
-const westWay = way([19, 14.5, -2.6], [10, 19, -2.2], [6.5, 27, -1], [0, 32, SILL], [-8, 35, SILL]);
+const westWay = way([19, 14.5, -2.6], [10, 19, -2.2], [6.5, 27, -0.3], [4, 29, SILL], [0, 32, SILL], [-8, 35, SILL]);
 // From the top of the walk up the hall's back wall, and out of the hill's back right.
 const eastWay = way(
-  [90, 38.8, LEDGE],
-  [97, 36, -4.4],
-  [104.5, 33, -2.6],
-  [106, 39, -0.9],
+  [90, 40.6, LEDGE - SHY],
+  [95, 39.4, LEDGE - SHY],
+  [100, 34.5, -2.9],
+  [104, 33, -1.5],
+  [105.5, 38, SILL],
   [103, 45, SILL],
   [101, 51, SILL],
 );
@@ -407,7 +409,7 @@ function spikes(rooms: Room[], ways: readonly { line: Way; half: number }[], upp
       if (v < ARCH_DEEP) continue;
       const { floor, roof } = levelAt(rooms, u, v);
       const inside = Math.max(...rooms.map((room) => room(u, v).in));
-      if (roof - floor < 2 || inside < 0.4) continue;
+      if (roof - floor < 2 || inside < 0.4 || hillTop(u, v) < roof + 2 * FOOT) continue;
       const deep = clamp(-floor / -DEEP.floor, 0.12, 1);
       const thick = 0.5 + 0.5 * lumps(u, v, 9, true); // they grow in clumps
       if (hangs < 0.25 + 0.6 * thick) {
@@ -456,8 +458,8 @@ const timber = (u: Span, v: Span, y: Span): Box => block({ u, v, y }, 'wood');
 
 const PROPS = [
   { line: throat, half: 4.2, high: 5.4, spots: [9, 18, 27, 36, 45] },
-  { line: westWay, half: 2.1, high: 3.6, spots: [8, 15] },
-  { line: eastWay, half: 2.1, high: 3.6, spots: [3, 12, 19] },
+  { line: westWay, half: 2.1, high: 3.6, spots: [8, 14.5, 21] },
+  { line: eastWay, half: 2.1, high: 3.6, spots: [3, 11, 18.5] },
   { line: wayDown, half: 2.8, high: 4.4, spots: [14, 23, 34] },
 ];
 
@@ -574,7 +576,7 @@ const walk = [
   ...flight(50, 64, HALL.floor),
   ...landing(64, 69, HALF_WAY),
   ...flight(69, 83, HALF_WAY),
-  ...landing(83, 93, LEDGE),
+  ...landing(83, 95.5, LEDGE),
 ];
 
 export const YAML_MINES: Structure[] = [
