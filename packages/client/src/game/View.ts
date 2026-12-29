@@ -115,6 +115,10 @@ export function screenBoom(boom: Boom, fov: number, aspect: number): Boom {
 }
 const SKIN = 0.25; // metres the camera keeps off a wall the boom runs into
 const FLOOR = 0.15; // metres the camera keeps above the ground when the boom dips under it
+// How far the camera keeps off what's beside, over and under it, in times the nearest it draws: past
+// where the corners of its picture reach, by enough for rock drawn a little proud of the sim's.
+const ROOM = 4;
+const SETTLE = 0.2; // seconds the camera takes to come halfway back to the boom from beside a wall
 // The eyes aim at what the crosshair is on, or a point this far out when nothing is nearer, and no
 // nearer than CONVERGE_MIN ahead of the eyes: the look sent is also what the movement keys are
 // relative to, and a wall at the nose must not swing it round.
@@ -129,6 +133,7 @@ export class View {
   // view, or is eaten (sim/eating.ts).
   watching = false;
   private reach = 1; // how far along its way out the boom is, 0 at the eyes to 1 at its length
+  private aside = [0, 0]; // metres the camera is off the boom, to its right and up, to be clear of walls
 
   toggle(): void {
     this.set(this.mode === 'first' ? 'third' : 'first');
@@ -167,6 +172,7 @@ export class View {
     this.reach = scoped ? 0 : this.reach + (target > this.reach ? step : -step);
     if (this.reach === 0) {
       camera.position.set(eyes.x, eyes.y - dip, eyes.z);
+      this.aside = [0, 0];
       return;
     }
     const out = this.reach * this.reach * (3 - 2 * this.reach); // eased at both ends
@@ -183,6 +189,23 @@ export class View {
     const z = eyes.z + dir.z * along;
     const ground = structures.floor(x, z).y; // past the edge, down in the drop after a dragon
     camera.position.set(x, Math.max(ground + FLOOR, eyes.y + dir.y * along - dip * (1 - out)), z);
+    this.clearSides(camera, yaw, pitch, structures, dt);
+  }
+
+  // Moves the camera across its picture off any wall the boom runs close along, which the corners of
+  // the picture would reach through: at once, and back over a moment, so a row of posts passed by
+  // doesn't shake it. Between two walls too near each other it's halfway.
+  private clearSides(camera: UniversalCamera, yaw: number, pitch: number, structures: Structures, dt: number): void {
+    const room = ROOM * camera.minZ;
+    const right = new Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+    const { x, y, z } = lookDirection(yaw, pitch - Math.PI / 2);
+    for (const [k, way] of [right, new Vector3(x, y, z)].entries()) {
+      const clear = (side: Vector3) => Math.min(2 * room, structures.raycast(camera.position, side, 2 * room)) - room;
+      const [most, least] = [clear(way), -clear(way.negate())];
+      const back = this.aside[k] * 0.5 ** (dt / SETTLE);
+      this.aside[k] = least > most ? (least + most) / 2 : Math.max(least, Math.min(most, back));
+      camera.position.addInPlace(way.scale(this.aside[k]));
+    }
   }
 
   // The look to send: the camera's own at the eyes, else from the eyes to where the camera's centre
