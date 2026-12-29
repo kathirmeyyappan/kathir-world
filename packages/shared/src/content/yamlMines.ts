@@ -15,7 +15,14 @@ import { latticeCell, latticeNoise, type Shift } from '../sim/lattice';
 import { MINES_HOLLOW, MINES_YAW, atMines, onMinesPlan } from '../sim/outline';
 import type { Region } from '../sim/regions';
 import { hashSeed, createRng } from '../sim/rng';
-import { stairs, type Box, type Structure, type StructureMaterial, type Terrain } from '../sim/structures';
+import {
+  entersTerrain,
+  stairs,
+  type Box,
+  type Structure,
+  type StructureMaterial,
+  type Terrain,
+} from '../sim/structures';
 import type { Vec3 } from '../sim/types';
 
 // The plan's grid: metres between its samples, where it starts, and how many cells there are.
@@ -413,6 +420,17 @@ function layer(top: (r: Rock) => number, under?: (r: Rock) => number): Terrain {
     hidden: true,
   };
 }
+const ROCK: Terrain[] = [
+  layer((r) => r.lower.floor),
+  layer(
+    (r) => r.upper.floor,
+    (r) => r.lower.roof,
+  ),
+  layer(
+    (r) => r.hill,
+    (r) => r.upper.roof,
+  ),
+];
 
 // A box between two of the plan's lines each way, and two heights.
 export type Span = readonly [from: number, to: number];
@@ -593,69 +611,105 @@ export const MINES_SPIKES: Spike[] = [
   ...spikes(LOWER, [{ line: wayDown, half: 2.4 }], false),
 ];
 
-// Crystals of the minerals, in clusters off a floor or a roof: `size` metres to the longest, how many,
-// and which way they grow. Each is a prism to a point, `long` metres from its foot along `way`.
+// Crystals of the minerals, which light the cave, in clusters off its floors, its walls and its roofs:
+// `size` metres to the longest, growing `out` of the rock. Each is a prism to a point, `long` metres
+// from its foot along `way`; only whoever draws them asks for them (crystalsOf).
+type Along = readonly [du: number, dy: number, dv: number];
 export interface Crystal {
   u: number;
   v: number;
   y: number;
   long: number;
   radius: number;
-  way: readonly [du: number, dy: number, dv: number];
+  way: Along;
 }
 export interface Cluster {
   u: number;
   v: number;
   y: number;
   size: number;
-  crystals: Crystal[];
+  out: Along;
+  many: number;
 }
 const SPLAY = 0.62; // how far the outermost of a cluster lean, of how far they rise
-const CLUSTERS: [u: number, v: number, size: number, many: number, down?: 'down'][] = [
-  // The hall: its corners, and one from the middle of its roof.
-  [47.5, 24.5, 3.4, 7],
-  [91.2, 36.4, 3.4, 8],
-  [47.4, 41.4, 1.8, 5],
-  [88.6, 21, 2.2, 6],
-  [68, 29, 6, 11, 'down'],
+const [BELOW, ABOVE]: Along[] = [
+  [0, -1, 0],
+  [0, 1, 0],
+];
+const WITHIN = 20; // metres from where it's looked at from that the rock is
+// Each on whatever rock is `toward` from a spot so far over the floor.
+type Grown = [u: number, over: number, v: number, toward: Along, size: number, many: number];
+const CLUSTERS: Grown[] = [
+  // The hall: its corners, its roof, and high up its walls all round.
+  [47.5, 1, 24.5, BELOW, 3.4, 7],
+  [91.2, 1, 36.4, BELOW, 3.4, 8],
+  [47.4, 1, 41.4, BELOW, 1.8, 5],
+  [88.6, 1, 21, BELOW, 2.2, 6],
+  [68, 9, 29, ABOVE, 6, 11],
+  [55.5, 9, 25.5, ABOVE, 3, 7],
+  [82, 9, 33, ABOVE, 3.6, 8],
+  [84, 7, 29, [1, 0.12, 0], 4, 9],
+  [54, 8, 31, [-1, 0.15, 0.1], 3.4, 8],
+  [61, 6, 30, [-0.15, 0.22, -1], 3.2, 8],
+  [79, 5, 29, [0.2, 0.12, -1], 2.6, 7],
+  [66, 9, 33, [0.1, 0.15, 1], 2.8, 7],
   // The throat, round its bend.
-  [11.8, 20.5, 2.6, 6],
-  [26, 36.6, 2.2, 6],
-  [41, 27.5, 1.6, 5],
+  [11.8, 1, 20.5, BELOW, 2.6, 6],
+  [26, 1, 36.6, BELOW, 2.2, 6],
+  [41, 1, 27.5, BELOW, 1.6, 5],
+  [17.5, 3, 27, ABOVE, 2.4, 7],
+  [33, 3, 31.5, ABOVE, 2.2, 6],
 ];
-const DEEP_CLUSTERS: typeof CLUSTERS = [
-  [44.8, 10.5, 4.4, 9],
-  [66.5, 13.6, 2.2, 6],
-  [49.6, 3.8, 2.6, 6],
-  [58, 8, 4.6, 9, 'down'],
-  [101.6, 12.4, 1.8, 5],
+const DEEP_CLUSTERS: Grown[] = [
+  [44.8, 1, 10.5, BELOW, 4.4, 9],
+  [66.5, 1, 13.6, BELOW, 2.2, 6],
+  [49.6, 1, 3.8, BELOW, 2.6, 6],
+  [58, 6, 8, ABOVE, 4.6, 9],
+  [101.6, 1, 12.4, BELOW, 1.8, 5],
+  [63, 4.5, 8, [0.1, 0.15, -1], 2.8, 7],
+  [54, 5, 9, [-0.1, 0.2, 1], 2.4, 7],
 ];
-function cluster(rooms: Room[], [u, v, size, many, down]: (typeof CLUSTERS)[number]): Cluster {
-  const dice = createRng(hashSeed(`yaml-mines-crystals-${u}`));
-  const up = down ? -1 : 1;
-  const { floor, roof } = levelAt(rooms, u, v);
-  const y = down ? roof : floor;
-  const crystals = Array.from({ length: many }, (_, k): Crystal => {
-    const out = Math.sqrt(k / many); // the longest in the middle
-    const turn = 2.4 * k + dice();
-    const long = size * (1 - 0.62 * out) * (0.85 + 0.3 * dice());
-    const [du, dv] = [Math.cos(turn) * out, Math.sin(turn) * out];
-    const lean = Math.hypot(1, SPLAY * out);
-    return {
-      ...{ u: u + 0.22 * size * du, v: v + 0.22 * size * dv, y: y - 0.12 * up * long, long },
-      radius: 0.07 * long + 0.06,
-      way: [(SPLAY * du) / lean, up / lean, (SPLAY * dv) / lean],
-    };
-  });
-  return { u, v, y, size: up * size, crystals };
+// Where the rock is `way` from a spot.
+function rockFrom([u, y, v]: Along, way: Along): Along {
+  const local = [u - MINES_GRID.u - ACROSS / 2, y - MINES_HOLLOW.floor, v - MINES_GRID.v - BACK / 2] as const;
+  const off = Math.min(...ROCK.map((rock) => entersTerrain(rock, local, way, 0, WITHIN)?.t ?? WITHIN));
+  return [u + off * way[0], y + off * way[1], v + off * way[2]];
+}
+function cluster(rooms: Room[], [fromU, over, fromV, toward, size, many]: Grown): Cluster {
+  const far = Math.hypot(...toward);
+  const way: Along = [toward[0] / far, toward[1] / far, toward[2] / far];
+  const [u, y, v] = rockFrom([fromU, levelAt(rooms, fromU, fromV).floor + over, fromV], way);
+  return { u, y, v, size, out: [-way[0], -way[1], -way[2]], many };
 }
 export const MINES_CRYSTALS: Cluster[] = [
   ...CLUSTERS.map((spec) => cluster(UPPER, spec)),
   ...DEEP_CLUSTERS.map((spec) => cluster(LOWER, spec)),
 ];
+export function crystalsOf({ u, y, v, size, out, many }: Cluster): Crystal[] {
+  const dice = createRng(hashSeed(`yaml-mines-crystals-${u.toFixed(1)}`));
+  // Two ways across the rock there, square to each other.
+  const level = Math.hypot(out[0], out[2]);
+  const p: Along = level === 0 ? [1, 0, 0] : [-out[2] / level, 0, out[0] / level];
+  const q: Along = level === 0 ? [0, 0, 1] : [(-out[1] * out[0]) / level, level, (-out[1] * out[2]) / level];
+  return Array.from({ length: many }, (_, k): Crystal => {
+    const aside = Math.sqrt(k / many); // the longest in the middle
+    const turn = 2.4 * k + dice();
+    const long = size * (1 - 0.62 * aside) * (0.85 + 0.3 * dice());
+    const [a, b] = [Math.cos(turn) * aside, Math.sin(turn) * aside];
+    // Each a little way into the rock, wherever that is from out over its foot.
+    const over = ([u, y, v] as const).map((at, n) => at + size * (0.22 * (a * p[n] + b * q[n]) + 0.3 * out[n]));
+    const foot = rockFrom([over[0], over[1], over[2]], [-out[0], -out[1], -out[2]]);
+    const lean = Math.hypot(1, SPLAY * aside);
+    const [du, dy, dv] = out.map((o, n) => (o + SPLAY * (a * p[n] + b * q[n])) / lean);
+    return {
+      ...{ u: foot[0] - 0.12 * long * out[0], y: foot[1] - 0.12 * long * out[1], v: foot[2] - 0.12 * long * out[2] },
+      ...{ long, radius: 0.07 * long + 0.06, way: [du, dy, dv] },
+    };
+  });
+}
 
 // What of a spike is bumped into: a post up its middle, as wide as it is a third of the way up; and
-// of a cluster of crystals, one as wide as it's clumped.
+// of a cluster of crystals off a floor, one as wide as it's clumped.
 const post = (u: number, v: number, y: number, w: number, h: number): Box => ({
   ...{ kind: 'box', ...atMines(u, v), y, w, d: w, h, yaw: MINES_YAW + u, hidden: true },
 });
@@ -663,7 +717,7 @@ const posts: Structure[] = [
   ...MINES_SPIKES.filter(({ long }) => long - FOOT >= SOLID).map(({ u, v, y, long, radius }) =>
     post(u, v, y, 1.2 * radius, 0.8 * long),
   ),
-  ...MINES_CRYSTALS.filter(({ size }) => size >= SOLID).map(({ u, v, y, size }) =>
+  ...MINES_CRYSTALS.filter(({ size, out }) => size >= SOLID && out[1] === 1).map(({ u, v, y, size }) =>
     post(u, v, y - 0.5, 0.42 * size, 0.5 + 0.7 * size),
   ),
 ];
@@ -801,15 +855,7 @@ const walk = [
 ].map((piece) => ({ ...piece, interior: MINES_INSIDE }));
 
 export const YAML_MINES: Structure[] = [
-  layer((r) => r.lower.floor),
-  layer(
-    (r) => r.upper.floor,
-    (r) => r.lower.roof,
-  ),
-  layer(
-    (r) => r.hill,
-    (r) => r.upper.roof,
-  ),
+  ...ROCK,
   ...posts,
   ...MINES_ARCHES,
   ...portals,

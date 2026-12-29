@@ -24,7 +24,7 @@ const PLUG_SHADE = 0.4; // of the light on the rock round it, what's on it
 
 const LIGHTS_GLOW = new Color3(0.2, 0.75, 0.16);
 const LANTERN_GLOW = new Color3(0.8, 0.45, 0.12);
-const CRYSTAL_GLOW = new Color3(0.04, 0.26, 0.17);
+const CRYSTAL_GLOW = new Color3(0.09, 0.55, 0.33);
 
 export class Mines {
   private readonly scene: Scene;

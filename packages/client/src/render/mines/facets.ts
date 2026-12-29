@@ -11,7 +11,6 @@ import {
   MINES_YAW,
   TELEVISION,
   atMines,
-  latticeNoise,
   type PlanBox,
 } from '@world/shared';
 
@@ -41,15 +40,17 @@ export const OF = {
 } as const;
 export type Triple = [number, number, number];
 
-// Everything in there that lights what's round it: where its light is, its colour, and the metres it reaches.
+// A light in there: where it is and the metres it reaches.
+interface Light {
+  u: number;
+  y: number;
+  v: number;
+  reach: number;
+}
 const FLAME = 0.8; // metres down from where a lantern hangs that its light is
 const AMBER: Triple = [0.95, 0.6, 0.24];
-const LAMPS: { u: number; y: number; v: number; colour: Triple; reach: number }[] = [
+const LAMPS: (Light & { colour: Triple })[] = [
   ...MINES_LANTERNS.map(({ u, v, y }) => ({ u, v, y: y - FLAME, colour: AMBER, reach: 13 })),
-  ...MINES_CRYSTALS.map(({ u, v, y, size }) => ({
-    ...{ u, v, y: y + 0.6 * size, reach: 3 + 2.2 * Math.abs(size) },
-    colour: [0.14, 0.55, 0.36] as Triple,
-  })),
   ...MINES_FURNITURE.flatMap(({ what, u, v, faces: [du, dv], size }) => {
     const over = ({ from, to }: { from: number; to: number }) => HALL.floor + (size * (from + to)) / 2;
     if (what === 'lamp') return [{ u, v, y: over(LAMP), colour: [1.15, 0.8, 0.42] as Triple, reach: 14 }];
@@ -57,39 +58,34 @@ const LAMPS: { u: number; y: number; v: number; colour: Triple; reach: number }[
     return [{ u: u + du, v: v + dv, y: over(TELEVISION), colour: [0.2, 0.3, 0.34] as Triple, reach: 11 }];
   }),
 ];
-// The seams of mineral through the rock (look.ts draws them by the same rule): where a height that's
-// flat from corner to corner of a grid of triangles crosses its middle, so they run straight and turn
-// at an angle. The grid's metres to a side, and where in the noise its heights are.
-export const SEAM = { side: 6, shift: [12, 88] } as const;
-const NEAR_SEAM = 2; // metres from a seam that its light reaches
+// The crystals' is in whatever colour they are as it's drawn (look.ts).
+const CRYSTALS: Light[] = MINES_CRYSTALS.map(({ u, v, y, size, out }) => ({
+  ...{ u: u + 0.6 * size * out[0], y: y + 0.6 * size * out[1], v: v + 0.6 * size * out[2] },
+  reach: 4.5 + 2.4 * size,
+}));
 
-// Metres a spot is off the nearest seam in its triangle.
-export function offSeam([u, y, v]: Spot): number {
-  const [p, q] = [(u + 0.7 * y) / SEAM.side, (v - 0.4 * y) / SEAM.side];
-  const [i, j] = [Math.floor(p), Math.floor(q)];
-  const at = (di: number, dj: number) => latticeNoise(i + di, j + dj, SEAM.shift);
-  const [b, c] = [at(1, 0), at(0, 1)];
-  const [tp, tq] = [p - i, q - j];
-  const [corner, sp, sq] = tp + tq < 1 ? [at(0, 0), tp, tq] : [at(1, 1), 1 - tp, 1 - tq];
-  const [rp, rq] = tp + tq < 1 ? [b - corner, c - corner] : [c - corner, b - corner];
-  return (Math.abs(corner + rp * sp + rq * sq - 0.5) / Math.max(0.05, Math.hypot(rp, rq))) * SEAM.side;
+// How much of a light reaches a spot of a facet facing `out`.
+function reaching(light: Light, [u, y, v]: Spot, out: Spot): number {
+  const [du, dy, dv] = [light.u - u, light.y - y, light.v - v];
+  const squared = du * du + dy * dy + dv * dv;
+  if (squared >= light.reach * light.reach) return 0;
+  const off = Math.sqrt(squared);
+  const facing = Math.max(0, du * out[0] + dy * out[1] + dv * out[2]) / Math.max(0.1, off);
+  return (0.3 + 0.7 * facing) * (1 - off / light.reach) ** 2;
 }
 
-// The light of the lamps and of the minerals round a spot of a facet facing `out`: red, green, blue.
-function lampsAt([u, y, v]: Spot, out: Spot): Triple {
-  const seam = 0.3 * Math.max(0, 1 - offSeam([u, y, v]) / NEAR_SEAM);
-  const light: Triple = [0.3 * seam, seam, 0.6 * seam];
-  for (const { u: lu, y: ly, v: lv, colour, reach } of LAMPS) {
-    const [du, dy, dv] = [lu - u, ly - y, lv - v];
-    const squared = du * du + dy * dy + dv * dv;
-    if (squared >= reach * reach) continue;
-    const off = Math.sqrt(squared);
-    const facing = Math.max(0, du * out[0] + dy * out[1] + dv * out[2]) / Math.max(0.1, off);
-    const lit = (0.3 + 0.7 * facing) * (1 - off / reach) ** 2;
-    for (const k of [0, 1, 2]) light[k] += lit * colour[k];
+// The light of the lamps at one: red, green, blue.
+function lampsAt(spot: Spot, out: Spot): Triple {
+  const light: Triple = [0, 0, 0];
+  for (const lamp of LAMPS) {
+    const lit = reaching(lamp, spot, out);
+    for (const k of [0, 1, 2]) light[k] += lit * lamp.colour[k];
   }
   return light;
 }
+
+const crystalsAt = (spot: Spot, out: Spot): number =>
+  CRYSTALS.reduce((light, crystal) => light + reaching(crystal, spot, out), 0);
 
 export function along(axis: Axis, far: number): Spot {
   return [axis === 0 ? far : 0, axis === 1 ? far : 0, axis === 2 ? far : 0];
@@ -111,6 +107,7 @@ export class Facets {
   private readonly normals: number[] = [];
   private readonly uvs: number[] = [];
   private readonly uvs2: number[] = [];
+  private readonly uvs3: number[] = [];
   private readonly colors: number[] = [];
   private readonly indices: number[] = [];
 
@@ -123,6 +120,7 @@ export class Facets {
       this.normals.push(out[0] * cos + out[2] * sin, out[1], out[2] * cos - out[0] * sin);
       this.uvs.push(of, sky(corner));
       this.uvs2.push(...(scribble?.(corner) ?? [0, 0]));
+      this.uvs3.push(crystalsAt(corner, out), 0);
       this.colors.push(...lamps(corner, out), open(corner));
     }
     for (let k = 1; k + 1 < corners.length; k++) this.indices.push(first, first + k, first + k + 1);
@@ -151,7 +149,7 @@ export class Facets {
   }
 
   data(): VertexData {
-    const { positions, normals, uvs, uvs2, colors, indices } = this;
-    return Object.assign(new VertexData(), { positions, normals, uvs, uvs2, colors, indices });
+    const { positions, normals, uvs, uvs2, uvs3, colors, indices } = this;
+    return Object.assign(new VertexData(), { positions, normals, uvs, uvs2, uvs3, colors, indices });
   }
 }

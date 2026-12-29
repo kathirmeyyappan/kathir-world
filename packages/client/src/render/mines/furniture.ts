@@ -10,6 +10,7 @@ import {
   MINES_CRYSTALS,
   MINES_FURNITURE,
   TELEVISION,
+  crystalsOf,
   type Crystal,
   type FrameBox,
   type Furnishing,
@@ -207,7 +208,8 @@ const SHOULDER = 0.76; // of the way along a crystal that it starts to its point
 
 export function crystals(): VertexData {
   const facets = new Facets();
-  for (const cluster of MINES_CRYSTALS) for (const [k, crystal] of cluster.crystals.entries()) grow(facets, crystal, k);
+  for (const cluster of MINES_CRYSTALS)
+    for (const [k, crystal] of crystalsOf(cluster).entries()) grow(facets, crystal, k);
   return facets.data();
 }
 

@@ -1,14 +1,14 @@
 // What the YAML Mines look like, in the ground's own shader (shaders.ts, MINES), so the hill is the
 // day's ground risen in facets and the cave's rock is painted in the same texels: dark slate in broad
-// beds, each facet of it as light as it lies, with seams of mineral through it that shine by
-// themselves, their colour drifting from green to teal and back across the whole of the cave and,
-// very slowly, with time. By night they're most of what there is to see by, and the ground's grid is
-// carried on in there, faintly; by day the rock has a light of its own and they shine less.
+// beds, each facet of it as light as it lies. The crystals grown in it shine by themselves and light
+// the rock round them, their colour drifting from green to teal and back across the whole of the cave
+// and, very slowly, with time. By night they're most of what there is to see by, and the ground's grid
+// is carried on over the floors, faintly; by day the rock has a light of its own and they shine less.
 import { MINES_CARPET, MINES_YAW, atMines } from '@world/shared';
 import { TEXEL, glslOf } from '../scenery/colours';
 import type { Underground } from '../scenery/days';
 import { CELLS, SIZE } from './art';
-import { OF, SEAM } from './facets';
+import { OF } from './facets';
 import { CELL, SCRIBBLES } from './scribbles';
 
 // The ground shader's `side` for the mines' meshes (rock.ts), whose uv is what a facet is of (OF) and
@@ -54,6 +54,7 @@ const c = glslOf({
 
 const DRIFT = 80; // metres from one end of the minerals' colours to the other
 const TURN = 240; // seconds they take to drift there and back
+const SWELL = { apart: 90, every: 9, least: 0.62 }; // metres and seconds between two swells of their light, and how low it falls between
 
 const f1 = (v: number) => v.toFixed(1);
 const { x: X, z: Z } = atMines(0, 0);
@@ -69,6 +70,8 @@ varying vec3 vPlanNormal;
 attribute vec2 uv2;
 varying vec4 vLamps;
 varying vec2 vScribble; // pixels across the scribble it's got and down it
+attribute vec2 uv3;
+varying float vCrystals;
 `,
   main: `
   vec3 off = vWorld - vec3(${X.toFixed(4)}, 0.0, ${Z.toFixed(4)});
@@ -76,6 +79,7 @@ varying vec2 vScribble; // pixels across the scribble it's got and down it
   vPlanNormal = ${turned('vNormal')};
   vLamps = color;
   vScribble = uv2;
+  vCrystals = uv3.x;
 `,
 };
 
@@ -87,6 +91,7 @@ varying vec3 vPlan;
 varying vec3 vPlanNormal;
 varying vec4 vLamps;
 varying vec2 vScribble;
+varying float vCrystals; // how much of the crystals' light reaches it
 
 float hash31(vec3 p) {
   p = fract(p * vec3(0.1031, 0.1137, 0.1379));
@@ -104,22 +109,10 @@ vec3 minesMineral(vec3 at) {
   return mix(${c.green}, ${c.teal}, smoothstep(0.25, 0.75, t));
 }
 
-// How far off the nearest seam of them the pixel is, in metres, and how far it reaches there
-// (facets.ts, offSeam): most are a line, and one in a few a lode.
-vec2 minesSeam() {
-  vec2 p = vec2(vPlan.x + 0.7 * vPlan.y, vPlan.z - 0.4 * vPlan.y) / ${f1(SEAM.side)};
-  vec2 i = floor(p);
-  vec2 t = p - i;
-  const vec2 shift = vec2(${SEAM.shift.map(f1).join(', ')});
-  float b = latticeCell(i + vec2(1.0, 0.0), shift).x;
-  float c = latticeCell(i + vec2(0.0, 1.0), shift).x;
-  bool far = t.x + t.y >= 1.0;
-  float corner = latticeCell(far ? i + 1.0 : i, shift).x;
-  vec2 rise = far ? vec2(c, b) - corner : vec2(b, c) - corner;
-  if (far) t = 1.0 - t;
-  float off = abs(corner + dot(rise, t) - 0.5) / max(0.05, length(rise)) * ${f1(SEAM.side)};
-  float lode = hash21(i + float(far) * 0.5);
-  return vec2(off, lode < 0.3 ? 0.0 : lode < 0.8 ? 0.09 : 0.26);
+// What of it the crystals there shine with: a swell that goes through the cave from end to end.
+vec3 minesShine(vec3 at) {
+  float swell = abs(fract((at.x + 0.5 * at.z) / ${f1(SWELL.apart)} - time / ${f1(SWELL.every)}) * 2.0 - 1.0);
+  return minesMineral(at) * mix(${SWELL.least.toFixed(2)}, 1.0, smoothstep(0.0, 1.0, swell));
 }
 
 // A screen of code going by, or in one of three a graph of something: \`p\` across it and down.
@@ -174,11 +167,12 @@ vec3 minesShining(float of, vec3 n, float night) {
     return ${c.green} * (n.z < -0.5 ? 0.92 : 0.5) + 0.45 * shine;
   }
   if (${isOf(OF.crystal)}) {
-    // Clearer toward its point, each face as light as it lies, with its edges caught.
+    // Lit from within, brighter toward its point, each face as light as it lies, with its edges caught.
     float edge = abs(vLamps.g - 0.5) * 2.0;
-    float shade = 0.62 + 0.24 * n.y + 0.2 * n.x - 0.16 * n.z;
-    vec3 col = minesMineral(vPlan) * shade * (0.3 + 0.75 * vLamps.r) * mix(0.9, 1.05, night);
-    return col + ${c.white} * (0.22 * smoothstep(0.8, 1.0, edge) * vLamps.r + 0.1 * smoothstep(0.7, 1.0, vLamps.r));
+    float shade = 0.72 + 0.26 * n.y + 0.24 * n.x - 0.2 * n.z;
+    vec3 shine = minesShine(vPlan) * mix(0.85, 1.0, night);
+    vec3 col = shine * shade * (0.5 + 1.0 * vLamps.r);
+    return col + ${c.white} * shine.g * (0.3 * smoothstep(0.8, 1.0, edge) + 0.3 * smoothstep(0.5, 1.0, vLamps.r));
   }
   if (${isOf(OF.code)}) return minesScreen(vLamps.rg, vLamps.b);
   if (${isOf(OF.leds)}) return minesRack(vLamps.rg, vLamps.b);
@@ -236,7 +230,7 @@ vec3 minesRock(float of, float sky) {
 
   // Lit from all round, more from above than below, and by whatever of the day gets in.
   vec3 light = mix(${c.glowDay}, ${c.glowNight}, night) * (0.74 + 0.3 * n.y + 0.2 * n.x - 0.12 * n.z);
-  light += vLamps.rgb;
+  light += vLamps.rgb + 1.25 * vCrystals * minesShine(vPlan);
   light += sky * mix(dayLight, ${c.nightLight}, night) * (0.72 + 0.2 * n.y - 0.24 * n.z);
   light *= vLamps.a;
 
@@ -262,16 +256,8 @@ vec3 minesRock(float of, float sky) {
 
   if (of > ${f1(OF.scribbled - 0.5)}) col = minesScribbled(of - ${f1(OF.scribbled)}, col, light);
 
-  vec2 seam = minesSeam();
-  float soft = min(fwidth(seam.x), length(fwidth(vPlan))); // it steps from one triangle of theirs to the next
-  if (seam.y > 0.0 && seam.x < seam.y + soft) {
-    float in_ = 1.0 - smoothstep(seam.y - soft, seam.y + soft, seam.x);
-    float core = 1.0 - smoothstep(0.35 * seam.y - soft, 0.35 * seam.y + soft, seam.x);
-    vec3 mineral = minesMineral(vPlan) * (0.5 + 0.5 * core) * mix(0.8, 1.0, night) + 0.2 * core;
-    col = mix(col, mineral, in_);
-  }
-  // The ground's grid, by night.
-  if (night > 0.0) col += ${c.green} * surfaceGridLine(vPlan, n, 2.0, 0.03) * 0.07 * night * vLamps.a;
+  // The ground's grid over the floors, by night.
+  if (night > 0.0 && n.y > 0.7) col += ${c.green} * surfaceGridLine(vPlan, n, 2.0, 0.03) * 0.07 * night * vLamps.a;
   return col;
 }
 

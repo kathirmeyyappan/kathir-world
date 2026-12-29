@@ -1,7 +1,16 @@
 // Where the scribbles are (scribbles.ts): dealt over the YAML Mines' walls, each on whatever rock is
-// flat enough to have all of it, clear of the seams of mineral and of each other, the same for everyone.
-import { MINES_CELL, MINES_GRID, MINES_ROCK, createRng, shuffled, type Rng } from '@world/shared';
-import { OF, offSeam, type Facet, type Spot } from './facets';
+// flat enough to have all of it, clear of what grows there and of each other, the same for everyone.
+import {
+  MINES_CELL,
+  MINES_CRYSTALS,
+  MINES_GRID,
+  MINES_ROCK,
+  MINES_SPIKES,
+  createRng,
+  shuffled,
+  type Rng,
+} from '@world/shared';
+import { OF, type Facet, type Spot } from './facets';
 import { PIGMENTS, SCRIBBLES, type Scribble } from './scribbles';
 
 const MANY = 180;
@@ -14,7 +23,7 @@ const HIGH = [2.5, 9]; // where there begin to be fewer of them, and where there
 const UPRIGHT = 0.6; // how much its wall may face up or down
 const FLAT = 0.74; // how much of the way it faces, everything it's on does
 const DEEP = 0.6; // metres out from its own plane that rock may be
-const CLEAR = 0.22; // metres from a seam
+const CLEAR = 1; // metres from whatever grows there that its middle is
 const APART = 24; // metres between two alike
 const NEAR = 8; // metres from its middle that all it could be on has a corner within
 
@@ -42,8 +51,8 @@ function takesIn(shape: readonly Pixel[], [x, y]: Pixel): boolean {
 }
 
 // A scribble with its middle at a spot of a wall that faces `out`: where any spot is on it, in its
-// pixels, and where any of its pixels is on the wall.
-function hung({ w, h }: Scribble, middle: Spot, out: Spot, dice: Rng) {
+// pixels.
+function hung({ w, h }: Scribble, middle: Spot, out: Spot, dice: Rng): (spot: Spot) => Pixel {
   const pixel = PIXEL[0] + (PIXEL[1] - PIXEL[0]) * dice();
   const turn = ASKEW * (2 * dice() - 1);
   const level = Math.hypot(out[0], out[2]);
@@ -51,12 +60,9 @@ function hung({ w, h }: Scribble, middle: Spot, out: Spot, dice: Rng) {
   const up: Spot = [(-out[1] * out[0]) / level, level, (-out[1] * out[2]) / level];
   const across = from([0, 0, 0], Math.cos(turn), right, Math.sin(turn), up);
   const down = from([0, 0, 0], Math.sin(turn), right, -Math.cos(turn), up);
-  return {
-    on: (spot: Spot): Pixel => {
-      const off = less(spot, middle);
-      return [dot(off, across) / pixel + w / 2, dot(off, down) / pixel + h / 2];
-    },
-    at: ([x, y]: Pixel): Spot => from(middle, (x - w / 2) * pixel, across, (y - h / 2) * pixel, down),
+  return (spot) => {
+    const off = less(spot, middle);
+    return [dot(off, across) / pixel + w / 2, dot(off, down) / pixel + h / 2];
   };
 }
 
@@ -64,6 +70,15 @@ function hung({ w, h }: Scribble, middle: Spot, out: Spot, dice: Rng) {
 function floorBy([u, y, v]: Spot): number {
   const { upper, lower } = MINES_ROCK[Math.round((v - MINES_GRID.v) / MINES_CELL)][Math.round((u - MINES_GRID.u) / MINES_CELL)]; // prettier-ignore
   return upper.floor <= y ? upper.floor : lower.floor;
+}
+
+// Whether a spike or a cluster of crystals is in the way of a scribble with its middle at a spot of a wall.
+function grownBy([u, y, v]: Spot): boolean {
+  const spiked = MINES_SPIKES.some((spike) => {
+    const [low, high] = [Math.min(spike.y, spike.y + spike.long), Math.max(spike.y, spike.y + spike.long)];
+    return Math.hypot(spike.u - u, Math.max(low - y, 0, y - high), spike.v - v) < CLEAR + spike.radius;
+  });
+  return spiked || MINES_CRYSTALS.some((c) => Math.hypot(c.u - u, c.y - y, c.v - v) < CLEAR + 0.5 * c.size);
 }
 
 // Somewhere on the rock, anywhere on it as likely as anywhere else.
@@ -99,11 +114,12 @@ export function* scatter(rock: readonly Facet[]): Generator<void, void> {
     const [wall, middle] = next();
     const over = middle[1] - floorBy(middle);
     if (over < LOW || dice() < (over - HIGH[0]) / (HIGH[1] - HIGH[0])) continue;
+    if (grownBy(middle)) continue;
     const near = walls.filter(({ corners, out }) => dot(out, wall.out) > 0.2 && long(less(corners[0], middle)) < NEAR);
     for (const which of queue.slice(0, DEALT)) {
       const scribble = SCRIBBLES[which];
       if (seen[which].some((other) => long(less(other, middle)) < APART)) continue;
-      const { on, at } = hung(scribble, middle, wall.out, dice);
+      const on = hung(scribble, middle, wall.out, dice);
       const under = near.filter(({ corners }) => {
         const pixels = corners.map(on);
         const beside = (axis: 0 | 1, size: number) =>
@@ -113,10 +129,8 @@ export function* scatter(rock: readonly Facet[]): Generator<void, void> {
       });
       if (under.some(({ of }) => of !== OF.rock)) continue;
       const flat = under.filter(({ out }) => dot(out, wall.out) > FLAT).map(({ corners }) => corners.map(on));
-      const all = (columns: number, rows: number, test: (pixel: Pixel) => boolean) =>
-        steps(columns).every((x) => steps(rows).every((y) => test([x * scribble.w, y * scribble.h])));
-      if (!all(4, 2, (pixel) => flat.some((shape) => takesIn(shape, pixel)))) continue;
-      if (!all(12, 4, (pixel) => offSeam(at(pixel)) > CLEAR)) continue;
+      const lies = (x: number, y: number) => flat.some((shape) => takesIn(shape, [x * scribble.w, y * scribble.h]));
+      if (!steps(4).every((x) => steps(2).every((y) => lies(x, y)))) continue;
       for (const facet of under) {
         facet.of = OF.scribbled + which + SCRIBBLES.length * PIGMENTS.indexOf(scribble.pigment);
         facet.scribble = on;
