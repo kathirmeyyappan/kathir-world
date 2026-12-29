@@ -11,6 +11,7 @@
 //   ];
 import type { Structure } from '../sim/structures';
 import { BUILDINGS } from './buildings';
+import { ISLAND_GROUND } from './islands';
 import { KRUSTY_KRAB } from './krustyKrab';
 import { ROAD_BANKS } from './roads';
 import { PODIUM_BLOCKS } from './podiums';
@@ -23,5 +24,6 @@ export const STRUCTURES: Structure[] = [
   ...KRUSTY_KRAB,
   ...TERRACE,
   ...ROAD_BANKS,
+  ...ISLAND_GROUND,
   ...PODIUM_BLOCKS,
 ];

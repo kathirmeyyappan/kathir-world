@@ -185,6 +185,7 @@ export class Environment {
   // stood at its slab's height.
   private createGround(loader: Loader): void {
     const scene = this.engine.scene;
+    const { structures } = this;
     const slabMat = this.groundMaterial('slab', SIDE_PER_VERTEX);
     for (const slab of this.ground.slabs) {
       const b = slab.bounds;
@@ -198,7 +199,7 @@ export class Environment {
             z: (cz + 0.5) * CHUNK,
             r: (CHUNK * Math.SQRT2) / 2,
             load: function* () {
-              const data = yield* floorChunk(slab, cx, cz);
+              const data = yield* floorChunk(slab, structures, cx, cz);
               if (!data) return;
               mesh = new Mesh(`slab-${slab.top}-${cx},${cz}`, scene);
               data.applyToMesh(mesh);
@@ -293,11 +294,11 @@ export class Environment {
   trodden(feet: Vec3): Cover | null {
     const { x, z } = feet;
     const cover = this.cover;
-    const floor = this.ground.height(x, z);
-    if (!cover?.covers(x, z) || offRoad(x, floor, z) < Infinity) return null;
+    const floor = this.structures.floor(x, z);
+    if (!cover?.covers(x, z) || offRoad(x, floor.y, z) < Infinity) return null;
     const footing = this.structures.footing(x, z, feet.y + STEP_UP);
-    const bare = footing.piece === null && Math.abs(footing.y - floor) < BARE_FLOOR && footing.surface === 'hard';
-    return bare ? cover : null;
+    const bare = footing.piece === floor.piece && Math.abs(footing.y - floor.y) < BARE_FLOOR;
+    return bare && footing.surface === 'hard' ? cover : null;
   }
 
   // A footfall, `feet` where the foot comes down and `heading` the way its body is going: leaves a
@@ -305,7 +306,7 @@ export class Environment {
   tread(feet: Vec3, heading: number, length: number): void {
     if (!this.trodden(feet)) return;
     this.prints ??= new Prints(this.engine);
-    const top = this.ground.height(feet.x, feet.z) + this.heaped(feet.x, feet.z);
+    const top = this.structures.floor(feet.x, feet.z).y + this.heaped(feet.x, feet.z);
     this.prints.stamp(feet.x, top, feet.z, heading, length);
   }
 

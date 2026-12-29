@@ -440,7 +440,14 @@ wire: server and client both build the world from that file.
   its finish, and every map dulls all but the track (`MinimapFrame.track`). A dragon can fly
   down into the drop, where the floor's rim is a wall it climbs before coming back in
   (`dragon.ts`), and a walker it turns back into there, or anywhere out over the void, falls where
-  it is. The camera follows it down. The bots' ground map stands its nodes a metre inside the edge, and
+  it is. The camera follows it down. An island's open ground is a little uneven
+  (`content/islands.ts`, `ISLAND_GROUND`): up to 0.6 m (`RISE`) of smooth noise over tens of metres,
+  gone short of the floor's edge, its hub and every road laid on the floor, so whatever is driven is
+  level. It's the floor itself risen, a hidden `terrain` marked `floor` to each `CHUNK` square with
+  any of it (140), its heights at the corners of 6 m cells (`UNEVEN_CELL`), and the floor's chunk is
+  drawn to those heights in the same triangles, shaded by how it lies. To whatever asks it's bare
+  floor (`isUnevenFloor`: ice, a cover and prints lie on it), and `Structures.floor(x, z)` is how
+  high the floor is at a spot, uneven or not. The bots' ground map stands its nodes a metre inside the edge, and
   the circle bot, which strafes rather than following that map (it never loads it), asks the
   solids for ground as far ahead as it walks in `EDGE_REACTION` (time enough for a snapshot that
   arrives late) and tightens its ring where there's none, turning back where no ring has any and
@@ -466,7 +473,9 @@ wire: server and client both build the world from that file.
   hole where its stair arrives (`roundFloor`'s `hole`), and leave headroom over the flight below it:
   the hole has to cover the stretch where the stair is within about 2.7 m of the floor above.
 - Terrain: keep edge heights at 0 so it meets the floor (no side walls are drawn), and keep sample
-  grids modest (the default is one sample every 2 m); every sample is a vertex.
+  grids modest (the default is one sample every 2 m); every sample is a vertex. Between samples it's
+  two flat triangles to a cell, to the sim (`heightAt`), the drawing and the bots alike, so feet are
+  on what's drawn.
 - Looks: set `material` to a pixel texture (`brick`, `wood`, `red-tile`, `flagstone`, `sand`,
   `plaster`, `steel`; each is a painter in `packages/client/src/render/structureMaterials.ts`, and a
   new one is another painter there). `color` is a flat fallback. Structures are unlit and shaded by face direction, so
@@ -486,10 +495,10 @@ wire: server and client both build the world from that file.
   `worldTop: true` on them so their tops map alike. The same goes for anything else the client
   draws: never lay a decal, glow or second mesh exactly on a surface.
 - Client cost: the renderer merges pieces with the same look in the same 48 m square into one mesh,
-  so draw calls stay in the tens however many pieces there are. The world's 16,012 pieces (5,630
-  drawn; the house's rooms and shell are 7,516 hidden pieces, the Krusty Krab 175 and the roads'
-  2,703: their risen banks, a block and a wedge to each 4 m of a graded climb, their decks and
-  their boost pads) render as
+  so draw calls stay in the tens however many pieces there are. The world's 16,160 pieces (5,630
+  drawn; the house's rooms and shell are 7,516 hidden pieces, the Krusty Krab 175, the islands' uneven
+  ground 140 and the roads' 2,703: their risen banks, a block and a wedge to each 4 m of a graded
+  climb, their decks and their boost pads) render as
   about 90 meshes (about 15 in view at once; the roads' built ramps are 12 pieces in 9 of them, a
   road's lengths of risen road are one mesh, 1,147 lengths in 20, the roads' paint one more, and its boost pads a mesh of their
   frames and a panel each, 39 pads in 64, and the floor is 342 chunks), and a raycast tries the pieces a stretch of grid cells at a
@@ -618,7 +627,7 @@ the floor before Building 4's road meets it. An island (`Island`, a disc with a 
 wider than where its roads meet: they're level right across its hub (r 22 to 44, `hubOf`, which a
 wound road is wound from and to, a track's start and finish lines are measured from, and the dashes
 down a road's middle stop at), and past it each goes its own way over the island's floor, on its bank or its
-deck, with open ground between them. The big islands (r 85 to 100, and the crossroads' 80) are
+deck, with open ground between them, a little uneven (see World geometry). The big islands (r 85 to 100, and the crossroads' 80) are
 each a site for a building to come, the small ones (the inner ring's, 65, and the ends of the
 reaches, 44 to 50) places to pull off; the south lookout's stops short of the gap in its road.
 `HOME_OUTLINE` is the floor without them, where people mostly are, which the info cubes
@@ -1169,7 +1178,7 @@ own underfoot (mud, say) is a rule beside this one, read in `footing` alike.
 `days.ts`: tundra's snow, heaped in mounds up to 10 cm deep over about three fifths of the
 grounds, `MOUNDS` in `tundra.ts`; the desert's sand, in dunes up to 12 cm deep, long across its
 wind, over about two fifths of them, `DUNES` in `desert.ts`, lying flat over a quarter more and
-leaving the rest bare as pans). It's only drawn: the sim's floor is flat under it, nothing is
+leaving the rest bare as pans). It's only drawn: the sim's floor runs on under it, nothing is
 kept or sent, and whoever stands on a mound stands in it, their feet sunk. A cover is its
 `height`, `lies(x, z)` (how much of that at a spot, in lattice noise, which the day's ground
 paints its slopes from in GLSL, so the shading is on a real slope) and `covers(x, z)` (whether it
@@ -1180,7 +1189,8 @@ of a walk through deep snow, each as long as a step on the floor and level with 
 sent for as the room's day is one with a cover, `Footsteps.expect`; the desert's is `crunch`,
 sand's own). `scenery/Cover.ts` draws it (`CoverField`, made the first
 time its day is drawn and shown only while `Lighting.kind` is that day): the floor bulged, a mesh
-to each `CHUNK` with a vertex every 2 m, positions alone, through the loader within `COVER_REACH`
+to each `CHUNK` with a vertex every 2 m, each as high as the ground and the cover on it come to
+(and how much of that is ground, and its slope), through the loader within `COVER_REACH`
 (220 m), in the ground's own shader as the floor (a vertex shader of its own, `worldCover`),
 after everything solid and writing no depth, so what's drawn on the floor after it (frost, a
 ring) shows through as on the flat. It keeps off whatever isn't open floor (within a metre of

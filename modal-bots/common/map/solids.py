@@ -172,7 +172,7 @@ def piece_of(s: Mapping[str, Any]) -> Piece:
         height = max(0.0, *(v for row in heights for v in row))
 
         def top(lx: float, lz: float) -> float:
-            return _bilinear(heights, w, d, lx, lz)
+            return _height_at(heights, w, d, lx, lz)
     else:
         raise ValueError(f"unknown structure kind {s['kind']!r}; rebuild the maps and teach solids.py about it")
     return Piece(
@@ -188,18 +188,18 @@ def piece_of(s: Mapping[str, Any]) -> Piece:
     )
 
 
-def _bilinear(heights: list[list[float]], w: float, d: float, lx: float, lz: float) -> float:
+def _height_at(heights: list[list[float]], w: float, d: float, lx: float, lz: float) -> float:
+    """A terrain's surface: two flat triangles to a cell of its samples (heightAt in structures.ts)."""
     rows, cols = len(heights), len(heights[0])
     fx = max(0.0, min(cols - 1.0, (lx / w + 0.5) * (cols - 1)))
     fz = max(0.0, min(rows - 1.0, (lz / d + 0.5) * (rows - 1)))
     i = min(cols - 2, math.floor(fx))
     j = min(rows - 2, math.floor(fz))
     tx, tz = fx - i, fz - j
-
-    def row(r: list[float]) -> float:
-        return r[i] + (r[i + 1] - r[i]) * tx
-
-    return row(heights[j]) + (row(heights[j + 1]) - row(heights[j])) * tz
+    near, far = heights[j], heights[j + 1]
+    if tx + tz <= 1:
+        return near[i] + (near[i + 1] - near[i]) * tx + (far[i] - near[i]) * tz
+    return far[i + 1] + (far[i] - far[i + 1]) * (1 - tx) + (near[i + 1] - far[i + 1]) * (1 - tz)
 
 
 Box = tuple[float, float, float, float]  # the least x and z, then the most

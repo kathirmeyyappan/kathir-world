@@ -260,8 +260,8 @@ export function splat(
   return changed;
 }
 
-// Freezes every floor cell within `radius` metres of (x, z) that is on the floor (inside the
-// ground's edge), returning the cells that turned.
+// Freezes every cell of the floor (inside the ground's edge, its uneven ground's own cells where it
+// has any) within `radius` metres of (x, z), returning the cells that turned.
 export function frostDisc(structures: Structures, x: number, z: number, radius: number): FrostCell[] {
   const changed: FrostCell[] = [];
   const [i0, j0] = cellOf(x - radius, z - radius);
@@ -271,10 +271,17 @@ export function frostDisc(structures: Structures, x: number, z: number, radius: 
       const cx = (i + 0.5) * FROST_CELL;
       const cz = (j + 0.5) * FROST_CELL;
       if (Math.hypot(cx - x, cz - z) > radius || !structures.ground.inside(cx, cz)) continue;
-      const cell: FrostCell = [FLOOR, 0, i, j];
+      const { piece } = structures.floor(cx, cz);
+      const cell: FrostCell =
+        piece === null ? [FLOOR, 0, i, j] : [piece, 0, ...topCell(structures.list[piece], cx, cz)];
       if (structures.frost.set(cell, true)) changed.push(cell);
     }
   return changed;
+}
+
+// The cell of the top of a piece that isn't turned that (x, z) is over.
+function topCell(s: Structure, x: number, z: number): [number, number] {
+  return cellOf(...faceCoords(s, 0, x - s.x, 0, z - s.z));
 }
 
 // Where a spray from `o` along `d` lands: RAYS rays spread over its cone (`halfAngle`, out to

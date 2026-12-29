@@ -23,7 +23,7 @@ export interface Footprint {
   surface?: SurfaceId; // what it's like to walk on (surfaces.ts); the material's by default
   door?: { id: string; open: boolean }; // a door's slab (doors.ts): stands only while the door is open or shut as `open` says
   hidden?: boolean; // collided with but never drawn: the shape of something the client draws its own way (a model)
-  floor?: boolean; // hidden because it's the floor itself risen (a road's bank), which the client draws in the ground's look
+  floor?: boolean; // hidden because it's the floor itself risen (a road's bank, an island's uneven ground), which the client draws in the ground's look
   worldTop?: boolean; // map the top in world x/z whatever the look does, so overlapping tops of a plank look paint alike
   // A piece of a round wall (roundWall): its long sides map their look round the ring, by the arc at
   // radius r about (x, z), so the pattern runs on unbroken across the joints between pieces.
@@ -46,9 +46,10 @@ export interface Ramp extends Footprint {
 }
 
 // A heightfield over the footprint: rows run along local z from -d/2 to +d/2, columns along local
-// x from -w/2 to +w/2, at least 2 of each, and the surface is bilinear between samples. Heights
-// are above the underside. Keep the edge samples at 0 to blend into the floor; the renderer
-// draws no side walls.
+// x from -w/2 to +w/2, at least 2 of each, and between samples the surface is two flat triangles
+// to a cell, split between its corners at +x and at +z, as the renderer draws it. Heights are above
+// the underside. Keep the edge samples at 0 to blend into the floor; the renderer draws no side
+// walls.
 export interface Terrain extends Footprint {
   kind: 'terrain';
   heights: number[][];
@@ -89,11 +90,11 @@ export function surfaceOf(s: Structure): Surface {
     case 'ramp':
       return { top: (_lx, lz) => s.h * (lz / s.d + 0.5), height: s.h };
     case 'terrain':
-      return { top: (lx, lz) => bilinear(s, lx, lz), height: Math.max(0, ...s.heights.flat()) };
+      return { top: (lx, lz) => heightAt(s, lx, lz), height: Math.max(0, ...s.heights.flat()) };
   }
 }
 
-function bilinear(s: Terrain, lx: number, lz: number): number {
+function heightAt(s: Terrain, lx: number, lz: number): number {
   const rows = s.heights.length;
   const cols = s.heights[0].length;
   const fx = Math.max(0, Math.min(cols - 1, (lx / s.w + 0.5) * (cols - 1)));
@@ -102,8 +103,15 @@ function bilinear(s: Terrain, lx: number, lz: number): number {
   const j = Math.min(rows - 2, Math.floor(fz));
   const tx = fx - i;
   const tz = fz - j;
-  const row = (r: number[]) => r[i] + (r[i + 1] - r[i]) * tx;
-  return row(s.heights[j]) + (row(s.heights[j + 1]) - row(s.heights[j])) * tz;
+  const [near, far] = [s.heights[j], s.heights[j + 1]];
+  if (tx + tz <= 1) return near[i] + (near[i + 1] - near[i]) * tx + (far[i] - near[i]) * tz;
+  return far[i + 1] + (far[i] - far[i + 1]) * (1 - tx) + (near[i + 1] - far[i + 1]) * (1 - tz);
+}
+
+// Whether a piece is the floor's own ground, uneven (content/islands.ts): bare floor to whatever asks,
+// as a road's bank, the floor risen too, is not.
+export function isUnevenFloor(s: Structure): boolean {
+  return s.kind === 'terrain' && s.floor === true;
 }
 
 // Throws on a structure the sim can't use, naming it, so a bad entry fails at startup.

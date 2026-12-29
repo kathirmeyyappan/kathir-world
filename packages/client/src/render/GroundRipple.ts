@@ -7,7 +7,7 @@
 // that one surface round the body, up and down its slopes (not past a deck's edge, up a step or a
 // wall or onto another look), and dropped once it has settled shut.
 import { Color3, Mesh, Vector3, VertexBuffer, VertexData, type ShaderMaterial } from '@babylonjs/core';
-import { WORLD_STRUCTURES, onOutsideGround, type Footing, type Structure } from '@world/shared';
+import { WORLD_STRUCTURES, isUnevenFloor, onOutsideGround, type Footing, type Structure } from '@world/shared';
 import type { Rise } from './avatars/dragons';
 import type { Engine } from './Engine';
 import { environmentOf } from './Environment';
@@ -146,7 +146,8 @@ function surfaceRound(middle: Lying, radius: number): (Lying | undefined)[] {
 // patch's ragged edge, so it meets the surface there unbent and unlit).
 class Patch {
   private readonly positions: Float32Array;
-  private readonly normals: Float32Array; // of the bending alone, straight up where there's none, whatever the slope
+  // Of the bending over whatever slope the surface's own look is shaded by (`tilt`), straight up with neither.
+  private readonly normals: Float32Array;
   private readonly shares: Float32Array | null; // the floor's, for its shader: each vertex's share of a crest and its weight (a uv)
   private readonly colors: Float32Array | null; // a structure's: its shade and glow
   private readonly heights = new Float32Array(RINGS + 1); // per ring, this frame
@@ -158,6 +159,7 @@ class Patch {
     private readonly release: () => void,
     private readonly flat: Float32Array, // where each vertex lies unbent
     private readonly weight: Float32Array,
+    private readonly tilt: Float32Array, // the slope of uneven ground under each vertex (x, z), which the floor's look shades
     private readonly look: RippleLook,
   ) {
     const n = weight.length;
@@ -180,12 +182,14 @@ class Patch {
     const lying = surfaceRound(middle, radius);
     const flat = new Float32Array(count * 3);
     const weight = new Float32Array(count);
+    const tilt = new Float32Array(count * 2);
     let [low, high] = [middle.y, middle.y];
     for (let k = 0; k < count; k++) {
       const at = lying[k];
       const [px, pz] = spot(k, x, z, radius);
       flat.set([px, (at?.y ?? y) + LIFT, pz], k * 3);
       if (!at) continue;
+      if (at.piece && isUnevenFloor(at.piece)) tilt.set([at.slope.x, at.slope.z], k * 2);
       const beside = neighbours(k);
       const on = beside.flatMap((n) => (joined(at, lying[n]) ? [lying[n]!] : []));
       weight[k] = on.length === beside.length ? 1 : 0;
@@ -223,10 +227,10 @@ class Patch {
     if (drawn === FLOOR) {
       const ground = env!.rippleGround(x, z, radius, look.glow, onOutsideGround(y));
       mesh.material = ground;
-      return new Patch(mesh, ground, () => env!.releaseGround(ground), flat, weight, look);
+      return new Patch(mesh, ground, () => env!.releaseGround(ground), flat, weight, tilt, look);
     }
     mesh.material = structureMaterial(scene, drawn); // shared with the structures: never disposed here
-    return new Patch(mesh, null, () => {}, flat, weight, look);
+    return new Patch(mesh, null, () => {}, flat, weight, tilt, look);
   }
 
   // The rings `time` seconds after opening, at `strength` (0 to 1) of their full height, round a
@@ -259,7 +263,7 @@ class Patch {
       const crest = Math.min(1, h / this.look.height);
       this.positions[k * 3 + 1] = this.flat[k * 3 + 1] + h;
       const s = w * this.slopes[i];
-      normal.set(-s * cos, 1, -s * sin).normalize();
+      normal.set(-s * cos - this.tilt[k * 2], 1, -s * sin - this.tilt[k * 2 + 1]).normalize();
       this.normals.set([normal.x, normal.y, normal.z], k * 3);
       this.shares?.set([crest, w], k * 2);
       if (this.colors) {

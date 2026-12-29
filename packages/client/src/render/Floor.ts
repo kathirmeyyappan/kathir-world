@@ -4,9 +4,10 @@
 // chunk's edge is traced from the slab's distance to it, sampled on one grid for the whole world
 // (CELL metres), so the chunks' meshes meet along their sides without a seam. The ground past the
 // edge is one plane under everything (Environment.ts), hidden by a slab wherever its floor is.
-// The floor's top leaves out where a keep stands (`KEEP_PLOTS`), under its own ground floor.
+// The floor's top leaves out where a keep stands (`KEEP_PLOTS`), under its own ground floor, and
+// where the ground is uneven (the islands', content/islands.ts) it rises and falls as the sim's does.
 import { VertexData } from '@babylonjs/core';
-import { CHUNK, KEEP_PLOTS, OUTSIDE_HEIGHT, fromPlots, type Slab } from '@world/shared';
+import { CHUNK, KEEP_PLOTS, OUTSIDE_HEIGHT, UNEVEN_CELL, fromPlots, type Slab, type Structures } from '@world/shared';
 
 // Metres between samples of the ground's edge: the length of a stretch of kerb, which on the
 // tightest curve there is (a plateau of 20 m) leaves the edge a few millimetres off the circle.
@@ -32,10 +33,30 @@ type Point = { x: number; z: number };
 export const FLOOR_SIDE = 0;
 export const KERB_SIDE = 2;
 
+// Metres `slab`'s ground stands over its top at (x, z), where it's uneven.
+export function riseAt(slab: Slab, structures: Structures, x: number, z: number): number {
+  const { y, piece } = structures.floor(x, z);
+  return piece === null ? 0 : y - slab.top;
+}
+
+// `slab`'s ground's rise per metre along x and z at (x, z), over a cell of its heights either way.
+export function groundSlope(slab: Slab, structures: Structures, x: number, z: number): { x: number; z: number } {
+  const y = (dx: number, dz: number) => riseAt(slab, structures, x + dx, z + dz);
+  return {
+    x: (y(UNEVEN_CELL, 0) - y(-UNEVEN_CELL, 0)) / (2 * UNEVEN_CELL),
+    z: (y(0, UNEVEN_CELL) - y(0, -UNEVEN_CELL)) / (2 * UNEVEN_CELL),
+  };
+}
+
 // Chunk (cx, cz)'s floor and kerb of `slab` as one mesh, or null where it has neither: a loader's job
 // (Loader.ts), yielding after each row of samples and each row of the kerb's cells, a few hundred
 // microseconds of work apiece.
-export function* floorChunk(slab: Slab, cx: number, cz: number): Generator<void, VertexData | null> {
+export function* floorChunk(
+  slab: Slab,
+  structures: Structures,
+  cx: number,
+  cz: number,
+): Generator<void, VertexData | null> {
   const x0 = cx * CHUNK;
   const z0 = cz * CHUNK;
   const edge = new Float64Array(SAMPLES * SAMPLES);
@@ -49,16 +70,76 @@ export function* floorChunk(slab: Slab, cx: number, cz: number): Generator<void,
     const [x, z] = [x0 + (k % SAMPLES) * CELL, z0 + Math.floor(k / SAMPLES) * CELL];
     return Math.max(e + KERB_WIDTH / 2, -(fromPlots(KEEP_PLOTS, x, z) + UNDER_KEEP));
   });
-  const floor = floorOf(top, x0, z0);
+  const uneven = unevenOf(slab, structures, x0, z0);
+  yield;
+  const floor = floorOf(top, uneven, x0, z0);
   yield;
   const kerb = yield* kerbOf(slab, edge, x0, z0);
-  const parts = [floor, kerb].filter((d): d is VertexData => d !== null);
+  const parts = [floor, uneven.data, kerb].filter((d): d is VertexData => d !== null);
   return parts.length === 0 ? null : parts[0].merge(parts.slice(1), true);
 }
 
-// The floor's top, wherever `field` is less than 0: a quad for each run of cells wholly inside it
-// along a row and the inside of each cell it crosses, as a fan.
-function floorOf(field: Float64Array, x0: number, z0: number): VertexData | null {
+// A chunk's uneven ground: its cells with a corner up off the slab's floor, and them as a mesh, each
+// the two triangles the sim's terrain is there (sim/structures.ts), lit as one smooth surface. It's
+// level a cell short of the floor's edge, so a cell of it is all floor.
+interface Uneven {
+  has(x: number, z: number): boolean; // whether (x, z) is in one of its cells
+  data: VertexData | null;
+}
+
+function unevenOf(slab: Slab, structures: Structures, x0: number, z0: number): Uneven {
+  const cells = CHUNK / UNEVEN_CELL;
+  const at = (i: number, j: number): [number, number] => [x0 + i * UNEVEN_CELL, z0 + j * UNEVEN_CELL];
+  const rises = Array.from({ length: (cells + 1) ** 2 }, (_, k) => {
+    const [x, z] = at(k % (cells + 1), Math.floor(k / (cells + 1)));
+    return riseAt(slab, structures, x, z);
+  });
+  const cornersOf = (i: number, j: number) => {
+    const k = j * (cells + 1) + i;
+    return [k, k + 1, k + cells + 2, k + cells + 1];
+  };
+  const has = new Set<number>();
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const indices: number[] = [];
+  const vertices = new Map<number, number>();
+  const vertex = (k: number): number => {
+    const known = vertices.get(k);
+    if (known !== undefined) return known;
+    const [x, z] = at(k % (cells + 1), Math.floor(k / (cells + 1)));
+    const slope = groundSlope(slab, structures, x, z);
+    const length = Math.hypot(slope.x, 1, slope.z);
+    positions.push(x, rises[k], z);
+    normals.push(-slope.x / length, 1 / length, -slope.z / length);
+    vertices.set(k, vertices.size);
+    return vertices.size - 1;
+  };
+  for (let j = 0; j < cells; j++)
+    for (let i = 0; i < cells; i++) {
+      const corners = cornersOf(i, j);
+      if (!corners.some((k) => rises[k] > 0)) continue;
+      has.add(j * cells + i);
+      const [a, b, c, d] = corners.map(vertex);
+      indices.push(a, b, d, b, c, d);
+    }
+  const cellAt = (v: number, from: number) => Math.floor((v - from) / UNEVEN_CELL);
+  return {
+    has: (x, z) => has.has(cellAt(z, z0) * cells + cellAt(x, x0)),
+    data:
+      indices.length === 0
+        ? null
+        : Object.assign(new VertexData(), {
+            positions,
+            normals,
+            indices,
+            uvs: Array.from({ length: vertices.size * 2 }, (_, k) => (k % 2 === 1 ? FLOOR_SIDE : 0)),
+          }),
+  };
+}
+
+// The floor's level top, wherever `field` is less than 0 and the ground isn't `uneven`: a quad for
+// each run of cells wholly inside it along a row and the inside of each cell it crosses, as a fan.
+function floorOf(field: Float64Array, uneven: Uneven, x0: number, z0: number): VertexData | null {
   const positions: number[] = [];
   const indices: number[] = [];
   const polygon = (points: Point[]) => {
@@ -82,6 +163,10 @@ function floorOf(field: Float64Array, x0: number, z0: number): VertexData | null
       run = -1;
     };
     for (let i = 0; i < SAMPLES - 1; i++) {
+      if (uneven.has(x0 + (i + 0.5) * CELL, z0 + (j + 0.5) * CELL)) {
+        close(i);
+        continue;
+      }
       const corners = cellCorners(i, j, x0, z0, at);
       if (corners.every((c) => c.v < 0)) {
         if (run < 0) run = i;
