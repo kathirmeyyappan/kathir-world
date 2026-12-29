@@ -35,6 +35,7 @@ export class Engine {
   readonly scene: Scene;
   readonly picture: Picture;
   private readonly glowing = new Map<number, Color3 | null>(); // the meshes that glow (`glow`), by uniqueId
+  private readonly early = new Map<AbstractMesh, number>(); // the meshes drawn before the rest (`drawEarly`)
   private readonly halo: GlowLayer;
   private readonly key: DirectionalLight;
   private readonly fill: HemisphericLight;
@@ -72,6 +73,13 @@ export class Engine {
       new Color3(...RETRO.palette.fill),
       new Color3(...RETRO.palette.bounce),
     );
+
+    this.scene.setRenderingOrder(0, (a, b) => {
+      const da = this.early.get(a.getMesh());
+      const db = this.early.get(b.getMesh());
+      if (da === undefined || db === undefined) return (da === undefined ? 1 : 0) - (db === undefined ? 1 : 0);
+      return da === db ? 0 : da - db;
+    });
 
     // The glow is a blurred picture of the scene drawn over it. Every opaque mesh is drawn into that
     // picture with depth, black unless it glows, so whatever stands in front of a glowing mesh covers
@@ -121,6 +129,17 @@ export class Engine {
     this.key.diffuse.copyFrom(key);
     this.fill.diffuse.copyFrom(fill);
     this.fill.groundColor.copyFrom(bounce);
+  }
+
+  // Draws a mesh before everything else solid, those fewer metres `far` first, and the rest in the
+  // order they were made; null puts it back among them. For what has to be there before what's
+  // behind it, and what hides so much of it that it's worth not drawing.
+  drawEarly(mesh: AbstractMesh, far: number | null = Infinity): void {
+    if (far === null) this.early.delete(mesh);
+    else {
+      if (!this.early.has(mesh)) mesh.onDisposeObservable.addOnce(() => this.early.delete(mesh));
+      this.early.set(mesh, far);
+    }
   }
 
   // Gives a mesh a soft halo of its own light (its material's emissive colour and texture, or for one

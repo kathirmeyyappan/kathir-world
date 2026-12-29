@@ -77,6 +77,7 @@ export class Mines {
         this.made('mines-inside', yield* minesRock('inside')),
         lit('mines-lanterns-inside', lanterns('inside'), LANTERN_GLOW),
       ];
+      engine.drawEarly(this.inside[0]); // from in there it hides the rest of the world
     };
     interiors.add(MINES_INSIDE, {
       load: () => loader.once({ x, z, r }, () => cave.call(this)),

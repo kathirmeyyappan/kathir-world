@@ -60,24 +60,12 @@ interface Shown {
 
 export class CrispPanels {
   private readonly layer = document.createElement('div');
-  // Every frame's mask, with how far its middle was from the camera at the last update().
-  private readonly masks = new Map<AbstractMesh, number>();
   private readonly shown: Shown[] = [];
 
-  constructor(engine: Engine) {
-    const scene = engine.scene;
+  constructor(private readonly engine: Engine) {
     this.layer.id = 'crisp-panels';
     engine.engine.getRenderingCanvas()?.before(this.layer);
-    scene.clearColor = new Color4(0, 0, 0, 0);
-    // Masks first, so their depth holds back everything behind them, and the nearest of them first:
-    // a hole writes no colour, so a farther frame's still picture drawn before it would stay in the
-    // canvas over the crisp one. Everything else in list order.
-    scene.setRenderingOrder(0, (a, b) => {
-      const da = this.masks.get(a.getMesh());
-      const db = this.masks.get(b.getMesh());
-      if (da === undefined || db === undefined) return (da === undefined ? 1 : 0) - (db === undefined ? 1 : 0);
-      return da - db;
-    });
+    engine.scene.clearColor = new Color4(0, 0, 0, 0);
   }
 
   // Show `source` across a frame's `panels` (its picture's layout, `u` running 0 to 1 across it),
@@ -106,7 +94,7 @@ export class CrispPanels {
     still.transparencyMode = Material.MATERIAL_OPAQUE;
     still.alphaMode = Constants.ALPHA_PREMULTIPLIED;
     mask.material = still;
-    this.masks.set(mask, Infinity);
+    this.engine.drawEarly(mask);
     screen?.setEnabled(false);
     const frame: Shown = { mask, hole, still, stillTexture, panels: [], visible: false, onShown, screen };
     this.shown.push(frame);
@@ -165,7 +153,7 @@ export class CrispPanels {
     frame.screen?.setEnabled(false);
     frame.hole.dispose();
     frame.still.dispose(false, true);
-    this.masks.delete(mask);
+    this.engine.drawEarly(mask, null);
     mask.material = null;
   }
 
@@ -180,7 +168,10 @@ export class CrispPanels {
     const frustum = Frustum.GetPlanes(camera.getTransformationMatrix());
     for (const frame of this.shown) {
       const far = Vector3.Distance(camera.globalPosition, frame.mask.getBoundingInfo().boundingSphere.centerWorld);
-      this.masks.set(frame.mask, far);
+      // The masks' depth holds back everything behind them, the nearest first: a hole writes no
+      // colour, so a farther frame's still picture drawn before it would stay in the canvas over
+      // the crisp one.
+      this.engine.drawEarly(frame.mask, far);
       const visible = frame.mask.isEnabled() && far < CRISP_RANGE && frame.mask.isInFrustum(frustum);
       if (visible !== frame.visible) {
         frame.visible = visible;
