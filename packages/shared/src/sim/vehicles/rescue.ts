@@ -7,7 +7,7 @@
 // a kart left the world only the Room knows (`Watch`), so it's the Room that begins one.
 import type { Structures } from '../collision';
 import { STEP_UP } from '../constants';
-import { onOutsideGround } from '../ground';
+import type { Ground } from '../ground';
 import { ROAD_WIDTH } from '../outline';
 import type { Vec3 } from '../types';
 import { tiltToward, type KartStep } from './chassis';
@@ -60,8 +60,8 @@ const BOUNCES = 1; // metres over the ground past the world's edge that a kart t
 // Whether kart `k` is down on the ground past the world's edge (ground.ts), or bouncing on it, with
 // no way back up onto the floor but Lakitu's: a driver who gets out there is on that ground on foot, which is the
 // end of them (room.ts `land`).
-export function stranded(k: KartState): boolean {
-  return onOutsideGround(k.pos.y - BOUNCES);
+export function stranded(k: KartState, ground: Ground): boolean {
+  return ground.beyond({ ...k.pos, y: k.pos.y - BOUNCES });
 }
 
 // How far shut the view of a driver `t` seconds into a rescue is: 0 open to 1 shut.
@@ -102,17 +102,17 @@ export function strayed(course: Course, pos: Vec3): boolean {
 }
 
 // How long a kart is let be where it stands before Lakitu comes for it: null, for good.
-function patience(k: KartState, course: Course | null): number | null {
-  if (stranded(k)) return course ? RESCUE.fallen : RESCUE.stranded;
+function patience(k: KartState, { course, ground }: Structures): number | null {
+  if (stranded(k, ground)) return course ? RESCUE.fallen : RESCUE.stranded;
   return course && k.grounded && strayed(course, k.pos) ? RESCUE.strayed : null;
 }
 
 // One tick of the count down to driven kart `k` being fished back (`KartState.due`), which the Room
 // goes by and its driver is shown: begun as it's first down on ground it's to be fished back from,
 // never more than it's let be where it is now, and called off once it's down anywhere else.
-export function countDown(k: KartState, dt: number, { course }: Structures): void {
+export function countDown(k: KartState, dt: number, structures: Structures): void {
   if (k.rescue) return;
-  const most = patience(k, course);
+  const most = patience(k, structures);
   if (most === null && !k.grounded) return;
   k.due = most === null ? null : Math.max(0, Math.min(k.due ?? most, most) - dt);
 }
@@ -132,7 +132,7 @@ const INLAND = 10;
 // floor's edge (a road's bank stands on the floor).
 export function watchFrom(feet: Vec3, yaw: number, structures: Structures): Watch {
   const safe = { ...feet };
-  if (onOutsideGround(feet.y)) {
+  if (structures.ground.beyond(feet)) {
     structures.ground.clamp(safe, INLAND);
     safe.y = structures.groundAt(safe.x, safe.z, Infinity);
   }

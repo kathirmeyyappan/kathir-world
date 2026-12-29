@@ -1,0 +1,122 @@
+// The YAML Mines drawn (the shared package's content/yamlMines.ts). From the rest of the world
+// they're a hill of about a thousand triangles, one draw; within NEAR they're the hill and the
+// cave's mouth as they stand; and the cave past the planes across its ways in is an interior
+// (Interiors.ts), built as someone comes to one of them, drawn only from inside or through one, and
+// let go again. Where it isn't drawn each way in is a dark hole.
+import { Color3, Mesh, type Scene, type ShaderMaterial, type VertexData } from '@babylonjs/core';
+import { MINES_INSIDE, MINES_WAYS_IN, YAML_MINES_INTERIORS, daylightIn } from '@world/shared';
+import type { Engine } from '../Engine';
+import type { Environment } from '../Environment';
+import type { Interiors } from '../Interiors';
+import type { Loader } from '../Loader';
+import { SKYLINE_REACH } from '../Skyline';
+import { lights } from './lights';
+import { farHill, lanterns, minesRock } from './rock';
+import { Facets, OF } from './facets';
+
+// Metres from the hill's middle, past its own reach, within which it's drawn whole: past FOGGED, so
+// it's fog where one gives way to the other.
+const NEAR = 160;
+const PLUG_BACK = 0.6; // metres in past a way in's plane that the dark across it stands
+const PLUG_SHADE = 0.4; // of the light on the rock round it, what's on it
+
+const LIGHTS_GLOW = new Color3(0.2, 0.75, 0.16);
+const LANTERN_GLOW = new Color3(0.8, 0.45, 0.12);
+
+export class Mines {
+  private readonly scene: Scene;
+  private readonly material: ShaderMaterial;
+  private far: Mesh | null = null;
+  private near: Mesh[] = [];
+  private inside: Mesh[] = [];
+
+  constructor(engine: Engine, environment: Environment, loader: Loader, interiors: Interiors) {
+    this.scene = engine.scene;
+    this.material = environment.hillGround();
+    const lit = (name: string, data: VertexData, colour: Color3): Mesh => {
+      const mesh = this.made(name, data);
+      engine.glow(mesh, colour);
+      return mesh;
+    };
+    const { x, z, r } = YAML_MINES_INTERIORS;
+
+    const far = function* (this: Mines) {
+      this.far = this.made('mines-far', yield* farHill());
+      this.far.setEnabled(this.near.length === 0);
+      engine.keepFromGlow(this.far);
+    };
+    loader.add({
+      ...{ x, z, r, reach: SKYLINE_REACH },
+      load: () => far.call(this),
+      unload: () => {
+        this.far?.dispose();
+        this.far = null;
+      },
+    });
+
+    const near = function* (this: Mines) {
+      this.near = [
+        this.made('mines-near', yield* minesRock('outside')),
+        lit('mines-lights', lights(), LIGHTS_GLOW),
+        lit('mines-lanterns', lanterns('outside'), LANTERN_GLOW),
+      ];
+      this.far?.setEnabled(false);
+    };
+    loader.add({
+      ...{ x, z, r, reach: NEAR },
+      load: () => near.call(this),
+      unload: () => {
+        this.near = gone(this.near);
+        this.far?.setEnabled(true);
+      },
+    });
+
+    const plugs = this.made('mines-plugs', plugsOf());
+    const cave = function* (this: Mines) {
+      this.inside = [
+        this.made('mines-inside', yield* minesRock('inside')),
+        lit('mines-lanterns-inside', lanterns('inside'), LANTERN_GLOW),
+      ];
+      engine.drawEarly(this.inside[0]); // from in there it hides the rest of the world
+    };
+    interiors.add(MINES_INSIDE, {
+      load: () => loader.once({ x, z, r }, () => cave.call(this)),
+      unload: () => (this.inside = gone(this.inside)),
+      show: (on) => {
+        for (const mesh of this.inside) mesh.setEnabled(on);
+        plugs.setEnabled(!on);
+      },
+    });
+  }
+
+  private made(name: string, data: VertexData): Mesh {
+    const mesh = new Mesh(name, this.scene);
+    data.applyToMesh(mesh);
+    mesh.isPickable = false;
+    mesh.material = this.material;
+    mesh.freezeWorldMatrix();
+    return mesh;
+  }
+}
+
+function gone(meshes: Mesh[]): [] {
+  for (const mesh of meshes) mesh.dispose();
+  return [];
+}
+
+// The dark across each way in: rock in the shade, as lit by the day as what's round it, so from where
+// it's seen it's the tunnel's own dim end.
+function plugsOf(): VertexData {
+  const facets = new Facets();
+  for (const { corners, out } of MINES_WAYS_IN) {
+    const set = corners.map(([u, y, v]) => [u - out[0] * PLUG_BACK, y, v - out[2] * PLUG_BACK] as const);
+    facets.add(
+      set,
+      out,
+      OF.rock,
+      ([u, , v]) => daylightIn(u, v),
+      () => PLUG_SHADE,
+    );
+  }
+  return facets.data();
+}

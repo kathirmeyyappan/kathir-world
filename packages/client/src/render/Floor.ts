@@ -5,9 +5,18 @@
 // (CELL metres), so the chunks' meshes meet along their sides without a seam. The ground past the
 // edge is one plane under everything (Environment.ts), hidden by a slab wherever its floor is.
 // The floor's top leaves out where a keep stands (`KEEP_PLOTS`), under its own ground floor, and
-// where the ground is uneven (the islands', content/islands.ts) it rises and falls as the sim's does.
+// where the ground is dug away (`Slab.hollows`), and where the ground is uneven (the islands', content/islands.ts) it rises and falls as the sim's does.
 import { VertexData } from '@babylonjs/core';
-import { CHUNK, KEEP_PLOTS, OUTSIDE_HEIGHT, UNEVEN_CELL, fromPlots, type Slab, type Structures } from '@world/shared';
+import {
+  CHUNK,
+  KEEP_PLOTS,
+  OUTSIDE_HEIGHT,
+  UNEVEN_CELL,
+  fromPlots,
+  hollowDistance,
+  type Slab,
+  type Structures,
+} from '@world/shared';
 
 // Metres between samples of the ground's edge: the length of a stretch of kerb, which on the
 // tightest curve there is (a plateau of 20 m) leaves the edge a few millimetres off the circle.
@@ -61,14 +70,15 @@ export function* floorChunk(
   const z0 = cz * CHUNK;
   const edge = new Float64Array(SAMPLES * SAMPLES);
   for (let j = 0; j < SAMPLES; j++) {
-    for (let i = 0; i < SAMPLES; i++) edge[j * SAMPLES + i] = slab.edge(x0 + i * CELL, z0 + j * CELL);
+    for (let i = 0; i < SAMPLES; i++) edge[j * SAMPLES + i] = slab.rim(x0 + i * CELL, z0 + j * CELL);
     yield;
   }
   // Where the floor's top is, less than 0 inside it: inside the edge by half the kerb (so it stops
-  // under the kerb), and outside every keep.
+  // under the kerb), and outside every keep and hollow.
   const top = edge.map((e, k) => {
     const [x, z] = [x0 + (k % SAMPLES) * CELL, z0 + Math.floor(k / SAMPLES) * CELL];
-    return Math.max(e + KERB_WIDTH / 2, -(fromPlots(KEEP_PLOTS, x, z) + UNDER_KEEP));
+    const dug = slab.hollows.map((hollow) => -hollowDistance(x, z, hollow));
+    return Math.max(e + KERB_WIDTH / 2, -(fromPlots(KEEP_PLOTS, x, z) + UNDER_KEEP), ...dug);
   });
   const uneven = unevenOf(slab, structures, x0, z0);
   yield;
@@ -292,8 +302,8 @@ function crossingsOf(corners: Corner[]): Point[] {
 // The way out of the floor square to its edge at `p`, a unit vector: the slope of the distance.
 function outward(slab: Slab, p: Point): Point {
   const e = 0.01;
-  const dx = slab.edge(p.x + e, p.z) - slab.edge(p.x - e, p.z);
-  const dz = slab.edge(p.x, p.z + e) - slab.edge(p.x, p.z - e);
+  const dx = slab.rim(p.x + e, p.z) - slab.rim(p.x - e, p.z);
+  const dz = slab.rim(p.x, p.z + e) - slab.rim(p.x, p.z - e);
   const len = Math.hypot(dx, dz) || 1;
   return { x: dx / len, z: dz / len };
 }

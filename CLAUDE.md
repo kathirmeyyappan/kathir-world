@@ -309,6 +309,8 @@ was settled. As they stand:
 | `REACH`, `SLACK` (`Loader.ts`) | 600 m, 700 m | same | what stands somewhere (a slab chunk, a region, a model's parts) wanted, and let go; past where a scope sees, so nothing is seen go and no rooms inside a shell are seen |
 | `FOGGED` (`shaders.ts`) | about 195 m | as much further as a scope sees | the ground drawn as fog alone, its own look not worked out: half again past `SIGHT`, where a pixel of it is fog to within a shade, so nothing seen changes there |
 | `COVER_REACH` (`scenery/Cover.ts`) | 220 m | same | a day's cover (tundra's mounds) built, and let go `SLACK` further out: past `FOGGED`, so unscoped it comes and goes in fog; a scope sees the floor past it flat, painted as the mounds are, where 10 cm of height is a pixel or so |
+| `NEAR` (`mines/Mines.ts`) | 160 m past the hill's own reach | same | the YAML Mines' hill drawn whole, its mouth and lights with it, and as a coarse hill past it: past `FOGGED`, so unscoped one gives way to the other in fog; a scope sees the coarse one, its arches dark |
+| `sight` (an interior's own; the YAML Mines' is 60 m) | 60 m | 60 m | how far into a place dark inside anything shows through its openings; past it each is rock in shade, the colour the inside has come down to by there |
 | `SKYLINE_REACH` (`Skyline.ts`) | 2,400 m | same | a tile of the skyline kept (let go `SLACK` further out): what's past `REACH` is still seen, as its outline in the fog's colour; `REACH` is twice past where the fog is whole, so the outline and the thing itself are one colour wherever one gives way to the other |
 
 Known and accepted: an interior a scope fetched past 200 m is let go 30 s after it's last seen and
@@ -378,6 +380,8 @@ wire: server and client both build the world from that file.
   a loft on top. Its size is one rule: Squidward, standing in the boat, has the top of his head a
   third of the way up the order window. To the sim it is the boxes and wedges of its profile
   (`content/krustyKrabProfile.ts`), all hidden.
+  The YAML Mines (`content/yamlMines.ts`) are a cave in a hill on the north island, not a building:
+  see YAML Mines below.
   The terrace (`content/terrace.ts`) is reached from the keeps:
   the tower's sky bridge, and a staircase from each keep's roof. A piece you'll reuse (a
   staircase, a round wall) is a function returning `Structure[]` in `sim/structures.ts`.
@@ -442,8 +446,8 @@ wire: server and client both build the world from that file.
   (`dragon.ts`), and a walker it turns back into there, or anywhere out over the void, falls where
   it is. The camera follows it down. An island's open ground is a little uneven
   (`content/islands.ts`, `ISLAND_GROUND`): up to 0.6 m (`RISE`) of smooth noise over tens of metres,
-  gone short of the floor's edge, its hub and every road laid on the floor, so whatever is driven is
-  level. It's the floor itself risen, a hidden `terrain` marked `floor` to each `CHUNK` square with
+  gone short of the floor's edge, its hub, every road laid on the floor and the YAML Mines' hill, so
+  whatever is driven is level. It's the floor itself risen, a hidden `terrain` marked `floor` to each `CHUNK` square with
   any of it (140), its heights at the corners of 6 m cells (`UNEVEN_CELL`), and the floor's chunk is
   drawn to those heights in the same triangles, shaded by how it lies. To whatever asks it's bare
   floor (`isUnevenFloor`: ice, a cover and prints lie on it), and `Structures.floor(x, z)` is how
@@ -475,7 +479,19 @@ wire: server and client both build the world from that file.
 - Terrain: keep edge heights at 0 so it meets the floor (no side walls are drawn), and keep sample
   grids modest (the default is one sample every 2 m); every sample is a vertex. Between samples it's
   two flat triangles to a cell, to the sim (`heightAt`), the drawing and the bots alike, so feet are
-  on what's drawn.
+  on what's drawn. Given `undersides`, heights at the same samples that it starts at, it's rock with
+  room under it, and there's none of it wherever the two meet, so two of them on one grid are a
+  cave's floor and its roof. Terrain is a wall by how it slopes, never by its footprint: a body is
+  held off the nearest of it that's too high to step onto or too low to walk under, square to the
+  slope there (`collision.ts` `pushOutOfRock`), so running into a cave's side slides along it, and a
+  ray meets it exactly (`entersTerrain`).
+- Going below the floor: a `Hollow` (`sim/ground.ts`) is ground dug away, a convex outline and how
+  deep (`WORLD_GROUND`'s are listed in `sim/outline.ts`). Inside it there's neither floor nor the
+  ground past the edge, the slab is a wall to it all round, and whatever is built in it is all there
+  is to stand on, so cover all of it. Whatever asks the ground where the floor is has it for
+  nothing; whatever draws a flat piece of floor leaves it out with `dugOut` (`render/hollows.ts`).
+  `Ground.beyond(feet)` is whether someone is on the ground past the edge, which a height alone
+  can't say.
 - Looks: set `material` to a pixel texture (`brick`, `wood`, `red-tile`, `flagstone`, `sand`,
   `plaster`, `steel`; each is a painter in `packages/client/src/render/structureMaterials.ts`, and a
   new one is another painter there). `color` is a flat fallback. Structures are unlit and shaded by face direction, so
@@ -495,8 +511,8 @@ wire: server and client both build the world from that file.
   `worldTop: true` on them so their tops map alike. The same goes for anything else the client
   draws: never lay a decal, glow or second mesh exactly on a surface.
 - Client cost: the renderer merges pieces with the same look in the same 48 m square into one mesh,
-  so draw calls stay in the tens however many pieces there are. The world's 16,160 pieces (5,630
-  drawn; the house's rooms and shell are 7,516 hidden pieces, the Krusty Krab 175, the islands' uneven
+  so draw calls stay in the tens however many pieces there are. The world's 16,384 pieces (5,820
+  drawn; the house's rooms and shell are 7,516 hidden pieces, the Krusty Krab 175, the YAML Mines 41, the islands' uneven
   ground 140 and the roads' 2,703: their risen banks, a block and a wedge to each 4 m of a graded
   climb, their decks and their boost pads) render as
   about 90 meshes (about 15 in view at once; the roads' built ramps are 12 pieces in 9 of them, a
@@ -507,6 +523,43 @@ wire: server and client both build the world from that file.
   tick pays only for the pieces at its own height (about 70 µs inside the house, 27 µs inside the
   Krusty Krab). Check both numbers in the PR when a landmark adds a lot.
   Everything heavy is streamed in through `render/Loader.ts` (see Models below).
+
+### YAML Mines
+
+The YAML Mines (`content/yamlMines.ts`) are a cave in a hill on the north island's far half, its
+mouth of three arches facing the roads. From the mouth a throat goes down round a bend to the main
+hall, 14.4 m under the floor and 18 m high; a tunnel goes out of each side of the hill at its back
+(the right one from the top of a railed walk up the hall's back wall), and a way down out of the
+hall doubles back under the mouth to the Deep, 24 m down.
+
+All of it is worked out from a plan (`atMines(u, v)`, `onMinesPlan`: `u` along the hill's flat
+front, `v` back into it) on one grid of 1.6 m cells (`MINES_GRID`): the hill risen in ledges inside
+`HILL_FOOT` (`hillTop`), and two levels of rooms, each a `chamber`, a `tunnel` along a `way`, or a
+shape of its own, saying how far in from its wall a spot is and how high its floor and roof are
+there (`Room`). `rockAt` is all of that at a corner of the grid. The sim is given it as three
+hidden terrains (the rock under both levels, between them, and over them), standing in the ground
+dug away under it (`MINES_HOLLOW`), and the client draws the same samples, so a room is moved,
+widened or added on the plan alone. Spikes grow from the roofs and by the walls (`MINES_SPIKES`,
+445, seeded, longer the deeper), clear of the ways and none hanging within 4 m of a floor; one off
+a floor 1.1 m or taller is a post to the sim. What's built in it (the timber frames, the walk, the
+board over the middle arch) is structures like any other. It's all worked out as the module loads,
+so keep what's done to a spot of the grid cheap (about 110 ms in Node; time it when it changes).
+After changing the plan, walk every way through it with `stepPlayer` in a scratch script and look
+for spots of the hollow with nothing under them.
+
+It's drawn by `render/mines/`, in the ground's own shader with `MINES` defined
+(`Environment.hillGround`), so the hill is the scenery's ground risen, by night, by day and with a
+track in play. `rock.ts` lays the rock in flat facets, each corner moved a little within the
+surface it's on; `facets.ts` bakes how much daylight, lantern light and shade reaches each corner,
+so nothing in there is a light (`MINES_LANTERNS` are where they hang); `look.ts` paints it, rock in beds with seams of mineral whose
+colour drifts across the cave and, slowly, with time, brighter by night. In the dark everything
+fades to the cave's own air rather than the sky's (`Lighting.under`, by `minesDepth`, metres past
+the nearest way in). It comes in three: from afar one coarse hill (about 700 triangles, let go past
+`SKYLINE_REACH`), within `NEAR` the hill and its mouth as they are (9,600 triangles in 4 meshes),
+and past a plane across each way in, the inside, an interior (20,500 triangles, and the timber
+marked as its) built within 25 m of a way in and drawn only from inside or through one. The inside's rock is drawn before anything
+else (`Engine.drawEarly`), since it hides the rest of the world. Its bots' map is the solids alone:
+the ground they walk by doesn't cover the island, so no bot finds its way in.
 
 ### Roads
 
@@ -852,7 +905,8 @@ while it's wanted, draws it only while it could be seen, and lets it go once it'
 out of mind. Seen: all of a building's from
 inside it, and from outside, one with an opening in view, the camera on its outer side and its door
 open or swinging, with what it shows; once loaded, seeing waits on no distance. Wanted:
-from inside its building or within `NEAR` (25 m) of its round whatever's in view, so a door swung
+from inside its building or within `NEAR` (25 m) of its round (or, for one that `holds` only some
+spots of it, as a cave in a hill does, of its nearest opening) whatever's in view, so a door swung
 open in front of you shows rooms already there, and while it's seen through an opening within
 `SIGHT` (125 m, where a doorway is all but fog), `SCOPED_SIGHT` (560 m) through a scope. Let go:
 loaded, more than `LET_GO` (200 m) from its building, and neither seen nor wanted for `FORGET` (30
@@ -860,7 +914,9 @@ s). Whatever is part of one registers with `Interiors.add`, with a `load` begun 
 wanted and not here and an `unload` that lets all of it go (neither for what's there from the
 start), and a `show`: a model's part by its `floor` (interior
 `<model>:<floor>`), fetched through the loader then, and a wall frame by its room's
-(`RoundRoom.interior`, a keep's storeys named `<name>:<floor>`), its picture fetched then; let go,
+(`RoundRoom.interior`, a keep's storeys named `<name>:<floor>`), its picture fetched then, and a
+structure by its own (`interior`: the timber in the YAML Mines), merged apart from the rest of its
+region; let go,
 a part's mesh is disposed with its material and texture, and a picture's panels are taken back
 (`CrispPanels.remove`). The doors
 in the pineapple's shell are drawn from outside with the outside, so they're painted from an atlas
@@ -967,8 +1023,9 @@ built from, so a change rebuilds only the maps it touches:
 
 - **The solids** (`solids.ts`, `solids.py`): the floor's parts and every structure, the whole
   world's, for line of sight and for where there's ground to stand on. Built at once. Python works
-  both out from the shapes, and the map carries the sim's own answers to a few of each, which a
-  test holds it to.
+  both out from the shapes, the ground's hollows and rock with room under it among them, and the map
+  carries the sim's own answers to a few of each, a quarter of them drawn in the cave, which a test
+  holds it to.
 - **The ground** (`ground.ts`, `ground.py`): the walkable graph, a spot every metre round whatever
   stands and the open floor between as a few rectangles, with the standard body's jumps, the
   lookouts and the insides. It covers the floor the buildings stand on alone (`BUILDINGS_OUTLINE`):
@@ -1026,14 +1083,16 @@ costs what's on the map however big the world is, and they all show one world an
 change there: footprints grey on the floor (a disc's
 `rings` drawn inside it: Tung Tung Tower has one per floor above the ground), SpongeBob's house as
 itself (a `PineappleMark`: the fruit hatched, its leaves in the middle, on the sand of its dune), the
-Krusty Krab as itself (a `KrustyKrabMark`: its plinth, the barrel of its roof, its arches), none
+Krusty Krab as itself (a `KrustyKrabMark`: its plinth, the barrel of its roof, its arches), the
+YAML Mines as their hill with the rooms in it (a `MinesMark`, those on the lower level under the rest), none
 of a road drawn under whatever stands on it, and
 with your feet past `HIGH_UP` (35 m) `HIGH_LANDMARKS` too: the terrace, the sky bridge and the
 staircases. List a landmark's there when it's worth navigating by.
 
 A named place is a row in `AREAS` (`content/areas.ts`), the one list of them: its `name`, its
 `grounds`, and its `arrival`, the region a teleport there lands in. The title across the screen as
-you move into it, its name on every map (`MapCanvas.drawNames`: tiny, in one line or two, and only
+you move into it, its name on every map (`MapCanvas.drawNames`: tiny, in one line or two, under the
+middle of its grounds or at its `sign` (the YAML Mines' is before their mouth), and only
 while its grounds are drawn wide enough for it, one up high (`above`: the terrace) only with your
 feet past `HIGH_UP` or the heights showing, and one that `covers` others, the Main Area, only until
 all of theirs fit), its card in the guide and what `/teleport` calls it
@@ -1268,8 +1327,8 @@ and `Props` (the Room's, `room.props`, and the client's `Game.props`) lays them 
 (`follow`), so nothing of where they are is kept or sent. Icicles hang from the world's eaves
 (`sim/eaves.ts`, `findEaves`: each edge of a box's underside 4 m or more up with 2.5 m of air
 under it and the sky clear beside it, found piece by piece, 2 ms a call, about 290 ms over the
-world, 3,030 of them, 5.5 km; a `hidden` piece only where the content says its shape is what's
-drawn, `EAVED.shaped` in `content/eaves.ts`: the roads' banks and decks and the Krusty Krab, an
+world, 3,044 of them, 5.5 km; a `hidden` piece only where the content says its shape is what's
+drawn, `EAVED.shaped` in `content/eaves.ts`: the roads' banks and decks, the Krusty Krab and the YAML Mines' arches, an
 eave only a model has listed there, `EAVED.more`: the pineapple's pipe, and none out over the air
 inside a building, `EAVED.indoors`, where the sky shows only through a hole in its roof): a fifth
 of the eaves bare, the rest hung every 0.3 to 1.3 m with one 0.6 to 2.4 m long (`ICICLE`), about 5,000 a
@@ -1993,8 +2052,8 @@ Gintama). How loud a piece plays is where it's used, not the piece's (`Playing`:
 look's theme's in `VOICES`, a building's `THEME`, a room's 3 dB under it, a soundtrack's `MODE_MUSIC`, so
 every piece used alike is as loud. The nearest round them is a living player's theme that everyone hears, from its head, a
 building's (`PLACE_THEMES` in `audio/Sfx.ts`: the Krusty Krab's hornpipe, SpongeBob's house's rag,
-Tung Tung Tower's tower theme on every floor up to the roof), measured from its walls
-(`toKrustyKrab`, `toPineapple`, `toTower`) and heard flat across its grounds, the only one heard
+Tung Tung Tower's tower theme on every floor up to the roof, the YAML Mines' underground theme), measured from its walls
+(`toKrustyKrab`, `toPineapple`, `toTower`; `toMines`, from the nearest way in) and heard flat across its grounds, the only one heard
 from inside them, or the room's theme (`GameState.theme`), taken as `ROOM_THEME` metres off, so
 either of the others near enough plays over it; kept until another is `THEME_HYSTERESIS` nearer,
 one crossing into the next over the pieces' `swell` and `fade`. Each runs on from the first frame

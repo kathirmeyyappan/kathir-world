@@ -1,6 +1,15 @@
 // The world's outline: the parts of the floor (ground.ts), in a module of their own so content can
 // place things relative to them without importing the structures, which import the content.
-import { Ground, type Bridge, type Disc, type Hexagon, type Sector, type WorldPart } from './ground';
+import {
+  Ground,
+  hollow,
+  type Bridge,
+  type Disc,
+  type Hexagon,
+  type Hollow,
+  type Sector,
+  type WorldPart,
+} from './ground';
 import {
   climb,
   grade,
@@ -439,5 +448,43 @@ export const WORLD_OUTLINE: WorldPart[] = [
   ...PODIUM_FLOORS,
 ];
 
+// Where the YAML Mines' hill stands (content/yamlMines.ts), on the north island's far half from its
+// roads: a spot of its plan, `u` metres along its flat front, left to right as it's walked up to, and
+// `v` back into it, in the world, and the turn of a piece laid out so.
+const MINES = { x: NORTH_ISLAND.x - 35, z: NORTH_ISLAND.z + 53, yaw: 0.4345 };
+export const MINES_YAW = MINES.yaw;
+export function atMines(u: number, v: number): { x: number; z: number } {
+  const [cos, sin] = [Math.cos(MINES.yaw), Math.sin(MINES.yaw)];
+  return { x: MINES.x + u * cos + v * sin, z: MINES.z - u * sin + v * cos };
+}
+// And where a spot of the world is on the plan.
+export function onMinesPlan(x: number, z: number): [u: number, v: number] {
+  const [cos, sin] = [Math.cos(MINES.yaw), Math.sin(MINES.yaw)];
+  const [dx, dz] = [x - MINES.x, z - MINES.z];
+  return [dx * cos - dz * sin, dx * sin + dz * cos];
+}
+// The ground dug away under it: all of the cave that goes below the floor, its first side the line
+// the cave's mouth opens on, where its floor meets the island's.
+export const MINES_HOLLOW: Hollow = hollow(
+  [
+    [18, 0],
+    [96, 0],
+    [107, 8],
+    [111, 30],
+    [109.5, 35.5],
+    [104, 42],
+    [96, 44.5],
+    [72, 46.8],
+    [50, 45.5],
+    [28, 41.5],
+    [4, 34],
+    [1, 25],
+  ].map(([u, v]) => {
+    const { x, z } = atMines(u, v);
+    return [x, z] as const;
+  }),
+  -45,
+);
+
 export const HOME_GROUND = new Ground(HOME_OUTLINE);
-export const WORLD_GROUND = new Ground(WORLD_OUTLINE);
+export const WORLD_GROUND = new Ground(WORLD_OUTLINE, [MINES_HOLLOW]);

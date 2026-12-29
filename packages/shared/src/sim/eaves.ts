@@ -40,7 +40,9 @@ export interface Eaved {
 // Finds a world's own a piece at a time, yielding between, so nothing has to wait on them all.
 export function* findEaves(structures: Structures, { shaped, indoors }: Eaved): Generator<void, Eave[]> {
   const inside = (x: number, z: number, y: number) =>
-    indoors.some((b) => y >= b.bottom && y <= b.top && Math.hypot(x - b.x, z - b.z) < b.r);
+    indoors.some(
+      (b) => y >= b.bottom && y <= b.top && Math.hypot(x - b.x, z - b.z) < b.r && (b.holds?.({ x, y, z }) ?? true),
+    );
   const eaves: Eave[] = [];
   for (const s of structures.list) {
     yield;

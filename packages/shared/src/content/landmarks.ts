@@ -3,8 +3,8 @@
 // structures show on the map. Only what you'd navigate by belongs here: a keep, not the decks and
 // rails around it. A disc can carry `rings`, circles drawn evenly inside it (Tung Tung Tower has one
 // per floor above the ground, which marks it out from the one-storey buildings), or an `inner`
-// radius it's open within, and a bridge can be `wood`, drawn brown under the grey. SpongeBob's house
-// and the Krusty Krab are drawn as themselves (PineappleMark, KrustyKrabMark), and a road's marks
+// radius it's open within, and a bridge can be `wood`, drawn brown under the grey. SpongeBob's house,
+// the Krusty Krab and the YAML Mines are drawn as themselves (PineappleMark, KrustyKrabMark, MinesMark), and a road's marks
 // (sim/roads.ts `RoadMark`) as what they are: a climb as arrowheads pointing up it, so a hill and
 // the ramps either side of a gap read from the map, and a boost pad as a rainbow.
 //
@@ -18,6 +18,7 @@ import { KRUSTY_KRAB_FOOTPRINT } from './krustyKrab';
 import { PINEAPPLE_DECK, PINEAPPLE_FOOTPRINT } from './pineapple';
 import { PINEAPPLE_PROFILE } from './pineappleProfile';
 import { STAIRCASE_FOOTPRINTS, TERRACE_RING } from './terrace';
+import { MINES_MARK, type MinesMark } from './yamlMines';
 import { SKY_BRIDGE_FOOTPRINT, TUNG_TUNG_TOWER_FOOTPRINT, TUNG_TUNG_TOWER_ROOMS } from './tower';
 
 // SpongeBob's house from above: the fruit (its widest ring, `r`), hatched, with its leaves in the
@@ -46,6 +47,7 @@ export type Landmark =
   | (Bridge & { wood?: boolean })
   | PineappleMark
   | KrustyKrabMark
+  | MinesMark
   | RoadMark;
 
 // The roads' marks from the highest down, and at one height what lies on a deck before the deck:
@@ -62,6 +64,7 @@ export const LANDMARKS: Landmark[] = [
   ...STANDING_KEEPS.map((k) => k.footprint),
   { ...PINEAPPLE_FOOTPRINT, kind: 'pineapple', sand: PINEAPPLE_PROFILE.dune.foot },
   { ...KRUSTY_KRAB_FOOTPRINT, kind: 'krusty-krab' },
+  MINES_MARK,
   ...ROAD_MARKS,
 ];
 

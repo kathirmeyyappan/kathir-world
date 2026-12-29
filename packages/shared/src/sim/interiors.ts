@@ -21,13 +21,17 @@ export interface Interior {
 }
 
 // A building with interiors: the upright cylinder a camera is inside it within, from where all of
-// them are drawn, and the interiors themselves.
+// them are drawn, and the interiors themselves. A place that isn't all of its cylinder (a cave in a
+// hill) says which spots it `holds`, and is as far off as its nearest opening. One dark inside has
+// a `sight`: metres from an opening past which nothing shows through it.
 export interface InteriorBuilding {
   x: number;
   z: number;
   r: number;
   bottom: number;
   top: number;
+  holds?: (at: Vec3) => boolean;
+  sight?: number;
   interiors: Interior[];
 }
 

@@ -2,11 +2,12 @@
 // the floor risen (`floor`), a hidden terrain to each CHUNK square with any of it, which the client
 // draws as the floor's own mesh there (render/Floor.ts), in the same triangles the sim stands
 // bodies on. It only ever rises, and comes down to the floor's own height short of the floor's
-// edge, the hub an island's roads meet on, and every road laid on the floor.
+// edge, the hub an island's roads meet on, every road laid on the floor, and the YAML Mines' hill.
 import { CHUNK, partDistance, type Disc, type WorldPart } from '../sim/ground';
 import { latticeNoise, type Shift } from '../sim/lattice';
-import { ISLANDS, ROADS, ROAD_PLATEAU, WORLD_GROUND, hubOf } from '../sim/outline';
+import { ISLANDS, NORTH_ISLAND, ROADS, ROAD_PLATEAU, WORLD_GROUND, hubOf, onMinesPlan } from '../sim/outline';
 import { terrain, type Structure } from '../sim/structures';
+import { insideHill } from './yamlMines';
 
 // Metres between the heights the ground is given at, corner to corner of a CHUNK square.
 export const UNEVEN_CELL = 6;
@@ -18,7 +19,7 @@ const SMALL = { cell: 17, share: 0.3 };
 // The noise it starts to rise at, and is at its highest at.
 const [HOLLOW, CROWN] = [0.25, 0.8];
 const UNMOVED: Shift = [0, 0];
-// Metres past anything level (the floor's edge, a hub, a road) that it starts to rise, which is as
+// Metres past anything level (the floor's edge, a hub, a road, the hill) that it starts to rise, which is as
 // far as a cell reaches from a corner, so none that rises has any of that in it; and that it's as
 // uneven as anywhere.
 const LEVEL = UNEVEN_CELL * Math.SQRT2;
@@ -48,6 +49,7 @@ function riseAt(island: Disc, near: readonly WorldPart[], x: number, z: number):
     if (ROAD_FLOORS.has(part)) level *= smooth(LEVEL, UNEVEN, past);
   }
   level *= smooth(LEVEL, UNEVEN, inside);
+  if (island === NORTH_ISLAND) level *= smooth(LEVEL, UNEVEN, -insideHill(...onMinesPlan(x, z)));
   // To the millimetre, which is as much as the bots' map of it needs to carry.
   return Math.round(1000 * RISE * level * smooth(HOLLOW, CROWN, noise)) / 1000;
 }

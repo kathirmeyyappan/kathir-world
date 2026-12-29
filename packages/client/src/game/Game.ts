@@ -16,9 +16,7 @@ import {
   atFullHealth,
   touchesPickup,
   shutAt,
-  onOutsideGround,
   WORLD_GROUND,
-  WORLD_OUTLINE,
   DOOR_REACH,
   lookVector,
   movesHelp,
@@ -97,6 +95,7 @@ import {
   hourAt,
   growthAt,
   iceAt,
+  minesDepth,
   iceShift,
   underWay,
   type Audibility,
@@ -160,6 +159,8 @@ import { FrostLayer } from '../render/Frost';
 import { Loader } from '../render/Loader';
 import { Models } from '../render/models/Models';
 import { buildBoostPads } from '../render/BoostPads';
+import { MINES_AIR } from '../render/mines/look';
+import { Mines } from '../render/mines/Mines';
 import { buildSkyline } from '../render/Skyline';
 import { PodiumsView } from '../render/Podiums';
 import { buildStructures } from '../render/Structures';
@@ -471,14 +472,15 @@ export class Game {
     this.environment = new Environment(this.engine, WORLD_GROUND, WORLD_STRUCTURES, this.loader, ROADS);
     this.finishLine = new FinishLine(this.engine.scene);
     this.strayBarrier = new Barrier(this.engine.scene, 'stray');
-    buildStructures(this.engine, WORLD_STRUCTURES, this.loader);
+    this.interiors = new Interiors(INTERIOR_BUILDINGS, (door) => this.models.ajar(door));
+    buildStructures(this.engine, WORLD_STRUCTURES, this.loader, this.interiors);
     buildBoostPads(this.engine, ROAD_PADS, this.loader);
     this.podiums = new PodiumsView(this.engine, this.loader);
-    buildSkyline(this.engine, WORLD_OUTLINE, ROAD_RAISED.flat(), WORLD_STRUCTURES.list, this.loader);
+    buildSkyline(this.engine, WORLD_GROUND, ROAD_RAISED.flat(), WORLD_STRUCTURES.list, this.loader);
     this.frost = new FrostLayer(this.engine, WORLD_STRUCTURES.list, WORLD_GROUND);
     this.propsView = new PropsView(this.engine, this.props);
-    this.interiors = new Interiors(INTERIOR_BUILDINGS, (door) => this.models.ajar(door));
     this.models = new Models(this.engine, this.loader, this.interiors);
+    new Mines(this.engine, this.environment, this.loader, this.interiors);
     this.driving = new Driving(this.engine);
     this.rescuers = new Rescuers(this.engine.scene);
     this.starter = new Starter(this.engine);
@@ -1642,7 +1644,9 @@ export class Game {
       const scenery = this.staged ?? this.game.scenery;
       this.daytime.follow(scenery, this.tick, dt);
       this.environment.light(
-        this.lighting.set(this.daytime.day, this.daytime.light, this.daytime.sun, this.daytime.moon),
+        this.lighting
+          .set(this.daytime.day, this.daytime.light, this.daytime.sun, this.daytime.moon)
+          .under(MINES_AIR, minesDepth(this.camera.position) / MINES_AIR.deep),
       );
       this.podiums.show(this.lighting.day, this.lighting.shown);
       // Ice is underfoot as the room has it, and drawn once the ground is the day it lies on.
@@ -1705,7 +1709,11 @@ export class Game {
     // Lakitu (sim/vehicles/rescue.ts). On foot there, the Room bleeds hearts.
     const lost = !this.dead && self.riding ? this.prediction.kart : null;
     const outside =
-      !this.dead && !self.ghost && !self.riding && cls === 'walker' && onOutsideGround(self.pos.y - EYE_HEIGHT);
+      !this.dead &&
+      !self.ghost &&
+      !self.riding &&
+      cls === 'walker' &&
+      WORLD_GROUND.beyond({ ...self.pos, y: self.pos.y - EYE_HEIGHT });
     // A pickup touched at full health is left where it is (sim/pickups.ts), as a ghost leaves any.
     const full =
       !this.dead &&
@@ -1714,7 +1722,7 @@ export class Game {
       sampled.pickups.some((pickup) => touchesPickup(pickup.kind, pickup, self.pos, EYE_HEIGHT));
     this.alert.hold(
       lost && lost.due !== null
-        ? `you're off the ${stranded(lost) ? 'map' : 'track'}!\nLakitu's coming in ${tenths(lost.due)}s`
+        ? `you're off the ${stranded(lost, WORLD_GROUND) ? 'map' : 'track'}!\nLakitu's coming in ${tenths(lost.due)}s`
         : outside
           ? "you're out of bounds!\nget back on the map"
           : full

@@ -8,7 +8,7 @@
 // which reads the numbers here.
 import { dayAt, daylightAt, ICY, turnAt, type Scenery } from '../modes/scenery';
 import { TICK_RATE } from './constants';
-import { onOutsideGround } from './ground';
+import { OUTSIDE_HEIGHT } from './ground';
 import { LATTICE, latticeNoise, type Shift } from './lattice';
 import { ROADS, ROAD_WIDTH } from './outline';
 import { offRoad } from './roadMiddles';
@@ -63,7 +63,7 @@ export function iceAt(scenery: Scenery, tick: number): Ice | null {
 // ice on.
 export function icedAt(ice: Ice, x: number, y: number, z: number, on: Structure | null): boolean {
   const floor = on === null || isUnevenFloor(on);
-  if (floor ? onOutsideGround(y) : !banks().has(on)) return false;
+  if (floor ? y <= OUTSIDE_HEIGHT : !banks().has(on)) return false;
   const off = offRoad(x, y, z);
   return iced(ice, x, z, floor ? off : Math.min(off, ROAD_HALF));
 }

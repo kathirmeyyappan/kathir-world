@@ -7,9 +7,9 @@ import {
   LEVELS,
   ROAD_WIDTH,
   STRAY,
+  WORLD_GROUND,
   WORLD_STRUCTURES,
   follows,
-  onOutsideGround,
   pastTrack,
   type Track,
   type TrackSpot,
@@ -87,8 +87,8 @@ function ring(spots: TrackSpot[], reach: number): Vec3[] {
 function kept(track: Track, loop: Vec3[]): Vec3[][] {
   const on = loop.map((p): Vec3 | null => {
     const y = WORLD_STRUCTURES.groundAt(p.x, p.z, p.y + LEVELS);
-    if (Math.abs(y - p.y) > LEVELS || onOutsideGround(y)) return null;
     const spot = { x: p.x, y, z: p.z };
+    if (Math.abs(y - p.y) > LEVELS || WORLD_GROUND.beyond(spot)) return null;
     return pastTrack(track, spot) >= STRAY - SLACK ? spot : null;
   });
   // From a spot that's dropped, so no run is cut where the loop closes.

@@ -16,8 +16,9 @@ const cube = (v: number): number => (v * v * v) % LATTICE.cells;
 const wrap = (v: number): number => ((v % LATTICE.cells) + LATTICE.cells) % LATTICE.cells;
 const smooth = (t: number): number => t * t * (3 - 2 * t);
 
-// A number from 0 to 1 for a cell, or with `second` another as unlike it as any.
-function cell(i: number, j: number, shift: Shift, second: boolean): number {
+// A number from 0 to 1 for a cell, or with `second` another as unlike it as any: the noise's own at
+// the cell's corner.
+export function latticeCell(i: number, j: number, shift: Shift, second: boolean): number {
   const n = cube((cube(wrap(i + shift[0])) + wrap(j + shift[1])) % LATTICE.cells);
   return (second ? cube((n + LATTICE.apart) % LATTICE.cells) : n) / LATTICE.cells;
 }
@@ -28,7 +29,7 @@ export function latticeNoise(x: number, z: number, shift: Shift, second = false)
   const j = Math.floor(z);
   const fx = smooth(x - i);
   const fz = smooth(z - j);
-  const near = cell(i, j, shift, second) * (1 - fx) + cell(i + 1, j, shift, second) * fx;
-  const far = cell(i, j + 1, shift, second) * (1 - fx) + cell(i + 1, j + 1, shift, second) * fx;
+  const near = latticeCell(i, j, shift, second) * (1 - fx) + latticeCell(i + 1, j, shift, second) * fx;
+  const far = latticeCell(i, j + 1, shift, second) * (1 - fx) + latticeCell(i + 1, j + 1, shift, second) * fx;
   return near * (1 - fz) + far * fz;
 }

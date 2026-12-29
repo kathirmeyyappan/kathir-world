@@ -105,20 +105,25 @@ function faceSize(s: Structure, face: Face): [number, number] {
 
 // Whether a face has such a cell: the floor has every cell; a piece's face has those inside its
 // reach, cut to it at the edge, and on a side, those not wholly above the top's slope; a terrain
-// has only its top (its sides and underside are never drawn), and a ladder none at all.
+// has no sides, and an underside only where that's of its own (a cave's roof), each only where
+// there's any of it at the cell's middle; and a ladder has none at all.
 export function hasCell(s: Structure | null, piece: number, face: Face, i: number, j: number): boolean {
   if (!s) return piece === FLOOR && face === 0;
-  if (s.kind === 'ladder' || (s.kind === 'terrain' && face !== 0)) return false;
+  if (s.kind === 'ladder' || (s.kind === 'terrain' && face > (s.undersides ? 1 : 0))) return false;
   const [along, up] = faceSize(s, face);
   const u0 = i * FROST_CELL;
   const v0 = j * FROST_CELL;
   const u1 = Math.min(along, u0 + FROST_CELL);
   const v1 = Math.min(up, v0 + FROST_CELL);
   if (u0 < 0 || v0 < 0 || u1 - u0 < 1e-6 || v1 - v0 < 1e-6) return false;
-  if (face <= 1) return true;
-  const { top } = surfaceOf(s);
+  const { top, under } = surfaceOf(s);
   const hw = s.w / 2;
   const hd = s.d / 2;
+  if (face <= 1) {
+    if (!under) return true;
+    const [lx, lz] = [(u0 + u1) / 2 - hw, (v0 + v1) / 2 - hd];
+    return top(lx, lz) > under(lx, lz);
+  }
   const crest =
     face <= 3
       ? Math.max(top(face === 2 ? hw : -hw, u0 - hd), top(face === 2 ? hw : -hw, u1 - hd))
@@ -156,7 +161,7 @@ export function frostQuad(
       uv: [u0, v0, u1, v1],
     };
   }
-  const { top } = surfaceOf(s);
+  const { top, under } = surfaceOf(s);
   const hw = s.w / 2;
   const hd = s.d / 2;
   const [along, up] = faceSize(s, face);
@@ -168,21 +173,19 @@ export function frostQuad(
   let at: (u: number, v: number) => [number, number, number];
   let normal: [number, number, number];
   switch (face) {
-    case 0: {
+    case 0:
+    case 1: {
+      const height = face === 0 ? top : (under ?? (() => 0));
       // The slope across the cell, for the normal.
       const mx = (u0 + u1) / 2 - hw;
       const mz = (v0 + v1) / 2 - hd;
-      const gx = (top(u1 - hw, mz) - top(u0 - hw, mz)) / (u1 - u0);
-      const gz = (top(mx, v1 - hd) - top(mx, v0 - hd)) / (v1 - v0);
-      const len = Math.hypot(gx, 1, gz);
-      normal = [-gx / len, 1 / len, -gz / len];
-      at = (u, v) => [u - hw, top(u - hw, v - hd), v - hd];
+      const gx = (height(u1 - hw, mz) - height(u0 - hw, mz)) / (u1 - u0);
+      const gz = (height(mx, v1 - hd) - height(mx, v0 - hd)) / (v1 - v0);
+      const out = (face === 0 ? 1 : -1) / Math.hypot(gx, 1, gz);
+      normal = [-gx * out, out, -gz * out];
+      at = (u, v) => [u - hw, height(u - hw, v - hd), v - hd];
       break;
     }
-    case 1:
-      normal = [0, -1, 0];
-      at = (u, v) => [u - hw, 0, v - hd];
-      break;
     case 2:
     case 3: {
       const side = face === 2 ? hw : -hw;

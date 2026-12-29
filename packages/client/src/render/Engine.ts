@@ -34,7 +34,8 @@ export class Engine {
   readonly engine: BabylonEngine;
   readonly scene: Scene;
   readonly picture: Picture;
-  private readonly glowing = new Set<number>(); // the meshes that glow (`glow`), by uniqueId
+  private readonly glowing = new Map<number, Color3 | null>(); // the meshes that glow (`glow`), by uniqueId
+  private readonly early = new Map<AbstractMesh, number>(); // the meshes drawn before the rest (`drawEarly`)
   private readonly halo: GlowLayer;
   private readonly key: DirectionalLight;
   private readonly fill: HemisphericLight;
@@ -73,6 +74,13 @@ export class Engine {
       new Color3(...RETRO.palette.bounce),
     );
 
+    this.scene.setRenderingOrder(0, (a, b) => {
+      const da = this.early.get(a.getMesh());
+      const db = this.early.get(b.getMesh());
+      if (da === undefined || db === undefined) return (da === undefined ? 1 : 0) - (db === undefined ? 1 : 0);
+      return da === db ? 0 : da - db;
+    });
+
     // The glow is a blurred picture of the scene drawn over it. Every opaque mesh is drawn into that
     // picture with depth, black unless it glows, so whatever stands in front of a glowing mesh covers
     // its glow as it covers the mesh: drawing the glowing meshes alone would shine through walls.
@@ -81,10 +89,11 @@ export class Engine {
     this.halo = new GlowLayer('glow', this.scene, { mainTextureRatio: 0.25, blurKernelSize: 24 });
     this.halo.intensity = 0.8;
     this.halo.customEmissiveColorSelector = (mesh, _subMesh, material, result) => {
-      if (this.glowing.has(mesh.uniqueId) && material instanceof StandardMaterial) {
-        const level = (material.emissiveTexture?.level ?? 1) * this.clearTo(mesh);
-        const { r, g, b } = material.emissiveColor;
-        result.set(r * level, g * level, b * level, material.alpha);
+      const own = material instanceof StandardMaterial ? material : null;
+      const colour = this.glowing.get(mesh.uniqueId) ?? (this.glowing.has(mesh.uniqueId) && own?.emissiveColor);
+      if (colour) {
+        const level = (own?.emissiveTexture?.level ?? 1) * this.clearTo(mesh);
+        result.set(colour.r * level, colour.g * level, colour.b * level, own?.alpha ?? 1);
       } else result.set(0, 0, 0, 1);
     };
 
@@ -122,10 +131,22 @@ export class Engine {
     this.fill.groundColor.copyFrom(bounce);
   }
 
-  // Gives a mesh a soft halo of its own light (its material's emissive colour and texture), hidden
-  // by anything in front of it and thinned by the fog as the mesh is.
-  glow(mesh: AbstractMesh): void {
-    this.glowing.add(mesh.uniqueId);
+  // Draws a mesh before everything else solid, those fewer metres `far` first, and the rest in the
+  // order they were made; null puts it back among them. For what has to be there before what's
+  // behind it, and what hides so much of it that it's worth not drawing.
+  drawEarly(mesh: AbstractMesh, far: number | null = Infinity): void {
+    if (far === null) this.early.delete(mesh);
+    else {
+      if (!this.early.has(mesh)) mesh.onDisposeObservable.addOnce(() => this.early.delete(mesh));
+      this.early.set(mesh, far);
+    }
+  }
+
+  // Gives a mesh a soft halo of its own light (its material's emissive colour and texture, or for one
+  // in a shader of its own the `colour` given), hidden by anything in front of it and thinned by the
+  // fog as the mesh is.
+  glow(mesh: AbstractMesh, colour: Color3 | null = null): void {
+    this.glowing.set(mesh.uniqueId, colour);
     mesh.onDisposeObservable.add(() => this.glowing.delete(mesh.uniqueId));
   }
 

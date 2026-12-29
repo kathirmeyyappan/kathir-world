@@ -23,6 +23,7 @@ export interface Footprint {
   surface?: SurfaceId; // what it's like to walk on (surfaces.ts); the material's by default
   door?: { id: string; open: boolean }; // a door's slab (doors.ts): stands only while the door is open or shut as `open` says
   hidden?: boolean; // collided with but never drawn: the shape of something the client draws its own way (a model)
+  interior?: string; // the interior (interiors.ts) it's drawn with, where only that building's openings show it
   floor?: boolean; // hidden because it's the floor itself risen (a road's bank, an island's uneven ground), which the client draws in the ground's look
   worldTop?: boolean; // map the top in world x/z whatever the look does, so overlapping tops of a plank look paint alike
   // A piece of a round wall (roundWall): its long sides map their look round the ring, by the arc at
@@ -49,10 +50,13 @@ export interface Ramp extends Footprint {
 // x from -w/2 to +w/2, at least 2 of each, and between samples the surface is two flat triangles
 // to a cell, split between its corners at +x and at +z, as the renderer draws it. Heights are above
 // the underside. Keep the edge samples at 0 to blend into the floor; the renderer draws no side
-// walls.
+// walls. With `undersides`, rock with room under it (a cave's roof): heights above y at the same
+// samples that it starts at, in the same triangles, and there's none of it wherever that's no lower
+// than its top.
 export interface Terrain extends Footprint {
   kind: 'terrain';
   heights: number[][];
+  undersides?: number[][];
 }
 
 // An upright frame of two rails and rungs, w across (local x) and d through (its girth, local z),
@@ -70,11 +74,13 @@ export interface Ladder extends Footprint {
 export type Structure = Box | Ramp | Terrain | Ladder;
 export type StructureKind = Structure['kind'];
 
-// How tall a structure is at a local point of its footprint (above its underside), and the
-// greatest such height. The one per-kind fact the sim needs.
+// How tall a structure is at a local point of its footprint (above y), and the greatest such
+// height; and where its underside isn't flat at y, how high that is there. The one per-kind fact the
+// sim needs.
 export interface Surface {
   top(lx: number, lz: number): number;
   height: number;
+  under?(lx: number, lz: number): number;
 }
 
 export function surfaceOf(s: Structure): Surface {
@@ -89,23 +95,93 @@ export function surfaceOf(s: Structure): Surface {
     }
     case 'ramp':
       return { top: (_lx, lz) => s.h * (lz / s.d + 0.5), height: s.h };
-    case 'terrain':
-      return { top: (lx, lz) => heightAt(s, lx, lz), height: Math.max(0, ...s.heights.flat()) };
+    case 'terrain': {
+      const { heights, undersides } = s;
+      return {
+        top: (lx, lz) => heightAt(s, heights, lx, lz),
+        height: heights.reduce((most, row) => Math.max(most, ...row), 0),
+        under: undersides && ((lx, lz) => heightAt(s, undersides, lx, lz)),
+      };
+    }
   }
 }
 
-function heightAt(s: Terrain, lx: number, lz: number): number {
-  const rows = s.heights.length;
-  const cols = s.heights[0].length;
+// A terrain's surface through the samples `heights` (its top's, or its underside's) at a local point.
+function heightAt(s: Terrain, heights: number[][], lx: number, lz: number): number {
+  const rows = heights.length;
+  const cols = heights[0].length;
   const fx = Math.max(0, Math.min(cols - 1, (lx / s.w + 0.5) * (cols - 1)));
   const fz = Math.max(0, Math.min(rows - 1, (lz / s.d + 0.5) * (rows - 1)));
   const i = Math.min(cols - 2, Math.floor(fx));
   const j = Math.min(rows - 2, Math.floor(fz));
   const tx = fx - i;
   const tz = fz - j;
-  const [near, far] = [s.heights[j], s.heights[j + 1]];
+  const [near, far] = [heights[j], heights[j + 1]];
   if (tx + tz <= 1) return near[i] + (near[i + 1] - near[i]) * tx + (far[i] - near[i]) * tz;
   return far[i + 1] + (far[i] - far[i + 1]) * (1 - tx) + (near[i + 1] - far[i + 1]) * (1 - tz);
+}
+
+// Where a ray first enters a terrain between `from` and `to` along it: at (ox, oy, oz) in its local
+// frame, y above its own, going (dx, dy, dz). `through` is what it comes in by, its top or its
+// underside, or null where it's in it from the start. Exact: its surfaces are flat between the
+// samples' lines and the diagonals across their cells, so it's worked out a stretch between those
+// at a time.
+export function entersTerrain(
+  s: Terrain,
+  [ox, oy, oz]: readonly [number, number, number],
+  [dx, dy, dz]: readonly [number, number, number],
+  from: number,
+  to: number,
+): { t: number; through: 'top' | 'under' | null } | null {
+  const [cols, rows] = [s.heights[0].length - 1, s.heights.length - 1];
+  // Along the ray in cells: across the columns, across the rows, and across the diagonals.
+  const [gx, vx] = [(ox / s.w + 0.5) * cols, (dx / s.w) * cols];
+  const [gz, vz] = [(oz / s.d + 0.5) * rows, (dz / s.d) * rows];
+  const lines = [new Lines(gx, vx, from), new Lines(gz, vz, from), new Lines(gx + gz, vx + vz, from)];
+  const over = (t: number) => oy + dy * t - heightAt(s, s.heights, ox + dx * t, oz + dz * t);
+  const above = (t: number) => oy + dy * t - (s.undersides ? heightAt(s, s.undersides, ox + dx * t, oz + dz * t) : 0);
+  let t = from;
+  let [top0, under0] = [over(t), above(t)]; // metres it's over the top there, and over the underside
+  while (t <= to) {
+    const end = Math.min(to, lines[0].next, lines[1].next, lines[2].next);
+    const [top1, under1] = [over(end), above(end)];
+    // The stretch's shares under the top and over the underside: where they meet, it's in the rock.
+    let [lo, hi] = [0, 1];
+    let through: 'top' | 'under' | null = null;
+    if (top0 > 0) {
+      lo = top1 > 0 ? Infinity : top0 / (top0 - top1);
+      through = 'top';
+    } else if (top1 > 0) hi = top0 / (top0 - top1);
+    if (under0 < 0) {
+      const at = under1 < 0 ? Infinity : under0 / (under0 - under1);
+      if (at > lo || through === null) [lo, through] = [Math.max(lo, at), 'under'];
+    } else if (under1 < 0) hi = Math.min(hi, under0 / (under0 - under1));
+    if (lo <= hi) return { t: t + (end - t) * lo, through };
+    if (end >= to) return null;
+    for (const line of lines) line.pass(end);
+    [t, top0, under0] = [end, top1, under1];
+  }
+  return null;
+}
+
+// Where along a ray it crosses whole numbers, one after another, of a value that starts at `v` and
+// changes by `rate`.
+class Lines {
+  next: number;
+  private readonly step: number;
+
+  constructor(v: number, rate: number, from: number) {
+    this.step = Math.abs(rate) < 1e-12 ? Infinity : 1 / Math.abs(rate);
+    const at = v + rate * from;
+    this.next =
+      this.step === Infinity
+        ? Infinity
+        : from + (rate > 0 ? Math.floor(at) + 1 - at : at - Math.ceil(at) + 1) * this.step;
+  }
+
+  pass(t: number): void {
+    if (this.next <= t) this.next += this.step;
+  }
 }
 
 // Whether a piece is the floor's own ground, uneven (content/islands.ts): bare floor to whatever asks,
@@ -129,6 +205,8 @@ export function validateStructure(s: Structure, label: string): void {
     const cols = s.heights[0]?.length ?? 0;
     if (s.heights.length < 2 || cols < 2 || s.heights.some((r) => r.length !== cols))
       throw bad('heights must be a rectangular grid of at least 2 x 2');
+    if (s.undersides && (s.undersides.length !== s.heights.length || s.undersides.some((r) => r.length !== cols)))
+      throw bad('undersides must be sampled where the heights are');
   }
 }
 

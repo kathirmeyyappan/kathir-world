@@ -76,7 +76,6 @@ import { yoshiParty } from './sim/yoshiParty';
 import { GEAR, createGear, gearHelp, type GearId } from './sim/gear';
 import { ITEMS, createItem, itemHelp, type Element, type ItemAction, type ItemId, type ItemSpec } from './sim/items';
 import { createCubes, stepCubes } from './sim/cubes';
-import { onOutsideGround } from './sim/ground';
 import { randomPointInRegion, type Region } from './sim/regions';
 import {
   clearDrops,
@@ -782,7 +781,8 @@ export class Room {
   // A body on foot stood on the ground past the edge (ground.ts) bleeds hearts there.
   private outOfBounds(seat: Seat): void {
     const me = seat.state;
-    if (me.dead || classOf(me.avatar).id !== 'walker' || !onOutsideGround(me.pos.y - EYE_HEIGHT)) return;
+    if (me.dead || classOf(me.avatar).id !== 'walker') return;
+    if (!this.structures.ground.beyond({ ...me.pos, y: me.pos.y - EYE_HEIGHT })) return;
     if (++seat.outSteps % OUT_OF_BOUNDS_STEPS === 0) this.damage(me, OUT_OF_BOUNDS_DAMAGE, null, { t: 'out' });
   }
 

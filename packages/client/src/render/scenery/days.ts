@@ -98,6 +98,15 @@ export interface Day {
   map: MapLook;
 }
 
+// The air of somewhere the sky's light doesn't reach (a cave), by night and by day: what everything
+// in there fades to, and what lights it.
+type Dim = Pick<Palette, 'fog' | 'key' | 'fill' | 'bounce'>;
+export interface Underground {
+  night: Dim;
+  day: Dim;
+  deep: number; // metres in from where the daylight gives out that it's all there is
+}
+
 export const DAYS: Record<DayId, Day> = {
   grassland: GRASSLAND,
   tundra: TUNDRA,
@@ -161,6 +170,18 @@ export class Lighting {
     for (const name of COLOURS) {
       const [from, to] = [a[name], b[name]];
       this[name].set(from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t, from[2] + (to[2] - from[2]) * t);
+    }
+    return this;
+  }
+
+  // The same as it is `share` of the way (0 to 1) into the dark under the ground.
+  under({ night, day }: Underground, share: number): this {
+    if (share <= 0) return this;
+    const [s, t] = [smooth(Math.min(1, share)), smooth(this.light)];
+    for (const name of ['fog', 'key', 'fill', 'bounce'] as const) {
+      const [from, to, colour] = [night[name], day[name], this[name]];
+      const at = (k: 0 | 1 | 2, now: number) => now + (from[k] + (to[k] - from[k]) * t - now) * s;
+      colour.set(at(0, colour.r), at(1, colour.g), at(2, colour.b));
     }
     return this;
   }

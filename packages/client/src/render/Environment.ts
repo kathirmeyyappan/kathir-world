@@ -15,6 +15,7 @@ import {
   Vector2,
   Vector3,
   Vector4,
+  VertexData,
   type Scene,
 } from '@babylonjs/core';
 import {
@@ -44,6 +45,8 @@ import { around, type Loader } from './Loader';
 import { Quads } from './Quads';
 import { RISEN_SIDE, over, raisedGround } from './RaisedGround';
 import { Prints } from './Prints';
+import { dugOut, type Flat } from './hollows';
+import { HILL_SIDE } from './mines/look';
 import { nudge, roadPaint } from './RoadPaint';
 import { roadsMask, trackMask, type RoadMask } from './RoadMasks';
 import { AirField, STILL, fallingAt } from './scenery/Air';
@@ -54,6 +57,7 @@ import { DAYS, Lighting, type Cover } from './scenery/days';
 // The ground shader's `side` for the slab's meshes, which carry each vertex's own (Floor.ts).
 const SIDE_PER_VERTEX = -1;
 const BARE_FLOOR = 0.001; // metres from the floor's own height a footing is the floor within
+const OUTSIDE_TILES = 16; // across the ground past the edge
 const FOG_HALF_LIFE = 0.12; // seconds, for the scope's fog change
 
 const ENVIRONMENTS = new WeakMap<Scene, Environment>();
@@ -71,6 +75,7 @@ export class Environment {
   private readonly bounds;
   private readonly span: number;
   private readonly outside: Mesh;
+  private laid: [x: number, z: number] = [NaN, NaN]; // the tile it's laid round
   time = 0; // seconds the sky and the ground have run: their shaders' clock
   private readonly iced = new Vector4(); // the ground's `ice`
   private readonly ponds = new Vector3(); // and a cover's `ponds`
@@ -139,7 +144,7 @@ export class Environment {
   // it lies in, and writing no depth, so each of its triangles covers the ones before it.
   private createPaint(roads: readonly Road[]): void {
     if (roads.length === 0) return;
-    const material = this.groundMaterial('paint', RISEN_SIDE, true);
+    const material = this.groundMaterial('paint', RISEN_SIDE, { last: true });
     material.disableDepthWrite = true;
     nudge(material);
     const mesh = new Mesh('road-paint', this.engine.scene);
@@ -164,21 +169,46 @@ export class Environment {
     return picture;
   }
 
-  // The ground past the edge as one plane under everything, hidden by the slab wherever the floor
-  // is. It's kept centred under the camera (update), so it reaches the horizon however far out
-  // anyone goes; its grid is drawn in world space, so it doesn't slide as the plane moves.
+  // The ground past the edge as one plane under everything but what's dug out of the ground, hidden
+  // by the slab wherever the floor is.
   private createOutside(): Mesh {
-    // In tiles: one triangle across the whole world interpolates depth coarsely far off.
-    const size = this.span * 6;
-    const outside = MeshBuilder.CreateGround(
-      'outside-ground',
-      { width: size, height: size, subdivisions: 16 },
-      this.engine.scene,
-    );
-    outside.position.y = OUTSIDE_HEIGHT;
+    const outside = new Mesh('outside-ground', this.engine.scene);
     outside.isPickable = false;
     outside.material = this.groundMaterial('outside-ground', 1);
+    outside.alwaysSelectAsActiveMesh = true;
     return outside;
+  }
+
+  // It's in tiles (one triangle across the whole world interpolates depth coarsely far off), laid
+  // round the tile the camera is in, so it reaches the horizon however far out anyone goes.
+  private layOutside(x: number, z: number): void {
+    const size = (this.span * 6) / OUTSIDE_TILES;
+    const [tx, tz] = [Math.floor(x / size), Math.floor(z / size)];
+    if (tx === this.laid[0] && tz === this.laid[1]) return;
+    this.laid = [tx, tz];
+    const data = new VertexData();
+    const [positions, normals, uvs, indices] = [[], [], [], []] as number[][];
+    const half = OUTSIDE_TILES / 2;
+    for (let i = tx - half; i <= tx + half; i++)
+      for (let j = tz - half; j <= tz + half; j++) {
+        const [x0, x1, z0, z1] = [i * size, (i + 1) * size, j * size, (j + 1) * size];
+        const tile: Flat = [
+          [x0, z0],
+          [x1, z0],
+          [x1, z1],
+          [x0, z1],
+        ];
+        for (const piece of dugOut(tile, this.ground.hollows)) {
+          const first = positions.length / 3;
+          for (const [px, pz] of piece) {
+            positions.push(px, OUTSIDE_HEIGHT, pz);
+            normals.push(0, 1, 0);
+            uvs.push(0, 0);
+          }
+          for (let k = 2; k < piece.length; k++) indices.push(first, first + k - 1, first + k);
+        }
+      }
+    Object.assign(data, { positions, normals, uvs, indices }).applyToMesh(this.outside, true);
   }
 
   // Each slab a chunk at a time: a chunk's floor and kerb, built when the loader gets to it and
@@ -254,7 +284,7 @@ export class Environment {
     const kind = this.lighting.kind;
     const cover = this.cover;
     if (!isNightScenery(kind) && cover && !this.covers.has(kind)) {
-      const material = this.groundMaterial(`cover-${kind}`, 0, true, 'worldCover');
+      const material = this.groundMaterial(`cover-${kind}`, 0, { last: true, vertex: 'worldCover' });
       material.disableDepthWrite = true;
       const { engine, loader, ground, structures } = this;
       this.covers.set(kind, new CoverField(`cover-${kind}`, cover, material, engine.scene, loader, ground, structures));
@@ -388,12 +418,18 @@ export class Environment {
   }
 
   // A material in the ground's shader, drawing its meshes as `side`; `last`, after everything
-  // solid has been drawn; its vertices placed by `vertex`, the ground's own unless given.
-  private groundMaterial(name: string, side: number, last = false, vertex = 'worldGround'): ShaderMaterial {
+  // solid has been drawn; its vertices placed by `vertex`, the ground's own unless given; compiled
+  // with whatever it `defines`.
+  private groundMaterial(
+    name: string,
+    side: number,
+    { last = false, vertex = 'worldGround', defines = [] as string[] } = {},
+  ): ShaderMaterial {
     const shaders = { vertex, fragment: 'worldGround' };
     const mat = new ShaderMaterial(`${name}Mat`, this.engine.scene, shaders, {
       needAlphaTesting: last, // the queue drawn between what's solid and what's seen through
-      attributes: ['position', 'normal', 'uv'],
+      attributes: ['position', 'normal', 'uv', 'color'],
+      defines,
       uniforms: [
         'world',
         'worldViewProjection',
@@ -456,6 +492,11 @@ export class Environment {
     return mat;
   }
 
+  // The ground's look for the YAML Mines' hill and its cave (render/mines/).
+  hillGround(): ShaderMaterial {
+    return this.groundMaterial('mines', HILL_SIDE, { defines: ['#define MINES'] });
+  }
+
   releaseGround(mat: ShaderMaterial): void {
     for (const list of [this.grounds, this.materials]) list.splice(list.indexOf(mat), 1);
     mat.dispose();
@@ -507,8 +548,7 @@ export class Environment {
   // Once per frame: the shaders need the camera position for fades and a clock for pulses.
   update(dt: number, cameraPos: Vector3): void {
     this.time += dt;
-    this.outside.position.x = cameraPos.x;
-    this.outside.position.z = cameraPos.z;
+    this.layOutside(cameraPos.x, cameraPos.z);
     this.prints?.update(dt, this.cover?.print, this.lighting.ground);
     this.blow(dt);
     if (this.fogScale !== this.fogTarget) {

@@ -7,7 +7,7 @@
 // that one surface round the body, up and down its slopes (not past a deck's edge, up a step or a
 // wall or onto another look), and dropped once it has settled shut.
 import { Color3, Mesh, Vector3, VertexBuffer, VertexData, type ShaderMaterial } from '@babylonjs/core';
-import { WORLD_STRUCTURES, isUnevenFloor, onOutsideGround, type Footing, type Structure } from '@world/shared';
+import { WORLD_GROUND, WORLD_STRUCTURES, isUnevenFloor, type Footing, type Structure } from '@world/shared';
 import type { Rise } from './avatars/dragons';
 import type { Engine } from './Engine';
 import { environmentOf } from './Environment';
@@ -225,7 +225,7 @@ class Patch {
       new Vector3(x + radius, high + LIFT + look.heave + look.height, z + radius),
     );
     if (drawn === FLOOR) {
-      const ground = env!.rippleGround(x, z, radius, look.glow, onOutsideGround(y));
+      const ground = env!.rippleGround(x, z, radius, look.glow, WORLD_GROUND.beyond({ x, y, z }));
       mesh.material = ground;
       return new Patch(mesh, ground, () => env!.releaseGround(ground), flat, weight, tilt, look);
     }

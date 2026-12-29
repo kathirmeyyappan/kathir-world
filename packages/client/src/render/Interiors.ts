@@ -5,7 +5,8 @@
 // Seen: from inside a building every one of its interiors is. From outside, an interior is while an
 // opening of it is in view with the camera on the side it opens to and its door, if it has one, not
 // shut, and so is whatever that interior shows. Nothing about seeing waits on distance: once loaded,
-// an interior through a door across the world is drawn, fogged as anything that far is.
+// an interior through a door across the world is drawn, fogged as anything that far is; but for a
+// place dark inside, which shows nothing past its own `sight`.
 //
 // Wanted, which loads it: from inside its building or within NEAR of it, whatever's in view (so a
 // door swung open in front of you shows the rooms already there), and while it's seen through an
@@ -142,15 +143,15 @@ export class Interiors {
     const seen = new Set<string>();
     const wanted = new Set<string>();
     for (const b of this.buildings) {
-      const off = this.everything ? 0 : fromBuilding(b, at);
+      const off = this.everything ? 0 : this.fromBuilding(b, at);
       if (off === 0) for (const { id } of b.interiors) seen.add(id);
       if (off <= NEAR) for (const { id } of b.interiors) wanted.add(id);
       if (off === 0 || !this.boxes.get(b)!.isInFrustum(planes)) continue;
       for (const { id, shows } of b.interiors)
         for (const w of this.openings.get(id)!) {
-          if (!this.through(w, at, planes)) continue;
-          const near =
-            Vector3.Distance(at, w.centre) <= sight && (scope === null || offLook(w, at, look) <= scope + GRACE);
+          const far = Vector3.Distance(at, w.centre);
+          if (far > (b.sight ?? Infinity) || !this.through(w, at, planes)) continue;
+          const near = far <= sight && (scope === null || offLook(w, at, look) <= scope + GRACE);
           for (const each of [id, ...shows]) {
             seen.add(each);
             if (near) wanted.add(each);
@@ -171,7 +172,7 @@ export class Interiors {
         if (gone) begin ??= () => gone.want();
       } else if (
         now - state.keptAt > FORGET * 1000 &&
-        fromBuilding(state.building, at) > LET_GO &&
+        this.fromBuilding(state.building, at) > LET_GO &&
         parts.every((p) => p.status !== 'loading')
       ) {
         const here = parts.find((p) => p.canLetGo);
@@ -183,6 +184,18 @@ export class Interiors {
     }
     begin?.();
     letGo?.();
+  }
+
+  // Metres from a point to inside a building, 0 in it: to its upright cylinder, or where it isn't all
+  // of that, to the nearest of its openings.
+  private fromBuilding(b: InteriorBuilding, at: Vector3): number {
+    const across = Math.max(0, Math.hypot(at.x - b.x, at.z - b.z) - b.r);
+    const up = Math.max(0, b.bottom - at.y, at.y - b.top);
+    const off = Math.hypot(across, up);
+    if (off > 0 || !b.holds) return off;
+    if (b.holds(at)) return 0;
+    const openings = b.interiors.flatMap(({ id }) => this.openings.get(id)!);
+    return Math.max(1e-3, Math.min(...openings.map((w) => Vector3.Distance(at, w.centre) - w.radius)));
   }
 
   private through(w: Watched, at: Vector3, planes: Plane[]): boolean {
@@ -212,11 +225,4 @@ function offLook(w: Watched, at: Vector3, look: Vector3): number {
   if (far <= w.radius) return 0;
   const angle = Math.acos(Math.min(1, Vector3.Dot(to, look) / far));
   return Math.max(0, angle - Math.asin(w.radius / far));
-}
-
-// Metres from a point to a building's upright cylinder: 0 inside it.
-function fromBuilding(b: InteriorBuilding, at: Vector3): number {
-  const across = Math.max(0, Math.hypot(at.x - b.x, at.z - b.z) - b.r);
-  const up = Math.max(0, b.bottom - at.y, at.y - b.top);
-  return Math.hypot(across, up);
 }
