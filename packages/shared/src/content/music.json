@@ -57,7 +57,7 @@
   "underground-power-plant": {
     "title": "Underground Power Plant",
     "from": "Super Mario Odyssey",
-    "fit": ["lobby", "shootout"]
+    "fit": ["shootout"]
   },
   "fossil-falls": {
     "title": "Fossil Falls",

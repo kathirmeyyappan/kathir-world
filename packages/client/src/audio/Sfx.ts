@@ -14,6 +14,7 @@ import {
   KARTS,
   pivotOf,
   toKrustyKrab,
+  toMines,
   toPineapple,
   toTower,
   type AvatarId,
@@ -638,6 +639,7 @@ export const PLACE_THEMES: PlaceTheme[] = [
   { theme: 'rake-hornpipe', walls: toKrustyKrab },
   { theme: 'twelfth-street-rag', walls: toPineapple },
   { theme: 'tower-theme', walls: toTower },
+  { theme: 'underground-power-plant', walls: toMines },
 ];
 
 // The voice of whoever wears `avatar`, if it has one.

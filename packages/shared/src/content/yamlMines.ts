@@ -7,6 +7,7 @@
 // into its walls. The sim is given that as three hidden terrains on one grid, the rock under both
 // levels, the rock between them and the rock over them, and the client draws the same triangles
 // (client render/mines/).
+import { EYE_HEIGHT } from '../sim/constants';
 import type { InteriorBuilding, Opening } from '../sim/interiors';
 import { latticeNoise, type Shift } from '../sim/lattice';
 import { MINES_HOLLOW, MINES_YAW, atMines, onMinesPlan } from '../sim/outline';
@@ -481,4 +482,55 @@ export const YAML_MINES_INTERIORS: InteriorBuilding = {
   holds: (at) => minesDepth(at) > 0,
   sight: 60,
   interiors: [{ id: MINES_INSIDE, openings: WAYS_IN.map(openingOf), shows: [] }],
+};
+
+// Metres from a point to the cave, 0 in it, for the music (the client's PLACE_THEMES): the mouth is
+// in it, and from anywhere else outside it's as far off as the nearest way in.
+export function toMines(p: Vec3): number {
+  if (minesDepth(p) > 0) return 0;
+  const [u, v] = onMinesPlan(p.x, p.z);
+  const mouth = segment([u, v], [MOUTH.u - MOUTH.ru, 0], [MOUTH.u + MOUTH.ru, 0]).off;
+  const tunnels = [westWay, eastWay].map((line) => line[line.length - 1]).map(([wu, wv]) => Math.hypot(u - wu, v - wv));
+  const inMouth = v >= 0 && Math.hypot((u - MOUTH.u) / MOUTH.ru, v / MOUTH.rv) < 1 && p.y < MOUTH.high + EYE_HEIGHT;
+  return inMouth ? 0 : Math.hypot(Math.min(mouth, ...tunnels), Math.max(0, p.y - MOUTH.high));
+}
+
+// The mines from above, for the maps (content/landmarks.ts): the hill's foot, and the rooms in it,
+// each a line with `half` metres either side of it, those on the lower level apart.
+export interface MinesMark {
+  kind: 'mines';
+  x: number;
+  z: number;
+  r: number; // a circle round all of it
+  foot: Corner[];
+  rooms: { line: Corner[]; half: number; deep: boolean }[];
+}
+type Corner = readonly [x: number, z: number];
+const cornerOf = ([u, v]: readonly [number, number, ...unknown[]]): Corner => {
+  const { x, z } = atMines(u, v);
+  return [x, z];
+};
+const room = (line: readonly (readonly [number, number, ...unknown[]])[], half: number, deep = false) => ({
+  line: line.map(cornerOf),
+  half,
+  deep,
+});
+const across = ({ u, v, ru, rv }: { u: number; v: number; ru: number; rv: number }): Spot[] => [
+  [u - ru + rv, v],
+  [u + ru - rv, v],
+];
+export const MINES_MARK: MinesMark = {
+  kind: 'mines',
+  ...middle,
+  r: YAML_MINES_INTERIORS.r,
+  foot: HILL_FOOT.map(cornerOf),
+  rooms: [
+    room(wayDown, 3, true),
+    room(across(DEEP), DEEP.rv, true),
+    room(across(MOUTH), MOUTH.rv),
+    room(throat, THROAT.half),
+    room(across(HALL), HALL.rv),
+    room(westWay, WEST.half),
+    room(eastWay, EAST.half),
+  ],
 };

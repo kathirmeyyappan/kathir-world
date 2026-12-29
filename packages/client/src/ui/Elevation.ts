@@ -65,7 +65,7 @@ export class Elevation {
         const x = this.x + (i + 0.5) * CELL;
         const ground = WORLD_STRUCTURES.groundAt(x, z, Infinity);
         if (WORLD_GROUND.beyond({ x, y: ground, z })) continue;
-        const h = ground - (WORLD_GROUND.over(x, z)?.top ?? 0);
+        const h = Math.max(0, ground - (WORLD_GROUND.over(x, z)?.top ?? 0));
         this.heights[this.row * width + i] = h;
         // Even steps of colour are even steps of the height's root, so the few metres of a
         // road's bank read as clearly as the storeys of the tower.

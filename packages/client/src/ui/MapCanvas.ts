@@ -7,7 +7,7 @@
 // Everything is drawn each frame as shapes in world metres through the view's transform, at the
 // screen's own pixel density (RES canvas pixels to the CSS pixel), so edges stay smooth at any zoom
 // and as the near view turns: the outline's parts (discs, bridges, bends and slices), landmarks grey
-// on the floor (SpongeBob's house and the Krusty Krab as themselves, a road's climbs as arrowheads
+// on the floor (SpongeBob's house, the Krusty Krab and the YAML Mines as themselves, a road's climbs as arrowheads
 // pointing up them and its boost pads as rainbows), and up past HIGH_UP the walkways up there too.
 // Over them go the places' names (content/areas.ts), tiny, each only while its grounds are drawn wide
 // enough for it, so they go as the map zooms out (the middle's places giving way to one name for them
@@ -34,6 +34,7 @@ import {
   type KrustyKrabMark,
   type Landmark,
   type Pad,
+  type MinesMark,
   type PineappleMark,
   type Bounds,
   type RoadMark,
@@ -102,6 +103,10 @@ const PLINTH = 'rgb(104, 78, 54)';
 const ARCH = 'rgb(150, 114, 78)';
 const ROOF = 'rgb(84, 62, 44)';
 const SEAM = 'rgba(36, 24, 14, 0.9)';
+// The YAML Mines: the rooms in their hill, those on its lower level under the rest, and their walls.
+const ROOM = 'rgb(58, 38, 84)';
+const DEEP_ROOM = 'rgb(128, 58, 122)';
+const ROOM_WALL = 'rgb(206, 104, 62)';
 // Every road's own floor: what a look that paints its roads paints.
 const ROAD_PARTS = new Set<WorldPart>(ROADS.flatMap((road) => road.floor));
 // A track's finish line: metres along the road it's drawn, and CSS pixels at the least.
@@ -486,6 +491,7 @@ export class MapCanvas {
       (l): l is Footprint =>
         l.kind !== 'pineapple' &&
         l.kind !== 'krusty-krab' &&
+        l.kind !== 'mines' &&
         l.kind !== 'slope' &&
         l.kind !== 'pad' &&
         l.kind !== 'span' &&
@@ -505,6 +511,7 @@ export class MapCanvas {
     for (const l of landmarks) {
       if (l.kind === 'pineapple') drawPineapple(this.houseLayer, l, px);
       else if (l.kind === 'krusty-krab') drawKrustyKrab(this.houseLayer, l, px);
+      else if (l.kind === 'mines') drawMines(this.houseLayer, l, px);
       else continue;
       housed = true;
     }
@@ -712,7 +719,7 @@ function trackPath(track: Track): Path2D {
 }
 
 // A landmark filled in grey: any but those drawn as themselves.
-type Footprint = Exclude<Landmark, PineappleMark | KrustyKrabMark | RoadMark>;
+type Footprint = Exclude<Landmark, PineappleMark | KrustyKrabMark | MinesMark | RoadMark>;
 
 // The corners of a strip of road round its outline: along its left side from where it starts to
 // where it stops, back across that end and along its right side, and across the end it starts
@@ -853,10 +860,34 @@ function drawKrustyKrab(c: CanvasRenderingContext2D, m: KrustyKrabMark, px: (n: 
   c.restore();
 }
 
+// The YAML Mines from above: their hill, and through it the rooms inside, the lower ones under the
+// upper, with a line round each level's.
+function drawMines(c: CanvasRenderingContext2D, m: MinesMark, px: (n: number) => number): void {
+  const hill = new Path2D();
+  m.foot.forEach(([x, z], k) => (k === 0 ? hill.moveTo(x, z) : hill.lineTo(x, z)));
+  hill.closePath();
+  c.save();
+  c.clip(hill);
+  c.fillStyle = LANDMARK;
+  c.fill(hill);
+  c.lineCap = c.lineJoin = 'round';
+  for (const deep of [true, false])
+    for (const wall of [true, false]) {
+      c.strokeStyle = wall ? ROOM_WALL : deep ? DEEP_ROOM : ROOM;
+      for (const { line, half } of m.rooms.filter((r) => r.deep === deep)) {
+        c.lineWidth = 2 * half + (wall ? px(1.6) : 0);
+        c.beginPath();
+        line.forEach(([x, z], k) => (k === 0 ? c.moveTo(x, z) : c.lineTo(x, z)));
+        c.stroke();
+      }
+    }
+  c.restore();
+}
+
 // The box round a landmark in world metres, as the map draws it.
 function landmarkBox(l: Landmark): Bounds {
   const round = (x: number, z: number, r: number): Bounds => ({ minX: x - r, maxX: x + r, minZ: z - r, maxZ: z + r });
-  if (l.kind === 'disc') return round(l.x, l.z, l.r);
+  if (l.kind === 'disc' || l.kind === 'mines') return round(l.x, l.z, l.r);
   if (l.kind === 'pineapple') return round(l.x, l.z, l.sand);
   if (l.kind === 'krusty-krab') return round(l.x, l.z, Math.hypot(l.w, l.d) / 2);
   if (l.kind === 'sweep') return round(l.x, l.z, l.r + l.halfWidth);
