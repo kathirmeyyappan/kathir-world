@@ -1,6 +1,6 @@
-// What stands on the floor of the YAML Mines' main hall (content/yamlMines.ts): a lounge in one
-// corner of a carpet, a couch across from two lawn chairs with a television at the end between them,
-// and computers along the walls. This is where each is and its bulk, which is all the sim knows of it;
+// What stands on the floor of the YAML Mines' main hall (content/yamlMines.ts): a lounge in the middle
+// of a carpet, a couch across from two lawn chairs with a television at the end between them, and
+// computers along the walls. This is where each is and its bulk, which is all the sim knows of it;
 // the client draws it (client render/mines/furniture.ts).
 import type { Structure } from '../sim/structures';
 import { HALL, MINES_INSIDE, planBlock, type PlanBox, type Span } from './yamlMines';
@@ -11,9 +11,10 @@ export interface Furniture {
   u: number;
   v: number;
   faces: readonly [du: 0 | 1 | -1, dv: 0 | 1 | -1];
+  size: number; // how many times its shape's
 }
 
-// A box in a piece's own frame: metres out the way it faces, to its right as it does, and up.
+// A box in a piece's own frame: metres out the way it faces, to its right as it does, and up, at size 1.
 export interface FrameBox {
   out: Span;
   right: Span;
@@ -39,29 +40,38 @@ const BULK: Record<Furnishing, FrameBox[]> = {
 };
 
 export const MINES_CARPET = { u: [56.5, 83], v: [22.6, 35.6], y: [HALL.floor, HALL.floor + 0.05] } as const;
-const LOUNGE = 75.2; // the line down the middle of it, from the television
+// The lounge, big for the hall it's in: where the middle of it is, and how many times life size.
+const LOUNGE = { u: 69.75, v: 29.1, size: 1.5 } as const;
+// A piece of it, so far from the middle toward the television and toward the lawn chairs, at size 1.
+const lounge = (what: Furnishing, along: number, across: number, faces: Furniture['faces']): Furniture => ({
+  ...{ what, faces, size: LOUNGE.size },
+  u: LOUNGE.u + LOUNGE.size * along,
+  v: LOUNGE.v + LOUNGE.size * across,
+});
 export const MINES_FURNITURE: Furniture[] = [
-  { what: 'television', u: LOUNGE, v: 21, faces: [0, 1] },
-  { what: 'couch', u: LOUNGE - 3.7, v: 26.6, faces: [1, 0] },
-  // One at the couch's end, one behind the chairs and one at the carpet's open corner.
-  ...[
-    [LOUNGE - 3.9, 30.4],
-    [81.8, 23.8],
-    [57.7, 34.4],
-  ].map(([u, v]): Furniture => ({ what: 'lamp', u, v, faces: [1, 0] })),
-  { what: 'table', u: LOUNGE - 1.4, v: 26.6, faces: [-1, 0] },
-  ...[25.2, 28].map((v): Furniture => ({ what: 'lawn-chair', u: LOUNGE + 3.4, v, faces: [-1, 0] })),
-  ...[54.2, 57.6, 61, 64.4].map((u): Furniture => ({ what: 'desk', u, v: 20.4, faces: [0, 1] })),
-  ...Array.from({ length: 11 }, (_, k): Furniture => ({ what: 'rack', u: 71.2 + 0.82 * k, v: 41.6, faces: [0, -1] })),
+  lounge('television', 3.9, 0, [-1, 0]),
+  lounge('couch', -1, -3, [0, 1]),
+  lounge('table', -1, -1.3, [0, -1]),
+  lounge('lawn-chair', -2.4, 3, [0, -1]),
+  lounge('lawn-chair', 0.4, 3, [0, -1]),
+  lounge('lamp', -4.8, -3.2, [1, 0]),
+  lounge('lamp', 2, 3.4, [1, 0]),
+  lounge('lamp', -7.8, 3.5, [1, 0]),
+  ...[54.2, 57.6, 61, 64.4].map((u): Furniture => ({ what: 'desk', u, v: 20.4, faces: [0, 1], size: 1 })),
+  ...Array.from({ length: 11 }, (_, k): Furniture => {
+    return { what: 'rack', u: 71.2 + 0.82 * k, v: 41.6, faces: [0, -1], size: 1 };
+  }),
 ];
 
 // A box of a piece's as it stands on the plan.
-export function standing({ u, v, faces: [du, dv] }: Furniture, { out, right, up }: FrameBox): PlanBox {
+export function standing({ u, v, faces: [du, dv], size }: Furniture, { out, right, up }: FrameBox): PlanBox {
   const span = (at: number, along: number, across: number): Span => {
-    const ends = [0, 1].map((k) => at + along * out[along < 0 ? 1 - k : k] + across * right[across < 0 ? 1 - k : k]);
+    const ends = [0, 1].map((k) => {
+      return at + size * (along * out[along < 0 ? 1 - k : k] + across * right[across < 0 ? 1 - k : k]);
+    });
     return [ends[0], ends[1]];
   };
-  return { u: span(u, du, dv), v: span(v, dv, -du), y: [HALL.floor + up[0], HALL.floor + up[1]] };
+  return { u: span(u, du, dv), v: span(v, dv, -du), y: [HALL.floor + size * up[0], HALL.floor + size * up[1]] };
 }
 
 export const YAML_MINES_FURNITURE: Structure[] = MINES_FURNITURE.flatMap((piece) =>

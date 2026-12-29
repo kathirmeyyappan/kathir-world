@@ -82,6 +82,7 @@ const PARTS: Record<Furnishing, Part[]> = {
       ...{ of: OF.wood, out: [-0.22, 0.12], up: [TELEVISION.from, TELEVISION.to] },
       right: [-TELEVISION.across / 2, TELEVISION.across / 2],
     },
+    { of: OF.metal, out: [-0.35, -0.22], right: [-1.7, 1.7], up: [1.5, 3.6] },
     ...[-0.5, 0.5].map((lean): Part => {
       const right = [0.12 * Math.sign(lean) - 0.015, 0.12 * Math.sign(lean) + 0.015] as const;
       return { of: OF.metal, out: [-0.07, -0.04], right, up: [TELEVISION.to, TELEVISION.to + 1.3], lean };
@@ -151,8 +152,8 @@ const turned = ({ out, right, up, tilt = 0, lean = 0 }: Part, [o, r, y]: Local):
 };
 // A spot of a piece's frame, and a way in it, on the plan.
 const spotOf =
-  ({ u, v, faces: [du, dv] }: Furniture) =>
-  ([o, r, y]: Local): Spot => [u + du * o + dv * r, HALL.floor + y, v + dv * o - du * r];
+  ({ u, v, faces: [du, dv], size }: Furniture) =>
+  ([o, r, y]: Local): Spot => [u + size * (du * o + dv * r), HALL.floor + size * y, v + size * (dv * o - du * r)];
 const wayOf =
   ({ faces: [du, dv] }: Furniture) =>
   ([o, r, y]: Local): Spot => [du * o + dv * r, y, dv * o - du * r];

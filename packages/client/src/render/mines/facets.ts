@@ -50,8 +50,8 @@ const LAMPS: { u: number; y: number; v: number; colour: Triple; reach: number }[
     ...{ u, v, y: y + 0.6 * size, reach: 3 + 2.2 * Math.abs(size) },
     colour: [0.14, 0.55, 0.36] as Triple,
   })),
-  ...MINES_FURNITURE.flatMap(({ what, u, v, faces: [du, dv] }) => {
-    const over = ({ from, to }: { from: number; to: number }) => HALL.floor + (from + to) / 2;
+  ...MINES_FURNITURE.flatMap(({ what, u, v, faces: [du, dv], size }) => {
+    const over = ({ from, to }: { from: number; to: number }) => HALL.floor + (size * (from + to)) / 2;
     if (what === 'lamp') return [{ u, v, y: over(LAMP), colour: [1.15, 0.8, 0.42] as Triple, reach: 14 }];
     if (what !== 'television') return [];
     return [{ u: u + du, v: v + dv, y: over(TELEVISION), colour: [0.2, 0.3, 0.34] as Triple, reach: 11 }];
