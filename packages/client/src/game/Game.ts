@@ -146,6 +146,7 @@ import { createAvatar, wantLook, type Avatar } from '../render/avatars';
 import type { Saddle } from '../render/avatars/Saddle';
 import type { Seat } from '../render/vehicles/Seat';
 import { wantKart } from '../render/vehicles/KartMesh';
+import type { Caption, Captions } from '../render/captions';
 import { CubeMesh } from '../render/CubeMesh';
 import { Engine } from '../render/Engine';
 import { Environment } from '../render/Environment';
@@ -170,7 +171,7 @@ import { poof } from '../render/Poof';
 import { PropsView } from '../render/Props';
 import { poundRing } from '../render/PoundRing';
 import { footprintOf } from '../render/Prints';
-import { WallFrames, type HungFrame } from '../render/WallFrames';
+import { WallFrames } from '../render/WallFrames';
 import { Viewmodel } from '../render/Weapons';
 import { placeSkyObjects, type SkyObject } from '../render/SkyObject';
 import { AreaTitle } from '../ui/AreaTitle';
@@ -260,7 +261,7 @@ const BOB = 0.02;
 const SHOULDER_REACH = 0.6;
 const BOB_EASE = 0.15; // seconds the bob takes to come and go with the walk
 const CUBE_SELECT_RANGE = 25; // cubes only from close by, so a far one isn't opened by accident
-const FRAME_RANGE = 40; // metres from a frame you can read its line: the tower's width, wall to wall
+const CAPTION_RANGE = 40; // metres from a thing with a line you can read it: the tower's width, wall to wall
 const SCOPED_FOV = 0.3;
 // The scope's clear circle across the shorter side of the screen (35vmin either way, `#scope` in
 // styles.css); everything outside it is black.
@@ -357,7 +358,8 @@ export class Game {
   private bobbing = 0; // share of the full head bob in play: eased up with the walk and down when it stops
   private sky: SkyObject[] = [];
   private readonly bubble = new Bubble();
-  private readonly frameBubble = new Bubble('plain'); // a frame's line, over the frame
+  private readonly captions: Captions = new Map();
+  private readonly captionBubble = new Bubble('plain'); // the line of the one looked at, over it
   private readonly wallFrames: WallFrames;
   private readonly interiors: Interiors;
   private readonly minimap = new Minimap();
@@ -440,7 +442,7 @@ export class Game {
   private walkDir = { x: 0, z: 1 }; // the way the body last moved across the floor, for the ride
   private lastPos: { x: number; z: number } | null = null;
   private hoveredSky: SkyObject | null = null;
-  private hoveredFrame: HungFrame | null = null;
+  private hoveredCaption: Caption | null = null;
   private readonly sfx = new Sfx();
   readonly conductor = new Conductor(this.sfx, boomLength);
   private readonly footsteps = new Footsteps(
@@ -480,7 +482,7 @@ export class Game {
     this.frost = new FrostLayer(this.engine, WORLD_STRUCTURES.list, WORLD_GROUND);
     this.propsView = new PropsView(this.engine, this.props);
     this.models = new Models(this.engine, this.loader, this.interiors);
-    new Mines(this.engine, this.environment, this.loader, this.interiors);
+    new Mines(this.engine, this.environment, this.loader, this.interiors, this.captions);
     this.driving = new Driving(this.engine);
     this.rescuers = new Rescuers(this.engine.scene);
     this.starter = new Starter(this.engine);
@@ -496,7 +498,7 @@ export class Game {
       if (driver) this.cry(driver, 'boost');
     };
     this.driving.onTrick = (at) => this.sfx.play(KART_SOUNDS.trick, at);
-    this.wallFrames = new WallFrames(this.engine, WALL_FRAMES, this.interiors);
+    this.wallFrames = new WallFrames(this.engine, WALL_FRAMES, this.interiors, this.captions);
     this.camera = new UniversalCamera('camera', new Vector3(0, 1.7, 0), this.engine.scene);
     this.camera.minZ = NEAR;
     this.camera.fov = VIEWS.walker.fov;
@@ -600,7 +602,7 @@ export class Game {
     window.addEventListener(
       'wheel',
       (e) => {
-        if (!this.commandsMenu.isOpen) this.hoveredFrame?.scroll?.(e.deltaY); // a long widget, under the crosshair
+        if (!this.commandsMenu.isOpen) this.hoveredCaption?.scroll?.(e.deltaY); // a long widget, under the crosshair
       },
       { passive: true },
     );
@@ -1894,7 +1896,7 @@ export class Game {
       return kart ? [{ ...kart.pos, y: kart.pos.y + bodyOf(kart).height }] : [];
     });
     this.bubble.update(this.camera, this.canvasEl);
-    this.frameBubble.update(this.camera, this.canvasEl);
+    this.captionBubble.update(this.camera, this.canvasEl);
     this.areaTitle.update(p);
 
     this.loader.update(centre.x, centre.z);
@@ -2079,7 +2081,7 @@ export class Game {
     this.hoveredUse = door ?? toy;
     let nextCube: CubeMesh | null = null;
     let nextSky: SkyObject | null = null;
-    let nextFrame: HungFrame | null = null;
+    let nextCaption: Caption | null = null;
     if (!this.isBlocked()) {
       const ray = new Ray(this.camera.position, this.camera.getForwardRay().direction, HOVER_RANGE);
       // What a name says is there to point at, less what's drawn over it and not meant to be (an old
@@ -2090,7 +2092,7 @@ export class Game {
         !!hit?.pickedMesh && WORLD_STRUCTURES.raycast(ray.origin, ray.direction, hit.distance) < hit.distance;
       if (hit?.pickedMesh && !blocked) {
         if (hit.distance <= CUBE_SELECT_RANGE) nextCube = this.cubeByMesh.get(hit.pickedMesh.name) ?? null;
-        if (hit.distance <= FRAME_RANGE) nextFrame = this.wallFrames.at(hit.pickedMesh.name);
+        if (hit.distance <= CAPTION_RANGE) nextCaption = this.captions.get(hit.pickedMesh.name) ?? null;
       }
       // The sky is behind everything: one of its objects is pointed at with nothing in the look's way.
       const open =
@@ -2109,10 +2111,10 @@ export class Game {
       if (nextSky) this.bubble.hover(nextSky.content.line, nextSky.anchor());
       else this.bubble.release();
     }
-    if (nextFrame) this.frameBubble.hover(nextFrame.frame.show.line, nextFrame.above);
-    else if (this.hoveredFrame) this.frameBubble.release();
-    this.hoveredFrame = nextFrame;
-    this.hud.setCrosshairHot(!!nextCube || !!nextSky || !!nextFrame || !!toy);
+    if (nextCaption) this.captionBubble.hover(nextCaption.line, nextCaption.above);
+    else if (this.hoveredCaption) this.captionBubble.release();
+    this.hoveredCaption = nextCaption;
+    this.hud.setCrosshairHot(!!nextCube || !!nextSky || !!nextCaption || !!toy);
   }
 
   // Holds the world in a `day` at an hour whatever the room says: night, full day, or `at` seconds

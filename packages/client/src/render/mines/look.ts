@@ -39,6 +39,11 @@ const c = glslOf({
   wood: [0.42, 0.27, 0.16],
   metal: [0.17, 0.19, 0.21],
   shell: [0.74, 0.69, 0.57],
+  grey: [0.47, 0.49, 0.51],
+  // Modal's logo, a green to each way its faces turn.
+  logoLit: [0.52, 0.93, 0.44],
+  logoMid: [0.27, 0.78, 0.34],
+  logoDark: [0.03, 0.55, 0.28],
   screen: [0.012, 0.045, 0.04],
   white: [0.86, 0.95, 0.88],
   ochre: [0.72, 0.3, 0.12],
@@ -56,6 +61,8 @@ const DRIFT = 80; // metres from one end of the minerals' colours to the other
 const TURN = 240; // seconds they take to drift there and back
 const SWELL = { apart: 90, every: 9, least: 0.62 }; // metres and seconds between two swells of their light, and how low it falls between
 
+const LOGO = 0.036; // metres to a unit of a pillow's logo, which is 10 of them across
+
 const f1 = (v: number) => v.toFixed(1);
 const { x: X, z: Z } = atMines(0, 0);
 const [COS, SIN] = [Math.cos(MINES_YAW).toFixed(6), Math.sin(MINES_YAW).toFixed(6)];
@@ -69,7 +76,7 @@ varying vec3 vPlan; // where it is on the mines' plan, u, up and v
 varying vec3 vPlanNormal;
 attribute vec2 uv2;
 varying vec4 vLamps;
-varying vec2 vScribble; // pixels across the scribble it's got and down it
+varying vec2 vDrawn; // where it is on what's drawn on it (facets.ts)
 attribute vec2 uv3;
 varying float vCrystals;
 `,
@@ -78,7 +85,7 @@ varying float vCrystals;
   vPlan = ${turned('off')};
   vPlanNormal = ${turned('vNormal')};
   vLamps = color;
-  vScribble = uv2;
+  vDrawn = uv2;
   vCrystals = uv3.x;
 `,
 };
@@ -90,7 +97,7 @@ uniform sampler2D minesArt; // every picture in there (art.ts), once the inside 
 varying vec3 vPlan;
 varying vec3 vPlanNormal;
 varying vec4 vLamps;
-varying vec2 vScribble;
+varying vec2 vDrawn;
 varying float vCrystals; // how much of the crystals' light reaches it
 
 float hash31(vec3 p) {
@@ -181,6 +188,20 @@ vec3 minesShining(float of, vec3 n, float night) {
   return shown.rgb * (1.0 + 0.9 * pulse) + 0.25 * pulse * step(0.25, max(shown.r, max(shown.g, shown.b)));
 }
 
+// Modal's logo on whatever it's printed on, \`p\` metres across it and down from its middle. Every line
+// of it runs level or 60 degrees off, so its faces are spans of how far down it a spot is and of how far
+// across along each of the other two ways.
+vec3 modalLogo(vec2 p, vec3 on) {
+  vec2 at = p / vec2(1.0, 1.732) / ${LOGO.toFixed(3)} + vec2(7.0, 1.5);
+  float rise = at.x + at.y;
+  float fall = at.x - at.y;
+  bool right = fall > 6.0 && rise > 8.0;
+  if (at.y < 0.0 || at.y > 3.0 || rise < 4.0 || fall < 0.0 || rise > 14.0 || fall > 10.0) return on;
+  if (right) return fall > 8.0 ? (at.y < 2.0 ? ${c.logoLit} : ${c.logoDark}) : rise < 12.0 ? ${c.logoMid} : ${c.logoDark};
+  if (at.y < 1.0) return fall > 6.0 ? on : fall > 4.0 ? ${c.logoLit} : ${c.logoMid};
+  return rise > 8.0 ? on : rise > 6.0 ? ${c.logoDark} : ${c.logoMid};
+}
+
 // What the furniture is made of.
 vec3 minesFurnished(float of, vec3 n) {
   float fine = hash31(floor((vPlan - 0.01 * n) / 0.05));
@@ -201,7 +222,9 @@ vec3 minesFurnished(float of, vec3 n) {
     vec2 key = abs(fract(vPlan.xz / 0.04) - 0.5);
     return mix(${c.shell}, ${c.metal}, 0.7 * step(max(key.x, key.y), 0.36));
   }
-  return ${c.shell} * (0.95 + 0.08 * fine);
+  if (${isOf(OF.grey)}) return ${c.grey};
+  vec3 shell = ${c.shell} * (0.95 + 0.08 * fine);
+  return ${isOf(OF.pillow)} ? modalLogo(vDrawn, shell) : shell;
 }
 
 // Rock with a scribble on it, \`k\` which and in what (scatter.ts), worn where the rock's grain stands up.
@@ -212,10 +235,10 @@ vec3 minesScribbled(float k, vec3 col, vec3 light) {
   k -= deep * ${f1(CELLS.many)};
   float down = floor((k + 0.5) / ${f1(CELLS.across)});
   const vec2 size = vec2(${f1(CELL.w)}, ${f1(CELL.h)});
-  vec2 at = vec2(k - down * ${f1(CELLS.across)}, down) * size + clamp(vScribble, vec2(0.5), size - 0.5);
+  vec2 at = vec2(k - down * ${f1(CELLS.across)}, down) * size + clamp(vDrawn, vec2(0.5), size - 0.5);
   vec3 drawn = texture2D(minesArt, (at + vec2(0.0, ${f1(CELLS.y)})) / ${f1(SIZE)}).rgb;
   float paint = deep < 0.5 ? drawn.r : deep < 1.5 ? drawn.g : drawn.b;
-  vec2 in_ = step(vec2(0.0), vScribble) * step(vScribble, size);
+  vec2 in_ = step(vec2(0.0), vDrawn) * step(vDrawn, size);
   paint = min(1.0, 1.5 * paint) * in_.x * in_.y * (0.75 + 0.25 * step(0.3, hash31(floor(vPlan / 0.03))));
   light = light * 1.1 + 0.36;
   vec3 colour = pigment < 0.5 ? ${c.chalk} * light : pigment < 1.5 ? ${c.ochre} * light : minesMineral(vPlan);

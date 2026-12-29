@@ -20,13 +20,14 @@ export interface FrameBox {
   right: Span;
   up: Span;
 }
-export const COUCH = { long: 6.4, seat: 0.48 } as const;
+// Its back to its front, and where its back meets its seat.
+export const COUCH = { long: 6.6, out: [-0.75, 0.75], back: -0.3, seat: 0.53 } as const;
 export const TELEVISION = { across: 5.8, from: 0.95, to: 4.2 } as const;
 export const LAMP = { from: 1.6, to: 2 } as const; // its shade
 const BULK: Record<Furnishing, FrameBox[]> = {
   couch: [
-    { out: [-0.2, 0.56], right: [-COUCH.long / 2, COUCH.long / 2], up: [0, COUCH.seat] },
-    { out: [-0.58, -0.2], right: [-COUCH.long / 2, COUCH.long / 2], up: [0, 1] },
+    { out: [COUCH.back, COUCH.out[1]], right: [-COUCH.long / 2, COUCH.long / 2], up: [0, COUCH.seat] },
+    { out: [COUCH.out[0], COUCH.back], right: [-COUCH.long / 2, COUCH.long / 2], up: [0, 1.08] },
   ],
   'lawn-chair': [
     { out: [-0.3, 0.42], right: [-0.44, 0.44], up: [0, 0.38] },
@@ -43,17 +44,24 @@ export const MINES_CARPET = { u: [56.5, 83], v: [22.6, 35.6], y: [HALL.floor, HA
 // The lounge, big for the hall it's in: where the middle of it is, and how many times life size.
 const LOUNGE = { u: 69.75, v: 29.1, size: 1.5 } as const;
 // A piece of it, so far from the middle toward the television and toward the lawn chairs, at size 1.
-const lounge = (what: Furnishing, along: number, across: number, faces: Furniture['faces']): Furniture => ({
-  ...{ what, faces, size: LOUNGE.size },
+const lounge = (
+  what: Furnishing,
+  along: number,
+  across: number,
+  faces: Furniture['faces'],
+  size: number = LOUNGE.size,
+): Furniture => ({
+  ...{ what, faces, size },
   u: LOUNGE.u + LOUNGE.size * along,
   v: LOUNGE.v + LOUNGE.size * across,
 });
+const TELEVISION_THERE = lounge('television', 5.4, 0, [-1, 0]);
 export const MINES_FURNITURE: Furniture[] = [
-  lounge('television', 3.9, 0, [-1, 0]),
+  TELEVISION_THERE,
   lounge('couch', -1, -3, [0, 1]),
-  lounge('table', -1, -1.3, [0, -1]),
-  lounge('lawn-chair', -2.4, 3, [0, -1]),
-  lounge('lawn-chair', 0.4, 3, [0, -1]),
+  lounge('table', -1, -0.5, [0, -1]),
+  lounge('lawn-chair', -2.4, 3, [0, -1], 1.7),
+  lounge('lawn-chair', 0.4, 3, [0, -1], 1.7),
   lounge('lamp', -4.8, -3.2, [1, 0]),
   lounge('lamp', 2, 3.4, [1, 0]),
   lounge('lamp', -7.8, 3.5, [1, 0]),
@@ -73,6 +81,14 @@ export function standing({ u, v, faces: [du, dv], size }: Furniture, { out, righ
   };
   return { u: span(u, du, dv), v: span(v, dv, -du), y: [HALL.floor + size * up[0], HALL.floor + size * up[1]] };
 }
+
+// The television's front, a sliver ahead of its bulk for a look to land on, and the line typed out
+// over it while one does.
+const { across, from, to } = TELEVISION;
+export const MINES_TELEVISION = {
+  front: planBlock(standing(TELEVISION_THERE, { out: [0.35, 0.37], right: [-across / 2, across / 2], up: [from, to] })),
+  line: "This is the high level diagram for Sticky Sessions. This is what Kathir World's infra runs on.",
+} as const;
 
 export const YAML_MINES_FURNITURE: Structure[] = MINES_FURNITURE.flatMap((piece) =>
   BULK[piece.what].map((box) => ({ ...planBlock(standing(piece, box)), hidden: true, interior: MINES_INSIDE })),

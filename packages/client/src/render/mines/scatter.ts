@@ -133,7 +133,7 @@ export function* scatter(rock: readonly Facet[]): Generator<void, void> {
       if (!steps(4).every((x) => steps(2).every((y) => lies(x, y)))) continue;
       for (const facet of under) {
         facet.of = OF.scribbled + which + SCRIBBLES.length * PIGMENTS.indexOf(scribble.pigment);
-        facet.scribble = on;
+        facet.drawn = on;
       }
       seen[which].push(middle);
       queue = [...queue.filter((other) => other !== which), which];

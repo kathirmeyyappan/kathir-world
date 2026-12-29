@@ -440,7 +440,10 @@ export interface PlanBox {
   y: Span;
   v: Span;
 }
-export function planBlock({ u: [u0, u1], v: [v0, v1], y: [y0, y1] }: PlanBox, material?: StructureMaterial): Box {
+export function planBlock(
+  { u: [u0, u1], v: [v0, v1], y: [y0, y1] }: PlanBox,
+  material?: StructureMaterial,
+): Box & { y: number; yaw: number } {
   const at = atMines((u0 + u1) / 2, (v0 + v1) / 2);
   return { kind: 'box', ...at, y: y0, yaw: MINES_YAW, w: u1 - u0, d: v1 - v0, h: y1 - y0, material };
 }

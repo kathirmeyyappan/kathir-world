@@ -27,9 +27,10 @@ interface Part extends FrameBox {
   lean?: number;
 }
 // What a piece shows on a flat face a hair proud of `out`: what each pixel of it goes by, at shares
-// of the way across it and down it as it's looked at.
+// of the way across it and down it as it's looked at. One on a part that's turned turns with it.
 interface Screen {
   of: number;
+  on?: Part;
   out: number;
   right: FrameBox['right'];
   up: FrameBox['up'];
@@ -41,23 +42,36 @@ const pair = (part: Part): Part[] => [part, { ...part, right: [-part.right[1], -
 const row = (many: number, at: (k: number) => Part): Part[] => Array.from({ length: many }, (_, k) => at(k));
 
 const half = COUCH.long / 2;
+const [BACK, FRONT] = COUCH.out;
+const ARM = 0.44;
 const CUSHIONS = 4;
-const cushion = (2 * half - 0.64) / CUSHIONS;
+const cushion = (2 * half - 2 * ARM) / CUSHIONS;
 const seatOf = (k: number): FrameBox['right'] => [
-  -half + 0.32 + k * cushion + 0.02,
-  -half + 0.32 + (k + 1) * cushion - 0.02,
+  -half + ARM + k * cushion + 0.02,
+  -half + ARM + (k + 1) * cushion - 0.02,
 ];
+const pillow = (from: number, tilt: number): Part => ({
+  ...{ of: OF.pillow, out: [COUCH.back + 0.18, COUCH.back + 0.34], right: [from, from + 0.52], up: [0.54, 0.98], tilt },
+});
 const SLATS = 5;
+const LID: Part = { of: OF.grey, out: [-0.15, -0.135], right: [-0.24, 0.24], up: [0.435, 0.76], tilt: 0.22 };
 const PARTS: Record<Furnishing, Part[]> = {
   couch: [
-    { of: OF.cloth, out: [-0.52, 0.5], right: [-half + 0.05, half - 0.05], up: [0.1, 0.32] },
-    ...pair({ of: OF.wood, out: [0.36, 0.46], right: [half - 0.2, half - 0.1], up: [0, 0.1] }),
-    { of: OF.cloth, out: [-0.58, -0.34], right: [-half + 0.05, half - 0.05], up: [0.1, 0.9] },
-    ...pair({ of: OF.cloth, out: [-0.58, 0.54], right: [half - 0.3, half], up: [0.1, 0.68] }),
-    ...row(CUSHIONS, (k) => ({ of: OF.cloth, out: [-0.32, 0.58], right: seatOf(k), up: [0.32, COUCH.seat + 0.02] })),
-    ...row(CUSHIONS, (k) => ({ of: OF.cloth, out: [-0.26, -0.04], right: seatOf(k), up: [0.5, 1], tilt: 0.16 })),
-    { of: OF.shell, out: [-0.06, 0.06], right: [half - 0.95, half - 0.45], up: [0.5, 0.92], tilt: 0.3 },
-    { of: OF.shell, out: [-0.06, 0.06], right: [-half + 0.4, -half + 0.9], up: [0.5, 0.92], tilt: 0.34 },
+    { of: OF.cloth, out: [BACK + 0.06, FRONT - 0.08], right: [-half + 0.05, half - 0.05], up: [0.1, 0.3] },
+    ...pair({ of: OF.wood, out: [FRONT - 0.24, FRONT - 0.12], right: [half - 0.24, half - 0.12], up: [0, 0.1] }),
+    { of: OF.cloth, out: [BACK, BACK + 0.26], right: [-half + 0.05, half - 0.05], up: [0.1, 0.96] },
+    ...pair({ of: OF.cloth, out: [BACK, FRONT - 0.03], right: [half - ARM + 0.02, half], up: [0.1, 0.76] }),
+    ...row(CUSHIONS, (k) => ({
+      of: OF.cloth,
+      out: [BACK + 0.26, FRONT],
+      right: seatOf(k),
+      up: [0.3, COUCH.seat + 0.02],
+    })),
+    ...row(CUSHIONS, (k) => ({
+      ...{ of: OF.cloth, out: [BACK + 0.32, COUCH.back + 0.22], right: seatOf(k), up: [0.54, 1.1], tilt: 0.16 },
+    })),
+    pillow(half - 1.12, 0.3),
+    pillow(-half + 0.56, 0.34),
   ],
   'lawn-chair': [
     // Its back a fan of slats, the middle one tallest.
@@ -95,9 +109,10 @@ const PARTS: Record<Furnishing, Part[]> = {
     ...pair({ of: OF.wood, out: [-0.4, -0.32], right: [0.67, 0.75], up: [0, 0.36] }),
     ...pair({ of: OF.wood, out: [0.32, 0.4], right: [0.67, 0.75], up: [0, 0.36] }),
     // A laptop, its screen to the couch, and a mug.
-    { of: OF.keys, out: [-0.1, 0.18], right: [-0.2, 0.2], up: [0.42, 0.44] },
-    { of: OF.metal, out: [-0.115, -0.1], right: [-0.2, 0.2], up: [0.43, 0.7] },
-    { of: OF.shell, out: [-0.05, 0.03], right: [0.42, 0.5], up: [0.42, 0.52] },
+    { of: OF.grey, out: [-0.14, 0.2], right: [-0.24, 0.24], up: [0.42, 0.44] },
+    { of: OF.metal, out: [-0.1, 0.06], right: [-0.21, 0.21], up: [0.44, 0.444] },
+    LID,
+    { of: OF.shell, out: [-0.05, 0.03], right: [0.46, 0.54], up: [0.42, 0.52] },
   ],
   lamp: [
     { of: OF.metal, out: [-0.16, 0.16], right: [-0.16, 0.16], up: [0, 0.04] },
@@ -130,7 +145,9 @@ function screensOf(what: Furnishing, seed: number): Screen[] {
       return [{ of: OF.picture, out: 0.125, right, up: [from + 0.13, to - 0.13], shows }];
     }
     case 'table':
-      return [{ of: OF.code, out: -0.097, right: [-0.18, 0.18], up: [0.45, 0.68], shows: with_(0.5) }];
+      return [
+        { of: OF.code, on: LID, out: LID.out[1] + 0.003, right: [-0.22, 0.22], up: [0.46, 0.74], shows: with_(0.5) },
+      ];
     case 'desk':
       return [
         { of: OF.code, out: -0.135, right: [-0.29, 0.71], up: [0.97, 1.51], shows: with_(seed) },
@@ -173,24 +190,30 @@ function drawPart(facets: Facets, piece: Furniture, part: Part): void {
   const [spot, way] = [spotOf(piece), wayOf(piece)];
   const spans = [part.out, part.right, part.up];
   const still = { ...part, out: [0, 0], right: [0, 0], up: [0, 0] } as const;
+  const [across, up] = [(part.right[0] + part.right[1]) / 2, (part.up[0] + part.up[1]) / 2];
   for (const axis of [0, 1, 2] as const)
     for (const side of [0, 1] as const) {
       if (axis === 2 && side === 0 && part.up[0] === 0) continue;
       const [b, c] = [(axis + 1) % 3, (axis + 2) % 3];
-      const corners = SQUARE.map(([p, q]) => {
+      const drawn = new Map<Spot, [number, number]>();
+      for (const [p, q] of SQUARE) {
         const at: [number, number, number] = [0, 0, 0];
         [at[axis], at[b], at[c]] = [spans[axis][side], spans[b][p], spans[c][q]];
-        return spot(turned(part, at));
-      });
+        drawn.set(spot(turned(part, at)), [across - at[1], up - at[2]]);
+      }
       const out: [number, number, number] = [0, 0, 0];
       out[axis] = 2 * side - 1;
-      facets.add({ corners, out: way(turned(still, out)), of: part.of, open: openAt });
+      facets.add({
+        ...{ corners: [...drawn.keys()], out: way(turned(still, out)), of: part.of, open: openAt },
+        drawn: (at) => drawn.get(at) ?? [0, 0],
+      });
     }
 }
 
-function drawScreen(facets: Facets, piece: Furniture, { of, out, right, up, shows }: Screen): void {
+function drawScreen(facets: Facets, piece: Furniture, { of, on, out, right, up, shows }: Screen): void {
   const spot = spotOf(piece);
-  const shown = new Map(SQUARE.map(([p, q]) => [spot([out, right[p], up[q]]), shows(1 - p, 1 - q)] as const));
+  const there = (at: Local) => spot(on ? turned(on, at) : at);
+  const shown = new Map(SQUARE.map(([p, q]) => [there([out, right[p], up[q]]), shows(1 - p, 1 - q)] as const));
   const lamps = (at: Spot): Triple => shown.get(at) ?? [0, 0, 0];
   facets.add({ corners: [...shown.keys()], out: wayOf(piece)([1, 0, 0]), of, lamps });
 }

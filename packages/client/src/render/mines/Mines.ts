@@ -3,8 +3,18 @@
 // cave's mouth as they stand; and the cave past the planes across its ways in is an interior
 // (Interiors.ts), built as someone comes to one of them, drawn only from inside or through one, and
 // let go again. Where it isn't drawn each way in is a dark hole.
-import { Color3, Mesh, type Scene, type ShaderMaterial, type Texture, type VertexData } from '@babylonjs/core';
-import { MINES_INSIDE, MINES_WAYS_IN, YAML_MINES_INTERIORS, daylightIn } from '@world/shared';
+import {
+  Color3,
+  Mesh,
+  MeshBuilder,
+  Vector3,
+  type Scene,
+  type ShaderMaterial,
+  type Texture,
+  type VertexData,
+} from '@babylonjs/core';
+import { MINES_INSIDE, MINES_TELEVISION, MINES_WAYS_IN, YAML_MINES_INTERIORS, daylightIn } from '@world/shared';
+import { LINE_GAP, type Captions } from '../captions';
 import type { Engine } from '../Engine';
 import type { Environment } from '../Environment';
 import type { Interiors } from '../Interiors';
@@ -34,7 +44,7 @@ export class Mines {
   private inside: Mesh[] = [];
   private art: Texture | null = null;
 
-  constructor(engine: Engine, environment: Environment, loader: Loader, interiors: Interiors) {
+  constructor(engine: Engine, environment: Environment, loader: Loader, interiors: Interiors, captions: Captions) {
     this.scene = engine.scene;
     this.material = environment.hillGround();
     const lit = (name: string, data: VertexData, colour: Color3): Mesh => {
@@ -99,6 +109,19 @@ export class Mines {
         plugs.setEnabled(!on);
       },
     });
+    this.captionTelevision(captions);
+  }
+
+  // The television's front, never drawn, for a look to land on.
+  private captionTelevision(captions: Captions): void {
+    const { front, line } = MINES_TELEVISION;
+    const size = { width: front.w, height: front.h, depth: front.d };
+    const mesh = MeshBuilder.CreateBox('frame-television', size, this.scene);
+    mesh.position.set(front.x, front.y + front.h / 2, front.z);
+    mesh.rotation.y = front.yaw;
+    mesh.isVisible = false;
+    mesh.freezeWorldMatrix();
+    captions.set(mesh.name, { line, above: new Vector3(front.x, front.y + front.h + LINE_GAP, front.z) });
   }
 
   private made(name: string, data: VertexData): Mesh {
