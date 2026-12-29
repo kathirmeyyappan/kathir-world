@@ -15,6 +15,7 @@ import type { Vec3 } from '../types';
 import { stamped } from './stage';
 
 const CHECKS = 66; // of each kind
+const CAVES = 0.25; // of a check's spots, those in the rock of a cave
 const ROUND = 6; // metres round a structure that a check's spots are drawn from
 const APART = 40; // metres along x and z, at most, between the two ends of a sight check
 const WALL_CLEARANCE = 0.05; // metres a body may be pushed by a wall where an end of a sight check stands
@@ -60,9 +61,12 @@ export function buildSolidsMap(): SolidsMap {
   const standing = sim.list;
   const rng = createRng(1);
   const cm = (v: number) => Math.round(v * 100) / 100;
-  // A spot round one of the structures, and a height from its foot to a little over its top.
+  // A spot round one of the structures, and a height from its foot to a little over its top: one in
+  // a few of them in a cave, which is few enough pieces that none would come up.
+  const caves = standing.filter((s) => s.kind === 'terrain' && s.undersides);
   const spot = () => {
-    const s = standing[Math.floor(rng() * standing.length)];
+    const among = rng() < CAVES ? caves : standing;
+    const s = among[Math.floor(rng() * among.length)];
     const reach = Math.hypot(s.w, s.d) / 2 + ROUND;
     return {
       x: cm(s.x + (2 * rng() - 1) * reach),

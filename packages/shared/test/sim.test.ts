@@ -24,6 +24,7 @@ import {
   EYE_HEIGHT,
   GRAVITY,
   Ground,
+  hollow,
   LADDER_GAP,
   LADDER_GIRTH,
   OUTSIDE_HEIGHT,
@@ -601,6 +602,43 @@ test('a roof stops a jump and a doorway lets a player in', () => {
   ghost.ghost = true;
   for (const walker of [stopped, ghost]) walk(walker, Math.PI, 45, shut);
   assert.ok(stopped.pos.z > 4 && ghost.pos.z < 2, `outside at z ${stopped.pos.z}, and inside at z ${ghost.pos.z}`);
+});
+
+test("a cave: rock with room under it is stood on, walked in under and seen into only by its mouth, and where the ground is dug away there's no floor but its own", () => {
+  // Ground dug 8 m down, its floor falling from the mouth at z -10 to 6 m down in the middle and
+  // back up into the roof at the far end, under a hill 6 m high.
+  const corners = [
+    [-10, -10],
+    [10, -10],
+    [10, 10],
+    [-10, 10],
+  ] as const;
+  const ground = new Ground([{ kind: 'disc', x: 0, z: 0, r: 40 }], [hollow(corners, -8)]);
+  const rows = (depths: number[]) => depths.map((height) => [height, height, height]);
+  const at = { x: 0, z: 0, w: 20, d: 20, y: -8 };
+  const world = new Structures(
+    [
+      { kind: 'terrain', ...at, heights: rows([8, 2, 2, 12, 8]) },
+      { kind: 'terrain', ...at, heights: rows([14, 14, 14, 14, 8]), undersides: rows([12, 6, 6, 6, 6]) },
+    ],
+    ground,
+  );
+  const p = createPlayer('a', 'a', '#fff', { x: 0, y: EYE_HEIGHT, z: -14 });
+  walk(p, 0, 60, world);
+  assert.ok(p.pos.z > -4 && p.pos.y < EYE_HEIGHT - 5.9, `in at z ${p.pos.z}, y ${p.pos.y}`);
+  walk(p, 0, 90, world);
+  assert.ok(p.pos.z < 3 && p.pos.y < EYE_HEIGHT - 3, `stopped where its roof comes down, at z ${p.pos.z}`);
+  let top = 0;
+  p.pos = { x: 0, y: EYE_HEIGHT - 6, z: -2 };
+  for (let i = 0; i < 30; i++) {
+    stepPlayer(p, frame(p.lastSeq + 1, { jump: i === 0 }), TICK_DT, world);
+    top = Math.max(top, p.pos.y + 0.3 + 8);
+  }
+  assert.ok(top <= 6 + 1e-9, `head stopped at the roof, reached ${top}`);
+  assert.equal(world.groundAt(0, -2, 20), 6, 'the hill is over it');
+  const inside = { x: 0, y: -5, z: -3 };
+  assert.ok(!world.clear({ x: 0, y: 12, z: -3 }, inside), 'nothing is seen through the hill');
+  assert.ok(world.clear({ x: 0, y: 3, z: -12 }, { x: 0, y: -2, z: -7 }), 'and in by the mouth it is');
 });
 
 test("the Krusty Krab's roof has no seam to drop through: anywhere across it, some of it is under a body's middle", () => {

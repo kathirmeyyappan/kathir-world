@@ -26,7 +26,8 @@ OUTSIDE_HEIGHT = -10.0  # metres the ground past every floor's edge stands above
 @dataclass(frozen=True, slots=True)
 class Piece:
     """One structure placed in the world: a w x d footprint turned by yaw, from ``base`` up to
-    ``top(lx, lz)`` above it at each local point."""
+    ``top(lx, lz)`` above it at each local point, and where it's ``rock``, a terrain, from its
+    underside there."""
 
     x: float
     z: float
@@ -37,6 +38,7 @@ class Piece:
     base: float
     height: float
     top: Callable[[float, float], float]
+    rock: Rock | None = None
 
     def local(self, x: float, z: float) -> tuple[float, float]:
         dx = x - self.x
@@ -64,6 +66,8 @@ class Piece:
             b = (hi - v) / dv
             t0 = max(t0, min(a, b))
             t1 = min(t1, max(a, b))
+        if self.rock:
+            return self.rock.entered((ox, o.y - self.base, oz), (dx, d[1], dz), t0, t1)
         t = t0
         while t <= t1:
             lx = max(-self.hw, min(self.hw, ox + dx * t))
@@ -72,6 +76,66 @@ class Piece:
                 return True
             t += RAY_STEP
         return False
+
+
+@dataclass(frozen=True, slots=True)
+class Rock:
+    """A terrain: its top at samples over a w x d footprint and, for a cave's roof, its underside
+    at the same ones (0 all over without), with none of it wherever that's no lower than its top."""
+
+    w: float
+    d: float
+    heights: list[list[float]]
+    undersides: list[list[float]] | None
+
+    def top(self, lx: float, lz: float) -> float:
+        return _height_at(self.heights, self.w, self.d, lx, lz)
+
+    def under(self, lx: float, lz: float) -> float:
+        return _height_at(self.undersides, self.w, self.d, lx, lz) if self.undersides else 0.0
+
+    def entered(self, o: tuple[float, float, float], d: tuple[float, float, float], start: float, end: float) -> bool:
+        """Whether a ray in its frame is in it anywhere from ``start`` to ``end`` along it
+        (``entersTerrain`` in structures.ts): both surfaces are flat between the samples' lines and
+        the diagonals across their cells, so it's worked out a stretch between those at a time."""
+        if start > end:
+            return False
+        cols, rows = len(self.heights[0]) - 1, len(self.heights) - 1
+        gx, vx = (o[0] / self.w + 0.5) * cols, d[0] / self.w * cols
+        gz, vz = (o[2] / self.d + 0.5) * rows, d[2] / self.d * rows
+        stops = sorted({*_crossings(gx, vx, start, end), *_crossings(gz, vz, start, end)})
+        stops = sorted({*stops, *_crossings(gx + gz, vx + vz, start, end), end})
+
+        def gaps(t: float) -> tuple[float, float]:
+            """Metres the ray is under the top at ``t``, and over the underside."""
+            lx, y, lz = o[0] + d[0] * t, o[1] + d[1] * t, o[2] + d[2] * t
+            return self.top(lx, lz) - y, y - self.under(lx, lz)
+
+        a = gaps(start)
+        for t in stops:
+            b = gaps(t)
+            lo, hi = 0.0, 1.0
+            for near, far in zip(a, b, strict=True):
+                if near < 0 and far < 0:
+                    hi = -1.0
+                elif near < 0:
+                    lo = max(lo, near / (near - far))
+                elif far < 0:
+                    hi = min(hi, near / (near - far))
+            if lo <= hi:
+                return True
+            a = b
+        return False
+
+
+def _crossings(v: float, rate: float, start: float, end: float) -> Iterator[float]:
+    """Where from ``start`` to ``end`` a value that is ``v`` at 0 and changes by ``rate`` is a whole
+    number."""
+    if abs(rate) < 1e-12:
+        return
+    a, b = sorted((v + rate * start, v + rate * end))
+    for k in range(math.ceil(a), math.floor(b) + 1):
+        yield (k - v) / rate
 
 
 class Solids:
@@ -91,6 +155,10 @@ class Solids:
             box, inside = _part(part)
             for key in cells_over(*box):
                 self._floor.setdefault(key, []).append((inside, float(part.get("y", 0.0))))
+        self._hollows = tuple(
+            (tuple((float(x), float(z)) for x, z in hollow["corners"]), float(hollow["floor"]))
+            for hollow in solids["hollows"]
+        )
         self._doors: tuple[tuple[str, Piece], ...] = ()
         self._open: Mapping[str, bool] = {}
 
@@ -112,13 +180,25 @@ class Solids:
         return all(not self.pieces[i].hit(a, d, length) for i in self._along(a, b))
 
     def on_floor(self, x: float, z: float) -> bool:
-        """Whether (x, z) is over a floor: inside an edge (``Ground.inside``)."""
-        return any(inside(x, z) for inside, _ in self._floor.get(_cell(x, z), ()))
+        """Whether (x, z) is over a floor: inside an edge, and not dug away (``Ground.inside``)."""
+        return self._hollow_at(x, z) is None and any(inside(x, z) for inside, _ in self._floor.get(_cell(x, z), ()))
 
     def floor_at(self, x: float, z: float) -> float:
-        """The height of the ground at (x, z): the floor's inside an edge, and past them all the
-        ground's, down at OUTSIDE_HEIGHT (``Ground.height``)."""
+        """The height of the ground at (x, z): the floor's inside an edge, the bottom of a hollow
+        where it's dug away, and past them all the ground's, down at OUTSIDE_HEIGHT
+        (``Ground.height``)."""
+        dug = self._hollow_at(x, z)
+        if dug is not None:
+            return dug
         return max((top for inside, top in self._floor.get(_cell(x, z), ()) if inside(x, z)), default=OUTSIDE_HEIGHT)
+
+    def _hollow_at(self, x: float, z: float) -> float | None:
+        """The bottom of the hollow (x, z) is in, or None (``Ground.hollowAt``)."""
+        for corners, floor in self._hollows:
+            sides = zip(corners, corners[1:] + corners[:1], strict=True)
+            if all((x - ax) * (bz - az) <= (z - az) * (bx - ax) for (ax, az), (bx, bz) in sides):
+                return floor
+        return None
 
     def ground_at(self, x: float, z: float, reach: float) -> float:
         """The height of the highest surface under (x, z) that is no higher than ``reach``, as far
@@ -131,7 +211,7 @@ class Solids:
             if abs(lx) > p.hw or abs(lz) > p.hd:
                 continue
             top = p.base + p.top(lx, lz)
-            if best < top <= reach:
+            if best < top <= reach and (p.rock is None or p.rock.top(lx, lz) > p.rock.under(lx, lz)):
                 best = top
         return best
 
@@ -155,6 +235,7 @@ def piece_of(s: Mapping[str, Any]) -> Piece:
     yaw = float(s.get("yaw", 0))
     w, d = float(s["w"]), float(s["d"])
     top: Callable[[float, float], float]
+    rock: Rock | None = None
     if s["kind"] in ("box", "ladder"):
         h = float(s["h"])
         height = h
@@ -168,11 +249,13 @@ def piece_of(s: Mapping[str, Any]) -> Piece:
         def top(_lx: float, lz: float) -> float:
             return h * (lz / d + 0.5)
     elif s["kind"] == "terrain":
-        heights = [[float(v) for v in row] for row in s["heights"]]
+        heights, undersides = (
+            [[float(v) for v in row] for row in rows] if rows else None for rows in (s["heights"], s.get("undersides"))
+        )
+        assert heights is not None
         height = max(0.0, *(v for row in heights for v in row))
-
-        def top(lx: float, lz: float) -> float:
-            return _height_at(heights, w, d, lx, lz)
+        rock = Rock(w, d, heights, undersides)
+        top = rock.top
     else:
         raise ValueError(f"unknown structure kind {s['kind']!r}; rebuild the maps and teach solids.py about it")
     return Piece(
@@ -185,6 +268,7 @@ def piece_of(s: Mapping[str, Any]) -> Piece:
         base=float(s.get("y", 0)),
         height=height,
         top=top,
+        rock=rock,
     )
 
 
