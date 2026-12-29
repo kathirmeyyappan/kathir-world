@@ -7,7 +7,8 @@
 // at its walls. The sim is given that as three hidden terrains on one grid, the rock under both
 // levels, the rock between them and the rock over them, and the client draws those surfaces in flat
 // facets (client render/mines/). What's built in it (the front's stone and timber, the props along
-// its ways, the walk up the hall's back wall) is structures like any other.
+// its ways, the walk up the hall's back wall) is structures like any other, and what stands on the
+// hall's floor is in yamlMinesFurniture.ts.
 import { EYE_HEIGHT } from '../sim/constants';
 import type { InteriorBuilding, Opening } from '../sim/interiors';
 import { latticeCell, latticeNoise, type Shift } from '../sim/lattice';
@@ -25,6 +26,7 @@ type Spot = readonly [u: number, v: number];
 
 const clamp = (v: number, min: number, max: number): number => Math.max(min, Math.min(max, v));
 const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
+const within = ([from, to]: Span, at: number): boolean => at >= from && at <= to;
 const smooth = (from: number, to: number, v: number): number => {
   const t = clamp((v - from) / (to - from), 0, 1);
   return t * t * (3 - 2 * t);
@@ -413,13 +415,13 @@ function layer(top: (r: Rock) => number, under?: (r: Rock) => number): Terrain {
 }
 
 // A box between two of the plan's lines each way, and two heights.
-type Span = readonly [from: number, to: number];
+export type Span = readonly [from: number, to: number];
 export interface PlanBox {
   u: Span;
   y: Span;
   v: Span;
 }
-function block({ u: [u0, u1], v: [v0, v1], y: [y0, y1] }: PlanBox, material?: StructureMaterial): Box {
+export function planBlock({ u: [u0, u1], v: [v0, v1], y: [y0, y1] }: PlanBox, material?: StructureMaterial): Box {
   const at = atMines((u0 + u1) / 2, (v0 + v1) / 2);
   return { kind: 'box', ...at, y: y0, yaw: MINES_YAW, w: u1 - u0, d: v1 - v0, h: y1 - y0, material };
 }
@@ -548,6 +550,8 @@ const HEADROOM = 4; // metres clear under whatever hangs
 const FOOT = 0.5; // metres of one that's in the rock
 const OFF_WAY = 1.6; // metres clear of the sides of a way that one grows up at
 const SOLID = 1.1; // metres tall that one is solid from
+// The floor of the main hall that nothing grows up from: what's furnished (yamlMinesFurniture.ts).
+const FURNISHED = { u: [51.5, 84], v: [19.4, 37] } as const;
 
 function spikes(rooms: Room[], ways: readonly { line: Way; half: number }[], upper: boolean): Spike[] {
   const grown: Spike[] = [];
@@ -566,7 +570,8 @@ function spikes(rooms: Room[], ways: readonly { line: Way; half: number }[], upp
         if (long > 0.4) grown.push({ u, v, y: roof + FOOT, long: -(long + FOOT), radius: 0.14 + 0.13 * long, upper });
       }
       const onWalk = v > WALK.from - 1.5 && u > 44 && u < 94;
-      const clear = !onWalk && ways.every(({ line, half }) => beside(line, u, v).off > half + OFF_WAY);
+      const furnished = upper && within(FURNISHED.u, u) && within(FURNISHED.v, v);
+      const clear = !onWalk && !furnished && ways.every(({ line, half }) => beside(line, u, v).off > half + OFF_WAY);
       if (clear && inside < 3.4 && grows < 0.3 + 0.5 * thick) {
         const long = Math.min(roof - floor - 1.5, (0.5 + 3.6 * height ** 1.6) * (0.45 + 0.85 * deep));
         if (long > 0.3) grown.push({ u, v, y: floor - FOOT, long: long + FOOT, radius: 0.2 + 0.17 * long, upper });
@@ -588,22 +593,85 @@ export const MINES_SPIKES: Spike[] = [
   ...spikes(LOWER, [{ line: wayDown, half: 2.4 }], false),
 ];
 
-// What of one is bumped into: a post up its middle, as wide as it is a third of the way up.
-const posts: Structure[] = MINES_SPIKES.filter(({ long }) => long - FOOT >= SOLID).map(({ u, v, y, long, radius }) => ({
-  kind: 'box',
-  ...atMines(u, v),
-  y,
-  w: 1.2 * radius,
-  d: 1.2 * radius,
-  h: 0.8 * long,
-  yaw: MINES_YAW + u,
-  hidden: true,
-}));
+// Crystals of the minerals, in clusters off a floor or a roof: `size` metres to the longest, how many,
+// and which way they grow. Each is a prism to a point, `long` metres from its foot along `way`.
+export interface Crystal {
+  u: number;
+  v: number;
+  y: number;
+  long: number;
+  radius: number;
+  way: readonly [du: number, dy: number, dv: number];
+}
+export interface Cluster {
+  u: number;
+  v: number;
+  y: number;
+  size: number;
+  crystals: Crystal[];
+}
+const SPLAY = 0.62; // how far the outermost of a cluster lean, of how far they rise
+const CLUSTERS: [u: number, v: number, size: number, many: number, down?: 'down'][] = [
+  // The hall: its corners, and one from the middle of its roof.
+  [47.5, 24.5, 3.4, 7],
+  [91.2, 36.4, 3.4, 8],
+  [47.4, 41.4, 1.8, 5],
+  [88.6, 21, 2.2, 6],
+  [68, 29, 6, 11, 'down'],
+  // The throat, round its bend.
+  [11.8, 20.5, 2.6, 6],
+  [26, 36.6, 2.2, 6],
+  [41, 27.5, 1.6, 5],
+];
+const DEEP_CLUSTERS: typeof CLUSTERS = [
+  [44.8, 10.5, 4.4, 9],
+  [66.5, 13.6, 2.2, 6],
+  [49.6, 3.8, 2.6, 6],
+  [58, 8, 4.6, 9, 'down'],
+  [101.6, 12.4, 1.8, 5],
+];
+function cluster(rooms: Room[], [u, v, size, many, down]: (typeof CLUSTERS)[number]): Cluster {
+  const dice = createRng(hashSeed(`yaml-mines-crystals-${u}`));
+  const up = down ? -1 : 1;
+  const { floor, roof } = levelAt(rooms, u, v);
+  const y = down ? roof : floor;
+  const crystals = Array.from({ length: many }, (_, k): Crystal => {
+    const out = Math.sqrt(k / many); // the longest in the middle
+    const turn = 2.4 * k + dice();
+    const long = size * (1 - 0.62 * out) * (0.85 + 0.3 * dice());
+    const [du, dv] = [Math.cos(turn) * out, Math.sin(turn) * out];
+    const lean = Math.hypot(1, SPLAY * out);
+    return {
+      ...{ u: u + 0.22 * size * du, v: v + 0.22 * size * dv, y: y - 0.12 * up * long, long },
+      radius: 0.07 * long + 0.06,
+      way: [(SPLAY * du) / lean, up / lean, (SPLAY * dv) / lean],
+    };
+  });
+  return { u, v, y, size: up * size, crystals };
+}
+export const MINES_CRYSTALS: Cluster[] = [
+  ...CLUSTERS.map((spec) => cluster(UPPER, spec)),
+  ...DEEP_CLUSTERS.map((spec) => cluster(LOWER, spec)),
+];
+
+// What of a spike is bumped into: a post up its middle, as wide as it is a third of the way up; and
+// of a cluster of crystals, one as wide as it's clumped.
+const post = (u: number, v: number, y: number, w: number, h: number): Box => ({
+  ...{ kind: 'box', ...atMines(u, v), y, w, d: w, h, yaw: MINES_YAW + u, hidden: true },
+});
+const posts: Structure[] = [
+  ...MINES_SPIKES.filter(({ long }) => long - FOOT >= SOLID).map(({ u, v, y, long, radius }) =>
+    post(u, v, y, 1.2 * radius, 0.8 * long),
+  ),
+  ...MINES_CRYSTALS.filter(({ size }) => size >= SOLID).map(({ u, v, y, size }) =>
+    post(u, v, y - 0.5, 0.42 * size, 0.5 + 0.7 * size),
+  ),
+];
 
 // --- What's built in it ------------------------------------------------------------------------
 
 const POST = 0.7; // metres through each timber of the mouth's
-const timber = (u: Span, v: Span, y: Span): Box => block({ u, v, y }, 'wood');
+const timber = (u: Span, v: Span, y: Span): Box => planBlock({ u, v, y }, 'wood');
 
 const PROPS = [
   { line: throat, half: 4.2, high: 5.4, spots: [9, 18, 27, 36, 45] },
@@ -620,7 +688,7 @@ export const MINES_STONE: PlanBox[] = ARCHES.flatMap(({ from, to, high }) => [
   { u: [to, to + STONE], y: [-1, high], v: STONE_V },
   { u: [from - STONE - 0.3, to + STONE + 0.3], y: [high, high + STONE], v: [STONE_V[0] - 0.2, STONE_V[1]] },
 ]);
-export const MINES_ARCHES: Structure[] = MINES_STONE.map((stone) => ({ ...block(stone), hidden: true }));
+export const MINES_ARCHES: Structure[] = MINES_STONE.map((stone) => ({ ...planBlock(stone), hidden: true }));
 // In under it, two posts with the beam across them and a block under each end of that.
 const portals = ARCHES.flatMap(({ from, to, high }) => [
   timber([from, from + POST], [0.3, 0.3 + POST], [-1, high - POST]),
@@ -752,8 +820,8 @@ export const YAML_MINES: Structure[] = [
 
 // Where its name goes on a map: before the mouth.
 export const MINES_SIGN = atMines(MOUTH.u, -10);
-// Where a teleport here lands: the middle of the main hall.
-export const MINES_HALL: Region = { kind: 'disc', ...atMines(66, 28), r: 7, y: HALL.floor };
+// Where a teleport here lands: the open end of the main hall's carpet.
+export const MINES_HALL: Region = { kind: 'disc', ...atMines(62.5, 30), r: 4.5, y: HALL.floor };
 
 // Metres from a point to the cave, 0 in it, for the music (the client's PLACE_THEMES): the mouth is
 // in it, and from anywhere else outside it's as far off as the nearest way in.

@@ -18,7 +18,9 @@ import {
   minesPlane,
   type Spike,
 } from '@world/shared';
+import { rockOf } from './art';
 import { Facets, OF, type Axis, type Spot } from './facets';
+import { furnish } from './furniture';
 
 export type MinesPart = 'outside' | 'inside';
 
@@ -110,10 +112,11 @@ function facing([a, b, ...rest]: readonly Spot[], up: boolean): Spot {
 function lay(facets: Facets, piece: Corner[], face: Face, ground: boolean): void {
   const corners = piece.map(({ u, v, heights }): Spot => [u, heights[face.height], v]);
   const gap = new Map(piece.map((c, k) => [corners[k], Math.abs(over(face.across, face.height)(c))]));
+  const out = facing(corners, face.up);
   facets.add(
     corners,
-    facing(corners, face.up),
-    ground ? OF.ground : OF.rock,
+    out,
+    ground ? OF.ground : rockOf(corners, out),
     (at) => (face.upper ? daylightIn(at[0], at[2]) : 0),
     (at) => (ground ? 1 : 0.4 + 0.6 * Math.min(1, (gap.get(at) ?? CROWDED) / CROWDED)),
   );
@@ -182,7 +185,8 @@ export function* minesRock(part: MinesPart): Generator<void, VertexData> {
     if (k % 32 === 0) yield;
     if ((spike.upper && inDaylight(spike.u, spike.v)) === (part === 'outside')) grow(facets, spike);
   }
-  if (part === 'outside') for (const stone of MINES_STONE) facets.box(stone, OF.stone, 1);
+  if (part === 'inside') furnish(facets);
+  else for (const stone of MINES_STONE) facets.box(stone, OF.stone, 1);
   return facets.data();
 }
 

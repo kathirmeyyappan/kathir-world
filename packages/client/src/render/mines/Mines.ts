@@ -3,13 +3,15 @@
 // cave's mouth as they stand; and the cave past the planes across its ways in is an interior
 // (Interiors.ts), built as someone comes to one of them, drawn only from inside or through one, and
 // let go again. Where it isn't drawn each way in is a dark hole.
-import { Color3, Mesh, type Scene, type ShaderMaterial, type VertexData } from '@babylonjs/core';
+import { Color3, Mesh, type Scene, type ShaderMaterial, type Texture, type VertexData } from '@babylonjs/core';
 import { MINES_INSIDE, MINES_WAYS_IN, YAML_MINES_INTERIORS, daylightIn } from '@world/shared';
 import type { Engine } from '../Engine';
 import type { Environment } from '../Environment';
 import type { Interiors } from '../Interiors';
 import type { Loader } from '../Loader';
 import { SKYLINE_REACH } from '../Skyline';
+import { minesArt } from './art';
+import { crystals } from './furniture';
 import { lights } from './lights';
 import { farHill, lanterns, minesRock } from './rock';
 import { Facets, OF } from './facets';
@@ -22,6 +24,7 @@ const PLUG_SHADE = 0.4; // of the light on the rock round it, what's on it
 
 const LIGHTS_GLOW = new Color3(0.2, 0.75, 0.16);
 const LANTERN_GLOW = new Color3(0.8, 0.45, 0.12);
+const CRYSTAL_GLOW = new Color3(0.04, 0.26, 0.17);
 
 export class Mines {
   private readonly scene: Scene;
@@ -29,6 +32,7 @@ export class Mines {
   private far: Mesh | null = null;
   private near: Mesh[] = [];
   private inside: Mesh[] = [];
+  private art: Texture | null = null;
 
   constructor(engine: Engine, environment: Environment, loader: Loader, interiors: Interiors) {
     this.scene = engine.scene;
@@ -73,15 +77,23 @@ export class Mines {
 
     const plugs = this.made('mines-plugs', plugsOf());
     const cave = function* (this: Mines) {
+      this.art = yield* minesArt(this.scene);
+      this.material.setTexture('minesArt', this.art);
       this.inside = [
         this.made('mines-inside', yield* minesRock('inside')),
         lit('mines-lanterns-inside', lanterns('inside'), LANTERN_GLOW),
+        lit('mines-crystals', crystals(), CRYSTAL_GLOW),
       ];
       engine.drawEarly(this.inside[0]); // from in there it hides the rest of the world
     };
     interiors.add(MINES_INSIDE, {
       load: () => loader.once({ x, z, r }, () => cave.call(this)),
-      unload: () => (this.inside = gone(this.inside)),
+      unload: () => {
+        this.inside = gone(this.inside);
+        this.material.removeTexture('minesArt');
+        this.art?.dispose();
+        this.art = null;
+      },
       show: (on) => {
         for (const mesh of this.inside) mesh.setEnabled(on);
         plugs.setEnabled(!on);

@@ -18,6 +18,7 @@ import { PODIUM_BLOCKS } from './podiums';
 import { TERRACE } from './terrace';
 import { TUNG_TUNG_TOWER } from './tower';
 import { YAML_MINES } from './yamlMines';
+import { YAML_MINES_FURNITURE } from './yamlMinesFurniture';
 
 export const STRUCTURES: Structure[] = [
   ...TUNG_TUNG_TOWER,
@@ -28,4 +29,5 @@ export const STRUCTURES: Structure[] = [
   ...ISLAND_GROUND,
   ...PODIUM_BLOCKS,
   ...YAML_MINES,
+  ...YAML_MINES_FURNITURE,
 ];

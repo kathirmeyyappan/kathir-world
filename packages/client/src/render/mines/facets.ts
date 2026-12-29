@@ -2,17 +2,61 @@
 // another into a mesh in the ground's own shader (shaders.ts, MINES): what each is of and the light
 // that gets to each of its corners, and that's all there is to anything drawn of the mines.
 import { VertexData } from '@babylonjs/core';
-import { MINES_LANTERNS, MINES_YAW, atMines, latticeNoise, type PlanBox } from '@world/shared';
+import {
+  HALL,
+  LAMP,
+  MINES_CRYSTALS,
+  MINES_FURNITURE,
+  MINES_LANTERNS,
+  MINES_YAW,
+  TELEVISION,
+  atMines,
+  latticeNoise,
+  type PlanBox,
+} from '@world/shared';
 
 export type Spot = readonly [u: number, y: number, v: number]; // on the plan, y over the island's floor
 export type Axis = 0 | 1 | 2; // of a Spot
 
-// What a facet is of (look.ts).
-export const OF = { ground: 0, rock: 1, stone: 2, light: 3, lantern: 4 } as const;
-export type Of = (typeof OF)[keyof typeof OF];
+// What a facet is of (look.ts): the hill and its rock, what shines by itself, and what's furnished.
+// Rock from `painted` up has a painting on it, the one that far along in PAINTINGS (art.ts).
+export const OF = {
+  ground: 0,
+  rock: 1,
+  stone: 2,
+  light: 3,
+  lantern: 4,
+  crystal: 5,
+  code: 6,
+  leds: 7,
+  picture: 8,
+  carpet: 9,
+  cloth: 10,
+  slats: 11,
+  wood: 12,
+  metal: 13,
+  shell: 14,
+  keys: 15,
+  painted: 16,
+} as const;
+export type Triple = [number, number, number];
 
-const LANTERN_REACH = 13; // metres a lantern lights
-const FLAME = 0.8; // metres down from where one hangs that its light is
+// Everything in there that lights what's round it: where its light is, its colour, and the metres it reaches.
+const FLAME = 0.8; // metres down from where a lantern hangs that its light is
+const AMBER: Triple = [0.95, 0.6, 0.24];
+const LAMPS: { u: number; y: number; v: number; colour: Triple; reach: number }[] = [
+  ...MINES_LANTERNS.map(({ u, v, y }) => ({ u, v, y: y - FLAME, colour: AMBER, reach: 13 })),
+  ...MINES_CRYSTALS.map(({ u, v, y, size }) => ({
+    ...{ u, v, y: y + 0.6 * size, reach: 3 + 2.2 * Math.abs(size) },
+    colour: [0.14, 0.55, 0.36] as Triple,
+  })),
+  ...MINES_FURNITURE.flatMap(({ what, u, v, faces: [du, dv] }) => {
+    const over = ({ from, to }: { from: number; to: number }) => HALL.floor + (from + to) / 2;
+    if (what === 'lamp') return [{ u, v, y: over(LAMP), colour: [1.15, 0.8, 0.42] as Triple, reach: 14 }];
+    if (what !== 'television') return [];
+    return [{ u: u + du, v: v + dv, y: over(TELEVISION), colour: [0.2, 0.3, 0.34] as Triple, reach: 11 }];
+  }),
+];
 // The seams of mineral through the rock (look.ts draws them by the same rule): where a height that's
 // flat from corner to corner of a grid of triangles crosses its middle, so they run straight and turn
 // at an angle. The grid's metres to a side, and where in the noise its heights are.
@@ -31,18 +75,20 @@ function offSeam([u, y, v]: Spot): number {
   return (Math.abs(corner + rp * sp + rq * sq - 0.5) / Math.max(0.05, Math.hypot(rp, rq))) * SEAM.side;
 }
 
-// The light of the lanterns and of the minerals round a spot of a facet facing `out`: red, green, blue.
-function lampsAt([u, y, v]: Spot, out: Spot): [number, number, number] {
-  let warm = 0;
-  for (const lamp of MINES_LANTERNS) {
-    const [du, dy, dv] = [lamp.u - u, lamp.y - FLAME - y, lamp.v - v];
-    const off = Math.hypot(du, dy, dv);
-    if (off >= LANTERN_REACH) continue;
+// The light of the lamps and of the minerals round a spot of a facet facing `out`: red, green, blue.
+function lampsAt([u, y, v]: Spot, out: Spot): Triple {
+  const seam = 0.3 * Math.max(0, 1 - offSeam([u, y, v]) / NEAR_SEAM);
+  const light: Triple = [0.3 * seam, seam, 0.6 * seam];
+  for (const { u: lu, y: ly, v: lv, colour, reach } of LAMPS) {
+    const [du, dy, dv] = [lu - u, ly - y, lv - v];
+    const squared = du * du + dy * dy + dv * dv;
+    if (squared >= reach * reach) continue;
+    const off = Math.sqrt(squared);
     const facing = Math.max(0, du * out[0] + dy * out[1] + dv * out[2]) / Math.max(0.1, off);
-    warm += (0.3 + 0.7 * facing) * (1 - off / LANTERN_REACH) ** 2;
+    const lit = (0.3 + 0.7 * facing) * (1 - off / reach) ** 2;
+    for (const k of [0, 1, 2]) light[k] += lit * colour[k];
   }
-  const green = 0.3 * Math.max(0, 1 - offSeam([u, y, v]) / NEAR_SEAM);
-  return [0.95 * warm + 0.3 * green, 0.6 * warm + green, 0.24 * warm + 0.6 * green];
+  return light;
 }
 
 export function along(axis: Axis, far: number): Spot {
@@ -57,8 +103,16 @@ export class Facets {
   private readonly indices: number[] = [];
 
   // One through some corners in order round it, facing `out`: how much daylight there is at each,
-  // and how much of all light gets into it.
-  add(corners: readonly Spot[], out: Spot, of: Of, sky: (at: Spot) => number, open: (at: Spot) => number): void {
+  // how much of all light gets into it, and the light of the lamps on it, or for what shines by
+  // itself whatever its own look goes by.
+  add(
+    corners: readonly Spot[],
+    out: Spot,
+    of: number,
+    sky: (at: Spot) => number,
+    open: (at: Spot) => number,
+    lamps: (at: Spot, out: Spot) => Triple = lampsAt,
+  ): void {
     const first = this.positions.length / 3;
     const [cos, sin] = [Math.cos(MINES_YAW), Math.sin(MINES_YAW)];
     for (const corner of corners) {
@@ -66,13 +120,13 @@ export class Facets {
       this.positions.push(x, corner[1], z);
       this.normals.push(out[0] * cos + out[2] * sin, out[1], out[2] * cos - out[0] * sin);
       this.uvs.push(of, sky(corner));
-      this.colors.push(...lampsAt(corner, out), open(corner));
+      this.colors.push(...lamps(corner, out), open(corner));
     }
     for (let k = 1; k + 1 < corners.length; k++) this.indices.push(first, first + k, first + k + 1);
   }
 
   // A box, all but its faces against something, `hid`.
-  box({ u, y, v }: PlanBox, of: Of, sky: number, hid: (axis: Axis, way: number) => boolean = () => false): void {
+  box({ u, y, v }: PlanBox, of: number, sky: number, hid: (axis: Axis, way: number) => boolean = () => false): void {
     const spans = [u, y, v];
     for (const axis of [0, 1, 2] as const)
       for (const side of [0, 1]) {

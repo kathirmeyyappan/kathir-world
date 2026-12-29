@@ -455,7 +455,7 @@ export class Environment {
         'roadCorner',
         'roadSize',
       ],
-      samplers: ['trackMask', 'roadMask', 'roadDashes'],
+      samplers: ['trackMask', 'roadMask', 'roadDashes', 'minesArt'],
     });
     mat.setFloat('sideOf', side);
     mat.setFloat('relief', 0);
