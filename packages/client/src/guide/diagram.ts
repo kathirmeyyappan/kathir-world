@@ -3,7 +3,9 @@
 // faces, people amber discs, other bots grey squares, walls hatched, and distances dashed rings.
 // Strokes say what a line is: `move` where something goes (`detour` for a way round), `look` what
 // it watches, `turn` how it turns, `shot` what it fires at. Labels are plain words, never numbers,
-// with `note` for the quieter ones. Every diagram is built from these marks alone, so they all match.
+// with `note` for the quieter ones. A floor plan (plans.ts) is drawn on the same canvas in marks of its
+// own: what's filled in `solid`, and in it the `floors` open to walk, with their stairs, doorways and
+// what stands on them. Every diagram is built from these marks alone, so they all match.
 
 export type Pt = [number, number];
 
@@ -40,6 +42,13 @@ export function degTo(a: Pt, b: Pt): number {
 
 // A coordinate as it goes into the SVG.
 export const fmt = (n: number): string => n.toFixed(1);
+
+// A bit of open floor on a floor plan: a shape, or with `wide` a way that wide along a line.
+export interface Floor {
+  d: string;
+  wide?: number;
+}
+const WALL = 2.5; // across a floor plan's walls
 
 interface Stroked {
   arrow?: boolean;
@@ -103,6 +112,49 @@ export class Diagram {
       `<line x1="${fmt(x1)}" y1="${fmt(y1)}" x2="${fmt(x2)}" y2="${fmt(y2)}"/>`;
     this.marks.push(
       `<g class="dg-cross"><circle cx="${fmt(x)}" cy="${fmt(y)}" r="17"/>${tick(x - 24, y, x - 11, y)}${tick(x + 11, y, x + 24, y)}${tick(x, y - 24, x, y - 11)}${tick(x, y + 11, x, y + 24)}</g>`,
+    );
+  }
+
+  // What a floor plan's rooms are in: rock, or the shell of a house.
+  solid(d: string): void {
+    this.marks.push(`<path class="dg-solid" d="${d}"/>`);
+  }
+
+  // Floors that run on into each other, with one wall round them all: `lower` those of a storey under
+  // the rest, and `faint` those only there to place the others by.
+  floors(floors: Floor[], { lower = false, faint = false } = {}): void {
+    const all = (kind: string, more: number): string =>
+      floors
+        .map(({ d, wide }) =>
+          wide
+            ? `<path class="dg-way dg-${kind}" stroke-width="${fmt(wide + 2 * more)}" d="${d}"/>`
+            : `<path class="dg-${kind}" stroke-width="${2 * more}" d="${d}"/>`,
+        )
+        .join('');
+    this.marks.push(
+      `<g class="dg-floors${lower ? ' dg-lower' : ''}${faint ? ' dg-faint' : ''}">${all('edge', WALL)}${all('floor', 0)}</g>`,
+    );
+  }
+
+  // Steps along a line, `wide` across.
+  stairs(d: string, wide: number): void {
+    this.marks.push(`<path class="dg-stairs" stroke-width="${fmt(wide)}" d="${d}"/>`);
+  }
+
+  // A way through a wall, from one side of it to the other.
+  doorway(a: Pt, b: Pt): void {
+    this.marks.push(`<line class="dg-door" x1="${fmt(a[0])}" y1="${fmt(a[1])}" x2="${fmt(b[0])}" y2="${fmt(b[1])}"/>`);
+  }
+
+  // Something standing in a room.
+  thing(d: string, { soft = false } = {}): void {
+    this.marks.push(`<path class="dg-thing${soft ? ' dg-soft' : ''}" d="${d}"/>`);
+  }
+
+  // From a label to what it names.
+  pointer(a: Pt, b: Pt): void {
+    this.marks.push(
+      `<line class="dg-pointer" x1="${fmt(a[0])}" y1="${fmt(a[1])}" x2="${fmt(b[0])}" y2="${fmt(b[1])}"/>`,
     );
   }
 

@@ -8,6 +8,7 @@ import {
   KRUSTY_KRAB_PLACEMENT,
   PINEAPPLE_PLACEMENT,
   SCOPED_SIGHT,
+  atMines,
   type DayId,
   type Vec3,
 } from '@world/shared';
@@ -96,6 +97,10 @@ const krab = (forward: number, right: number, up: number): Vec3 => ({
   y: up,
 });
 
+// A spot on the YAML Mines' plan (content/yamlMines.ts), at a height.
+const mines = (u: number, v: number, y: number): Vec3 => ({ ...atMines(u, v), y });
+const MINES_FRONT: Camera = { from: mines(66, -46, 4), at: mines(53, 0, 6.5), fov: 60, sight: 380 };
+
 const AIR: Camera = { from: { x: -260, y: 170, z: -260 }, at: { x: 0, y: 0, z: 0 }, fov: 55, sight: SCOPED_SIGHT };
 const ROADS_WEST: Camera = {
   from: { x: -300, y: 34, z: 90 },
@@ -129,6 +134,13 @@ const SHOTS: Record<string, Shot> = {
   'krusty-krab-end': { camera: { from: krab(20, -42, 5), at: krab(0, -16, 8), fov: 50, sight: 380 } },
   'krusty-krab-inside': { camera: { from: krab(5, -15, 4), at: krab(2, 8, 2.4), fov: 70 } },
   'krusty-krab-boat': { camera: { from: krab(9, 6, 3), at: krab(-1, -3, 2.6), fov: 55 } },
+
+  'yaml-mines-outside': { camera: MINES_FRONT },
+  'yaml-mines-outside-night': { hour: 'night', camera: MINES_FRONT },
+  'yaml-mines-hall': { camera: { from: mines(53, 36.5, -10.5), at: mines(72, 27, -13), fov: 65 } },
+  'yaml-mines-scribbles': { camera: { from: mines(62, 11, -22.3), at: mines(66, 2, -21.2), fov: 65 } },
+  'yaml-mines-desks': { camera: { from: mines(59, 26, -12.4), at: mines(58.6, 19, -12.8), fov: 70 } },
+  'yaml-mines-deep': { camera: { from: mines(72, 9, -22.2), at: mines(48, 9, -20), fov: 75 } },
 
   'welcome-building-outside': { camera: outside(WELCOME, -38) },
   'welcome-building-climb': { camera: climb(WELCOME, 1) },

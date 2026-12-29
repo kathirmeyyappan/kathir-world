@@ -19,6 +19,9 @@ import {
   KART_IDS,
   KRUSTY_KRAB_FLOOR,
   KRUSTY_KRAB_PROFILE,
+  MINES_ROCK,
+  MINES_ROOMS,
+  MINES_WAYS_IN,
   PICKUP_AREAS,
   PINEAPPLE_LEVELS,
   PINEAPPLE_PROFILE,
@@ -486,6 +489,15 @@ function placeStats(place: Place): Stat[] {
         { label: 'Height', value: `${num(KRUSTY_KRAB_PROFILE.size.h)} m` },
         { label: 'Heart pickups', value: `${heartsIn([KRUSTY_KRAB_FLOOR])}` },
       ];
+    case 'yaml-mines': {
+      const highest = Math.max(...MINES_ROCK.flat().map((r) => r.hill));
+      const lowest = Math.min(...MINES_ROOMS.deep.line.map(([, , floor]) => floor));
+      return [
+        { label: 'Height', value: `${num(Math.round(highest))} m` },
+        { label: 'Depth', value: `${num(-lowest)} m` },
+        { label: 'Ways in', value: `${MINES_WAYS_IN.length}` },
+      ];
+    }
     case 'welcome-building':
     case 'anime-building':
     case 'building4': {

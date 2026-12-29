@@ -425,6 +425,67 @@ h2.command .args {
   fill: var(--shot);
 }
 
+/* A floor plan's marks. */
+.diagram .dg-solid {
+  fill: #2b2830;
+  stroke: var(--dim);
+  stroke-width: 1.5;
+}
+
+.diagram .dg-edge {
+  fill: var(--accent-soft);
+  stroke: var(--accent-soft);
+}
+
+.diagram .dg-floor {
+  fill: #4a4438;
+  stroke: #4a4438;
+}
+
+.diagram .dg-lower .dg-edge {
+  fill: var(--second);
+  stroke: var(--second);
+}
+
+.diagram .dg-lower .dg-floor {
+  fill: #2c4a41;
+  stroke: #2c4a41;
+}
+
+.diagram .dg-floors .dg-way {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.diagram .dg-stairs {
+  fill: none;
+  stroke: var(--accent-soft);
+  stroke-dasharray: 1.5 4;
+}
+
+.diagram .dg-door {
+  stroke: var(--shot);
+  stroke-width: 6;
+}
+
+.diagram .dg-thing {
+  fill: var(--dim);
+}
+
+.diagram .dg-thing.dg-soft {
+  fill: rgba(255, 236, 200, 0.16);
+}
+
+.diagram.plan .dg-label {
+  font-size: 23px;
+}
+
+.diagram .dg-pointer {
+  stroke: var(--dim);
+  stroke-width: 1.5;
+}
+
 .diagram .dg-label {
   fill: var(--text);
   font: 20px var(--mono);
@@ -723,6 +784,18 @@ h2.command .args {
   object-fit: cover;
 }
 
+/* A drawing among them: small, its picture alone, its names readable once it's opened. */
+.gallery .diagram {
+  max-width: none;
+  margin: 0;
+  border: 0;
+}
+
+.gallery .diagram text,
+.gallery .diagram .dg-pointer {
+  display: none;
+}
+
 /* A place's photos: the first big across its card, the rest in rows under it. */
 .gallery.lead button:first-child {
   grid-column: 1 / -1;
@@ -809,6 +882,12 @@ h2.command .args {
   border: 2px solid var(--line);
 }
 
+.lightbox .diagram {
+  width: min(1180px, 100vw - 112px, (100vh - 110px) * 16 / 9);
+  max-width: none;
+  margin: 0;
+}
+
 .lightbox .caption {
   margin: 8px 0 0;
   text-align: center;
@@ -848,6 +927,10 @@ h2.command .args {
 @media (max-width: 720px) {
   .lightbox {
     padding: 16px 8px 64px;
+  }
+
+  .lightbox .diagram {
+    width: calc(100vw - 16px);
   }
 
   .lightbox .prev,

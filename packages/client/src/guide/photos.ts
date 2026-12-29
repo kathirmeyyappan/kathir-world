@@ -5,6 +5,12 @@ export interface Photo {
   caption: string;
   video?: boolean; // a clip, `<file>.mp4` (scripts/gallery.py), with its `.jpg` the still it opens on
 }
+// A drawing shown among them, made each time it's shown.
+export interface Drawing {
+  draw: () => HTMLElement;
+  caption: string;
+}
+export type Picture = Photo | Drawing;
 
 // The gallery's photos, on the guide's tab and the gallery page (public/assets/guide/gallery/, on the `gallery` release, as all the guide's photos are), which the README shows too.
 export const GALLERY: Photo[] = [
@@ -50,9 +56,10 @@ export class Lightbox {
   private readonly el = el('div', 'lightbox hidden');
   private readonly img = el('img');
   private readonly video = el('video');
+  private readonly drawing = el('div', 'drawing');
   private readonly caption = el('p', 'caption');
   private album: Album = 'places';
-  private photos: Photo[] = [];
+  private photos: Picture[] = [];
   private at = 0;
 
   constructor() {
@@ -65,7 +72,7 @@ export class Lightbox {
     this.el.addEventListener('click', (e) => e.target === this.el && this.close());
     Object.assign(this.video, { controls: true, loop: true, muted: true, playsInline: true });
     const frame = el('figure');
-    frame.append(this.img, this.video, this.caption);
+    frame.append(this.img, this.video, this.drawing, this.caption);
     this.el.append(frame, prev, next, close);
     document.body.append(this.el);
     window.addEventListener('keydown', (e) => {
@@ -76,7 +83,7 @@ export class Lightbox {
     });
   }
 
-  open(album: Album, photos: Photo[], at: number): void {
+  open(album: Album, photos: Picture[], at: number): void {
     this.album = album;
     this.photos = photos;
     this.at = at;
@@ -91,18 +98,24 @@ export class Lightbox {
 
   private show(): void {
     const photo = this.photos[this.at];
-    const file = `${PHOTOS}/${this.album}/${photo.file}`;
-    this.img.classList.toggle('hidden', !!photo.video);
-    this.video.classList.toggle('hidden', !photo.video);
-    if (photo.video) {
-      this.video.poster = `${file}.jpg`;
-      this.video.src = `${file}.mp4`;
-      void this.video.play().catch(() => {});
-    } else {
+    const kind = 'draw' in photo ? 'drawing' : photo.video ? 'video' : 'photo';
+    this.img.classList.toggle('hidden', kind !== 'photo');
+    this.video.classList.toggle('hidden', kind !== 'video');
+    this.drawing.replaceChildren(...('draw' in photo ? [photo.draw()] : []));
+    if (kind !== 'video') {
       this.video.removeAttribute('src');
       this.video.load();
-      this.img.src = `${file}.jpg`;
-      this.img.alt = photo.caption;
+    }
+    if (!('draw' in photo)) {
+      const file = `${PHOTOS}/${this.album}/${photo.file}`;
+      if (photo.video) {
+        this.video.poster = `${file}.jpg`;
+        this.video.src = `${file}.mp4`;
+        void this.video.play().catch(() => {});
+      } else {
+        this.img.src = `${file}.jpg`;
+        this.img.alt = photo.caption;
+      }
     }
     this.caption.textContent = `${photo.caption} (${this.at + 1} of ${this.photos.length})`;
     this.el.classList.toggle('single', this.photos.length < 2);
@@ -115,17 +128,20 @@ export class Lightbox {
 }
 
 // A row of photos, each opening big at a click; with `lead`, the first of them big across the row.
-export function gallery(album: Album, photos: Photo[], lightbox: Lightbox, { lead = false } = {}): HTMLElement {
+export function gallery(album: Album, photos: Picture[], lightbox: Lightbox, { lead = false } = {}): HTMLElement {
   const row = el('div', lead ? 'gallery lead' : 'gallery');
   photos.forEach((photo, i) => {
     const b = el('button');
-    const img = el('img');
-    img.src = `${PHOTOS}/${album}/${photo.file}${lead && i === 0 ? '' : '-thumb'}.jpg`;
-    img.alt = photo.caption;
-    img.loading = 'lazy';
     b.title = photo.caption;
-    b.classList.toggle('video', !!photo.video);
-    b.append(img);
+    if ('draw' in photo) b.append(photo.draw());
+    else {
+      const img = el('img');
+      img.src = `${PHOTOS}/${album}/${photo.file}${lead && i === 0 ? '' : '-thumb'}.jpg`;
+      img.alt = photo.caption;
+      img.loading = 'lazy';
+      b.classList.toggle('video', !!photo.video);
+      b.append(img);
+    }
     b.addEventListener('click', () => lightbox.open(album, photos, i));
     row.append(b);
   });

@@ -295,6 +295,7 @@ const wayDown = way(
 const THROAT = { half: 5.2, high: 8, lights: 9 };
 const WEST = { half: 2.8, high: 4.8, lights: 4 };
 const EAST = { half: 2.8, high: 4.8, lights: 4 };
+const DOWN = { half: 3.8, high: 6.4 };
 
 const mouthFloor = (u: number, v: number): number =>
   THROAT_TOP * smooth(0, 9, v) + 0.2 * lumps(u, v, 6) * smooth(0, 4, v) - SUNK * Math.max(0, -v);
@@ -319,7 +320,7 @@ const UPPER: Room[] = [
   tunnel(eastWay, EAST.half, EAST.high),
 ];
 const LOWER: Room[] = [
-  tunnel(wayDown, 3.8, 6.4),
+  tunnel(wayDown, DOWN.half, DOWN.high),
   chamber([DEEP.u, DEEP.v], DEEP.ru, DEEP.rv, () => DEEP.floor, DEEP.high),
 ];
 
@@ -825,6 +826,7 @@ function facing(a: Spot, b: Spot): { yaw: number } {
 
 // The walk up the hall's back wall to the way out at its end: two railed flights and their landings.
 const HALF_WAY = (HALL.floor + LEDGE) / 2;
+const WALK_BENDS = [50, 64, 69, 83] as const; // where each flight starts and ends
 const flight = (u0: number, u1: number, y: number): Box[] =>
   stairs(
     atMines(u0, (WALK.from + WALK.to) / 2),
@@ -845,11 +847,12 @@ const landing = (u0: number, u1: number, y: number): Box[] => [
     timber([u, u + 0.4], [WALK.from + 0.1, WALK.from + 0.5], [HALL.floor - 0.4, y - 0.4]),
   ),
 ];
+const [foot, halfWay, onward, head] = WALK_BENDS;
 const walk = [
-  ...flight(50, 64, HALL.floor),
-  ...landing(64, 69, HALF_WAY),
-  ...flight(69, 83, HALF_WAY),
-  ...landing(83, WALK.end, LEDGE),
+  ...flight(foot, halfWay, HALL.floor),
+  ...landing(halfWay, onward, HALF_WAY),
+  ...flight(onward, head, HALF_WAY),
+  ...landing(head, WALK.end, LEDGE),
   // Down the side of the way out, over the drop into the hall.
   timber([WALK.end - 0.2, WALK.end], [36.2, WALK.from], [LEDGE - 0.4, LEDGE + 1]),
 ].map((piece) => ({ ...piece, interior: MINES_INSIDE }));
@@ -881,8 +884,52 @@ export function toMines(p: Vec3): number {
   return Math.hypot(Math.min(mouth, ...tunnels), Math.max(0, p.y - MOUTH.high));
 }
 
-// The mines from above, for the maps (content/landmarks.ts): the hill's foot, and the rooms in it,
-// each a line with `half` metres either side of it, those on the lower level apart.
+// The mines' rooms, simply: a line on the plan with the height of its floor at each spot of it, `half`
+// metres of room either side and `high` over it, those on the lower level `deep`. The maps and the
+// guide's floor plans draw them from these.
+export interface MinesRoom {
+  line: readonly Turn[];
+  half: number;
+  high: number;
+  deep: boolean;
+}
+const tunnelled = (line: Way, { half, high }: { half: number; high: number }, deep = false): MinesRoom => ({
+  line: line.map(([u, v, height]) => [u, v, height]),
+  half,
+  high,
+  deep,
+});
+type Chamber = { u: number; v: number; ru: number; rv: number; high: number };
+const chambered = ({ u, v, ru, rv, high }: Chamber, floor: number, deep = false): MinesRoom => ({
+  line: [
+    [u - ru + rv, v, floor],
+    [u + ru - rv, v, floor],
+  ],
+  half: rv,
+  high,
+  deep,
+});
+export const MINES_ROOMS = {
+  down: tunnelled(wayDown, DOWN, true),
+  deep: chambered(DEEP, DEEP.floor, true),
+  mouth: chambered(MOUTH, THROAT_TOP),
+  throat: tunnelled(throat, THROAT),
+  hall: chambered(HALL, HALL.floor),
+  west: tunnelled(westWay, WEST),
+  east: tunnelled(eastWay, EAST),
+};
+
+// The walk up the hall's back wall the same way, its flights and their landings.
+export const MINES_WALK: Pick<MinesRoom, 'line' | 'half'> = {
+  line: [...WALK_BENDS, WALK.end].map((u, k) => [
+    u,
+    (WALK.from + WALK.to) / 2,
+    [HALL.floor, HALF_WAY, LEDGE][Math.ceil(k / 2)],
+  ]),
+  half: (WALK.to - WALK.from) / 2,
+};
+
+// The mines from above, for the maps (content/landmarks.ts): the hill's foot, and the rooms in it.
 export interface MinesMark {
   kind: 'mines';
   x: number;
@@ -892,31 +939,14 @@ export interface MinesMark {
   rooms: { line: Corner[]; half: number; deep: boolean }[];
 }
 type Corner = readonly [x: number, z: number];
-const inWorld = ([u, v]: readonly [number, number, ...unknown[]]): Corner => {
+const inWorld = ([u, v]: Spot | Turn): Corner => {
   const { x, z } = atMines(u, v);
   return [x, z];
 };
-const room = (line: readonly (readonly [number, number, ...unknown[]])[], half: number, deep = false) => ({
-  line: line.map(inWorld),
-  half,
-  deep,
-});
-const along = ({ u, v, ru, rv }: { u: number; v: number; ru: number; rv: number }): Spot[] => [
-  [u - ru + rv, v],
-  [u + ru - rv, v],
-];
 export const MINES_MARK: MinesMark = {
   kind: 'mines',
   ...centre,
   r: YAML_MINES_INTERIORS.r,
   foot: HILL_FOOT.map(inWorld),
-  rooms: [
-    room(wayDown, 3, true),
-    room(along(DEEP), DEEP.rv, true),
-    room(along(MOUTH), MOUTH.rv),
-    room(throat, THROAT.half),
-    room(along(HALL), HALL.rv),
-    room(westWay, WEST.half),
-    room(eastWay, EAST.half),
-  ],
+  rooms: Object.values(MINES_ROOMS).map(({ line, half, deep }) => ({ line: line.map(inWorld), half, deep })),
 };
