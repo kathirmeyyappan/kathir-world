@@ -4,6 +4,7 @@ import {
   AREAS,
   areaAt,
   wordFor,
+  CAPSULE_TOP,
   CHILL_SECONDS,
   CUBE_IDS,
   CUBE_SIZE,
@@ -1260,13 +1261,24 @@ test('/speedy boosts the sender and tell everyone in grey', () => {
   assert.notDeepEqual(b.inbox.at(-1), { t: 'refused', text: 'unknown command /fly' }, 'only the sender is told');
 });
 
-test('/teleport goes to a spot, a player or else a place by name, answers a bad one, and refuses a dragon', () => {
+test('/teleport goes to a spot, or the nearest clear of what is there, a player or else a place by name, answers a bad one, and refuses a dragon', () => {
   const room = new Room('teleport', { seed: 1 });
   const a = link();
   const ida = room.join('alice', a)!;
   const alice = room.players.find((p) => p.id === ida)!;
   room.receive(ida, { t: 'chat', text: '/teleport 4000 30 -200' });
   assert.deepEqual(alice.pos, { x: 4000, y: 30 + EYE_HEIGHT, z: -200 });
+  const sent = (x: number, y: number, z: number) => {
+    room.receive(ida, { t: 'chat', text: `/teleport ${x} ${y} ${z}` });
+    return { x: alice.pos.x, y: alice.pos.y - EYE_HEIGHT, z: alice.pos.z };
+  };
+  assert.deepEqual(sent(5, -30, 5), { x: 5, y: 0, z: 5 }, 'up onto the floor from under it');
+  const deck = { x: 0, z: 24 }; // the terrace's, with open air over and under it
+  const top = WORLD_STRUCTURES.groundAt(deck.x, deck.z, Infinity);
+  const under = WORLD_STRUCTURES.ceilingAt(deck.x, deck.z, top - 2) - (EYE_HEIGHT + CAPSULE_TOP);
+  assert.deepEqual(sent(deck.x, top - 0.1, deck.z), { ...deck, y: top }, 'up out of the top of a deck');
+  const down = sent(deck.x, under + 0.1, deck.z).y;
+  assert.ok(Math.abs(down - under) < 1e-3, `down from the underside of one, at ${down}, not ${under}`);
   const idb = room.join('Terrace', link())!;
   const bob = room.players.find((p) => p.id === idb)!;
   const near = () => Math.hypot(alice.pos.x - bob.pos.x, alice.pos.z - bob.pos.z);
