@@ -10,7 +10,7 @@
 // its ways, the walk up the hall's back wall) is structures like any other.
 import { EYE_HEIGHT } from '../sim/constants';
 import type { InteriorBuilding, Opening } from '../sim/interiors';
-import { latticeNoise, type Shift } from '../sim/lattice';
+import { latticeCell, latticeNoise, type Shift } from '../sim/lattice';
 import { MINES_HOLLOW, MINES_YAW, atMines, onMinesPlan } from '../sim/outline';
 import type { Region } from '../sim/regions';
 import { hashSeed, createRng } from '../sim/rng';
@@ -72,25 +72,27 @@ const SUNK = 0.5; // metres down for each out past the hill's foot that a floor 
 export function insideHill(u: number, v: number, all = true): number {
   let near = Infinity;
   let inside = false;
-  HILL_FOOT.forEach(([au, av], k) => {
-    const [bu, bv] = HILL_FOOT[(k + 1) % HILL_FOOT.length];
-    if (av > v !== bv > v && u < au + ((v - av) * (bu - au)) / (bv - av)) inside = !inside;
-    if (all || k < HILL_FOOT.length - 1) near = Math.min(near, segment([u, v], [au, av], [bu, bv]).off);
-  });
-  return inside ? near : -near;
+  for (let k = 0; k < HILL_FOOT.length; k++) {
+    const a = HILL_FOOT[k];
+    const b = HILL_FOOT[(k + 1) % HILL_FOOT.length];
+    if (a[1] > v !== b[1] > v && u < mix(a[0], b[0], (v - a[1]) / (b[1] - a[1]))) inside = !inside;
+    if (all || k < HILL_FOOT.length - 1) near = Math.min(near, offSquared(u, v, a, b, nearestAlong(u, v, a, b)));
+  }
+  return Math.sqrt(near) * (inside ? 1 : -1);
 }
 
 // Rock's facets at a spot of the plan, -1 to 1: flat from corner to corner of a grid of right
 // triangles `size` metres a side, which lies across the plan's own.
 const ASKEW = 0.6; // radians
+const [COS, SIN] = [Math.cos(ASKEW), Math.sin(ASKEW)];
 function facets(u: number, v: number, size: number, second = false): number {
-  const [x, y] = [
-    (u * Math.cos(ASKEW) - v * Math.sin(ASKEW)) / size,
-    (u * Math.sin(ASKEW) + v * Math.cos(ASKEW)) / size,
-  ];
-  const [i, j] = [Math.floor(x), Math.floor(y)];
-  const at = (di: number, dj: number) => 2 * latticeNoise(i + di, j + dj, LUMPS, second) - 1;
-  const [tx, ty] = [x - i, y - j];
+  const x = (u * COS - v * SIN) / size;
+  const y = (u * SIN + v * COS) / size;
+  const i = Math.floor(x);
+  const j = Math.floor(y);
+  const at = (di: number, dj: number) => 2 * latticeCell(i + di, j + dj, LUMPS, second) - 1;
+  const tx = x - i;
+  const ty = y - j;
   if (tx + ty <= 1) return at(0, 0) * (1 - tx - ty) + at(1, 0) * tx + at(0, 1) * ty;
   return at(1, 1) * (tx + ty - 1) + at(0, 1) * (1 - tx) + at(1, 0) * (1 - ty);
 }
@@ -124,7 +126,7 @@ interface Place {
   in: number;
   lean: number; // metres in from its wall that its roof has climbed to its height by
   floor: number;
-  high: number;
+  high: number; // uneven only inside it, which is all that has a use for it
 }
 type Room = (u: number, v: number) => Place;
 
@@ -143,51 +145,73 @@ function roofOf(p: Place): number {
   return p.floor + spring * Math.min(1, p.in / WALL) + Math.min(stepped, p.high - spring);
 }
 
-// Where a spot is against the line from a to b: metres off it, and the share of the way along.
-function segment([u, v]: Spot, [au, av]: Spot, [bu, bv]: Spot): { off: number; at: number } {
-  const [du, dv] = [bu - au, bv - av];
-  const at = clamp(((u - au) * du + (v - av) * dv) / (du * du + dv * dv), 0, 1);
-  return { off: Math.hypot(u - au - du * at, v - av - dv * at), at };
+// The share of the way along the line from a to b that's nearest a spot, and how far off it the
+// spot is, squared. Both are asked for a spot of every line of the plan, tens of thousands of times
+// as the world is made, so they take and give plain numbers.
+function nearestAlong(u: number, v: number, a: Bend | Spot, b: Bend | Spot): number {
+  const du = b[0] - a[0];
+  const dv = b[1] - a[1];
+  return clamp(((u - a[0]) * du + (v - a[1]) * dv) / (du * du + dv * dv), 0, 1);
+}
+function offSquared(u: number, v: number, a: Bend | Spot, b: Bend | Spot, at: number): number {
+  const du = u - mix(a[0], b[0], at);
+  const dv = v - mix(a[1], b[1], at);
+  return du * du + dv * dv;
 }
 
-// A way through the rock: a line through its spots and the heights its floor is at there, rounded off.
-type Bend = readonly [u: number, v: number, height: number];
+// A way through the rock: a line through its spots and the heights its floor is at there, rounded
+// off, with the metres along it each comes at.
+type Turn = readonly [u: number, v: number, height: number];
+type Bend = readonly [...Turn, along: number];
 type Way = readonly Bend[];
-function way(...bends: Bend[]): Way {
-  let line: Way = bends;
+const between = (a: Bend, b: Bend, t: number): Bend => [
+  mix(a[0], b[0], t),
+  mix(a[1], b[1], t),
+  mix(a[2], b[2], t),
+  mix(a[3], b[3], t),
+];
+function way(...turns: Turn[]): Way {
+  let line: readonly Turn[] = turns;
   // Each corner cut, twice over (Chaikin's): a curve near enough at a grid's cell.
   for (let pass = 0; pass < 2; pass++) {
-    const at = (k: number, t: number): Bend => {
+    const at = (k: number, t: number): Turn => {
       const [a, b] = [line[k], line[k + 1]];
       return [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)];
     };
     line = [line[0], ...line.slice(1).flatMap((_, k) => [at(k, 0.25), at(k, 0.75)]), line[line.length - 1]];
   }
-  return line;
+  let along = 0;
+  return line.map(([u, v, height], k) => {
+    if (k > 0) along += Math.hypot(u - line[k - 1][0], v - line[k - 1][1]);
+    return [u, v, height, along];
+  });
 }
 // Metres a spot is off a way, and where it's nearest the way's height and the metres along it.
 function beside(line: Way, u: number, v: number): { off: number; height: number; along: number } {
-  let best = { off: Infinity, height: 0, along: 0 };
-  let along = 0;
+  let off = Infinity;
+  let nearest = 1;
+  let share = 0;
   for (let k = 1; k < line.length; k++) {
-    const [au, av, from] = line[k - 1];
-    const [bu, bv, to] = line[k];
-    const { off, at } = segment([u, v], [au, av], [bu, bv]);
-    const length = Math.hypot(bu - au, bv - av);
-    if (off < best.off) best = { off, height: mix(from, to, at), along: along + length * at };
-    along += length;
+    const at = nearestAlong(u, v, line[k - 1], line[k]);
+    const squared = offSquared(u, v, line[k - 1], line[k], at);
+    if (squared >= off) continue;
+    off = squared;
+    nearest = k;
+    share = at;
   }
-  return best;
+  const [, , height, along] = between(line[nearest - 1], line[nearest], share);
+  return { off: Math.sqrt(off), height, along };
 }
 const tunnel =
   (line: Way, half: number, high: number): Room =>
   (u, v) => {
     const { off, height } = beside(line, u, v);
+    const inside = half - off + 0.12 * half * facets(u, v, 4);
     return {
-      in: half - off + 0.12 * half * facets(u, v, 4),
+      in: inside,
       lean: 0.5 * half,
       floor: height,
-      high: high + 0.6 * facets(u, v, 5, true),
+      high: inside <= 0 ? high : high + 0.6 * facets(u, v, 5, true),
     };
   };
 // A room round a middle, `ru` by `rv` metres, with corners squarer than an ellipse's.
@@ -199,7 +223,13 @@ const chamber =
     const reach = Math.hypot(u - mu, v - mv);
     const half = Math.min(ru, rv);
     const wall = out < 1e-6 ? half : Math.min(half, (reach / out) * (1 - out));
-    return { in: wall + facets(u, v, 7), lean: 0.6 * half, floor: floor(u, v), high: high + 1.2 * facets(u, v, 6) };
+    const inside = wall + facets(u, v, 7);
+    return {
+      in: inside,
+      lean: 0.6 * half,
+      floor: floor(u, v),
+      high: inside <= 0 ? high : high + 1.2 * facets(u, v, 6),
+    };
   };
 
 export const HALL = { u: 69, v: 30, ru: 27, rv: 12.6, floor: -9 * MINES_CELL, high: 18 } as const;
@@ -292,11 +322,18 @@ const LOWER: Room[] = [
 interface Gap {
   floor: number;
   roof: number;
+  in: number; // metres in from the wall of the room it's furthest into
 }
 const open = (g: Gap): boolean => g.roof > g.floor;
+// The grid's corners round a spot, those round one past its edge being the edge's.
+function cornersRound(u: number, v: number): Rock[] {
+  const i = clamp(Math.floor((u - MINES_GRID.u) / MINES_CELL), 0, cols - 1);
+  const j = clamp(Math.floor((v - MINES_GRID.v) / MINES_CELL), 0, rows - 1);
+  return [MINES_ROCK[j][i], MINES_ROCK[j][i + 1], MINES_ROCK[j + 1][i], MINES_ROCK[j + 1][i + 1]];
+}
 function levelAt(rooms: Room[], u: number, v: number): Gap {
-  const gap = { floor: Infinity, roof: -Infinity };
-  let nearest = { in: -Infinity, floor: 0, roof: 0 };
+  const gap = { floor: Infinity, roof: -Infinity, in: -Infinity };
+  let nearest = gap;
   for (const room of rooms) {
     const place = room(u, v);
     const [floor, roof] = [place.floor, roofOf(place)];
@@ -306,7 +343,7 @@ function levelAt(rooms: Room[], u: number, v: number): Gap {
     }
     if (place.in > nearest.in) nearest = { in: place.in, floor, roof };
   }
-  return open(gap) ? gap : { floor: nearest.floor, roof: nearest.roof };
+  return open(gap) ? { ...gap, in: nearest.in } : nearest;
 }
 
 // Everything the plan has at a spot, in metres over the island's floor: the hill's outside and each
@@ -406,9 +443,8 @@ function spikes(rooms: Room[], ways: readonly { line: Way; half: number }[], upp
     for (let gv = MINES_GRID.v; gv < MINES_GRID.v + BACK; gv += APART) {
       const [du, dv, hangs, length, grows, height] = Array.from({ length: 6 }, () => dice());
       const [u, v] = [gu + APART * du, gv + APART * dv];
-      if (v < ARCH_DEEP) continue;
-      const { floor, roof } = levelAt(rooms, u, v);
-      const inside = Math.max(...rooms.map((room) => room(u, v).in));
+      if (v < ARCH_DEEP || !cornersRound(u, v).some((rock) => open(upper ? rock.upper : rock.lower))) continue;
+      const { floor, roof, in: inside } = levelAt(rooms, u, v);
       if (roof - floor < 2 || inside < 0.4 || hillTop(u, v) < roof + 2 * FOOT) continue;
       const deep = clamp(-floor / -DEEP.floor, 0.12, 1);
       const thick = 0.5 + 0.5 * lumps(u, v, 9, true); // they grow in clumps
@@ -535,19 +571,14 @@ function props({ line, half, high, spots }: (typeof PROPS)[number]): Box[] {
 }
 // Where a way is so many metres along it, and the way it's heading there.
 function alongWay(line: Way, metres: number): { at: Bend; heading: Spot } {
-  let along = 0;
-  for (let k = 1; k < line.length; k++) {
-    const [[au, av, from], [bu, bv, to]] = [line[k - 1], line[k]];
-    const length = Math.hypot(bu - au, bv - av);
-    const t = (metres - along) / length;
-    if (t <= 1)
-      return {
-        at: [mix(au, bu, t), mix(av, bv, t), mix(from, to, t)],
-        heading: [(bu - au) / length, (bv - av) / length],
-      };
-    along += length;
-  }
-  throw new Error('a way shorter than that');
+  const k = line.findIndex(([, , , along]) => along >= metres);
+  if (k < 1) throw new Error('a way shorter than that');
+  const [a, b] = [line[k - 1], line[k]];
+  const length = b[3] - a[3];
+  return {
+    at: between(a, b, (metres - a[3]) / length),
+    heading: [(b[0] - a[0]) / length, (b[1] - a[1]) / length],
+  };
 }
 function facing(a: Spot, b: Spot): { yaw: number } {
   const [from, to] = [atMines(...a), atMines(...b)];
@@ -616,24 +647,15 @@ interface WayIn {
   lit: number;
   way: Way;
   inward: 1 | -1; // whether the way runs in or out
-  along: number; // metres along the way to the plane
   room: { half: number; high: number; lights: number };
   has: (u: number, v: number) => boolean; // whether a spot of the upper level is near enough to be cut by it
 }
 function wayIn(way: Way, inward: 1 | -1, out: Spot, line: number, rest: Pick<WayIn, 'lit' | 'room' | 'has'>): WayIn {
-  let along = 0;
-  for (let k = 1; k < way.length; k++) {
-    const [a, b] = [way[k - 1], way[k]];
-    const [from, to] = out[0] ? [a[0], b[0]] : [a[1], b[1]];
-    const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    if (from <= line !== to <= line) {
-      const t = (line - from) / (to - from);
-      const at = [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)] as const;
-      return { at, out, way, inward, along: along + t * length, ...rest };
-    }
-    along += length;
-  }
-  throw new Error('a way in that never crosses its plane');
+  const axis = out[0] ? 0 : 1;
+  const k = way.findIndex((bend, i) => i > 0 && way[i - 1][axis] <= line !== bend[axis] <= line);
+  if (k < 0) throw new Error('a way in that never crosses its plane');
+  const [a, b] = [way[k - 1], way[k]];
+  return { at: between(a, b, (line - a[axis]) / (b[axis] - a[axis])), out, way, inward, ...rest };
 }
 const MOUTH_BACK = MINES_GRID.v + 16 * MINES_CELL; // v past every bit of the mouth, and short of the hall
 const THROAT_IN = wayIn(throat, 1, [1, 0], MINES_GRID.u + 24 * MINES_CELL, {
@@ -654,7 +676,7 @@ const EAST_IN = wayIn(eastWay, -1, [0, 1], MINES_GRID.v + 28 * MINES_CELL, {
 const WAYS_IN = [THROAT_IN, WEST_IN, EAST_IN];
 
 // Metres in from a way in's plane, along its way, at a spot of the plan.
-const past = (w: WayIn, u: number, v: number): number => w.inward * (beside(w.way, u, v).along - w.along);
+const past = (w: WayIn, u: number, v: number): number => w.inward * (beside(w.way, u, v).along - w.at[3]);
 
 // The way in a spot of the upper level is near enough to be cut by the plane of, or null well inside.
 export const minesPlane = (u: number, v: number): Pick<WayIn, 'at' | 'out'> | null =>
@@ -678,7 +700,7 @@ export function minesDepth({ x, y, z }: Vec3): number {
   const [u, v] = onMinesPlan(x, z);
   const [i, j] = [Math.floor((u - MINES_GRID.u) / MINES_CELL), Math.floor((v - MINES_GRID.v) / MINES_CELL)];
   if (i < 0 || j < 0 || i >= cols || j >= rows) return 0;
-  const near = [0, 1].flatMap((dj) => [0, 1].map((di) => MINES_ROCK[j + dj][i + di]));
+  const near = cornersRound(u, v);
   if (y > Math.max(...near.map((r) => r.upper.roof)) || y > Math.max(...near.map((r) => r.hill))) return 0;
   if (y < UNDER_MOUTH) return DEEP_IN;
   if (inDaylight(u, v)) return 0;
@@ -725,7 +747,7 @@ export function toMines(p: Vec3): number {
   const [u, v] = onMinesPlan(p.x, p.z);
   const inMouth = v >= 0 && v < MOUTH_BACK && Math.abs(u - MOUTH.u) < MOUTH.ru && p.y < MOUTH.high + EYE_HEIGHT;
   if (inMouth) return 0;
-  const mouth = segment([u, v], [MOUTH.u - MOUTH.ru, 0], [MOUTH.u + MOUTH.ru, 0]).off;
+  const mouth = Math.hypot(Math.max(0, Math.abs(u - MOUTH.u) - MOUTH.ru), v);
   const tunnels = [westWay, eastWay].map((line) => line[line.length - 1]).map(([wu, wv]) => Math.hypot(u - wu, v - wv));
   return Math.hypot(Math.min(mouth, ...tunnels), Math.max(0, p.y - MOUTH.high));
 }
