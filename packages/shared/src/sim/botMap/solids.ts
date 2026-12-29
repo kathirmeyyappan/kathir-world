@@ -6,9 +6,9 @@
 import { STRUCTURES } from '../../content/structures';
 import { Structures } from '../collision';
 import { EYE_HEIGHT, PLAYER_RADIUS, STEP_UP } from '../constants';
-import { onOutsideGround, type WorldPart } from '../ground';
+import type { Hollow, WorldPart } from '../ground';
 import { CAPSULE_TOP } from '../health';
-import { WORLD_OUTLINE } from '../outline';
+import { WORLD_GROUND } from '../outline';
 import { createRng } from '../rng';
 import { ladderRun, surfaceOf, type Structure } from '../structures';
 import type { Vec3 } from '../types';
@@ -22,6 +22,7 @@ const WALL_CLEARANCE = 0.05; // metres a body may be pushed by a wall where an e
 export interface SolidsMap {
   source: number;
   floor: WorldPart[]; // the floor's parts (sim/ground.ts), as outline.ts lists them
+  hollows: Hollow[]; // and where it's dug away
   structures: Structure[]; // as content/structures.ts lists them, without their looks or doors
   // Segments the sim answered for (a x, y, z, b x, y, z, 1 when nothing stands between).
   sightChecks: number[][];
@@ -73,7 +74,7 @@ export function buildSolidsMap(): SolidsMap {
   // stands: past the floor's edge, under something too low, or in or against a wall.
   const eyes = (x: number, z: number, reach: number): Vec3 | null => {
     const y = sim.groundAt(x, z, reach);
-    if (onOutsideGround(y) || sim.ceilingAt(x, z, y + 1e-6) < y + EYE_HEIGHT + CAPSULE_TOP) return null;
+    if (sim.ground.beyond({ x, y, z }) || sim.ceilingAt(x, z, y + 1e-6) < y + EYE_HEIGHT + CAPSULE_TOP) return null;
     const pos = { x, y: y + EYE_HEIGHT, z };
     sim.move(pos, 0, 0, { head: pos.y + CAPSULE_TOP, reach: y + STEP_UP, radius: PLAYER_RADIUS });
     return Math.hypot(pos.x - x, pos.z - z) > WALL_CLEARANCE ? null : { x, y: cm(y + EYE_HEIGHT), z };
@@ -84,7 +85,7 @@ export function buildSolidsMap(): SolidsMap {
   while (groundChecks.length < CHECKS) {
     const { x, z, reach } = spot();
     const y = sim.groundAt(x, z, reach);
-    const kind = y > sim.ground.height(x, z) ? 0 : onOutsideGround(y) ? 2 : 1;
+    const kind = y > sim.ground.height(x, z) ? 0 : sim.ground.beyond({ x, y, z }) ? 2 : 1;
     if (grounds[kind]++ < CHECKS / 3) groundChecks.push([x, z, reach, y]);
   }
 
@@ -99,5 +100,11 @@ export function buildSolidsMap(): SolidsMap {
     if (sights[clear]++ < CHECKS / 2) sightChecks.push([from.x, from.y, from.z, to.x, to.y, to.z, clear]);
   }
 
-  return stamped({ floor: WORLD_OUTLINE, structures: standing.map(shapeOf), sightChecks, groundChecks });
+  return stamped({
+    floor: [...WORLD_GROUND.parts],
+    hollows: [...WORLD_GROUND.hollows],
+    structures: standing.map(shapeOf),
+    sightChecks,
+    groundChecks,
+  });
 }

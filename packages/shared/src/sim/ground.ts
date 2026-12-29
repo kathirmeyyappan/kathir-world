@@ -88,9 +88,23 @@ export interface Bounds {
 // (render/Environment.ts).
 export const OUTSIDE_HEIGHT = -10;
 
-// Whether feet at height `y` are down on the ground past the edge: out of bounds.
-export function onOutsideGround(y: number): boolean {
-  return y <= OUTSIDE_HEIGHT + 1e-6;
+// Somewhere the ground is dug away: inside its corners, a convex outline in order round it, there's
+// neither floor nor ground past the edge, down to `floor`, and whatever is built in it (a cave's
+// rock) is all there is to stand on. Its slab is a wall to it all round.
+export interface Hollow {
+  corners: readonly (readonly [x: number, z: number])[]; // round it from +x toward +z
+  floor: number;
+  // A circle it's all inside of, which says at once that a spot is nowhere near it.
+  x: number;
+  z: number;
+  r: number;
+}
+
+export function hollow(corners: Hollow['corners'], floor: number): Hollow {
+  const [xs, zs] = [corners.map(([x]) => x), corners.map(([, z]) => z)];
+  const middle = (v: number[]) => (Math.min(...v) + Math.max(...v)) / 2;
+  const [x, z] = [middle(xs), middle(zs)];
+  return { corners, floor, x, z, r: Math.max(...corners.map(([cx, cz]) => Math.hypot(cx - x, cz - z))) };
 }
 
 // Metres on a side of the squares the world is cut into: the ground's index, and the renderer's
@@ -110,6 +124,7 @@ export class Slab {
   constructor(
     readonly top: number,
     readonly parts: readonly WorldPart[],
+    readonly hollows: readonly Hollow[] = [], // dug out of it
   ) {
     this.bounds = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity };
     for (const part of parts) {
@@ -130,15 +145,25 @@ export class Slab {
   }
 
   // Signed metres from (x, z) to its floor's edge, negative inside: exact within NEAR of the edge,
-  // and further off at least NEAR either way.
+  // and further off at least NEAR either way. A hollow is past the edge.
   edge(x: number, z: number): number {
+    let d = this.rim(x, z);
+    for (const hollow of this.hollows) d = Math.max(d, -hollowDistance(x, z, hollow));
+    return d;
+  }
+
+  // The same to its outer edge alone, where it drops to the ground beyond, whatever is dug out of it.
+  rim(x: number, z: number): number {
     let d = NEAR;
     for (const part of this.near(x, z)) d = Math.min(d, partDistance(x, z, part));
     return d;
   }
 
   inside(x: number, z: number): boolean {
-    return this.near(x, z).some((part) => partDistance(x, z, part) < 0);
+    return (
+      this.near(x, z).some((part) => partDistance(x, z, part) < 0) &&
+      this.hollows.every((hollow) => hollowDistance(x, z, hollow) > 0)
+    );
   }
 
   // Where the unit ray (o, d) first meets the slab within maxT: its floor where the ray comes down
@@ -154,7 +179,8 @@ export class Slab {
       if (t > maxT) return null;
       if (this.inside(o.x + d.x * t, o.z + d.z * t)) return { t, top: true };
     } else if (this.inside(o.x, o.z)) return { t: 0, top: false };
-    const ground = d.y < 0 ? (OUTSIDE_HEIGHT - o.y) / d.y : Infinity;
+    const foot = Math.min(OUTSIDE_HEIGHT, ...this.hollows.map((hollow) => hollow.floor));
+    const ground = d.y < 0 ? (foot - o.y) / d.y : Infinity;
     const up = d.y > 0 ? -over / d.y : Infinity; // back above the floor, past its edge
     const end = Math.min(maxT, ground, up);
     const flat = Math.hypot(d.x, d.z);
@@ -189,13 +215,17 @@ export class Ground {
   readonly bounds: Bounds;
   readonly slabs: readonly Slab[]; // a slab to each height a part's floor is at, the highest first
 
-  constructor(readonly parts: readonly WorldPart[]) {
+  constructor(
+    readonly parts: readonly WorldPart[],
+    readonly hollows: readonly Hollow[] = [],
+  ) {
     const tops = [...new Set(parts.map(topOf))].sort((a, b) => b - a);
     this.slabs = tops.map(
       (top) =>
         new Slab(
           top,
           parts.filter((part) => topOf(part) === top),
+          hollows,
         ),
     );
     this.bounds = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity };
@@ -221,9 +251,20 @@ export class Ground {
     return this.slabs.some((slab) => slab.inside(x, z));
   }
 
-  // The height of the ground at (x, z): the floor's inside an edge, the ground's past them all.
+  // The height of the ground at (x, z): the floor's inside an edge, the ground's past them all, and
+  // the bottom of a hollow.
   height(x: number, z: number): number {
-    return this.over(x, z)?.top ?? OUTSIDE_HEIGHT;
+    return this.over(x, z)?.top ?? this.hollowAt(x, z)?.floor ?? OUTSIDE_HEIGHT;
+  }
+
+  // The hollow (x, z) is in, or null.
+  hollowAt(x: number, z: number): Hollow | null {
+    return this.hollows.find((hollow) => hollowDistance(x, z, hollow) <= 0) ?? null;
+  }
+
+  // Whether feet at `p` are down on the ground past the edge: out of bounds.
+  beyond(p: Vec3): boolean {
+    return p.y <= OUTSIDE_HEIGHT + 1e-6 && !this.hollowAt(p.x, p.z);
   }
 
   // The slab whose floor (x, z) is on, or null past every edge.
@@ -265,9 +306,11 @@ export class Ground {
   meets(o: Vec3, d: Vec3, maxT: number): { t: number; top: boolean } | null {
     let best: { t: number; top: boolean } | null = null;
     for (const slab of this.slabs) best = slab.meets(o, d, best ? best.t : maxT) ?? best;
-    if (best) return best;
-    const ground = d.y < 0 ? (OUTSIDE_HEIGHT - o.y) / d.y : Infinity;
-    return ground <= maxT ? { t: ground, top: false } : null;
+    if (d.y >= 0) return best;
+    let ground = (OUTSIDE_HEIGHT - o.y) / d.y;
+    const hollow = this.hollowAt(o.x + d.x * Math.max(0, ground), o.z + d.z * Math.max(0, ground));
+    if (hollow) ground = (hollow.floor - o.y) / d.y;
+    return ground <= (best ? best.t : maxT) ? { t: ground, top: false } : best;
   }
 
   // The floors' parts near (x, z): every one within NEAR of it.
@@ -407,6 +450,21 @@ function bendDistance(x: number, z: number, b: Bend): number {
   return Math.min(cut(b.from), cut(b.to));
 }
 
+// Signed metres from (x, z) to a hollow's outline, negative inside it: exact within NEAR of it, and
+// further off at least NEAR.
+export function hollowDistance(x: number, z: number, { corners, ...round }: Hollow): number {
+  const off = Math.hypot(x - round.x, z - round.z) - round.r;
+  if (off > NEAR) return off;
+  let past = -Infinity; // metres past the line of the side it's furthest out over
+  corners.forEach(([ax, az], k) => {
+    const [bx, bz] = corners[(k + 1) % corners.length];
+    past = Math.max(past, ((x - ax) * (bz - az) - (z - az) * (bx - ax)) / Math.hypot(bx - ax, bz - az));
+  });
+  if (past <= 0) return past;
+  const q = closestOnRing(x, z, corners);
+  return Math.hypot(x - q.x, z - q.z);
+}
+
 // A hexagon's corners, round it from its first, each `inset` metres inside its sides.
 export function hexagonCorners(h: Hexagon, inset = 0): [number, number][] {
   const r = h.r - inset / Math.cos(Math.PI / 6);
@@ -430,7 +488,11 @@ function hexagonDistance(x: number, z: number, h: Hexagon): number {
 }
 
 // The nearest point to (x, z) on the closed line through `corners`.
-function closestOnRing(x: number, z: number, corners: [number, number][]): { x: number; z: number } {
+function closestOnRing(
+  x: number,
+  z: number,
+  corners: readonly (readonly [number, number])[],
+): { x: number; z: number } {
   let best = { x: corners[0][0], z: corners[0][1] };
   corners.forEach(([ax, az], k) => {
     const [bx, bz] = corners[(k + 1) % corners.length];

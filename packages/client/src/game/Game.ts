@@ -16,7 +16,6 @@ import {
   atFullHealth,
   touchesPickup,
   shutAt,
-  onOutsideGround,
   WORLD_GROUND,
   WORLD_OUTLINE,
   DOOR_REACH,
@@ -1705,7 +1704,11 @@ export class Game {
     // Lakitu (sim/vehicles/rescue.ts). On foot there, the Room bleeds hearts.
     const lost = !this.dead && self.riding ? this.prediction.kart : null;
     const outside =
-      !this.dead && !self.ghost && !self.riding && cls === 'walker' && onOutsideGround(self.pos.y - EYE_HEIGHT);
+      !this.dead &&
+      !self.ghost &&
+      !self.riding &&
+      cls === 'walker' &&
+      WORLD_GROUND.beyond({ ...self.pos, y: self.pos.y - EYE_HEIGHT });
     // A pickup touched at full health is left where it is (sim/pickups.ts), as a ghost leaves any.
     const full =
       !this.dead &&
@@ -1714,7 +1717,7 @@ export class Game {
       sampled.pickups.some((pickup) => touchesPickup(pickup.kind, pickup, self.pos, EYE_HEIGHT));
     this.alert.hold(
       lost && lost.due !== null
-        ? `you're off the ${stranded(lost) ? 'map' : 'track'}!\nLakitu's coming in ${tenths(lost.due)}s`
+        ? `you're off the ${stranded(lost, WORLD_GROUND) ? 'map' : 'track'}!\nLakitu's coming in ${tenths(lost.due)}s`
         : outside
           ? "you're out of bounds!\nget back on the map"
           : full

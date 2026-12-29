@@ -2810,8 +2810,8 @@ test('a kart driven off the world is fished back onto the middle of the road it 
   const me = room.players[0];
   getIn(room, id);
   const k = room.garage.list[0];
-  for (let i = 0; i < 5 * TICK_RATE && !stranded(k); i++) driving(room, id, 1);
-  assert.ok(stranded(k), 'down past the edge');
+  for (let i = 0; i < 5 * TICK_RATE && !stranded(k, WORLD_GROUND); i++) driving(room, id, 1);
+  assert.ok(stranded(k, WORLD_GROUND), 'down past the edge');
   const [wrenches, hearts] = [k.wrenches, me.hearts];
   for (let i = 0; i < RESCUE.stranded * TICK_RATE; i++) driving(room, id, 0);
   assert.ok(k.rescue, 'Lakitu has it');
@@ -2899,7 +2899,7 @@ test('a kart dropped from out of bounds is fished back onto the road, not set do
   const [id] = ids;
   getIn(room, id);
   const k = room.garage.list[0];
-  assert.ok(stranded(k), 'dropped out of bounds');
+  assert.ok(stranded(k, WORLD_GROUND), 'dropped out of bounds');
   for (let i = 0; i < (RESCUE.stranded + 10) * TICK_RATE; i++) driving(room, id, 0);
   assert.ok(k.grounded && k.pos.y > 3, `back on top of the road: ${k.pos.y}`);
   const from = { ...k.pos };

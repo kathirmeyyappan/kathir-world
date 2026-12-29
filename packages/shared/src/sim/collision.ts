@@ -16,7 +16,16 @@ import type { Ground } from './ground';
 import { icedAt, type Ice } from './ice';
 import type { Course } from './vehicles/rescue';
 import { WORLD_GROUND } from './outline';
-import { isUnevenFloor, ladderRun, surfaceOf, validateStructure, type Ladder, type Structure } from './structures';
+import {
+  entersTerrain,
+  isUnevenFloor,
+  ladderRun,
+  surfaceOf,
+  validateStructure,
+  type Ladder,
+  type Structure,
+  type Terrain,
+} from './structures';
 import { surfaceOfStructure, type SurfaceId } from './surfaces';
 import type { Vec3 } from './types';
 
@@ -34,6 +43,11 @@ const PROBES = [
   [0, 1],
   [0, -1],
 ];
+// The ways round a body its sides are read at where rock slopes (pushOutOfRock).
+const AROUND = Array.from({ length: 12 }, (_, k) => {
+  const a = (k / 12) * 2 * Math.PI;
+  return [Math.cos(a), Math.sin(a)] as const;
+});
 const HANDS = 1; // metres above a walker's feet its hands take hold of a ladder's rungs
 // Metres below a ladder's top a walker's feet can be and still back onto it over the top: a ladder
 // topping out at a rail or a parapet stands that much over the floor beyond it.
@@ -60,6 +74,8 @@ interface Placed {
   base: number;
   height: number;
   top(lx: number, lz: number): number;
+  under: ((lx: number, lz: number) => number) | null; // its underside over `base`, where it isn't flat at it
+  rock: Terrain | null; // the piece itself, where it's a terrain
   mid: number; // height of the centre of its bounding sphere
   reach: number; // that sphere's radius
   on: boolean; // standing: always, but for a door's piece while the door is the other way
@@ -137,6 +153,8 @@ export class Structures {
         base: s.y ?? 0,
         height: surface.height,
         top: surface.top,
+        under: surface.under ?? null,
+        rock: s.kind === 'terrain' ? s : null,
         mid: (s.y ?? 0) + surface.height / 2,
         reach: Math.hypot(s.w / 2, s.d / 2, surface.height / 2),
         on: !s.door || !s.door.open, // doors start shut
@@ -260,7 +278,7 @@ export class Structures {
         const [lx, lz] = local(p, x, z);
         if (Math.abs(lx) > p.hw || Math.abs(lz) > p.hd) continue;
         const top = p.base + p.top(lx, lz);
-        if (top <= reach && top > best.y) {
+        if (top <= reach && top > best.y && stands(p, lx, lz)) {
           best.y = top;
           best.piece = i;
           best.lx = lx;
@@ -288,7 +306,8 @@ export class Structures {
       for (const p of this.near(x, z, x, z, b * CELL, b * CELL)) {
         const [lx, lz] = local(p, x, z);
         if (Math.abs(lx) > p.hw || Math.abs(lz) > p.hd) continue;
-        if (p.base >= from && p.base < ceiling && p.base + p.top(lx, lz) > from) ceiling = p.base;
+        const under = undersideOf(p, lx, lz);
+        if (under >= from && under < ceiling && p.base + p.top(lx, lz) > Math.max(from, under)) ceiling = under;
       }
       if (ceiling <= (b + 1) * CELL) break;
     }
@@ -307,7 +326,7 @@ export class Structures {
       const clear = this.near(px, pz, px, pz, feet, feet + height).every((p) => {
         const [lx, lz] = local(p, px, pz);
         if (Math.abs(lx) > p.hw || Math.abs(lz) > p.hd) return true;
-        return p.base >= feet + height || p.base + p.top(lx, lz) <= feet + 1e-6;
+        return undersideOf(p, lx, lz) >= feet + height || p.base + p.top(lx, lz) <= feet + 1e-6 || !stands(p, lx, lz);
       });
       if (!clear) return false;
     }
@@ -389,10 +408,11 @@ export class Structures {
     const all = { base: Infinity, top: feet };
     for (const p of this.near(x, z, x, z, feet, feet + height)) {
       const [lx, lz] = local(p, x, z);
-      if (Math.abs(lx) > p.hw || Math.abs(lz) > p.hd || p.base >= feet + height) continue;
+      if (Math.abs(lx) > p.hw || Math.abs(lz) > p.hd || !stands(p, lx, lz)) continue;
+      const base = undersideOf(p, lx, lz);
       const top = p.base + p.top(lx, lz);
-      if (top <= feet + 1e-6) continue;
-      all.base = Math.min(all.base, p.base);
+      if (base >= feet + height || top <= feet + 1e-6) continue;
+      all.base = Math.min(all.base, base);
       all.top = Math.max(all.top, top);
     }
     return all;
@@ -514,6 +534,10 @@ export class Structures {
     if (this.ground.edge(x, z, body.reach) < r - 1e-6) return true; // a slab's side
     for (const p of this.near(x - r, z - r, x + r, z + r, body.reach, body.head)) {
       const [lx, lz] = local(p, x, z);
+      if (p.rock) {
+        if (rockBeside(p, lx, lz, { ...body, radius: r * (1 - GRAZE) })) return true;
+        continue;
+      }
       const qx = Math.max(-p.hw, Math.min(p.hw, lx));
       const qz = Math.max(-p.hd, Math.min(p.hd, lz));
       if (Math.hypot(lx - qx, lz - qz) < r - 1e-6 && blocks(p, qx, qz, body)) return true;
@@ -595,6 +619,14 @@ export class Structures {
       }
       t1 = Math.min(t1, Math.max(a, b));
     }
+    if (p.rock) {
+      if (t0 > t1) return best;
+      const entered = entersTerrain(p.rock, [ox, o.y - p.base, oz], [dx, d.y, dz], t0, t1);
+      if (!entered) return best;
+      const { t, through } = entered;
+      const face = through === 'top' ? 0 : through === 'under' ? 1 : entry < 0 ? null : entrySide(entry, dx, d.y, dz);
+      return { t, piece: i, face, point: { x: o.x + d.x * t, y: o.y + d.y * t, z: o.z + d.z * t } };
+    }
     // Inside the footprint's bounding prism: find where the ray first dips below the top.
     const under = (t: number) => {
       const lx = Math.max(-p.hw, Math.min(p.hw, ox + dx * t));
@@ -618,10 +650,7 @@ export class Structures {
           else above = mid;
         }
         face = 0;
-      } else if (entry < 0) face = null;
-      else if (entry === 0) face = dx < 0 ? 2 : 3;
-      else if (entry === 1) face = dz < 0 ? 4 : 5;
-      else face = d.y < 0 ? 0 : 1;
+      } else face = entry < 0 ? null : entrySide(entry, dx, d.y, dz);
       return { t, piece: i, face, point: { x: o.x + d.x * t, y: o.y + d.y * t, z: o.z + d.z * t } };
     }
     return best;
@@ -680,6 +709,8 @@ function cubePiece(c: CubePose): Placed {
     base: c.y - half,
     height: CUBE_SIZE,
     top: () => CUBE_SIZE,
+    under: null,
+    rock: null,
     mid: c.y,
     reach: Math.hypot(half, half, half),
     on: true,
@@ -699,16 +730,17 @@ function cells(minX: number, minZ: number, maxX: number, maxZ: number, minY: num
   return keys;
 }
 
-// How much a structure's top rises per metre from a local point along the local direction (ax, az),
-// measured over a hand's width either side of it, kept within the footprint.
-function rise(p: Placed, lx: number, lz: number, ax: number, az: number): number {
+// How much a structure's top (or another `surface` over its footprint) rises per metre from a local
+// point along the local direction (ax, az), measured over a hand's width either side of it, kept
+// within the footprint.
+function rise(p: Placed, lx: number, lz: number, ax: number, az: number, surface = p.top): number {
   const HAND = 0.05;
   const clampX = (v: number) => Math.max(-p.hw, Math.min(p.hw, v));
   const clampZ = (v: number) => Math.max(-p.hd, Math.min(p.hd, v));
   const [x0, z0] = [clampX(lx - ax * HAND), clampZ(lz - az * HAND)];
   const [x1, z1] = [clampX(lx + ax * HAND), clampZ(lz + az * HAND)];
   const span = Math.hypot(x1 - x0, z1 - z0);
-  return span > 1e-9 ? (p.top(x1, z1) - p.top(x0, z0)) / span : 0;
+  return span > 1e-9 ? (surface(x1, z1) - surface(x0, z0)) / span : 0;
 }
 
 // The nearest of `spots` to `at`, each straight up or down from it or out beside it (where a step up
@@ -730,10 +762,30 @@ function world(p: Placed, lx: number, lz: number): [number, number] {
   return [lx * p.cos + lz * p.sin, -lx * p.sin + lz * p.cos];
 }
 
+// How high a structure's underside is at a local point.
+function undersideOf(p: Placed, lx: number, lz: number): number {
+  return p.under ? p.base + p.under(lx, lz) : p.base;
+}
+
+// Whether there's any of a structure at a local point of its footprint: a terrain comes to nothing
+// where its top is down at its underside.
+function stands(p: Placed, lx: number, lz: number): boolean {
+  return !p.rock || p.top(lx, lz) > (p.under?.(lx, lz) ?? 0);
+}
+
 // Whether the structure is a wall to this body at a local point: it reaches the body's height
 // band there and is too tall to step onto.
 function blocks(p: Placed, lx: number, lz: number, body: Body): boolean {
-  return p.base < body.head && p.base + p.top(lx, lz) > body.reach;
+  if (p.base >= body.head) return false;
+  return p.base + p.top(lx, lz) > body.reach && undersideOf(p, lx, lz) < body.head && stands(p, lx, lz);
+}
+
+// The side of a piece's box a ray going (dx, dy, dz) in its frame comes in by, through the pair of
+// them square to its local x, z or y.
+function entrySide(axis: number, dx: number, dy: number, dz: number): Face {
+  if (axis === 0) return dx < 0 ? 2 : 3;
+  if (axis === 1) return dz < 0 ? 4 : 5;
+  return dy < 0 ? 0 : 1;
 }
 
 function inside(p: Placed, x: number, z: number, body: Body): boolean {
@@ -744,6 +796,7 @@ function inside(p: Placed, x: number, z: number, body: Body): boolean {
 // Pushes the body's circle out of the footprint where the structure is a wall: away from the
 // nearest point of the rectangle, or out through the nearest side if the centre is inside.
 function pushOut(p: Placed, pos: Vec3, body: Body): void {
+  if (p.rock) return pushOutOfRock(p, pos, body);
   const [lx, lz] = local(p, pos.x, pos.z);
   const qx = Math.max(-p.hw, Math.min(p.hw, lx));
   const qz = Math.max(-p.hd, Math.min(p.hd, lz));
@@ -766,4 +819,77 @@ function pushOut(p: Placed, pos: Vec3, body: Body): void {
   const [wx, wz] = world(p, ex, ez);
   pos.x += wx;
   pos.z += wz;
+}
+
+const GRAZE = 0.05; // of a body's radius it can be into rock's slopes and still count as clear of them
+const PASSES = 3; // times a body is pushed out of rock: one for each side of a corner, and one over
+
+// Pushes the body's circle out of terrain where it's a wall to it, which it is by how it slopes and
+// not by its footprint: off the nearest of it, square to the slope there, so a body running into
+// the side of a cave slides along it.
+function pushOutOfRock(p: Placed, pos: Vec3, body: Body): void {
+  if (p.base >= body.head || p.base + p.height <= body.reach) return;
+  for (let pass = 0; pass < PASSES; pass++) {
+    const [lx, lz] = local(p, pos.x, pos.z);
+    const beside = rockBeside(p, lx, lz, body);
+    if (!beside) return;
+    const [wx, wz] = world(p, beside.out[0] * beside.by, beside.out[1] * beside.by);
+    pos.x += wx;
+    pos.z += wz;
+  }
+}
+
+// The nearest of terrain that's a wall to a body at a local point, within its radius: the way out
+// of it, level and square to its slope, and how many metres that way the body's side is clear of
+// it. Null with none.
+function rockBeside(
+  p: Placed,
+  lx: number,
+  lz: number,
+  body: Body,
+): { out: readonly [number, number]; by: number } | null {
+  const r = body.radius;
+  const at = (dx: number, dz: number) =>
+    Math.abs(lx + dx) <= p.hw && Math.abs(lz + dz) <= p.hd && blocks(p, lx + dx, lz + dz, body);
+  if (at(0, 0)) {
+    // Its middle is in it: out down whichever slope is the shorter way.
+    const ways = [
+      { slope: slopeAt(p, p.top, lx, lz), deep: p.base + p.top(lx, lz) - body.reach },
+      ...(p.under
+        ? [{ slope: slopeAt(p, (x, z) => -p.under!(x, z), lx, lz), deep: body.head - undersideOf(p, lx, lz) }]
+        : []),
+    ].map(({ slope: [sx, sz], deep }) => {
+      const steep = Math.max(1e-6, Math.hypot(sx, sz));
+      return { out: [-sx / steep, -sz / steep] as const, by: deep / steep + r };
+    });
+    return ways.reduce((a, b) => (b.by < a.by ? b : a));
+  }
+  let near: { t: number; dir: readonly [number, number] } | null = null;
+  for (const dir of AROUND) {
+    if (!at(dir[0] * r, dir[1] * r)) continue;
+    let [clear, t] = [0, r];
+    for (let k = 0; k < 6; k++) {
+      const mid = (clear + t) / 2;
+      if (at(dir[0] * mid, dir[1] * mid)) t = mid;
+      else clear = mid;
+    }
+    if (!near || t < near.t) near = { t, dir };
+  }
+  if (!near) return null;
+  const { t, dir } = near;
+  const [qx, qz] = [lx + dir[0] * t, lz + dir[1] * t];
+  // It's the top rising past the feet's reach that's in the way, or the underside coming down past
+  // the head: whichever hadn't, a hair nearer.
+  const back = Math.max(0, t - r / 32);
+  const rises = p.base + p.top(lx + dir[0] * back, lz + dir[1] * back) <= body.reach || !p.under;
+  const [sx, sz] = rises ? slopeAt(p, p.top, qx, qz) : slopeAt(p, (x, z) => -p.under!(x, z), qx, qz);
+  const steep = Math.hypot(sx, sz);
+  const facing = steep > 1e-6 ? (sx * dir[0] + sz * dir[1]) / steep : 0;
+  if (facing <= 0) return { out: [-dir[0], -dir[1]], by: r - t };
+  return { out: [-sx / steep, -sz / steep], by: r - t * facing };
+}
+
+// How much a surface over a structure's footprint rises per metre along local x and z.
+function slopeAt(p: Placed, surface: (lx: number, lz: number) => number, lx: number, lz: number): [number, number] {
+  return [rise(p, lx, lz, 1, 0, surface), rise(p, lx, lz, 0, 1, surface)];
 }

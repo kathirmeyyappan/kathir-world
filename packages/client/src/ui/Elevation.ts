@@ -3,7 +3,7 @@
 // floor to pale yellow high, and clear only past the floor's edge with nothing over it. A map lays
 // it over its floor (MapCanvas), working out a few more rows each time it's drawn, so no frame
 // waits on it and it fills in from the south as it goes; `legend` is the scale that goes beside it.
-import { WORLD_GROUND, WORLD_STRUCTURES, onOutsideGround } from '@world/shared';
+import { WORLD_GROUND, WORLD_STRUCTURES } from '@world/shared';
 
 const CELL = 1; // metres a pixel
 // Low to high, each lighter than the last, so the order reads without telling the hues apart.
@@ -64,8 +64,8 @@ export class Elevation {
       for (let i = 0; i < width; i++) {
         const x = this.x + (i + 0.5) * CELL;
         const ground = WORLD_STRUCTURES.groundAt(x, z, Infinity);
-        if (onOutsideGround(ground)) continue;
-        const h = ground - WORLD_GROUND.height(x, z);
+        if (WORLD_GROUND.beyond({ x, y: ground, z })) continue;
+        const h = ground - (WORLD_GROUND.over(x, z)?.top ?? 0);
         this.heights[this.row * width + i] = h;
         // Even steps of colour are even steps of the height's root, so the few metres of a
         // road's bank read as clearly as the storeys of the tower.
