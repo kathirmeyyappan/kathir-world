@@ -552,23 +552,25 @@ After changing the plan, walk every way through it with `stepPlayer` in a scratc
 for spots of the hollow with nothing under them.
 
 The main hall is furnished (`content/yamlMinesFurniture.ts`): a lounge in the middle of a carpet (a
-couch across from two lawn chairs, a television at the end between them, all of it `LOUNGE.size`
-times life size), computers along one wall and racks along the other. `MINES_FURNITURE` is where each
+couch across from two lawn chairs, a table between them and a television at the end, all of it
+`LOUNGE.size` times life size and the chairs a little more), computers along one wall and racks along the other. `MINES_FURNITURE` is where each
 piece is, the way it faces and its size, and `BULK` the boxes each kind is to the sim, hidden; what it's
 drawn as is the client's (`render/mines/furniture.ts`, a kind's boxes and what its screens show). None
 of what it shows is live: the television's diagram (`render/mines/sessions.ts`) and what's scribbled
 on the walls are strokes and letters drawn by code (`render/mines/pen.ts`) into one 1024² picture as
-the inside is built (`render/mines/art.ts`), 5 MB with its mips, let go with it.
+the inside is built (`render/mines/art.ts`), 5 MB with its mips, let go with it. The television has
+a line typed out over it while it's looked at (`MINES_TELEVISION`), as a wall frame has.
 
-The scribbles (`SCRIBBLES`, `render/mines/scribbles.ts`) are code, most of it for Modal and much of
-that this repo's own, sums and the odd creature. Each is a row, its lines of writing or a drawing,
-in one of three pigments (chalk, ochre and the mineral's own colour), 84 of them, as many as the
-picture has cells for (a cell in its red, one in its green and one in its blue). `render/mines/scatter.ts`
+The scribbles (`SCRIBBLES`, `render/mines/scribbles.ts`) are this repo's own code, most of it its
+Modal apps' and the rest its rules' sums, and the odd creature. Each is a row, its lines of writing or
+a drawing, in one of three pigments (chalk, ochre and the mineral's own colour), 74 of the 84 the
+picture has cells for (a cell in its red, one in its green and one in its blue). What's written is
+lines as they stand in the repo, broken to fit, never made up. `render/mines/scatter.ts`
 deals 180 over the walls all through the cave, seeded, so everyone has them in the same places: each
 where the rock is flat enough to have all of it, clear of the spikes and crystals, fewer the higher up, and never
 two alike within 24 m. `rock.ts` cuts the walls into bands (`BAND`) so there's room for more than one
-up them. How many and how big is `MANY` and `PIXEL` there. A new one takes another's row, or a
-bigger picture.
+up them. How many and how big is `MANY` and `PIXEL` there. Once the cells are full a new one takes
+another's row, or a bigger picture.
 
 It's drawn by `render/mines/`, in the ground's own shader with `MINES` defined
 (`Environment.hillGround`), so the hill is the scenery's ground risen, by night, by day and with a
@@ -958,7 +960,7 @@ Murals hung inside a round room (the tower's floors) are listed per floor in
 (`TUNG_TUNG_TOWER_ROOMS`) and the building that is that floor alone (`BUILDING_ROOMS`). Each is an
 `angle` in degrees from the main entrance (to your right as you stand in the middle facing it), a `height` in
 metres, and what it `show`s (an image's path, or a live `widget` by name; its aspect; and the
-`line` typed out while you look at it), with `crt: true` to play it like an old screen (faint bands
+`line` typed out while you look at it, `render/captions.ts`), with `crt: true` to play it like an old screen (faint bands
 rolling down it and a little static, a shader pass over the picture, `render/OldScreen.ts`, that
 costs no memory whatever the picture's size; the two widgets have it). The width is height times aspect, and every frame is centred halfway up its storey (the
 room's `middle`: 10 m up on the ground floor).

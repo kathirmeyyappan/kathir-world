@@ -1,7 +1,7 @@
-// What's scribbled on the YAML Mines' walls: code, most of it for Modal and much of that this game's
-// own (infra/, modal-bots/, pr-bot/), sums, and the odd creature. Each is drawn in one colour in a
-// cell of the atlas (art.ts), and where it is in the cave is dealt as the rock is laid (scatter.ts),
-// so a new one is a row in SCRIBBLES.
+// What's scribbled on the YAML Mines' walls: lines of this game's own code, most of them its Modal
+// apps' and the rest its rules' sums, and the odd creature. Each is drawn in one colour in a cell of
+// the atlas (art.ts), and where it is in the cave is dealt as the rock is laid (scatter.ts), so a new
+// one is a row in SCRIBBLES.
 import { SESSIONS } from './sessions';
 import { wide, type Pen, type Point } from './pen';
 
@@ -54,8 +54,6 @@ const path = (points: string): Point[] =>
   });
 const sized = (points: readonly Point[], size: number, [x0, y0]: Point = [0, 0], flip = 1): Point[] =>
   points.map(([x, y]) => [x0 + flip * x * size, y0 + y * size]);
-const curve = (many: number, at: (share: number) => Point): Point[] =>
-  Array.from({ length: many + 1 }, (_, k) => at(k / many));
 
 // A creature on a grid about 11 across and 7 down, facing left: its body, filled, the lines that
 // stick out of it, and those left bare in it.
@@ -132,102 +130,6 @@ const hands = (many: number, size: number): Scribble =>
     }
   });
 
-// Two tables of a database, one to many.
-const tables = (one: string[], many: string[]): Scribble =>
-  drawn('chalk', 240, 66, (pen) => {
-    [one, many].forEach(([name, ...columns], k) => {
-      const x = 150 * k;
-      pen.box(x, 0, 90, 66);
-      pen.stroke([
-        [x, 17],
-        [x + 90, 17],
-      ]);
-      pen.text(name, x + 45, 4, 9.5, true);
-      columns.forEach((column, n) => pen.text(column, x + 8, 22 + 14 * n, 9));
-    });
-    pen.stroke(path('90 27, 120 27, 120 55, 150 55'));
-    for (const foot of ['140 55, 150 50', '140 55, 150 60']) pen.stroke(path(foot));
-  });
-
-// Rounds joined by lines: a tree, a graph, a net.
-const joined = (pigment: Pigment, w: number, h: number, r: number, spots: Point[], joins: [number, number][]) =>
-  drawn(pigment, w, h, (pen) => {
-    for (const [a, b] of joins) {
-      const [[ax, ay], [bx, by]] = [spots[a], spots[b]];
-      const off = r / Math.hypot(bx - ax, by - ay);
-      const between = (t: number): Point => [ax + (bx - ax) * t, ay + (by - ay) * t];
-      pen.stroke([between(off), between(1 - off)], 1.3);
-    }
-    for (const [x, y] of spots)
-      pen.stroke(
-        curve(8, (t) => [x + r * Math.cos(2 * Math.PI * t), y + r * Math.sin(2 * Math.PI * t)]),
-        1.6,
-      );
-  });
-const tree = (levels: number): Scribble => {
-  const spots = Array.from({ length: 2 ** levels - 1 }, (_, k): Point => {
-    const level = Math.floor(Math.log2(k + 1));
-    return [(170 * (k + 1.5 - 2 ** level)) / 2 ** level, 8 + 21 * level];
-  });
-  return joined('chalk', 170, 16 + 21 * (levels - 1), 5, spots, spots.slice(1).map((_, k) => [k >> 1, k + 1])); // prettier-ignore
-};
-const net = (...layers: number[]): Scribble => {
-  const spots = layers.flatMap((many, x) =>
-    Array.from({ length: many }, (_, k): Point => [6 + 42 * x, 40 + 18 * (k - (many - 1) / 2)]),
-  );
-  const from = layers.map((_, x) => layers.slice(0, x).reduce((sum, many) => sum + many, 0));
-  const joins = layers
-    .slice(1)
-    .flatMap((many, x) =>
-      Array.from({ length: layers[x] * many }, (_, k): [number, number] => [
-        from[x] + Math.floor(k / many),
-        from[x + 1] + (k % many),
-      ]),
-    );
-  return joined('mineral', 12 + 42 * (layers.length - 1), 80, 5, spots, joins);
-};
-
-const axes = (pen: Pen, x: number, y: number, w: number, h: number): void => {
-  pen.arrow([[x, y], [x + w, y]], 5); // prettier-ignore
-  pen.arrow([[x, y], [x, y - h]], 5); // prettier-ignore
-};
-const wave = drawn('mineral', 220, 60, (pen) => {
-  pen.stroke(curve(18, (t) => [28 + 24 * Math.cos(2 * Math.PI * t), 30 + 24 * Math.sin(2 * Math.PI * t)]));
-  pen.stroke(path('28 30, 45 13'));
-  pen.stroke(path('64 30, 218 30'), 1.2);
-  pen.stroke(curve(40, (t) => [64 + 150 * t, 30 - 24 * Math.sin(4 * Math.PI * t)]));
-  pen.stroke(path('45 13, 73 13'), 1);
-});
-const growth = drawn('chalk', 150, 78, (pen) => {
-  axes(pen, 6, 74, 104, 72);
-  pen.stroke(path('6 66, 104 66'));
-  pen.stroke(path('6 74, 98 30'));
-  pen.stroke(curve(14, (t) => [6 + 46 * t, 74 - 68 * t * t]));
-  pen.text('O(n²)', 56, 2, 9);
-  pen.text('O(n)', 102, 24, 9);
-  pen.text('O(1)', 108, 58, 9);
-});
-const bell = drawn('ochre', 130, 66, (pen) => {
-  axes(pen, 4, 62, 122, 52);
-  pen.stroke(curve(30, (t) => [8 + 108 * t, 60 - 46 * Math.exp(-(((t - 0.5) / 0.17) ** 2) / 2)]));
-  pen.stroke(path('62 60, 62 14'), 1);
-  pen.text('μ', 70, 2, 9);
-});
-const golden = drawn('ochre', 132, 80, (pen) => {
-  const turn = Math.log((1 + Math.sqrt(5)) / 2) / (Math.PI / 2);
-  pen.stroke(curve(60, (t) => {
-    const at = 5.5 * Math.PI * t;
-    const r = 1.6 * Math.exp(turn * at);
-    return [40 + r * Math.cos(at + Math.PI), 46 + r * Math.sin(at + Math.PI)];
-  }), 1.8); // prettier-ignore
-  pen.text('φ', 112, 2, 14);
-});
-const pythagoras = drawn('chalk', 190, 60, (pen) => {
-  pen.stroke(path('4 56, 70 56, 70 6, 4 56'));
-  pen.stroke(path('62 56, 62 48, 70 48'), 1.3);
-  pen.text('a² + b² = c²', 88, 26, 11);
-});
-
 // How a sticky session finds its container, by someone who had it described to them.
 const retold = drawn('chalk', 160, 82, (pen) => {
   const by = 0.23;
@@ -239,90 +141,114 @@ const retold = drawn('chalk', 160, 82, (pen) => {
 // --- What's written ------------------------------------------------------------------------------
 
 export const SCRIBBLES: Scribble[] = [
-  // This game on Modal, as it's deployed.
-  mineral('app = modal.App(', "  'kathir-world')"),
-  mineral('@app.server(port=8000)', '@modal.sessioned()', 'class Room: ...'),
-  chalk('@modal.enter()', 'def start(self):', '  self.proc = Popen(', "    ['node', 'server.cjs'])"),
-  chalk('@modal.exit()', 'def stop(self):', '  self.proc.terminate()'),
-  chalk('nonpreemptible=True', '# preempted rooms causing', '# disconnects is hella annoying'),
-  ochre('min_containers=0,', 'max_containers=10,', 'scaledown_window=300,'),
-  chalk('session = await room_server()', '  .sessions.start.aio(', '    idle_timeout=60)'),
-  chalk('rooms = modal.Dict.from_name(', "  'kathir-world-rooms',", '  create_if_missing=True)'),
-  mineral('await rooms.put.aio(', '  room_id, session)'),
-  chalk('modal.Image', "  .debian_slim('3.12')", "  .uv_pip_install('httpx')", "  .workdir('/app')"),
-  chalk('image.run_commands(', "  'npm ci',", "  'npm run build')"),
-  ochre('volumes={', "  '/music': music,", "  '/events': events}"),
-  chalk('@app.function(image=image)', '@modal.asgi_app()', 'def lobby():', '  return build_api()'),
-  mineral('@modal.concurrent(', '  max_inputs=16,', '  target_inputs=8)', 'async def run_combat_bot(): ...'),
-  chalk('fn = modal.Function.from_name(', "  'kathir-world-bots',", "  'run_dumb_bot')", 'fn.spawn(bot, room)'),
-  chalk('schedule=modal.Cron(', "  '0 19 * * 1-5')"),
-  ochre('await drain.spawn.aio()'),
-  chalk('for pr in pr_queue.keys():', '  approve(pr)', '  pr_queue.pop(pr)'),
-  mineral('modal deploy -m infra.app'),
-  chalk('modal run app.py', '  --bot circle --room global'),
-  chalk('@app.local_entrypoint()', 'def main(bot, room):', '  run_bot.remote(bot, room)'),
+  // How the game is deployed: infra/.
+  mineral('app = modal.App(APP_NAME)'),
+  mineral('@app.server(', '    image=room_image,', '    port=ROOM_PORT,'),
+  mineral('@modal.sessioned()', 'class Room:'),
+  chalk('@modal.enter()', 'def start(self) -> None:'),
+  chalk('self.proc = subprocess.Popen(', '  ["node",', '   "packages/server/dist/server.cjs"],', '  cwd="/app",'),
+  chalk('@modal.exit()', 'def stop(self) -> None:', '    self.sidecar.shutdown()', '    self.proc.terminate()'),
+  chalk('nonpreemptible=True,', '# preempted rooms causing', '# disconnects is hella annoying'),
+  ochre('min_containers=0,', 'max_containers=10,', 'scaledown_window=ROOM_SCALEDOWN_WINDOW,'),
+  chalk('.workdir("/app")', '.run_commands(', '    "npm ci", "npm run build")'),
+  chalk('rooms = modal.Dict.from_name(', '    f"{APP_NAME}-rooms",', '    create_if_missing=True)'),
+  chalk('music = modal.Volume.from_name(', '    MUSIC_VOLUME,', '    create_if_missing=True)'),
+  ochre('.with_mount_options(', '    read_only=True)'),
+  chalk('lobby_image = modal.Image', '    .debian_slim(python_version="3.12")', '    .uv_pip_install('),
+  mineral('server = modal.Server.from_name(', '    APP_NAME, "Room")'),
+  mineral('session = await room_server()', '    .sessions.start.aio(', '        idle_timeout=SESSION_IDLE_TIMEOUT)'),
+  chalk('await rooms.get.aio(room_id)'),
+  ochre('await rooms.put.aio(', '    room_id, entry_info)'),
+  chalk('await rooms.pop.aio(room_id, None)'),
+  chalk(
+    'answers = await asyncio.gather(',
+    '    *(hosted_rooms(room_url, entry["token"])',
+    '      for _, entry in public))',
+  ),
+  mineral('room_url = cast(str, await', '    room_server().get_url.aio()).rstrip("/")'),
+  chalk('@modal.asgi_app()', 'def lobby() -> "FastAPI":', '    return build_api()'),
+  ochre('modal deploy -m infra.app'),
+  chalk('fn = modal.Function.from_name(', '    BOTS_APP_NAME, name)', 'fn.hydrate()', 'return fn'),
+  mineral('return str(_function(function)', '    .spawn(**kwargs).object_id)'),
+  chalk('days = sorted(', '    self.root.glob("*.jsonl"),', '    reverse=True)'),
 
-  // Modal.
-  mineral("@app.function(gpu='H100')", 'def think(rock): ...'),
-  chalk('xs = square.map(range(1000))'),
-  mineral('f.remote()', 'f.spawn()', 'f.map(xs)'),
-  chalk('sb = modal.Sandbox.create(', '  app=app)', "sb.exec('echo', 'ugh')", 'sb.terminate()'),
-  chalk('@modal.batched(', '  max_batch_size=64,', '  wait_ms=100)'),
-  ochre('retries=modal.Retries(', '  max_retries=3,', '  backoff_coefficient=2)'),
-  chalk('with modal.Queue.ephemeral()', '    as q:', "  q.put('fire')", '  q.get()'),
-  mineral('@app.cls(gpu="A100:8")', 'class Cave:', '  @modal.enter(snap=True)', '  def wake(self): ...'),
-  chalk('call = hunt.spawn(herd)', 'call.get(timeout=60)'),
-  chalk('for token in think.remote_gen():', "  print(token, end='')"),
-  chalk('vol.commit()', 'vol.reload()'),
-  ochre('schedule=modal.Period(days=1)'),
-  chalk('with image.imports():', '  import torch'),
-  mineral('modal shell'),
-  chalk('modal app logs', '  yaml-mines'),
-  mineral('pip install modal'),
-  chalk('await asyncio.gather(*[', '  hunt.remote.aio(m)', '  for m in mammoths])'),
-  chalk('class Cave:', '  depth: int = modal.parameter(', '    default=24)'),
-  chalk('sb.snapshot_filesystem()'),
-  mineral('@app.server()', '@modal.sessioned()', 'class Cave:', '  fire = True'),
-  chalk('me = cave.sessions.start(', '  idle_timeout=600)', 'cave.sessions.terminate(me.token)'),
-  ochre('@modal.experimental', '  .clustered(size=4)'),
+  // The bots, modal-bots/, and what approves its pull requests, pr-bot/.
+  chalk('worker = app.function(', '    image=bot_image,', '    secrets=[bot_config],', '    cpu=BOT_CPU,'),
+  mineral('@worker', '@modal.concurrent(', '    max_inputs=MAX_DUMB_BOTS_PER_CONTAINER)', 'async def run_dumb_bot('),
+  chalk('return await get_dumb_bot(bot)(', '    room=room,', '    name=name or f"{bot}-bot",'),
+  chalk('@app.local_entrypoint()', 'def main(bot: str, room: str,'),
+  mineral('report = run_combat_bot.remote(', '    bot=bot, room=room,'),
+  chalk(
+    'modal.Image.debian_slim(',
+    '    python_version="3.12")',
+    '.workdir("/app")',
+    '.uv_pip_install("httpx", "websockets")',
+  ),
+  ochre('app = modal.App("kathir-world-bots")'),
+  ochre('MAX_BOT_CONTAINERS = 40'),
+  chalk('return math.atan2(dx, dz),', '    -math.atan2(dy, math.hypot(dx, dz))'),
+  chalk('return (angle + math.pi)', '    % (2 * math.pi) - math.pi'),
+  mineral('schedule=modal.Cron(', '    "0 19 * * 1-5",', '    timezone="America/New_York"),'),
+  chalk('for number in list(pr_queue.keys()):'),
+  mineral('await drain.spawn.aio()'),
+  chalk('# any time except weekdays 9-7', 'return local.weekday() >= 5', '    or not 9 <= local.hour < 19'),
+  chalk('@modal.fastapi_endpoint(method="POST")', 'async def webhook(', '    request: Request) -> None:'),
 
-  // Any code.
-  chalk('SELECT * FROM mammoths', 'WHERE tusks > 1;'),
-  chalk('cave:', '  depth: 24', '  fire: true', '  yaml: no # false'),
-  ochre('hello world'),
-  chalk('git push --force'),
-  ochre(':wq'),
-  chalk('p.vy -= GRAVITY * dt;'),
-  chalk('setInterval(() => this.step(),', '  1000 / TICK_RATE);'),
-  chalk('t = Math.imul(t ^ (t >>> 15),', '  t | 1);'),
-  chalk('def fib(n):', '  return n if n < 2 else', '    fib(n - 1) + fib(n - 2)'),
-  ochre('while True: hunt()'),
-  mineral('0110 0110 1001'),
+  // Its rules: packages/shared/src/sim/.
+  chalk('export const TICK_RATE = 30;', 'export const TICK_DT = 1 / TICK_RATE;'),
+  ochre('export const GRAVITY = 20;'),
+  chalk('JUMP_VELOCITY = Math.sqrt(', '    2 * GRAVITY * JUMP_RISE);'),
+  mineral('t = Math.imul(t ^ (t >>> 15), t | 1);', 't ^= t + Math.imul(t ^ (t >>> 7), t | 61);'),
+  chalk(
+    'let h = 0x811c9dc5;',
+    'for (let i = 0; i < s.length; i++)',
+    '  h = Math.imul(h ^ s.charCodeAt(i),',
+    '    0x01000193);',
+  ),
+  chalk('const j = Math.floor(', '    random() * (i + 1));', '[order[i], order[j]] =', '    [order[j], order[i]];'),
+  mineral('const smooth = (t: number): number =>', '    t * t * (3 - 2 * t);'),
+  chalk('return near * (1 - fz) + far * fz;'),
+  chalk('return over > kind.sway *', '    (Math.abs((turn % 1) * 2 - 1) * 2 - 1);'),
+  chalk(
+    'x: a.pos.x + (b.pos.x - a.pos.x) * t,',
+    'y: a.pos.y + (b.pos.y - a.pos.y) * t,',
+    'z: a.pos.z + (b.pos.z - a.pos.z) * t,',
+  ),
+  mineral('return Math.min(now, Math.max(', '    now - MAX_REWIND_TICKS, view));'),
+  chalk('const g = GRAVITY * TICK_DT;', 'return (-g + Math.sqrt(', '    g * g + 8 * GRAVITY * metres)) / 2;'),
+  ochre('{ times: 2, share: 0.65 },', '{ times: 2.5, share: 0.3 },', '{ times: 3, share: 0.05 },'),
+  chalk('p.hearts = Math.max(0, p.hearts - damage);', 'p.dead = p.hearts === 0;'),
+  mineral('return { x: Math.sin(yaw) * c,', '    y: -Math.sin(pitch),', '    z: Math.cos(yaw) * c };'),
+  chalk('const into = Math.min(0,', '    p.vx * nx + p.vz * nz);', 'p.vx -= nx * into;', 'p.vz -= nz * into;'),
+  ochre('p.vy -= GRAVITY * dt;'),
+  chalk(
+    'let vx = p.vx -',
+    '  ((GRAVITY * slope.x) / steep) * dt;',
+    'let vz = p.vz -',
+    '  ((GRAVITY * slope.z) / steep) * dt;',
+  ),
+  chalk('const tca = lx * d.x + ly * d.y + lz * d.z;', 'if (tca < 0) return null;'),
+  mineral('const thc = Math.sqrt(r * r - d2);', 'return Math.max(0, tca - thc);'),
+  chalk(
+    'const a = Math.sin(angle - max)',
+    '    / Math.sin(angle);',
+    'const b = Math.sin(max)',
+    '    / Math.sin(angle);',
+  ),
+  chalk('across -= Math.sign(across) *', '    Math.min(Math.abs(across), grip * dt);'),
+  mineral('return side * Math.sin(k.roll)', '    - along * Math.sin(k.pitch);'),
+  chalk('return k.wheel * Math.exp(', '    -Math.hypot(k.vel.x, k.vel.z)', '    / PIVOT.ease);'),
+  chalk('const lx = dx * Math.cos(ry) - dz * Math.sin(ry);', 'const lz = dx * Math.sin(ry) + dz * Math.cos(ry);'),
+  ochre('return { x: Math.sin(yaw),', '    z: Math.cos(yaw) };'),
 
-  // Sums.
-  mineral('e^(iπ) + 1 = 0'),
-  chalk('Σ 1/n² = π²/6'),
-  chalk('∫ e^(-x²) dx = √π'),
-  mineral('softmax(QKᵀ / √d) V'),
-  chalk('P(A|B) =', '  P(B|A) P(A) / P(B)'),
-  chalk('T(n) = 2T(n/2) + n', '     = O(n log n)'),
-  mineral('L = λW', 'containers = λW / 16'),
-  chalk('x = (-b ± √(b² - 4ac)) / 2a'),
-  ochre('θ = θ - α∇L(θ)'),
-  chalk('[ cos θ  -sin θ ]', '[ sin θ   cos θ ]'),
-  chalk('∇ · B = 0', '∇ × E = -∂B/∂t'),
-  ochre('0.1 + 0.2 ≠ 0.3'),
-  chalk('lim (1 + 1/n)^n = e'),
-  chalk('H = -Σ p log p'),
-  ochre('P = NP ?'),
-  mineral('det(A - λI) = 0'),
-  ...[pythagoras, wave, growth, bell, golden, tree(4), net(3, 4, 4, 2)],
+  // And its yaml, .github/workflows/deploy.yml.
+  mineral('name: CI and deploy', 'on:', '  push:', '    branches: [main]'),
+  chalk('concurrency:', '  group: ci-${{ github.ref }}', '  cancel-in-progress: true'),
 
   creature(MAMMOTH, 11),
   creature(BISON, 9),
   creature(BISON, 6.5),
   hunters(58, 48, 54),
   hands(3, 36),
-  tables(['mammoths', '* id', 'tusks', 'cave_id'], ['caves', '* id', 'name', 'depth']),
   retold,
 ];

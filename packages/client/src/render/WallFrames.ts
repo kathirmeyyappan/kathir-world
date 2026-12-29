@@ -7,6 +7,7 @@
 import { Color3, Mesh, StandardMaterial, Vector3, VertexData, type Camera } from '@babylonjs/core';
 import { layoutWallFrame, OFF_WALL, type FramePanel, type WallFrame } from '@world/shared';
 import { WIDGETS } from '../widgets';
+import { LINE_GAP, type Caption, type Captions } from './captions';
 import { CrispPanels } from './CrispPanels';
 import type { Engine } from './Engine';
 import type { Interiors } from './Interiors';
@@ -16,20 +17,12 @@ const BORDER = 0.48; // metres of wood showing round every picture
 const BORDER_BACK = 0.015; // metres the border sits behind the picture, so the two never share a plane
 const SCREEN_FRONT = 0.015; // metres an old screen's look sits in front of its picture, for the same reason
 const WOOD = new Color3(0.42, 0.27, 0.15);
-const LINE_GAP = 0.3; // metres between the top of a frame's border and the bottom of its line
-
-export interface HungFrame {
-  frame: WallFrame;
-  above: Vector3; // where its line sits: just over the middle of its top edge, on the wall
-  scroll?: (dy: number) => void; // a widget longer than its frame, moved by the wheel
-}
 
 export class WallFrames {
-  private readonly byMesh = new Map<string, HungFrame>();
   private readonly crisp: CrispPanels;
   private readonly oldScreen: OldScreen;
 
-  constructor(engine: Engine, frames: readonly WallFrame[], interiors: Interiors) {
+  constructor(engine: Engine, frames: readonly WallFrame[], interiors: Interiors, captions: Captions) {
     const scene = engine.scene;
     this.crisp = new CrispPanels(engine);
     this.oldScreen = new OldScreen(scene);
@@ -47,7 +40,7 @@ export class WallFrames {
         screen.applyFog = false; // the picture under it is a page element, which fog never reaches
       }
       const { show } = frame;
-      let scroll: HungFrame['scroll'];
+      let scroll: Caption['scroll'];
       // A picture is fetched while its room is wanted; a widget fetches only while it's shown.
       let load: (() => Promise<void>) | undefined;
       let unload: (() => void) | undefined;
@@ -85,7 +78,8 @@ export class WallFrames {
         },
       });
       const { x, z } = picture.centre;
-      this.byMesh.set(mesh.name, { frame, above: new Vector3(x, picture.top + BORDER + LINE_GAP, z), scroll });
+      const above = new Vector3(x, picture.top + BORDER + LINE_GAP, z);
+      captions.set(mesh.name, { line: show.line, above, scroll });
     });
   }
 
@@ -93,11 +87,6 @@ export class WallFrames {
   update(camera: Camera): void {
     this.crisp.update(camera);
     this.oldScreen.tick();
-  }
-
-  // The frame a picked mesh is, if it's one of these.
-  at(meshName: string): HungFrame | null {
-    return this.byMesh.get(meshName) ?? null;
   }
 }
 

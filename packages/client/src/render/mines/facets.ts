@@ -36,7 +36,9 @@ export const OF = {
   metal: 13,
   shell: 14,
   keys: 15,
-  scribbled: 16,
+  grey: 16,
+  pillow: 17,
+  scribbled: 18,
 } as const;
 export type Triple = [number, number, number];
 
@@ -99,7 +101,7 @@ export interface Facet {
   sky?: (at: Spot) => number; // how much daylight there is at a corner, none unless given
   open?: (at: Spot) => number; // how much of all light gets into it, all unless given
   lamps?: (at: Spot, out: Spot) => Triple; // the lamps' light on it, or for what shines by itself its own look
-  scribble?: (at: Spot) => readonly [x: number, y: number]; // where it is on the scribble it's got, in pixels
+  drawn?: (at: Spot) => readonly [x: number, y: number]; // where it is on what's drawn on it: a scribble, in pixels, or a pillow's logo, in metres from its middle
 }
 
 export class Facets {
@@ -111,7 +113,7 @@ export class Facets {
   private readonly colors: number[] = [];
   private readonly indices: number[] = [];
 
-  add({ corners, out, of, sky = () => 0, open = () => 1, lamps = lampsAt, scribble }: Facet): void {
+  add({ corners, out, of, sky = () => 0, open = () => 1, lamps = lampsAt, drawn = () => [0, 0] }: Facet): void {
     const first = this.positions.length / 3;
     const [cos, sin] = [Math.cos(MINES_YAW), Math.sin(MINES_YAW)];
     for (const corner of corners) {
@@ -119,7 +121,7 @@ export class Facets {
       this.positions.push(x, corner[1], z);
       this.normals.push(out[0] * cos + out[2] * sin, out[1], out[2] * cos - out[0] * sin);
       this.uvs.push(of, sky(corner));
-      this.uvs2.push(...(scribble?.(corner) ?? [0, 0]));
+      this.uvs2.push(...drawn(corner));
       this.uvs3.push(crystalsAt(corner, out), 0);
       this.colors.push(...lamps(corner, out), open(corner));
     }
