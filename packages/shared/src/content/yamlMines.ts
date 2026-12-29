@@ -381,16 +381,24 @@ function rockAt(u: number, v: number): Rock {
 }
 
 const { cols, rows } = MINES_GRID;
-// The rock at every corner of the grid, a row to each v.
-export const MINES_ROCK: Rock[][] = Array.from({ length: rows + 1 }, (_, j) =>
-  Array.from({ length: cols + 1 }, (_, i) => rockAt(MINES_GRID.u + i * MINES_CELL, MINES_GRID.v + j * MINES_CELL)),
-);
+// What `of` gives at every corner of the grid, a row to each v.
+const overGrid = <T>(of: (u: number, v: number) => T): T[][] =>
+  Array.from({ length: rows + 1 }, (_, j) =>
+    Array.from({ length: cols + 1 }, (_, i) => of(MINES_GRID.u + i * MINES_CELL, MINES_GRID.v + j * MINES_CELL)),
+  );
+export const MINES_ROCK: Rock[][] = overGrid(rockAt);
+// Whether each has any of the sim's rock: none more than a couple of cells out from the hill's foot,
+// under the island's floor, since past the island's edge it would be ground nobody could see.
+const ROOTED = overGrid((u, v) => insideHill(u, v) > -2 * MINES_CELL);
 
 // A layer of the rock: everything from one surface of it up to another, to the centimetre.
 const [ACROSS, BACK] = [cols * MINES_CELL, rows * MINES_CELL];
 const centre = atMines(MINES_GRID.u + ACROSS / 2, MINES_GRID.v + BACK / 2);
 function layer(top: (r: Rock) => number, under?: (r: Rock) => number): Terrain {
-  const over = (height: number) => Math.round(100 * Math.max(0, height - MINES_HOLLOW.floor)) / 100;
+  const heights = (of: (r: Rock) => number) =>
+    MINES_ROCK.map((row, j) =>
+      row.map((r, i) => (ROOTED[j][i] ? Math.round(100 * Math.max(0, of(r) - MINES_HOLLOW.floor)) / 100 : 0)),
+    );
   return {
     kind: 'terrain',
     ...centre,
@@ -398,8 +406,8 @@ function layer(top: (r: Rock) => number, under?: (r: Rock) => number): Terrain {
     w: ACROSS,
     d: BACK,
     y: MINES_HOLLOW.floor,
-    heights: MINES_ROCK.map((row) => row.map((r) => over(top(r)))),
-    ...(under && { undersides: MINES_ROCK.map((row) => row.map((r) => over(under(r)))) }),
+    heights: heights(top),
+    ...(under && { undersides: heights(under) }),
     hidden: true,
   };
 }
