@@ -230,8 +230,8 @@ function grow(facets: Facets, { u, v, y, long, radius, upper }: Spike): void {
 // The lanterns of a part, each on its hook.
 export function lanterns(part: MinesPart): VertexData {
   const facets = new Facets();
-  for (const { u, v, y } of MINES_LANTERNS) {
-    if ((v < MINES_CELL || inDaylight(u, v)) !== (part === 'outside')) continue;
+  for (const { u, v, y, inside } of MINES_LANTERNS) {
+    if (inside !== (part === 'inside')) continue;
     const hung = (axis: Axis, way: number) => axis === 1 && way > 0;
     facets.box({ u: [u - 0.04, u + 0.04], y: [y - 0.45, y], v: [v - 0.04, v + 0.04] }, OF.stone, 0, hung);
     facets.box({ u: [u - 0.22, u + 0.22], y: [y - 1.05, y - 0.45], v: [v - 0.22, v + 0.22] }, OF.lantern, 0);

@@ -8,7 +8,8 @@
 // the client light, pieces with the same look in the same REGION are merged into one mesh (a whole
 // tower is a few draw calls, each culled when it's off screen), built through the loader
 // (render/Loader.ts) a piece a step, nearest region first, and none are pickable: the hover ray
-// asks the sim's raycast instead. A region is built as plain vertex data, each piece's put where it
+// asks the sim's raycast instead. Those that say what `interior` they're in are merged apart, and
+// built, shown and let go with it (Interiors.ts). A region is built as plain vertex data, each piece's put where it
 // stands and all of them joined, and only then made a mesh: one buffer for the GPU per region,
 // nothing made and thrown away per piece. A piece's vertices also say how far each is below a top
 // of it that's open to the sky, which is where a day cakes what's built (scenery/Caps.ts).
@@ -38,6 +39,7 @@ import {
   type Terrain,
 } from '@world/shared';
 import type { Engine } from './Engine';
+import type { Interiors } from './Interiors';
 import type { Loader } from './Loader';
 import { perScene } from './perScene';
 import { DRIFT, UNCAPPED, capped, underCap } from './scenery/Caps';
@@ -93,30 +95,37 @@ export function structureMaterial(scene: Scene, look: Look): StandardMaterial {
   return mat;
 }
 
-export function buildStructures(engine: Engine, world: Structures, loader: Loader): void {
+export function buildStructures(engine: Engine, world: Structures, loader: Loader, interiors: Interiors): void {
   const scene = engine.scene;
-  const structures = world.list;
-  const groups = new Map<string, { look: Look; x: number; z: number; pieces: { s: Structure; i: number }[] }>();
-  structures.forEach((s, i) => {
-    if (s.hidden) return;
+  interface Group {
+    look: Look;
+    interior: string | undefined;
+    x: number;
+    z: number;
+    pieces: Structure[];
+  }
+  const groups = new Map<string, Group>();
+  for (const s of world.list) {
+    if (s.hidden) continue;
+    const { interior } = s;
     const look = lookOf(s);
     const rx = Math.floor(s.x / REGION);
     const rz = Math.floor(s.z / REGION);
-    const key = `${look}@${rx},${rz}`;
-    const group = groups.get(key) ?? { look, x: (rx + 0.5) * REGION, z: (rz + 0.5) * REGION, pieces: [] };
-    group.pieces.push({ s, i });
+    const key = [look, `${rx},${rz}`, interior].filter(Boolean).join('@');
+    const group = groups.get(key) ?? { look, interior, x: (rx + 0.5) * REGION, z: (rz + 0.5) * REGION, pieces: [] };
+    group.pieces.push(s);
     groups.set(key, group);
-  });
-  for (const [key, { look, x, z, pieces }] of groups) {
+  }
+  for (const [key, { look, interior, x, z, pieces }] of groups) {
     let merged: Mesh | null = null;
-    loader.add({
+    const region = {
       x,
       z,
       r: (REGION * Math.SQRT2) / 2,
       // A piece a step, so a crowded region is built over a few frames, then joined in one.
       load: function* () {
         const placedPieces: VertexData[] = [];
-        for (const { s } of pieces) {
+        for (const s of pieces) {
           placedPieces.push(placed(s, skyOver(world, s)));
           yield;
         }
@@ -132,7 +141,14 @@ export function buildStructures(engine: Engine, world: Structures, loader: Loade
         merged?.dispose();
         merged = null;
       },
-    });
+    };
+    if (interior)
+      interiors.add(interior, {
+        load: () => loader.once(region, region.load),
+        unload: region.unload,
+        show: (on) => merged?.setEnabled(on),
+      });
+    else loader.add(region);
   }
 }
 

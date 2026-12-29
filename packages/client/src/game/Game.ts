@@ -472,13 +472,13 @@ export class Game {
     this.environment = new Environment(this.engine, WORLD_GROUND, WORLD_STRUCTURES, this.loader, ROADS);
     this.finishLine = new FinishLine(this.engine.scene);
     this.strayBarrier = new Barrier(this.engine.scene, 'stray');
-    buildStructures(this.engine, WORLD_STRUCTURES, this.loader);
+    this.interiors = new Interiors(INTERIOR_BUILDINGS, (door) => this.models.ajar(door));
+    buildStructures(this.engine, WORLD_STRUCTURES, this.loader, this.interiors);
     buildBoostPads(this.engine, ROAD_PADS, this.loader);
     this.podiums = new PodiumsView(this.engine, this.loader);
     buildSkyline(this.engine, WORLD_GROUND, ROAD_RAISED.flat(), WORLD_STRUCTURES.list, this.loader);
     this.frost = new FrostLayer(this.engine, WORLD_STRUCTURES.list, WORLD_GROUND);
     this.propsView = new PropsView(this.engine, this.props);
-    this.interiors = new Interiors(INTERIOR_BUILDINGS, (door) => this.models.ajar(door));
     this.models = new Models(this.engine, this.loader, this.interiors);
     new Mines(this.engine, this.environment, this.loader, this.interiors);
     this.driving = new Driving(this.engine);

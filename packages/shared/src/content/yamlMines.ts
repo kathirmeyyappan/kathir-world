@@ -424,225 +424,6 @@ function block({ u: [u0, u1], v: [v0, v1], y: [y0, y1] }: PlanBox, material?: St
   return { kind: 'box', ...at, y: y0, yaw: MINES_YAW, w: u1 - u0, d: v1 - v0, h: y1 - y0, material };
 }
 
-// --- What grows in it --------------------------------------------------------------------------
-
-// Rock grown down from the roofs and up from the floors by the walls, longer the deeper in it is:
-// `long` metres from its foot, sunk in the rock, down where that's negative. The client draws each
-// as a cone of flat facets in the rock's own mesh; the tall ones off a floor are solid (below), and nothing that
-// hangs comes low enough to be walked into.
-export interface Spike {
-  u: number;
-  v: number;
-  y: number; // its foot, over the island's floor
-  long: number;
-  radius: number; // at its foot
-  upper: boolean; // which level it's in
-}
-const APART = 2; // metres between the spots one could grow at
-const HEADROOM = 4; // metres clear under whatever hangs
-const FOOT = 0.5; // metres of one that's in the rock
-const OFF_WAY = 1.6; // metres clear of the sides of a way that one grows up at
-const SOLID = 1.1; // metres tall that one is solid from
-
-function spikes(rooms: Room[], ways: readonly { line: Way; half: number }[], upper: boolean): Spike[] {
-  const grown: Spike[] = [];
-  const dice = createRng(hashSeed(upper ? 'yaml-mines' : 'yaml-mines-deep'));
-  for (let gu = MINES_GRID.u; gu < MINES_GRID.u + ACROSS; gu += APART)
-    for (let gv = MINES_GRID.v; gv < MINES_GRID.v + BACK; gv += APART) {
-      const [du, dv, hangs, length, grows, height] = Array.from({ length: 6 }, () => dice());
-      const [u, v] = [gu + APART * du, gv + APART * dv];
-      if (v < ARCH_DEEP || !cornersRound(u, v).some((rock) => open(upper ? rock.upper : rock.lower))) continue;
-      const { floor, roof, in: inside } = levelAt(rooms, u, v);
-      if (roof - floor < 2 || inside < 0.4 || hillTop(u, v) < roof + 2 * FOOT) continue;
-      const deep = clamp(-floor / -DEEP.floor, 0.12, 1);
-      const thick = 0.5 + 0.5 * lumps(u, v, 9, true); // they grow in clumps
-      if (hangs < 0.25 + 0.6 * thick) {
-        const long = Math.min(roof - floor - HEADROOM, (0.5 + 4.2 * length ** 2.2) * (0.6 + 0.7 * thick));
-        if (long > 0.4) grown.push({ u, v, y: roof + FOOT, long: -(long + FOOT), radius: 0.14 + 0.13 * long, upper });
-      }
-      const onWalk = v > WALK.from - 1.5 && u > 44 && u < 94;
-      const clear = !onWalk && ways.every(({ line, half }) => beside(line, u, v).off > half + OFF_WAY);
-      if (clear && inside < 3.4 && grows < 0.3 + 0.5 * thick) {
-        const long = Math.min(roof - floor - 1.5, (0.5 + 3.6 * height ** 1.6) * (0.45 + 0.85 * deep));
-        if (long > 0.3) grown.push({ u, v, y: floor - FOOT, long: long + FOOT, radius: 0.2 + 0.17 * long, upper });
-      }
-    }
-  return grown;
-}
-export const MINES_SPIKES: Spike[] = [
-  ...spikes(
-    UPPER,
-    [
-      { line: throat, half: THROAT.half - 2.5 },
-      { line: westWay, half: WEST.half },
-      { line: eastWay, half: EAST.half },
-      { line: wayDown, half: 2 },
-    ],
-    true,
-  ),
-  ...spikes(LOWER, [{ line: wayDown, half: 2.4 }], false),
-];
-
-// What of one is bumped into: a post up its middle, as wide as it is a third of the way up.
-const posts: Structure[] = MINES_SPIKES.filter(({ long }) => long - FOOT >= SOLID).map(({ u, v, y, long, radius }) => ({
-  kind: 'box',
-  ...atMines(u, v),
-  y,
-  w: 1.2 * radius,
-  d: 1.2 * radius,
-  h: 0.8 * long,
-  yaw: MINES_YAW + u,
-  hidden: true,
-}));
-
-// --- What's built in it ------------------------------------------------------------------------
-
-const POST = 0.7; // metres through each timber of the mouth's
-const timber = (u: Span, v: Span, y: Span): Box => block({ u, v, y }, 'wood');
-
-const PROPS = [
-  { line: throat, half: 4.2, high: 5.4, spots: [9, 18, 27, 36, 45] },
-  { line: westWay, half: 2.1, high: 3.6, spots: [8, 14.5, 21] },
-  { line: eastWay, half: 2.1, high: 3.6, spots: [3, 11, 18.5] },
-  { line: wayDown, half: 2.8, high: 4.4, spots: [14, 23, 34] },
-];
-
-// The dressed stone round each arch of the mouth: a jamb down each side and a lintel over them,
-// standing out before the cliff. The client draws it (client render/mines/), and the lights along it.
-const STONE_V: Span = [-0.5, 2.4];
-export const MINES_STONE: PlanBox[] = ARCHES.flatMap(({ from, to, high }) => [
-  { u: [from - STONE, from], y: [-1, high], v: STONE_V },
-  { u: [to, to + STONE], y: [-1, high], v: STONE_V },
-  { u: [from - STONE - 0.3, to + STONE + 0.3], y: [high, high + STONE], v: [STONE_V[0] - 0.2, STONE_V[1]] },
-]);
-export const MINES_ARCHES: Structure[] = MINES_STONE.map((stone) => ({ ...block(stone), hidden: true }));
-// In under it, two posts with the beam across them and a block under each end of that.
-const portals = ARCHES.flatMap(({ from, to, high }) => [
-  timber([from, from + POST], [0.3, 0.3 + POST], [-1, high - POST]),
-  timber([to - POST, to], [0.3, 0.3 + POST], [-1, high - POST]),
-  timber([from, to], [0.2, 0.4 + POST], [high - POST, high]),
-  timber([from + POST, from + 3 * POST], [0.35, 0.25 + POST], [high - 2 * POST, high - POST]),
-  timber([to - 3 * POST, to - POST], [0.35, 0.25 + POST], [high - 2 * POST, high - POST]),
-]);
-// A lantern under the middle of each beam, and two under the widest: where its top hangs from, on the plan.
-export const MINES_LANTERNS: { u: number; v: number; y: number }[] = [
-  ...ARCHES.flatMap(({ from, to, high }, k) =>
-    (k === 1 ? [0.3, 0.7] : [0.5]).map((t) => ({ u: mix(from, to, t), v: 0.65, y: high - POST })),
-  ),
-  ...PROPS.flatMap(({ line, high, spots }) =>
-    spots.map((spot) => {
-      const [u, v, y] = alongWay(line, spot).at;
-      return { u, v, y: y + high };
-    }),
-  ),
-];
-// The board over the middle one, for its name in lights (client render/mines/lights.ts), stood on its
-// lintel.
-export const MINES_BOARD = {
-  u: (ARCHES[1].from + ARCHES[1].to) / 2,
-  y: ARCHES[1].high + STONE + 2.1,
-  w: 18.4,
-  h: 3.4,
-  v: -0.2,
-};
-const [boardLeft, boardRight] = [MINES_BOARD.u - MINES_BOARD.w / 2, MINES_BOARD.u + MINES_BOARD.w / 2];
-// In two planks, each too low for snow to drift down its front and bury the name.
-const board = [
-  ...[-MINES_BOARD.h / 2, 0].map((from) =>
-    timber(
-      [boardLeft, boardRight],
-      [MINES_BOARD.v, 0.3],
-      [MINES_BOARD.y + from, MINES_BOARD.y + from + MINES_BOARD.h / 2],
-    ),
-  ),
-  ...[boardLeft + 1, boardRight - 1.6].map((u) =>
-    timber([u, u + 0.6], [0.3, 1.8], [ARCHES[1].high + STONE - 0.1, MINES_BOARD.y + 1]),
-  ),
-];
-
-// Props across the ways, so many metres along each: two posts and a beam, square to it.
-function props({ line, half, high, spots }: (typeof PROPS)[number]): Box[] {
-  return spots.flatMap((spot) => {
-    const {
-      at: [u, v, y],
-      heading: [du, dv],
-    } = alongWay(line, spot);
-    const side = (off: number) => atMines(u + dv * off, v - du * off);
-    const { yaw } = facing([u, v], [u + du, v + dv]);
-    const post = { kind: 'box', yaw, y: y - 1, w: 0.5, d: 0.5, h: high + 1, material: 'wood' } as const;
-    return [
-      { ...post, ...side(half) },
-      { ...post, ...side(-half) },
-      { ...post, ...side(0), y: y + high, w: 2 * half + 1.4, d: 0.6, h: 0.6 },
-    ];
-  });
-}
-// Where a way is so many metres along it, and the way it's heading there.
-function alongWay(line: Way, metres: number): { at: Bend; heading: Spot } {
-  const k = line.findIndex(([, , , along]) => along >= metres);
-  if (k < 1) throw new Error('a way shorter than that');
-  const [a, b] = [line[k - 1], line[k]];
-  const length = b[3] - a[3];
-  return {
-    at: between(a, b, (metres - a[3]) / length),
-    heading: [(b[0] - a[0]) / length, (b[1] - a[1]) / length],
-  };
-}
-function facing(a: Spot, b: Spot): { yaw: number } {
-  const [from, to] = [atMines(...a), atMines(...b)];
-  return { yaw: Math.atan2(to.x - from.x, to.z - from.z) };
-}
-
-// The walk up the hall's back wall to the way out at its end: two railed flights and their landings.
-const HALF_WAY = (HALL.floor + LEDGE) / 2;
-const flight = (u0: number, u1: number, y: number): Box[] =>
-  stairs(
-    atMines(u0, (WALK.from + WALK.to) / 2),
-    atMines(u1, (WALK.from + WALK.to) / 2),
-    LEDGE - HALF_WAY,
-    WALK.to - WALK.from,
-    {
-      y,
-      thickness: 0.4,
-      rail: 1,
-      material: 'wood',
-    },
-  );
-const landing = (u0: number, u1: number, y: number): Box[] => [
-  timber([u0, u1], [WALK.from, WALK.to + 0.8], [y - 0.4, y]),
-  timber([u0, u1], [WALK.from, WALK.from + 0.2], [y, y + 1]),
-  ...[u0 + 0.2, u1 - 0.6].map((u) =>
-    timber([u, u + 0.4], [WALK.from + 0.1, WALK.from + 0.5], [HALL.floor - 0.4, y - 0.4]),
-  ),
-];
-const walk = [
-  ...flight(50, 64, HALL.floor),
-  ...landing(64, 69, HALF_WAY),
-  ...flight(69, 83, HALF_WAY),
-  ...landing(83, 95.5, LEDGE),
-];
-
-export const YAML_MINES: Structure[] = [
-  layer((r) => r.lower.floor),
-  layer(
-    (r) => r.upper.floor,
-    (r) => r.lower.roof,
-  ),
-  layer(
-    (r) => r.hill,
-    (r) => r.upper.roof,
-  ),
-  ...posts,
-  ...MINES_ARCHES,
-  ...portals,
-  ...board,
-  ...PROPS.flatMap(props),
-  ...walk,
-];
-
-// Where a teleport here lands: the middle of the main hall.
-export const MINES_HALL: Region = { kind: 'disc', ...atMines(66, 28), r: 7, y: HALL.floor };
-
 // --- Its ways in -----------------------------------------------------------------------------
 
 // Where each way in goes out of the daylight: a plane across it on one of the plan's lines, everything
@@ -747,6 +528,228 @@ export const YAML_MINES_INTERIORS: InteriorBuilding = {
   sight: 60,
   interiors: [{ id: MINES_INSIDE, openings: MINES_WAYS_IN.map(openingOf), shows: [] }],
 };
+
+// --- What grows in it --------------------------------------------------------------------------
+
+// Rock grown down from the roofs and up from the floors by the walls, longer the deeper in it is:
+// `long` metres from its foot, sunk in the rock, down where that's negative. The client draws each
+// as a cone of flat facets in the rock's own mesh; the tall ones off a floor are solid (below), and nothing that
+// hangs comes low enough to be walked into.
+export interface Spike {
+  u: number;
+  v: number;
+  y: number; // its foot, over the island's floor
+  long: number;
+  radius: number; // at its foot
+  upper: boolean; // which level it's in
+}
+const APART = 2; // metres between the spots one could grow at
+const HEADROOM = 4; // metres clear under whatever hangs
+const FOOT = 0.5; // metres of one that's in the rock
+const OFF_WAY = 1.6; // metres clear of the sides of a way that one grows up at
+const SOLID = 1.1; // metres tall that one is solid from
+
+function spikes(rooms: Room[], ways: readonly { line: Way; half: number }[], upper: boolean): Spike[] {
+  const grown: Spike[] = [];
+  const dice = createRng(hashSeed(upper ? 'yaml-mines' : 'yaml-mines-deep'));
+  for (let gu = MINES_GRID.u; gu < MINES_GRID.u + ACROSS; gu += APART)
+    for (let gv = MINES_GRID.v; gv < MINES_GRID.v + BACK; gv += APART) {
+      const [du, dv, hangs, length, grows, height] = Array.from({ length: 6 }, () => dice());
+      const [u, v] = [gu + APART * du, gv + APART * dv];
+      if (v < ARCH_DEEP || !cornersRound(u, v).some((rock) => open(upper ? rock.upper : rock.lower))) continue;
+      const { floor, roof, in: inside } = levelAt(rooms, u, v);
+      if (roof - floor < 2 || inside < 0.4 || hillTop(u, v) < roof + 2 * FOOT) continue;
+      const deep = clamp(-floor / -DEEP.floor, 0.12, 1);
+      const thick = 0.5 + 0.5 * lumps(u, v, 9, true); // they grow in clumps
+      if (hangs < 0.25 + 0.6 * thick) {
+        const long = Math.min(roof - floor - HEADROOM, (0.5 + 4.2 * length ** 2.2) * (0.6 + 0.7 * thick));
+        if (long > 0.4) grown.push({ u, v, y: roof + FOOT, long: -(long + FOOT), radius: 0.14 + 0.13 * long, upper });
+      }
+      const onWalk = v > WALK.from - 1.5 && u > 44 && u < 94;
+      const clear = !onWalk && ways.every(({ line, half }) => beside(line, u, v).off > half + OFF_WAY);
+      if (clear && inside < 3.4 && grows < 0.3 + 0.5 * thick) {
+        const long = Math.min(roof - floor - 1.5, (0.5 + 3.6 * height ** 1.6) * (0.45 + 0.85 * deep));
+        if (long > 0.3) grown.push({ u, v, y: floor - FOOT, long: long + FOOT, radius: 0.2 + 0.17 * long, upper });
+      }
+    }
+  return grown;
+}
+export const MINES_SPIKES: Spike[] = [
+  ...spikes(
+    UPPER,
+    [
+      { line: throat, half: THROAT.half - 2.5 },
+      { line: westWay, half: WEST.half },
+      { line: eastWay, half: EAST.half },
+      { line: wayDown, half: 2 },
+    ],
+    true,
+  ),
+  ...spikes(LOWER, [{ line: wayDown, half: 2.4 }], false),
+];
+
+// What of one is bumped into: a post up its middle, as wide as it is a third of the way up.
+const posts: Structure[] = MINES_SPIKES.filter(({ long }) => long - FOOT >= SOLID).map(({ u, v, y, long, radius }) => ({
+  kind: 'box',
+  ...atMines(u, v),
+  y,
+  w: 1.2 * radius,
+  d: 1.2 * radius,
+  h: 0.8 * long,
+  yaw: MINES_YAW + u,
+  hidden: true,
+}));
+
+// --- What's built in it ------------------------------------------------------------------------
+
+const POST = 0.7; // metres through each timber of the mouth's
+const timber = (u: Span, v: Span, y: Span): Box => block({ u, v, y }, 'wood');
+
+const PROPS = [
+  { line: throat, half: 4.2, high: 5.4, spots: [9, 18, 27, 36, 45] },
+  { line: westWay, half: 2.1, high: 3.6, spots: [8, 14.5, 21] },
+  { line: eastWay, half: 2.1, high: 3.6, spots: [3, 11, 18.5] },
+  { line: wayDown, half: 2.8, high: 4.4, spots: [14, 23, 34] },
+];
+
+// The dressed stone round each arch of the mouth: a jamb down each side and a lintel over them,
+// standing out before the cliff. The client draws it (client render/mines/), and the lights along it.
+const STONE_V: Span = [-0.5, 2.4];
+export const MINES_STONE: PlanBox[] = ARCHES.flatMap(({ from, to, high }) => [
+  { u: [from - STONE, from], y: [-1, high], v: STONE_V },
+  { u: [to, to + STONE], y: [-1, high], v: STONE_V },
+  { u: [from - STONE - 0.3, to + STONE + 0.3], y: [high, high + STONE], v: [STONE_V[0] - 0.2, STONE_V[1]] },
+]);
+export const MINES_ARCHES: Structure[] = MINES_STONE.map((stone) => ({ ...block(stone), hidden: true }));
+// In under it, two posts with the beam across them and a block under each end of that.
+const portals = ARCHES.flatMap(({ from, to, high }) => [
+  timber([from, from + POST], [0.3, 0.3 + POST], [-1, high - POST]),
+  timber([to - POST, to], [0.3, 0.3 + POST], [-1, high - POST]),
+  timber([from, to], [0.2, 0.4 + POST], [high - POST, high]),
+  timber([from + POST, from + 3 * POST], [0.35, 0.25 + POST], [high - 2 * POST, high - POST]),
+  timber([to - 3 * POST, to - POST], [0.35, 0.25 + POST], [high - 2 * POST, high - POST]),
+]);
+// A lantern under the middle of each beam, and two under the widest: where its top hangs from, on the plan.
+export const MINES_LANTERNS: { u: number; v: number; y: number; inside: boolean }[] = [
+  ...ARCHES.flatMap(({ from, to, high }, k) =>
+    (k === 1 ? [0.3, 0.7] : [0.5]).map((t) => ({ u: mix(from, to, t), v: 0.65, y: high - POST, inside: false })),
+  ),
+  ...PROPS.flatMap(({ line, high, spots }) =>
+    spots.map((spot) => {
+      const { at } = alongWay(line, spot);
+      return { u: at[0], v: at[1], y: at[2] + high, inside: isInside(at) };
+    }),
+  ),
+];
+// The board over the middle one, for its name in lights (client render/mines/lights.ts), stood on its
+// lintel.
+export const MINES_BOARD = {
+  u: (ARCHES[1].from + ARCHES[1].to) / 2,
+  y: ARCHES[1].high + STONE + 2.1,
+  w: 18.4,
+  h: 3.4,
+  v: -0.2,
+};
+const [boardLeft, boardRight] = [MINES_BOARD.u - MINES_BOARD.w / 2, MINES_BOARD.u + MINES_BOARD.w / 2];
+// In two planks, each too low for snow to drift down its front and bury the name.
+const board = [
+  ...[-MINES_BOARD.h / 2, 0].map((from) =>
+    timber(
+      [boardLeft, boardRight],
+      [MINES_BOARD.v, 0.3],
+      [MINES_BOARD.y + from, MINES_BOARD.y + from + MINES_BOARD.h / 2],
+    ),
+  ),
+  ...[boardLeft + 1, boardRight - 1.6].map((u) =>
+    timber([u, u + 0.6], [0.3, 1.8], [ARCHES[1].high + STONE - 0.1, MINES_BOARD.y + 1]),
+  ),
+];
+
+// Props across the ways, so many metres along each: two posts and a beam, square to it.
+function props({ line, half, high, spots }: (typeof PROPS)[number]): Box[] {
+  return spots.flatMap((spot) => {
+    const { at, heading } = alongWay(line, spot);
+    const [[u, v, y], [du, dv]] = [at, heading];
+    const side = (off: number) => atMines(u + dv * off, v - du * off);
+    const { yaw } = facing([u, v], [u + du, v + dv]);
+    const interior = isInside(at) ? MINES_INSIDE : undefined;
+    const post = { kind: 'box', yaw, y: y - 1, w: 0.5, d: 0.5, h: high + 1, material: 'wood', interior } as const;
+    return [
+      { ...post, ...side(half) },
+      { ...post, ...side(-half) },
+      { ...post, ...side(0), y: y + high, w: 2 * half + 1.4, d: 0.6, h: 0.6 },
+    ];
+  });
+}
+// Whether a spot of a way is past the way in it goes by.
+function isInside([u, v, y]: Bend): boolean {
+  return minesDepth({ ...atMines(u, v), y: y + 1 }) > 0;
+}
+// Where a way is so many metres along it, and the way it's heading there.
+function alongWay(line: Way, metres: number): { at: Bend; heading: Spot } {
+  const k = line.findIndex(([, , , along]) => along >= metres);
+  if (k < 1) throw new Error('a way shorter than that');
+  const [a, b] = [line[k - 1], line[k]];
+  const length = b[3] - a[3];
+  return {
+    at: between(a, b, (metres - a[3]) / length),
+    heading: [(b[0] - a[0]) / length, (b[1] - a[1]) / length],
+  };
+}
+function facing(a: Spot, b: Spot): { yaw: number } {
+  const [from, to] = [atMines(...a), atMines(...b)];
+  return { yaw: Math.atan2(to.x - from.x, to.z - from.z) };
+}
+
+// The walk up the hall's back wall to the way out at its end: two railed flights and their landings.
+const HALF_WAY = (HALL.floor + LEDGE) / 2;
+const flight = (u0: number, u1: number, y: number): Box[] =>
+  stairs(
+    atMines(u0, (WALK.from + WALK.to) / 2),
+    atMines(u1, (WALK.from + WALK.to) / 2),
+    LEDGE - HALF_WAY,
+    WALK.to - WALK.from,
+    {
+      y,
+      thickness: 0.4,
+      rail: 1,
+      material: 'wood',
+    },
+  );
+const landing = (u0: number, u1: number, y: number): Box[] => [
+  timber([u0, u1], [WALK.from, WALK.to + 0.8], [y - 0.4, y]),
+  timber([u0, u1], [WALK.from, WALK.from + 0.2], [y, y + 1]),
+  ...[u0 + 0.2, u1 - 0.6].map((u) =>
+    timber([u, u + 0.4], [WALK.from + 0.1, WALK.from + 0.5], [HALL.floor - 0.4, y - 0.4]),
+  ),
+];
+const walk = [
+  ...flight(50, 64, HALL.floor),
+  ...landing(64, 69, HALF_WAY),
+  ...flight(69, 83, HALF_WAY),
+  ...landing(83, 95.5, LEDGE),
+].map((piece) => ({ ...piece, interior: MINES_INSIDE }));
+
+export const YAML_MINES: Structure[] = [
+  layer((r) => r.lower.floor),
+  layer(
+    (r) => r.upper.floor,
+    (r) => r.lower.roof,
+  ),
+  layer(
+    (r) => r.hill,
+    (r) => r.upper.roof,
+  ),
+  ...posts,
+  ...MINES_ARCHES,
+  ...portals,
+  ...board,
+  ...PROPS.flatMap(props),
+  ...walk,
+];
+
+// Where a teleport here lands: the middle of the main hall.
+export const MINES_HALL: Region = { kind: 'disc', ...atMines(66, 28), r: 7, y: HALL.floor };
 
 // Metres from a point to the cave, 0 in it, for the music (the client's PLACE_THEMES): the mouth is
 // in it, and from anywhere else outside it's as far off as the nearest way in.
