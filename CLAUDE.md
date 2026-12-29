@@ -511,7 +511,7 @@ wire: server and client both build the world from that file.
   `worldTop: true` on them so their tops map alike. The same goes for anything else the client
   draws: never lay a decal, glow or second mesh exactly on a surface.
 - Client cost: the renderer merges pieces with the same look in the same 48 m square into one mesh,
-  so draw calls stay in the tens however many pieces there are. The world's 16,383 pieces (5,819
+  so draw calls stay in the tens however many pieces there are. The world's 16,384 pieces (5,820
   drawn; the house's rooms and shell are 7,516 hidden pieces, the Krusty Krab 175, the YAML Mines 41, the islands' uneven
   ground 140 and the roads' 2,703: their risen banks, a block and a wedge to each 4 m of a graded
   climb, their decks and their boost pads) render as

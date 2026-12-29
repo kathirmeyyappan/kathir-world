@@ -250,8 +250,8 @@ const THROAT_TOP = -1.4;
 const SILL = 0.2; // metres over the island's floor that a way out comes up to
 const LEDGE = -3 * MINES_CELL; // the height of the way out off the hall's back wall
 const SHY = 0.06; // metres the rock is under the boards of the landing laid over it
-// The walk up the hall's back wall to it, between these two lines.
-const WALK = { from: 38.8, to: 42 } as const;
+// The walk up the hall's back wall to it, between these two lines, and where it meets the way out.
+const WALK = { from: 38.8, to: 42, end: 94.6 } as const;
 const throat = way(
   [37, 10, THROAT_TOP],
   [22, 12, -2.2],
@@ -727,7 +727,9 @@ const walk = [
   ...flight(50, 64, HALL.floor),
   ...landing(64, 69, HALF_WAY),
   ...flight(69, 83, HALF_WAY),
-  ...landing(83, 95.5, LEDGE),
+  ...landing(83, WALK.end, LEDGE),
+  // Down the side of the way out, over the drop into the hall.
+  timber([WALK.end - 0.2, WALK.end], [36.2, WALK.from], [LEDGE - 0.4, LEDGE + 1]),
 ].map((piece) => ({ ...piece, interior: MINES_INSIDE }));
 
 export const YAML_MINES: Structure[] = [
