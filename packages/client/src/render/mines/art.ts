@@ -500,12 +500,13 @@ export const PAINTINGS: Painting[] = [
   {
     ...{ region: { x: 512, y: 616, w: 512, h: 192 }, axis: 0, left: 67, right: 53, ...over(DEEP.floor, 1.6, 6.8) },
     ...{ through: [0, 5.5], faces: [0, 0, 1], wide: 3.6 },
-    paint: (pen) => scrawl(pen, ['while hungry:', '  m = hunt()', '  tribe.share(m)'], 34),
+    paint: (pen) => scrawl(pen, ['@app.server()', '@modal.sessioned()', 'class Cave:', '  fire = True'], 29),
   },
   {
     ...{ region: { x: 0, y: 808, w: 512, h: 192 }, axis: 0, left: 49.5, right: 63.5, ...over(DEEP.floor, 1.6, 6.8) },
     ...{ through: [11.5, 17], faces: [0, 0, -1], wide: 3.6 },
-    paint: (pen) => scrawl(pen, ['def fire(wood):', '  if not wood:', '    return dark'], 34),
+    paint: (pen) =>
+      scrawl(pen, ['s = cave.sessions', 'me = s.start(', '  idle_timeout=600)', 's.terminate(me.token)'], 28),
   },
 ];
 
