@@ -158,7 +158,7 @@ export class Engine {
   }
 
   // How much of a mesh the fog leaves to be seen from the camera, 0 to 1 (the scene's fog, EXP2).
-  private clearTo(mesh: AbstractMesh): number {
+  clearTo(mesh: AbstractMesh): number {
     const camera = this.scene.activeCamera;
     if (!camera) return 1;
     const middle = mesh.getBoundingInfo().boundingSphere.centerWorld;

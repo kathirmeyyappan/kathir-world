@@ -306,6 +306,7 @@ was settled. As they stand:
 | `TOY_SHOWN` (`game/toys.ts`) | 20 m | 20 m | what a toy set off shows (the foghorn's bubbles) drawn; inside `NEAR`, so its room is always there |
 | `CRISP_RANGE` | 45 m | 45 m | a wall frame's picture drawn crisp rather than as a texture |
 | `LET_GO`, `FORGET` | 200 m, 30 s | same | an interior let go, neither seen nor wanted for `FORGET`; past every unscoped fetch, so no line flaps |
+| `HAZE.carries` (`mines/lights.ts`) | 440 m | 1,960 m | the light of the YAML Mines' name through the fog, nine tenths gone: short of `REACH` unscoped, so all that could stand before it is here to hide it; a scope past that has the skyline to hide it |
 | `REACH`, `SLACK` (`Loader.ts`) | 600 m, 700 m | same | what stands somewhere (a slab chunk, a region, a model's parts) wanted, and let go; past where a scope sees, so nothing is seen go and no rooms inside a shell are seen |
 | `FOGGED` (`shaders.ts`) | about 195 m | as much further as a scope sees | the ground drawn as fog alone, its own look not worked out: half again past `SIGHT`, where a pixel of it is fog to within a shade, so nothing seen changes there |
 | `COVER_REACH` (`scenery/Cover.ts`) | 220 m | same | a day's cover (tundra's mounds) built, and let go `SLACK` further out: past `FOGGED`, so unscoped it comes and goes in fog; a scope sees the floor past it flat, painted as the mounds are, where 10 cm of height is a pixel or so |
@@ -585,13 +586,15 @@ a light (`MINES_LANTERNS` are where those hang); `look.ts` paints it, rock in da
 shines out of but the crystals, whose colour drifts across the cave and, slowly, with time, in a swell
 of light that goes from end to end of it, and what they light with them (`minesShine`). In the dark everything
 fades to the cave's own air rather than the sky's (`Lighting.under`, by `minesDepth`, metres past
-the nearest way in). It comes in three: from afar one coarse hill (about 700 triangles, let go past
+the nearest way in). It comes in three: from afar one coarse hill with the lights over its mouth (about 1,300 triangles in 2 meshes, let go past
 `SKYLINE_REACH`), within `near` (160 m) the hill and its mouth as they are (9,600 triangles in 4 meshes),
 and past a plane across each way in, the inside, an interior (19,000 triangles in 3 meshes, furniture and all, and the timber
 marked as its) built from as far off and drawn only from inside or through one. Building it is about half a
 second's work, a yield every few ms: 2 s of the loader's budget at 60 frames a second and 4 s at 30, so whatever
 asks what's near a spot of the plan as it's built goes through `filed` (`nearby.ts`) rather than everything there
-is. The inside's rock is drawn before anything else (`Engine.drawEarly`), since it hides the rest of the world. Its bots' map is the solids alone:
+is. The inside's rock is drawn before anything else (`Engine.drawEarly`), since it hides the rest of the world. The name over the mouth
+is lost in the fog as anything is, and from there on what's seen of it is its light alone, a dim green haze hung before it (`hangHaze`, `lights.ts`: a quad
+that comes up as the fog takes the letters and carries `HAZE.carries` times as far, all but gone by 440 m), so the way in shows from the roads and isn't read until it's near. Its bots' map is the solids alone:
 the ground they walk by doesn't cover the island, so no bot finds its way in.
 
 ### Roads
@@ -649,7 +652,7 @@ frost, and Karts); the client draws it (`render/BoostPads.ts`, from the road's `
 road (a road's frames one mesh, and a panel each, since a halo is thinned by how far off its own
 mesh is): lanes of rainbow arrowheads pointing up a climb, or along a level stretch the way the road
 runs, running that way, with a halo of their colours that swells and falls (`Engine.glow`, which the fog
-thins as it thins whatever glows, so nothing far off has a halo). The
+thins as it thins whatever glows, so nothing far off has a halo but the YAML Mines' name). The
 frame's rim is only drawn, as the floor's kerb is. A road is authored as runs, each cut into stretches (`level`, `climb`, `gap`, `span`, any of them
 `padded`; one with no length takes an even share of what the others leave; `grade(length, rise)` is
 a climb that eases in and out, level at both ends, as a run of 4 m lengths along an S, one slope to

@@ -1,5 +1,5 @@
 // The YAML Mines drawn (the shared package's content/yamlMines.ts). From the rest of the world
-// they're a hill of about a thousand triangles, one draw; within `near` they're the hill and the
+// they're a coarse hill and the lights over its mouth; within `near` they're the hill and the
 // cave's mouth as they stand; and the cave past the planes across its ways in is an interior
 // (Interiors.ts), built from as far off, drawn only from inside or through one, and let go again.
 // Where it isn't drawn each way in is a dark hole.
@@ -22,7 +22,7 @@ import type { Loader } from '../Loader';
 import { SKYLINE_REACH } from '../Skyline';
 import { minesArt } from './art';
 import { crystals } from './furniture';
-import { lights } from './lights';
+import { hangHaze, lights } from './lights';
 import { farHill, lanterns, minesRock } from './rock';
 import { Facets, OF } from './facets';
 
@@ -37,6 +37,7 @@ export class Mines {
   private readonly scene: Scene;
   private readonly material: ShaderMaterial;
   private far: Mesh | null = null;
+  private lights: Mesh | null = null;
   private near: Mesh[] = [];
   private inside: Mesh[] = [];
   private art: Texture | null = null;
@@ -49,6 +50,10 @@ export class Mines {
       engine.glow(mesh, colour);
       return mesh;
     };
+    // For the lights: from as far off as a scope sees them, depth can't tell them from what they stand
+    // on. By its steps alone, since by slope their sides, edge on, would come through the haze.
+    const raised = environment.hillGround();
+    raised.zOffsetUnits = -4;
     // `near` is past FOGGED from the hill's middle, so it's fog where it's first drawn whole.
     const { x, z, r, near: reach } = YAML_MINES_INTERIORS;
 
@@ -56,20 +61,22 @@ export class Mines {
       this.far = this.made('mines-far', yield* farHill());
       this.far.setEnabled(this.near.length === 0);
       engine.keepFromGlow(this.far);
+      this.lights = lit('mines-lights', lights(), LIGHTS_GLOW);
+      this.lights.material = raised;
     };
     loader.add({
       ...{ x, z, r, reach: SKYLINE_REACH },
       load: () => far.call(this),
       unload: () => {
         this.far?.dispose();
-        this.far = null;
+        this.lights?.dispose();
+        this.far = this.lights = null;
       },
     });
 
     const near = function* (this: Mines) {
       this.near = [
         this.made('mines-near', yield* minesRock('outside')),
-        lit('mines-lights', lights(), LIGHTS_GLOW),
         lit('mines-lanterns', lanterns('outside'), LANTERN_GLOW),
       ];
       this.far?.setEnabled(false);
@@ -83,6 +90,7 @@ export class Mines {
       },
     });
 
+    hangHaze(engine);
     const plugs = this.made('mines-plugs', plugsOf());
     const cave = function* (this: Mines) {
       this.art = yield* minesArt(this.scene);

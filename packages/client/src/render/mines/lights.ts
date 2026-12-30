@@ -1,13 +1,20 @@
 // What's lit up at the YAML Mines' mouth: their name over the middle arch, in letters stood out of its
 // board, and a line of light along the stone of each arch.
-import type { VertexData } from '@babylonjs/core';
-import { ARCHES, MINES_BOARD, MINES_STONE } from '@world/shared';
+import { Color3, MeshBuilder, StandardMaterial, type VertexData } from '@babylonjs/core';
+import { ARCHES, MINES_BOARD, MINES_STONE, MINES_YAW, atMines } from '@world/shared';
+import type { Engine } from '../Engine';
+import { softDisc } from '../Poof';
 import { Facets, OF } from './facets';
 import { lettered } from './letters';
 
 const PIXEL = 0.3; // metres
 const PROUD = 0.18; // metres the letters stand out of the board
 const [TUBE, IN] = [0.16, 0.42]; // metres through a line of light, and from the arch's edge to its middle
+
+// The name's light in the fog: metres it spreads past the board and stands before it, how many times
+// further off than anything else it's seen, and how much of what's behind it it covers at most.
+const HAZE = { spread: 11, before: 2, carries: 3.5, most: 0.36 };
+const HAZE_COLOUR = new Color3(0.3, 0.95, 0.26);
 
 export function lights(): VertexData {
   const facets = new Facets();
@@ -33,4 +40,31 @@ export function lights(): VertexData {
     );
   }
   return facets.data();
+}
+
+// Hangs what's seen of the name from too far off to read it: a dim haze where it is, coming up as the
+// fog takes the letters.
+export function hangHaze(engine: Engine): void {
+  const { scene } = engine;
+  const { u, y, v, w, h } = MINES_BOARD;
+  const size = { width: w + 2 * HAZE.spread, height: h + 2 * HAZE.spread };
+  const mesh = MeshBuilder.CreatePlane('mines-haze', size, scene);
+  const { x, z } = atMines(u, v - HAZE.before);
+  mesh.position.set(x, y, z);
+  mesh.rotation.y = MINES_YAW;
+  mesh.isPickable = false;
+  mesh.applyFog = false;
+  mesh.freezeWorldMatrix();
+  engine.keepFromGlow(mesh);
+  const material = new StandardMaterial('mines-haze', scene);
+  material.disableLighting = true;
+  material.disableDepthWrite = true;
+  material.diffuseColor = material.specularColor = Color3.Black();
+  material.emissiveColor = HAZE_COLOUR;
+  material.opacityTexture = softDisc(engine);
+  mesh.material = material;
+  scene.onBeforeRenderObservable.add(() => {
+    const clear = engine.clearTo(mesh);
+    mesh.visibility = HAZE.most * (1 - clear) ** 2 * clear ** (1 / HAZE.carries ** 2);
+  });
 }
