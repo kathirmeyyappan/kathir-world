@@ -98,6 +98,7 @@ export interface Facet {
   corners: readonly Spot[];
   out: Spot;
   of: number;
+  facing?: (at: Spot) => Spot; // the way it faces at a corner, for a piece of something round, `out` unless given
   sky?: (at: Spot) => number; // how much daylight there is at a corner, none unless given
   open?: (at: Spot) => number; // how much of all light gets into it, all unless given
   lamps?: (at: Spot, out: Spot) => Triple; // the lamps' light on it, or for what shines by itself its own look
@@ -113,11 +114,14 @@ export class Facets {
   private readonly colors: number[] = [];
   private readonly indices: number[] = [];
 
-  add({ corners, out, of, sky = () => 0, open = () => 1, lamps = lampsAt, drawn = () => [0, 0] }: Facet): void {
+  add(facet: Facet): void {
+    const { corners, of, facing = () => facet.out } = facet;
+    const { sky = () => 0, open = () => 1, lamps = lampsAt, drawn = () => [0, 0] } = facet;
     const first = this.positions.length / 3;
     const [cos, sin] = [Math.cos(MINES_YAW), Math.sin(MINES_YAW)];
     for (const corner of corners) {
       const { x, z } = atMines(corner[0], corner[2]);
+      const out = facing(corner);
       this.positions.push(x, corner[1], z);
       this.normals.push(out[0] * cos + out[2] * sin, out[1], out[2] * cos - out[0] * sin);
       this.uvs.push(of, sky(corner));
