@@ -4,6 +4,7 @@
 // applied before it runs (player.ts).
 import {
   AVATARS,
+  buildOf,
   chainOf,
   climbSpeedOf,
   crouchOf,
@@ -15,6 +16,7 @@ import {
   tongueOf,
   saddleOf,
   walkSpeedOf,
+  type AvatarId,
   type Pound,
 } from './avatars';
 import type { ClassSpec } from './classes';
@@ -23,7 +25,6 @@ import {
   EYE_HEIGHT,
   GRAVITY,
   LEAP_REST,
-  PLAYER_RADIUS,
   RUN_MULTIPLIER,
   SCOPED_SPEED_MULTIPLIER,
   SHORT_HOP,
@@ -35,13 +36,15 @@ import {
   TICK_DT,
 } from './constants';
 import type { Body, Structures } from './collision';
-import { CAPSULE_TOP, MAX_HEARTS, dropSpeed } from './health';
+import { MAX_HEARTS, dropSpeed } from './health';
 import { stepGear, thrust } from './gear';
 import { lookDirection } from './look';
 import { SURFACES } from './surfaces';
 import type { InputFrame, PlayerState, Vec3 } from './types';
 import { SEATED } from './vehicles/karts';
 import { WORLD_STRUCTURES } from './world';
+
+const MOVED_OVER = 1; // metres a body moves at most for the room a bigger look needs
 
 export const WALKER: ClassSpec = {
   id: 'walker',
@@ -51,7 +54,19 @@ export const WALKER: ClassSpec = {
   actions: {},
   actionTicks: 0,
   keysApart: false,
-  fits: () => true,
+  // Off any wall it's too wide to stand that near to, and out from under what it's too tall for,
+  // where that's no more than MOVED_OVER and has no wall between: one would stop the body it was
+  // further than the new one's radius short.
+  room(p, avatar, structures) {
+    const at = { ...p.pos };
+    const body = bodyAt(at, avatar);
+    structures.move(at, 0, 0, body);
+    const [dx, dz] = [at.x - p.pos.x, at.z - p.pos.z];
+    const walked = { ...p.pos };
+    structures.move(walked, dx, dz, walkerBody(p));
+    if (Math.hypot(dx, dz) > MOVED_OVER || Math.hypot(at.x - walked.x, at.z - walked.z) > body.radius) return null;
+    return isClear(at, avatar, structures) || !isClear(p.pos, p.avatar, structures) ? at : null;
+  },
   enter() {},
   exit: (p) => {
     endMoves(p);
@@ -124,6 +139,7 @@ export function isGrounded(p: PlayerState, structures: Structures = WORLD_STRUCT
 // they were falling if they landed this step (m/s, downward), else 0.
 export function stepWalker(p: PlayerState, input: InputFrame | null, dt: number, structures: Structures): number {
   const grounded = isGrounded(p, structures);
+  const { height, radius } = buildOf(p.avatar);
   // A strike runs from its press through its windup and its recovery whatever else the body does,
   // on the ground, in the air or on a ladder; dying or a change of look ends it.
   const strike = strikeOf(p.avatar);
@@ -187,7 +203,7 @@ export function stepWalker(p: PlayerState, input: InputFrame | null, dt: number,
   if (grounded) p.down = Math.min(1, p.down + dt);
   if (!chain || (grounded && p.down > chain.gap)) p.hop = 0;
   if (input?.jump && grounded && !p.dead && !p.scoped && p.rest === 0) {
-    const takeoff = structures.footing(p.pos.x, p.pos.z, p.pos.y - EYE_HEIGHT + STEP_UP, PLAYER_RADIUS);
+    const takeoff = structures.footing(p.pos.x, p.pos.z, p.pos.y - EYE_HEIGHT + STEP_UP, radius);
     const grip = SURFACES[takeoff.surface].grip;
     const jump = jumpVelocityOf(p.avatar);
     // A jump at a run, or out of a crawl, for a look with a long jump, is one whatever is underfoot:
@@ -231,7 +247,7 @@ export function stepWalker(p: PlayerState, input: InputFrame | null, dt: number,
   // Vertical: fall (or brake and rise on the gear's push), stop the head at any underside above it,
   // land on the highest top within a step of where the feet were.
   const feet = p.pos.y - EYE_HEIGHT;
-  const ceiling = structures.ceilingAt(p.pos.x, p.pos.z, p.pos.y + CAPSULE_TOP);
+  const ceiling = structures.ceilingAt(p.pos.x, p.pos.z, feet + height);
   if (push) p.leap = p.backflip = false;
   if (push) p.hop = 0;
   // A float holds a fall: taken up with its action held coming down, and float left, it's turned
@@ -254,8 +270,8 @@ export function stepWalker(p: PlayerState, input: InputFrame | null, dt: number,
   p.vy = Math.max(turned, p.vy - GRAVITY * (p.leap ? (leapOf(p.avatar)?.float ?? 1) : 1) * dt);
   if (push) p.vy = thrust(p.vy, push, dt);
   p.pos.y += p.vy * dt;
-  if (p.pos.y + CAPSULE_TOP > ceiling) {
-    p.pos.y = ceiling - CAPSULE_TOP;
+  if (p.pos.y - EYE_HEIGHT + height > ceiling) {
+    p.pos.y = ceiling - height + EYE_HEIGHT;
     p.vy = Math.min(p.vy, 0);
   }
   const floor = structures.groundAt(p.pos.x, p.pos.z, feet + STEP_UP) + EYE_HEIGHT;
@@ -294,7 +310,7 @@ export function stepWalker(p: PlayerState, input: InputFrame | null, dt: number,
     wantZ *= speed;
   }
   const feetNow = p.pos.y - EYE_HEIGHT;
-  const footing = standing ? structures.footing(p.pos.x, p.pos.z, feetNow + STEP_UP, PLAYER_RADIUS) : null;
+  const footing = standing ? structures.footing(p.pos.x, p.pos.z, feetNow + STEP_UP, radius) : null;
   const grip = footing ? SURFACES[footing.surface].grip : Infinity;
   if (footing && grip < Infinity) slide(p, wantX, wantZ, grip, footing.slope, dt);
   else if (p.thrown !== null && !push) {
@@ -308,11 +324,14 @@ export function stepWalker(p: PlayerState, input: InputFrame | null, dt: number,
     const fromX = p.pos.x;
     const fromZ = p.pos.z;
     structures.move(p.pos, p.vx * dt, p.vz * dt, walkerBody(p));
-    // Walking keeps a standing player on the ground: up a step or ramp, down a gentle drop.
-    if (standing) {
-      const ground = structures.groundAt(p.pos.x, p.pos.z, feetNow + STEP_UP);
-      if (ground >= feetNow - STEP_DOWN) p.pos.y = ground + EYE_HEIGHT;
-    }
+    // Walking keeps a standing player on the ground: up a step or ramp, down a gentle drop. A rise
+    // with no room over it for the body's height is a wall.
+    const ground = structures.groundAt(p.pos.x, p.pos.z, feetNow + STEP_UP);
+    const over = Math.max(ground, feetNow + height);
+    if (ground > feetNow && structures.ceilingAt(p.pos.x, p.pos.z, over) < ground + height) {
+      p.pos.x = fromX;
+      p.pos.z = fromZ;
+    } else if (standing && ground >= feetNow - STEP_DOWN) p.pos.y = ground + EYE_HEIGHT;
     // What the walk managed is what it keeps: a wall takes the momentum into it.
     p.vx = (p.pos.x - fromX) / dt;
     p.vz = (p.pos.z - fromZ) / dt;
@@ -343,8 +362,22 @@ function shortHop(p: PlayerState): void {
 
 // What of a walker the structures stop as it moves across the floor.
 export function walkerBody(p: PlayerState): Body {
-  const feet = p.pos.y - EYE_HEIGHT;
-  return { head: p.pos.y + CAPSULE_TOP, reach: feet + STEP_UP, radius: PLAYER_RADIUS };
+  return bodyAt(p.pos, p.avatar);
+}
+
+function bodyAt(pos: Vec3, avatar: AvatarId): Body {
+  const feet = pos.y - EYE_HEIGHT;
+  const { height, radius } = buildOf(avatar);
+  return { head: feet + height, reach: feet + STEP_UP, radius };
+}
+
+// Whether a body in `avatar` at `pos` (its eye point) is in nothing.
+function isClear(pos: Vec3, avatar: AvatarId, structures: Structures): boolean {
+  const feet = pos.y - EYE_HEIGHT;
+  return (
+    structures.fits(pos.x, pos.z, feet, buildOf(avatar).height) &&
+    !structures.touches(pos.x, pos.z, bodyAt(pos, avatar))
+  );
 }
 
 // One tick of a ground pound: hanging where it began while it turns over, then straight down from
@@ -387,23 +420,25 @@ function stepPound(
   return dropSpeed(Math.max(0, state.from - floor));
 }
 
+const BACKED = 2; // metres under a ladder's top the feet are once they've backed onto it over that
+
 // Takes hold of a ladder by the face a walker faces, or by the other face through it where there's
 // no room for a body on that one (a rail at a ladder's top): the body comes to stand off the face,
-// between the rails, still. Backing onto it over its top takes that face alone, a body's height down
-// it (no lower than its foot), so the first rungs up don't step straight back over the top. False
-// with no room.
+// between the rails, still. Backing onto it over its top takes that face alone, BACKED down it (no
+// lower than its foot), so the first rungs up don't step straight back over the top. False with no
+// room.
 function takeHold(
   p: PlayerState,
   hold: { piece: number; side: 1 | -1 },
   structures: Structures,
   backing = false,
 ): boolean {
-  const height = EYE_HEIGHT + CAPSULE_TOP;
+  const { height, radius } = buildOf(p.avatar);
   const { base, top } = structures.ladderSpan(hold.piece);
-  const feet = backing ? Math.max(base, top - height) : p.pos.y - EYE_HEIGHT;
+  const feet = backing ? Math.max(base, top - BACKED) : p.pos.y - EYE_HEIGHT;
   for (const side of backing ? [hold.side] : [hold.side, flipped(hold.side)]) {
     const spot = structures.ladderSpot(hold.piece, side, feet);
-    if (!structures.fits(spot.x, spot.z, feet, height, PLAYER_RADIUS)) continue;
+    if (!structures.fits(spot.x, spot.z, feet, height, radius)) continue;
     p.climb = { piece: hold.piece, side, way: 1 };
     p.pos.x = spot.x;
     p.pos.y = feet + EYE_HEIGHT;
@@ -434,7 +469,7 @@ function climb(p: PlayerState, input: InputFrame | null, dt: number, structures:
   const { base, top } = structures.ladderSpan(hold.piece);
   const rise = Math.cos(structures.ladderLean(hold.piece)); // metres up per metre along the rails
   const feet = p.pos.y - EYE_HEIGHT;
-  const height = EYE_HEIGHT + CAPSULE_TOP;
+  const { height, radius } = buildOf(p.avatar);
   p.vx = p.vz = p.vy = 0;
   p.thrown = null;
   p.thrusting = false;
@@ -447,7 +482,7 @@ function climb(p: PlayerState, input: InputFrame | null, dt: number, structures:
   const way = input.actions.includes('swap-left') ? -1 : input.actions.includes('swap-right') ? 1 : 0;
   if (way !== 0) {
     const spot = structures.ladderSpot(hold.piece, flipped(hold.side), feet);
-    if (structures.fits(spot.x, spot.z, feet, height, PLAYER_RADIUS)) {
+    if (structures.fits(spot.x, spot.z, feet, height, radius)) {
       hold.side = flipped(hold.side);
       hold.way = way;
       p.pos.x = spot.x;
@@ -458,7 +493,7 @@ function climb(p: PlayerState, input: InputFrame | null, dt: number, structures:
   let next = feet + my * climbSpeedOf(p.avatar) * rise * dt;
   if (my > 0 && next >= top) {
     const beyond = structures.ladderSpot(hold.piece, flipped(hold.side), top);
-    if (structures.fits(beyond.x, beyond.z, top, height, PLAYER_RADIUS)) {
+    if (structures.fits(beyond.x, beyond.z, top, height, radius)) {
       p.climb = null;
       p.walk = 0;
       p.pos.x = beyond.x;
@@ -477,7 +512,7 @@ function climb(p: PlayerState, input: InputFrame | null, dt: number, structures:
     }
   }
   let at = structures.ladderSpot(hold.piece, hold.side, next);
-  if (p.climb && !structures.fits(at.x, at.z, next, height, PLAYER_RADIUS)) {
+  if (p.climb && !structures.fits(at.x, at.z, next, height, radius)) {
     next = feet;
     at = { x: p.pos.x, z: p.pos.z };
   }

@@ -137,7 +137,7 @@ export const DRAGON: ClassSpec = {
   actions: { 'roar-1': 'tap', 'roar-2': 'tap', 'roar-3': 'tap' },
   actionTicks: ROAR_SECONDS * TICK_RATE,
   keysApart: true,
-  fits,
+  room: (p, avatar, structures) => (rises(avatar, p.pos, structures) ? p.pos : null),
   enter(p) {
     p.dragon = createDragon(p.pos, dragonShape(p.avatar));
   },
@@ -159,7 +159,7 @@ function headBody(y: number, r: number): Body {
 // Whether a dragon of `avatar`'s shape can rise where someone's eyes are at `pos`: the sky clear
 // from the floor there up to where its head will be once it's free to fly, and nothing round about
 // the head on the way up.
-function fits(avatar: AvatarId, pos: Vec3, structures: Structures): boolean {
+function rises(avatar: AvatarId, pos: Vec3, structures: Structures): boolean {
   const shape = dragonShape(avatar);
   const feet = pos.y - EYE_HEIGHT;
   const top = feet + bodyLength(shape);

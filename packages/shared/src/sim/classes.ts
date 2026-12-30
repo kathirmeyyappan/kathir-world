@@ -49,9 +49,9 @@ export interface ClassSpec {
   // Whether its movement keys are each a control of its own (a dragon's W its throttle, A and D
   // roars) rather than together one direction, so one held beside another isn't cut short.
   keysApart: boolean;
-  // Whether a body of this class, in the look `avatar`, can be where `pos` (an eye point) is, for
-  // a switch into it.
-  fits(avatar: AvatarId, pos: Vec3, structures: Structures): boolean;
+  // Where `p` goes for a switch into this class's look `avatar` (the eye point): where it is, or as
+  // little off that as gives the new body room; null with no room.
+  room(p: PlayerState, avatar: AvatarId, structures: Structures): Vec3 | null;
   // Make and clear the class's own state on `p` as a player switches in and out of it.
   enter(p: PlayerState): void;
   exit(p: PlayerState): void;

@@ -6,8 +6,18 @@
 // with these hitboxes).
 import type { LifeSpec } from './classes';
 import { say, type Control, type Device } from './controls';
-import { CLIMB_SHARE, EYE_HEIGHT, GRAVITY, JUMP_RISE, MOVE_SPEED, NAMED_COLORS, colorName } from './constants';
+import {
+  CLIMB_SHARE,
+  EYE_HEIGHT,
+  GRAVITY,
+  JUMP_RISE,
+  MOVE_SPEED,
+  NAMED_COLORS,
+  PLAYER_RADIUS,
+  colorName,
+} from './constants';
 import type { DragonShape } from './dragon';
+import { CAPSULE_TOP } from './health';
 import type { ItemId } from './items';
 import type { Vec3 } from './types';
 
@@ -47,7 +57,7 @@ export interface Appearance {
 // What shots at a walker test against (sim/combat.ts): a vertical capsule from the feet up to `top`
 // metres, `radius` round its axis, whose top `head` metres count as the head. Sized to the drawn
 // body, with the radius a little wider than it so a shot that grazes the silhouette still lands.
-// Movement ignores it: every walker steps and fits through doors with the same body (sim/walker.ts).
+// What of a walker the structures stop is no bigger than this (buildOf).
 // Another class has its own hit shape; its rows describe it here for the Python bots, which aim with
 // these.
 export interface Hitbox {
@@ -606,6 +616,19 @@ export function eyeOf(p: { pos: Vec3; avatar: AvatarId }): Vec3 {
 // not: how a look moves is its own numbers (walkSpeedOf, jumpVelocityOf).
 export function statureOf(avatar: AvatarId): number {
   return AVATARS[avatar].eye / EYE_HEIGHT;
+}
+
+// How tall and how wide round a look on foot is to the structures (walker.ts): its own size where
+// that's smaller than the standard body's, and the standard body's where it's bigger, so every look
+// fits through whatever the world is built to let a player through.
+export interface Build {
+  height: number;
+  radius: number;
+}
+
+export function buildOf(avatar: AvatarId): Build {
+  const { top, radius } = AVATARS[avatar].hitbox;
+  return { height: Math.min(EYE_HEIGHT + CAPSULE_TOP, top), radius: Math.min(PLAYER_RADIUS, radius) };
 }
 
 // How fast a look walks at full keys, m/s: its own on foot, the standard body's for any other class.

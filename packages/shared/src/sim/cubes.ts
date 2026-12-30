@@ -4,8 +4,8 @@
 // floor all the way there, and away from the other cubes' targets. To bodies on foot a cube is a
 // solid box (collision.ts), which never moves into one: it holds still, bob, wander and turn, while
 // anyone touches it.
-import { CUBE_BASE_Y, CUBE_FLOAT_AMPLITUDE, CUBE_SIZE, EYE_HEIGHT, PLAYER_RADIUS } from './constants';
-import { CAPSULE_TOP } from './health';
+import { buildOf } from './avatars';
+import { CUBE_BASE_Y, CUBE_FLOAT_AMPLITUDE, CUBE_SIZE, EYE_HEIGHT } from './constants';
 import { HOME_GROUND } from './outline';
 import { nextPointInRegion, randomPointInRegion, type Region } from './regions';
 import type { Rng } from './rng';
@@ -65,14 +65,15 @@ export function stepCubes(cubes: CubeState[], dt: number, rng: Rng, bodies: read
 function touching(pos: Vec3, ry: number, p: PlayerState): boolean {
   const half = CUBE_SIZE / 2;
   const feet = p.pos.y - EYE_HEIGHT;
-  if (feet > pos.y + half + TOUCH || p.pos.y + CAPSULE_TOP < pos.y - half - TOUCH) return false;
+  const { height, radius } = buildOf(p.avatar);
+  if (feet > pos.y + half + TOUCH || feet + height < pos.y - half - TOUCH) return false;
   const dx = p.pos.x - pos.x;
   const dz = p.pos.z - pos.z;
   const lx = dx * Math.cos(ry) - dz * Math.sin(ry);
   const lz = dx * Math.sin(ry) + dz * Math.cos(ry);
   const ex = Math.max(0, Math.abs(lx) - half);
   const ez = Math.max(0, Math.abs(lz) - half);
-  return Math.hypot(ex, ez) < PLAYER_RADIUS + TOUCH;
+  return Math.hypot(ex, ez) < radius + TOUCH;
 }
 
 // Somewhere in the area for the cube to head for (or, with no cube, to start one at), spacing from
