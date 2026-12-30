@@ -8,12 +8,11 @@ import {
   KRUSTY_KRAB_PLACEMENT,
   PINEAPPLE_PLACEMENT,
   SCOPED_SIGHT,
-  atMines,
   type DayId,
   type Vec3,
 } from '@world/shared';
 import type { Camera } from '../../src/film/Director';
-import { ahead, on, type Take } from '../take';
+import { ahead, mines, on, type Take } from '../take';
 
 type Hour = 'day' | 'night';
 interface Shot {
@@ -97,15 +96,18 @@ const krab = (forward: number, right: number, up: number): Vec3 => ({
   y: up,
 });
 
-// A spot on the YAML Mines' plan (content/yamlMines.ts), at a height.
-const mines = (u: number, v: number, y: number): Vec3 => ({ ...atMines(u, v), y });
 const MINES_FRONT: Camera = { from: mines(66, -46, 4), at: mines(53, 0, 6.5), fov: 60, sight: 380 };
 
-const AIR: Camera = { from: { x: -260, y: 170, z: -260 }, at: { x: 0, y: 0, z: 0 }, fov: 55, sight: SCOPED_SIGHT };
-const ROADS_WEST: Camera = {
-  from: { x: -300, y: 34, z: 90 },
-  at: { x: -440, y: 8, z: -20 },
-  fov: 55,
+const AIR: Camera = {
+  from: { x: -304, y: 164, z: 249 },
+  at: { x: -75, y: 0, z: 238 },
+  fov: 64,
+  sight: SCOPED_SIGHT,
+};
+const ROADS_NORTH: Camera = {
+  from: mines(1, -84, 15),
+  at: mines(55, 0, 5),
+  fov: 45,
   sight: SCOPED_SIGHT,
 };
 const TOWER_FRONT: Camera = {
@@ -120,8 +122,8 @@ const SHOTS: Record<string, Shot> = {
   'world-home-night': { hour: 'night', camera: AIR },
   'world-home-tundra': { day: 'tundra', camera: AIR },
   'world-home-desert': { day: 'desert', camera: AIR },
-  'world-roads': { camera: ROADS_WEST },
-  'world-roads-night': { hour: 'night', camera: ROADS_WEST },
+  'world-roads': { camera: ROADS_NORTH },
+  'world-roads-night': { hour: 'night', camera: ROADS_NORTH },
 
   'pineapple-far': {
     camera: { from: { x: 12, y: 2.2, z: 42 }, at: { x: P.x, y: 21, z: P.z }, fov: 58, sight: 380 },

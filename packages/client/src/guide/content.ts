@@ -222,11 +222,11 @@ export const MUSIC_TEXT = 'These are the selected soundtracks used as music in t
 // The world as a whole, under its map (public/assets/guide/places/, as every place's photos are:
 // filmed by `npm run film -- places`, each file a shot of that scene by name).
 export const WORLD_PHOTOS: Photo[] = [
-  { file: 'world-home', caption: 'The buildings and the roads round them, by day' },
+  { file: 'world-home', caption: 'The YAML Mines and the roads into town, by day' },
   { file: 'world-home-night', caption: 'The same in Retro' },
   { file: 'world-home-tundra', caption: 'The same on a tundra day' },
   { file: 'world-home-desert', caption: 'The same on a desert day' },
-  { file: 'world-roads', caption: 'The roads west of the crossroads' },
+  { file: 'world-roads', caption: 'The roads up to the YAML Mines' },
   { file: 'world-roads-night', caption: 'The same roads in Retro' },
 ];
 
