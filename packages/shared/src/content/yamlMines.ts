@@ -726,6 +726,35 @@ const posts: Structure[] = [
   ),
 ];
 
+// Signposts to the way down: one across from the mouth's middle arch, one where the west way out turns
+// off. `turn` is the way it's turned from facing out of the mouth, in radians as a yaw is, and `points`
+// which way its board does to someone reading it, right or left.
+interface Signpost {
+  u: number;
+  v: number;
+  y: number;
+  turn: number;
+  points: 1 | -1;
+}
+export const MINES_SIGNPOSTS: Signpost[] = [
+  { u: 52, v: 12.2, y: -1.5, turn: -0.12, points: -1 },
+  { u: 14.4, v: 18, y: -3.2, turn: -1.15, points: 1 },
+];
+// Its post, and its board, whose middle is `y` up it.
+export const SIGNPOST = { post: { w: 0.18, h: 2.25 }, board: { w: 1.9, h: 0.6, d: 0.1, y: 1.8 } } as const;
+export const postOf = ({ u, v, y }: Signpost): PlanBox => {
+  const { w, h } = SIGNPOST.post;
+  return { u: [u - w / 2, u + w / 2], v: [v - w / 2, v + w / 2], y: [y - 0.3, y + h] };
+};
+const signposts = MINES_SIGNPOSTS.flatMap((sign): Box[] => {
+  const { y, ...board } = SIGNPOST.board;
+  const there = { ...atMines(sign.u, sign.v), y: sign.y + y - board.h / 2, yaw: MINES_YAW + sign.turn };
+  return [
+    { ...planBlock(postOf(sign)), hidden: true },
+    { kind: 'box', ...there, ...board, hidden: true },
+  ];
+});
+
 // --- What's built in it ------------------------------------------------------------------------
 
 const POST = 0.7; // metres through each timber of the mouth's
@@ -863,6 +892,7 @@ const walk = [
 export const YAML_MINES: Structure[] = [
   ...ROCK,
   ...posts,
+  ...signposts,
   ...MINES_ARCHES,
   ...portals,
   ...board,

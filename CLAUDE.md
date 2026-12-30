@@ -511,8 +511,8 @@ wire: server and client both build the world from that file.
   `worldTop: true` on them so their tops map alike. The same goes for anything else the client
   draws: never lay a decal, glow or second mesh exactly on a surface.
 - Client cost: the renderer merges pieces with the same look in the same 48 m square into one mesh,
-  so draw calls stay in the tens however many pieces there are. The world's 16,419 pieces (5,820
-  drawn; the house's rooms and shell are 7,516 hidden pieces, the Krusty Krab 175, the YAML Mines 76, the islands' uneven
+  so draw calls stay in the tens however many pieces there are. The world's 16,423 pieces (5,820
+  drawn; the house's rooms and shell are 7,516 hidden pieces, the Krusty Krab 175, the YAML Mines 80, the islands' uneven
   ground 140 and the roads' 2,703: their risen banks, a block and a wedge to each 4 m of a graded
   climb, their decks and their boost pads) render as
   about 90 meshes (about 15 in view at once; the roads' built ramps are 12 pieces in 9 of them, a
@@ -544,7 +544,8 @@ widened or added on the plan alone. Spikes grow from the roofs and by the walls 
 floor, and crystals of the minerals, all that glows in there but the lamps and screens, stand in
 clusters off its floors, its walls and its roofs (`MINES_CRYSTALS`, each on the rock that's one way from a spot in the room);
 one off a floor 1.1 m or taller is a post to the sim. What's built in it (the timber frames, the walk, the
-board over the middle arch) is structures like any other. It's all worked out as the module loads,
+board over the middle arch) is structures like any other; the two signposts to the way down
+(`MINES_SIGNPOSTS`) are hidden boxes that the client draws (`signposts.ts`). It's all worked out as the module loads,
 so keep what's done to a spot of the grid cheap (about 110 ms in Node; time it when it changes).
 `MINES_ROOMS` is each room again as a line, its floor's height along it and its size, for the maps and the
 guide's floor plans to draw.
