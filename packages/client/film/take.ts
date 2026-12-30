@@ -10,6 +10,7 @@ import {
   EYE_HEIGHT,
   TICK_RATE,
   WORLD_STRUCTURES,
+  atMines,
   walkSpeedOf,
   type AvatarId,
   type DayId,
@@ -86,6 +87,9 @@ export function ahead(from: Vec3, yaw: number, metres: number, right = 0): Vec3 
   const [sin, cos] = [Math.sin(yaw), Math.cos(yaw)];
   return { x: from.x + sin * metres + cos * right, y: from.y, z: from.z + cos * metres - sin * right };
 }
+
+// A spot on the YAML Mines' plan (content/yamlMines.ts), at a height.
+export const mines = (u: number, v: number, y: number): Vec3 => ({ ...atMines(u, v), y });
 
 export class Take {
   private readonly fetching = new Set<Request>(); // what the page has sent for and not yet had

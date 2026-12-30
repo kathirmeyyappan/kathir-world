@@ -12,7 +12,7 @@ import {
   type Vec3,
 } from '@world/shared';
 import type { Camera } from '../../src/film/Director';
-import type { Take } from '../take';
+import { mines, type Take } from '../take';
 
 type Hour = 'night' | 'day' | number;
 const DAWN = HOURS.night; // seconds into the clock's turn
@@ -36,6 +36,11 @@ const still = (day: DayId, hour: Hour, from: Vec3, at: Vec3, fov = 60, sight?: n
 const v = (x: number, y: number, z: number): Vec3 => ({ x, y, z });
 
 const STILLS: Record<string, Still> = {
+  'mines-dawn': still('grassland', DAWN + HOURS.dawn * 0.7, mines(57, -31, 1.2), mines(54, 0, 8.2), 52, SCOPED_SIGHT),
+  'mines-hall': still('grassland', 'day', mines(49, 26, -12), mines(71, 31, -9), 68, SCOPED_SIGHT),
+  'mines-deep': still('grassland', 'day', mines(70, 7, -22.8), mines(45, 9, -19), 72, SCOPED_SIGHT),
+  'mines-retro': still('grassland', 'night', mines(27, -24, 2), mines(53, 0, 7.2), 54, SCOPED_SIGHT),
+
   // Tundra: the keeps and the tower under snow, the mounds on the grounds, icicles under the decks.
   'tundra-keep': still('tundra', 'day', v(-22, 2, 44), v(-57, 17, 82), 60, 380),
   'tundra-tower': still('tundra', 'day', v(18, 2.2, -38), v(ANNEX.x, 42, 0), 74, 450),
