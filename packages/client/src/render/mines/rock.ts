@@ -20,6 +20,7 @@ import {
 } from '@world/shared';
 import { Facets, OF, type Axis, type Facet, type Spot } from './facets';
 import { furnish } from './furniture';
+import { signposts } from './signposts';
 import { scatter } from './scatter';
 
 export type MinesPart = 'outside' | 'inside';
@@ -205,6 +206,7 @@ export function* minesRock(part: MinesPart): Generator<void, VertexData> {
     if (k % 32 === 0) yield;
     if ((spike.upper && inDaylight(spike.u, spike.v)) === (part === 'outside')) grow(facets, spike);
   }
+  signposts(facets, part === 'outside');
   if (part === 'inside') furnish(facets);
   else for (const stone of MINES_STONE) facets.box(stone, OF.stone, 1);
   return facets.data();
