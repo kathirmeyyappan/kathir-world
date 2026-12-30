@@ -559,7 +559,7 @@ export const YAML_MINES_INTERIORS: InteriorBuilding = {
 
 // Rock grown down from the roofs and up from the floors by the walls, longer the deeper in it is:
 // `long` metres from its foot, sunk in the rock, down where that's negative. The client draws each
-// as a cone of flat facets in the rock's own mesh; the tall ones off a floor are solid (below), and nothing that
+// as a cone of flat facets in the rock's own mesh; those off a floor are solid (below), and nothing that
 // hangs comes low enough to be walked into.
 export interface Spike {
   u: number;
@@ -573,7 +573,6 @@ const APART = 2; // metres between the spots one could grow at
 const HEADROOM = 4; // metres clear under whatever hangs
 const FOOT = 0.5; // metres of one that's in the rock
 const OFF_WAY = 1.6; // metres clear of the sides of a way that one grows up at
-const SOLID = 1.1; // metres tall that one is solid from
 // The floor of the main hall that nothing grows up from: what's furnished (yamlMinesFurniture.ts).
 const FURNISHED = { u: [51.5, 84], v: [19.4, 37] } as const;
 
@@ -617,9 +616,26 @@ export const MINES_SPIKES: Spike[] = [
   ...spikes(LOWER, [{ line: wayDown, half: 2.4 }], false),
 ];
 
+// A spike's shape, as rings round it from its foot to its tip, each `up` of the way there with its
+// middle a little askew of the last's.
+interface Ring {
+  up: number;
+  u: number;
+  v: number;
+  radius: number;
+}
+export function ringsOf({ u, v, radius }: Spike): Ring[] {
+  const askew = (k: number) => 0.3 * radius * Math.sin(9.1 * u + 5.3 * v + 2.4 * k);
+  return [
+    { up: 0, u, v, radius },
+    { up: 0.34, u: u + askew(1), v: v + askew(8), radius: 0.5 * radius },
+    { up: 1, u: u + askew(2), v: v + askew(9), radius: 0 },
+  ];
+}
+
 // Crystals of the minerals, which light the cave, in clusters off its floors, its walls and its roofs:
 // `size` metres to the longest, growing `out` of the rock. Each is a prism to a point, `long` metres
-// from its foot along `way`; only whoever draws them asks for them (crystalsOf).
+// from its foot along `way` (crystalsOf).
 type Along = readonly [du: number, dy: number, dv: number];
 export interface Crystal {
   u: number;
@@ -714,17 +730,40 @@ export function crystalsOf({ u, y, v, size, out, many }: Cluster): Crystal[] {
   });
 }
 
-// What of a spike is bumped into: a post up its middle, as wide as it is a third of the way up; and
-// of a cluster of crystals off a floor, one as wide as it's clumped.
-const post = (u: number, v: number, y: number, w: number, h: number): Box => ({
-  ...{ kind: 'box', ...atMines(u, v), y, w, d: w, h, yaw: MINES_YAW + u, hidden: true },
-});
-const posts: Structure[] = [
-  ...MINES_SPIKES.filter(({ long }) => long - FOOT >= SOLID).map(({ u, v, y, long, radius }) =>
-    post(u, v, y, 1.2 * radius, 0.8 * long),
-  ),
-  ...MINES_CRYSTALS.filter(({ size, out }) => size >= SOLID && out[1] === 1).map(({ u, v, y, size }) =>
-    post(u, v, y - 0.5, 0.42 * size, 0.5 + 0.7 * size),
+// What of a spike or a crystal off a floor is bumped into: blocks one on another up the middle of it,
+// each as wide as it is there and too tall to be a stair up it.
+const BLOCK = 0.8; // metres
+const BLUNT = 0.9; // of the way up it that they go
+const SQUARED = 0.85; // of its radius that a block reaches to each side
+// Those of one from `from` to `to`, metres over the island's floor, that at any height between is so
+// wide about a spot.
+function blocksUp(from: number, to: number, at: (y: number) => Omit<Ring, 'up'>): Box[] {
+  const many = Math.max(1, Math.round((to - from) / BLOCK));
+  const h = (to - from) / many;
+  return Array.from({ length: many }, (_, k) => {
+    const y = from + k * h;
+    const { u, v, radius } = at(y + h / 3);
+    const w = 2 * SQUARED * radius;
+    return { kind: 'box', ...atMines(u, v), y, w, d: w, h, yaw: MINES_YAW + u, hidden: true };
+  });
+}
+const growths: Structure[] = [
+  ...MINES_SPIKES.filter(({ long }) => long > 0).flatMap((spike) => {
+    const [foot, waist, tip] = ringsOf(spike);
+    return blocksUp(spike.y + FOOT, spike.y + BLUNT * spike.long, (y) => {
+      const up = (y - spike.y) / spike.long;
+      const [a, b] = up < waist.up ? [foot, waist] : [waist, tip];
+      const t = (up - a.up) / (b.up - a.up);
+      return { u: mix(a.u, b.u, t), v: mix(a.v, b.v, t), radius: mix(a.radius, b.radius, t) };
+    });
+  }),
+  ...MINES_CRYSTALS.filter(({ out }) => out[1] === 1).flatMap((cluster) =>
+    crystalsOf(cluster).flatMap(({ u, v, y, long, radius, way: [du, dy, dv] }) =>
+      blocksUp(y, y + BLUNT * long * dy, (at) => {
+        const along = (at - y) / dy;
+        return { u: u + along * du, v: v + along * dv, radius };
+      }),
+    ),
   ),
 ];
 
@@ -822,20 +861,28 @@ const board = [
   ),
 ];
 
+// How low a post at a spot of a way goes to stand on the rock all across it, whose floor falls away
+// to its sides and off its edge.
+const POST_ACROSS = 0.5;
+const POST_SUNK = 0.4;
+function footOf(u: number, v: number, y: number): number {
+  const sides = [-POST_ACROSS / 2, POST_ACROSS / 2];
+  const under = sides.flatMap((du) => sides.map((dv) => rockFrom([u + du, y + 1, v + dv], BELOW)[1]));
+  return Math.min(y, ...under) - POST_SUNK;
+}
 // Props across the ways, so many metres along each: two posts and a beam, square to it.
 function props({ line, half, high, spots }: (typeof PROPS)[number]): Box[] {
   return spots.flatMap((spot) => {
     const { at, heading } = alongWay(line, spot);
     const [[u, v, y], [du, dv]] = [at, heading];
-    const side = (off: number) => atMines(u + dv * off, v - du * off);
     const { yaw } = facing([u, v], [u + du, v + dv]);
-    const interior = isInside(at) ? MINES_INSIDE : undefined;
-    const post = { kind: 'box', yaw, y: y - 1, w: 0.5, d: 0.5, h: high + 1, material: 'wood', interior } as const;
-    return [
-      { ...post, ...side(half) },
-      { ...post, ...side(-half) },
-      { ...post, ...side(0), y: y + high, w: 2 * half + 1.4, d: 0.6, h: 0.6 },
-    ];
+    const timbered = { kind: 'box', yaw, material: 'wood', interior: isInside(at) ? MINES_INSIDE : undefined } as const;
+    const posts = [half, -half].map((off): Box => {
+      const [pu, pv] = [u + dv * off, v - du * off];
+      const foot = footOf(pu, pv, y);
+      return { ...timbered, ...atMines(pu, pv), y: foot, w: POST_ACROSS, d: POST_ACROSS, h: y + high - foot };
+    });
+    return [...posts, { ...timbered, ...atMines(u, v), y: y + high, w: 2 * half + 1.4, d: 0.6, h: 0.6 }];
   });
 }
 // Whether a spot of a way is past the way in it goes by.
@@ -893,7 +940,7 @@ const walk = [
 
 export const YAML_MINES: Structure[] = [
   ...ROCK,
-  ...posts,
+  ...growths,
   ...signposts,
   ...MINES_ARCHES,
   ...portals,

@@ -511,8 +511,8 @@ wire: server and client both build the world from that file.
   `worldTop: true` on them so their tops map alike. The same goes for anything else the client
   draws: never lay a decal, glow or second mesh exactly on a surface.
 - Client cost: the renderer merges pieces with the same look in the same 48 m square into one mesh,
-  so draw calls stay in the tens however many pieces there are. The world's 16,423 pieces (5,820
-  drawn; the house's rooms and shell are 7,516 hidden pieces, the Krusty Krab 175, the YAML Mines 80, the islands' uneven
+  so draw calls stay in the tens however many pieces there are. The world's 16,605 pieces (5,820
+  drawn; the house's rooms and shell are 7,516 hidden pieces, the Krusty Krab 175, the YAML Mines 236, the islands' uneven
   ground 140 and the roads' 2,703: their risen banks, a block and a wedge to each 4 m of a graded
   climb, their decks and their boost pads) render as
   about 90 meshes (about 15 in view at once; the roads' built ramps are 12 pieces in 9 of them, a
@@ -543,7 +543,7 @@ widened or added on the plan alone. Spikes grow from the roofs and by the walls 
 439, seeded, longer the deeper), clear of the ways and the lounge and none hanging within 4 m of a
 floor, and crystals of the minerals, all that glows in there but the lamps and screens, stand in
 clusters off its floors, its walls and its roofs (`MINES_CRYSTALS`, each on the rock that's one way from a spot in the room);
-one off a floor 1.1 m or taller is a post to the sim. What's built in it (the timber frames, the walk, the
+a spike or a crystal off a floor is to the sim blocks one on another up the middle of it, as wide as it's drawn there (`blocksUp`). What's built in it (the timber frames, the walk, the
 board over the middle arch) is structures like any other; the two signposts to the way down
 (`MINES_SIGNPOSTS`) are hidden boxes that the client draws (`signposts.ts`). It's all worked out as the module loads,
 so keep what's done to a spot of the grid cheap (about 110 ms in Node; time it when it changes).
@@ -556,7 +556,7 @@ The main hall is furnished (`content/yamlMinesFurniture.ts`): a lounge in the mi
 couch across from two lawn chairs, a table between them and a television at the end, all of it
 `LOUNGE.size` times life size and the chairs a little more), computers along one wall and racks along the other. `MINES_FURNITURE` is where each
 piece is, the way it faces and its size, and `BULK` the boxes each kind is to the sim, hidden; what it's
-drawn as is the client's (`render/mines/furniture.ts`, a kind's boxes and what its screens show). None
+drawn as is the client's (`render/mines/furniture.ts`, a kind's boxes and what its screens show, each let into its box's front with none of the box behind it, which would come through it from afar). None
 of what it shows is live: the television's diagram (`render/mines/sessions.ts`) and what's scribbled
 on the walls are strokes and letters drawn by code (`render/mines/pen.ts`) into one 1024² picture as
 the inside is built (`render/mines/art.ts`), 5 MB with its mips, let go with it. The television has
