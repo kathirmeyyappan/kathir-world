@@ -13,6 +13,7 @@ import { EYE_HEIGHT } from '../sim/constants';
 import type { InteriorBuilding, Opening } from '../sim/interiors';
 import { latticeCell, latticeNoise, type Shift } from '../sim/lattice';
 import { MINES_HOLLOW, MINES_YAW, atMines, onMinesPlan } from '../sim/outline';
+import type { Bridge } from '../sim/ground';
 import type { Region } from '../sim/regions';
 import { hashSeed, createRng } from '../sim/rng';
 import {
@@ -962,24 +963,34 @@ export const MINES_WALK: Pick<MinesRoom, 'line' | 'half'> = {
   half: (WALK.to - WALK.from) / 2,
 };
 
-// The mines from above, for the maps (content/landmarks.ts): the hill's foot, and the rooms in it.
+// The mines from above, for the maps (content/landmarks.ts): the hill, in a circle round all of it,
+// and the ground the rooms of each level in it cover.
 export interface MinesMark {
   kind: 'mines';
   x: number;
   z: number;
-  r: number; // a circle round all of it
-  foot: Corner[];
-  rooms: { line: Corner[]; half: number; deep: boolean }[];
+  r: number;
+  upper: Bridge[];
+  deep: Bridge[];
 }
-type Corner = readonly [x: number, z: number];
-const inWorld = ([u, v]: Spot | Turn): Corner => {
-  const { x, z } = atMines(u, v);
-  return [x, z];
+const strip = ([au, av]: Spot | Turn, [bu, bv]: Spot | Turn, halfWidth: number): Bridge => {
+  const [a, b] = [atMines(au, av), atMines(bu, bv)];
+  return { kind: 'bridge', ax: a.x, az: a.z, bx: b.x, bz: b.z, halfWidth };
 };
+const strips = (deep: boolean): Bridge[] =>
+  Object.values(MINES_ROOMS)
+    .filter((room) => room.deep === deep)
+    .flatMap(({ line, half }) => line.slice(1).map((to, k) => strip(line[k], to, half)));
 export const MINES_MARK: MinesMark = {
   kind: 'mines',
   ...centre,
   r: YAML_MINES_INTERIORS.r,
-  foot: HILL_FOOT.map(inWorld),
-  rooms: Object.values(MINES_ROOMS).map(({ line, half, deep }) => ({ line: line.map(inWorld), half, deep })),
+  upper: [
+    ...strips(false),
+    ...ARCHES.map(({ from, to }) => {
+      const u = (from + to) / 2;
+      return { ...strip([u, -1], [u, MOUTH.v], (to - from) / 2), square: true };
+    }),
+  ],
+  deep: strips(true),
 };

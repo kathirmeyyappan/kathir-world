@@ -1112,7 +1112,8 @@ change there: footprints grey on the floor (a disc's
 `rings` drawn inside it: Tung Tung Tower has one per floor above the ground), SpongeBob's house as
 itself (a `PineappleMark`: the fruit hatched, its leaves in the middle, on the sand of its dune), the
 Krusty Krab as itself (a `KrustyKrabMark`: its plinth, the barrel of its roof, its arches), the
-YAML Mines as their hill with the rooms in it (a `MinesMark`, those on the lower level under the rest), none
+YAML Mines as the jagged rock of their hill, and from near enough (`INDOORS`) the two levels in it, seen
+through one over the other (a `MinesMark`, painted once each as a picture), none
 of a road drawn under whatever stands on it, and
 with your feet past `HIGH_UP` (35 m) `HIGH_LANDMARKS` too: the terrace, the sky bridge and the
 staircases. List a landmark's there when it's worth navigating by.
