@@ -583,7 +583,7 @@ of light that goes from end to end of it, and what they light with them (`minesS
 fades to the cave's own air rather than the sky's (`Lighting.under`, by `minesDepth`, metres past
 the nearest way in). It comes in three: from afar one coarse hill (about 700 triangles, let go past
 `SKYLINE_REACH`), within `NEAR` the hill and its mouth as they are (9,600 triangles in 4 meshes),
-and past a plane across each way in, the inside, an interior (19,500 triangles in 3 meshes, furniture and all, and the timber
+and past a plane across each way in, the inside, an interior (19,000 triangles in 3 meshes, furniture and all, and the timber
 marked as its) built within 25 m of a way in and drawn only from inside or through one. The inside's rock is drawn before anything
 else (`Engine.drawEarly`), since it hides the rest of the world. Its bots' map is the solids alone:
 the ground they walk by doesn't cover the island, so no bot finds its way in.

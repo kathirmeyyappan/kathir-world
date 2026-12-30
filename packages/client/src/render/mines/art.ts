@@ -5,7 +5,7 @@
 import { RawTexture, Texture, type Scene } from '@babylonjs/core';
 import { Pen } from './pen';
 import { CELL, SCRIBBLES } from './scribbles';
-import { SESSIONS, type Tint } from './sessions';
+import { PICTURE, SESSIONS, type Tint } from './sessions';
 
 export const SIZE = 1024; // pixels to a side
 interface Region {
@@ -20,7 +20,8 @@ export const onAtlas = ({ x, y, w, h }: Region, across: number, down: number): [
   (y + 0.5 + down * (h - 1)) / SIZE,
 ];
 
-export const TELEVISED: Region = { x: 0, y: 0, w: 640, h: 360 };
+export const TELEVISED: Region = { x: 0, y: 0, w: 676, h: 380 };
+const SHOWN = 0.96; // pixels of it to one of its picture's (sessions.ts), which has bare screen all round
 // The scribbles' cells: how far down they start, how many are side by side, and how many there are.
 const ACROSS = SIZE / CELL.w;
 export const CELLS = {
@@ -33,8 +34,6 @@ const TINTS: Record<Tint, string> = { start: '#f5a524', request: '#4fa8f7', metr
 // As the television has it.
 function televise(pen: Pen): void {
   const { ctx } = pen;
-  ctx.fillStyle = '#10130f';
-  ctx.fillRect(0, 0, TELEVISED.w, TELEVISED.h);
   const { planes, groups, boxes, wires, words } = SESSIONS;
   const named = (name: string, x: number, y: number) => {
     pen.colour = '#8b9488';
@@ -103,6 +102,16 @@ function canvas(w: number, h: number): CanvasRenderingContext2D {
   return ctx;
 }
 
+// The television's screen, bare, to be drawn on where its picture goes.
+function bareScreen(colour: string): CanvasRenderingContext2D {
+  const { w, h } = TELEVISED;
+  const ctx = canvas(w, h);
+  ctx.fillStyle = colour;
+  ctx.fillRect(0, 0, w, h);
+  ctx.setTransform(SHOWN, 0, 0, SHOWN, (w - SHOWN * PICTURE.w) / 2, (h - SHOWN * PICTURE.h) / 2);
+  return ctx;
+}
+
 // The atlas, as a loader's job (Loader.ts) that yields between its pictures. Each is read back as it's
 // drawn, which is when the browser draws it.
 export function* minesArt(scene: Scene): Generator<void, Texture> {
@@ -114,7 +123,7 @@ export function* minesArt(scene: Scene): Generator<void, Texture> {
       for (let k = 0; k < w; k++)
         for (const [from, to] of channels) atlas[4 * ((y + row) * SIZE + x + k) + to] = data[4 * (row * w + k) + from];
   };
-  const screen = canvas(TELEVISED.w, TELEVISED.h);
+  const screen = bareScreen('#10130f');
   televise(new Pen(screen, { wide: 1.1 }));
   lay(screen, TELEVISED, [
     [0, 0],
@@ -122,7 +131,7 @@ export function* minesArt(scene: Scene): Generator<void, Texture> {
     [2, 2],
   ]);
   yield;
-  const wires = canvas(TELEVISED.w, TELEVISED.h);
+  const wires = bareScreen('#000');
   alongWires(wires);
   lay(wires, TELEVISED, [[0, 3]]);
   if (SCRIBBLES.length > 3 * CELLS.many) throw new Error('more scribbles than there are cells for');
