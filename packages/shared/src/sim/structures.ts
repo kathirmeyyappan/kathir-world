@@ -79,7 +79,7 @@ export type StructureKind = Structure['kind'];
 // sim needs.
 export interface Surface {
   top(lx: number, lz: number): number;
-  height: number;
+  readonly height: number;
   under?(lx: number, lz: number): number;
 }
 
@@ -99,7 +99,10 @@ export function surfaceOf(s: Structure): Surface {
       const { heights, undersides } = s;
       return {
         top: (lx, lz) => heightAt(s, heights, lx, lz),
-        height: heights.reduce((most, row) => Math.max(most, ...row), 0),
+        // Every sample's looked at, so only for whoever asks.
+        get height() {
+          return heights.reduce((most, row) => Math.max(most, ...row), 0);
+        },
         under: undersides && ((lx, lz) => heightAt(s, undersides, lx, lz)),
       };
     }

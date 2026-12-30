@@ -514,8 +514,8 @@ wire: server and client both build the world from that file.
   `worldTop: true` on them so their tops map alike. The same goes for anything else the client
   draws: never lay a decal, glow or second mesh exactly on a surface.
 - Client cost: the renderer merges pieces with the same look in the same 48 m square into one mesh,
-  so draw calls stay in the tens however many pieces there are. The world's 16,605 pieces (5,820
-  drawn; the house's rooms and shell are 7,516 hidden pieces, the Krusty Krab 175, the YAML Mines 236, the islands' uneven
+  so draw calls stay in the tens however many pieces there are. The world's 16,606 pieces (5,820
+  drawn; the house's rooms and shell are 7,516 hidden pieces, the Krusty Krab 175, the YAML Mines 263, the islands' uneven
   ground 140 and the roads' 2,703: their risen banks, a block and a wedge to each 4 m of a graded
   climb, their decks and their boost pads) render as
   about 90 meshes (about 15 in view at once; the roads' built ramps are 12 pieces in 9 of them, a
@@ -849,10 +849,12 @@ turning the cells under its blot on that face (`Blot`: `SPLAT` across at the lea
 the spray's width where it lands, and drawn out along the ray where it meets the face at a glancing
 angle, as a spray skimming the floor does), so a shot or two frosts the patch in front of you
 solid and a level spray lays a long tongue along the ground. Doors never frost (they swing); hidden
-pieces do, so the house's rooms frost where the model draws them. Frost never thaws by itself; past
+pieces do, so the house's rooms frost where the model draws them, and no top does where something
+flat lies on it (`bare`: a carpet, a boost pad, up to `SHEET` thick), since a crust there would come
+up through it. Frost never thaws by itself; past
 `MAX_FROST` cells the oldest melt. The client draws every cell as a crust a hair off its face
-(`render/Frost.ts`, from `frostQuad`, merged by region like the structures and rebuilt the frame
-after a change): a translucent glaze with crystals that glint and twinkle, the surface showing
+(`render/Frost.ts`, from `frostQuad`, a mesh to each region with a slot to each cell,
+`render/liveQuads.ts`, so a cell that turns costs that cell alone however much ice there is): a translucent glaze with crystals that glint and twinkle, the surface showing
 through it, pulled toward the eye in depth (`zOffset`) so a far-off floor's depth, coarse across a
 big triangle, can't swallow a crust a hair over it.
 

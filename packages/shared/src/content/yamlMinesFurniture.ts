@@ -2,8 +2,9 @@
 // of a carpet, a couch across from two lawn chairs with a television at the end between them, and
 // computers along the walls. This is where each is and its bulk, which is all the sim knows of it;
 // the client draws it (client render/mines/furniture.ts).
+import { FROST_CELL } from '../sim/frost';
 import type { Structure } from '../sim/structures';
-import { HALL, MINES_INSIDE, planBlock, type PlanBox, type Span } from './yamlMines';
+import { HALL, MINES_GRID, MINES_INSIDE, planBlock, type PlanBox, type Span } from './yamlMines';
 
 export type Furnishing = 'couch' | 'lawn-chair' | 'television' | 'table' | 'lamp' | 'desk' | 'rack';
 export interface Furniture {
@@ -40,7 +41,13 @@ const BULK: Record<Furnishing, FrameBox[]> = {
   rack: [{ out: [-0.45, 0.45], right: [-0.4, 0.4], up: [0, 2.2] }],
 };
 
-export const MINES_CARPET = { u: [56.5, 83], v: [22.6, 35.6], y: [HALL.floor, HALL.floor + 0.05] } as const;
+// Its sides run between the rock's cells of ice (sim/frost.ts), so none on the rock beside it reaches under it.
+const besideIce = (at: number, from: number): number => from + FROST_CELL * Math.round((at - from) / FROST_CELL);
+export const MINES_CARPET: PlanBox = {
+  u: [besideIce(56.5, MINES_GRID.u), besideIce(83, MINES_GRID.u)],
+  v: [besideIce(22.6, MINES_GRID.v), besideIce(35.6, MINES_GRID.v)],
+  y: [HALL.floor, HALL.floor + 0.05],
+};
 // The lounge, big for the hall it's in: where the middle of it is, and how many times life size.
 const LOUNGE = { u: 69.75, v: 29.1, size: 1.5 } as const;
 // A piece of it, so far from the middle toward the television and toward the lawn chairs, at size 1.
@@ -90,6 +97,7 @@ export const MINES_TELEVISION = {
   line: "This is the high level diagram for Sticky Sessions. This is what Kathir World's infra runs on.",
 } as const;
 
-export const YAML_MINES_FURNITURE: Structure[] = MINES_FURNITURE.flatMap((piece) =>
-  BULK[piece.what].map((box) => ({ ...planBlock(standing(piece, box)), hidden: true, interior: MINES_INSIDE })),
-);
+export const YAML_MINES_FURNITURE: Structure[] = [
+  MINES_CARPET,
+  ...MINES_FURNITURE.flatMap((piece) => BULK[piece.what].map((box) => standing(piece, box))),
+].map((box) => ({ ...planBlock(box), hidden: true, interior: MINES_INSIDE }));

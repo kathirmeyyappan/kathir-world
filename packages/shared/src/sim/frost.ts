@@ -6,8 +6,9 @@
 // piece is made of (collision.ts `footing`), and the client draws every frosted cell as a crust on
 // its face (render/Frost.ts, from `frostQuad`). A spray's touch is a fan of rays through its cone
 // (`sprayFrost`): where each lands, the cells within its splat of the spot on that face turn, so a
-// spray held on a wall covers it in a second or two and a flame clears it the same way. Frost
-// never thaws on its own; past MAX_FROST cells the oldest melt first.
+// spray held on a wall covers it in a second or two and a flame clears it the same way. None forms
+// on what's under a carpet or the like (`bare`), or it would come up through it. Frost never thaws on
+// its own; past MAX_FROST cells the oldest melt first.
 import type { Structures } from './collision';
 import type { Ground } from './ground';
 import { surfaceOf, type Structure } from './structures';
@@ -17,6 +18,7 @@ export const FROST_CELL = 0.5; // metres along each side of a cell
 export const MAX_FROST = 40000; // cells a room keeps: 10,000 m², the main disc's floor and more
 export const FLOOR = -1; // the "piece" that is the bare floor
 export const FROST_LIFT = 0.02; // metres a cell's crust stands off its face, so the two never share a plane
+const SHEET = 0.1; // metres thick, at the most, that something lies flat on a top (a carpet, a boost pad, a tiled floor)
 const SPLAT = 0.75; // metres round where a ray lands that its touch reaches, at the least
 // A ray's splat grows with the spray's own width where it lands, this share of it: a spray fans
 // out, and the dozen rays stand for all of it, so a shot or two frosts the whole patch solid.
@@ -99,8 +101,7 @@ export function cellOf(u: number, v: number): [number, number] {
 
 // A face's reach: metres along it and up (or across) it from its corner.
 function faceSize(s: Structure, face: Face): [number, number] {
-  const { height } = surfaceOf(s);
-  return face <= 1 ? [s.w, s.d] : face <= 3 ? [s.d, height] : [s.w, height];
+  return face <= 1 ? [s.w, s.d] : [face <= 3 ? s.d : s.w, surfaceOf(s).height];
 }
 
 // Whether a face has such a cell: the floor has every cell; a piece's face has those inside its
@@ -131,45 +132,31 @@ export function hasCell(s: Structure | null, piece: number, face: Face, i: numbe
   return crest > v0 + 1e-6;
 }
 
-// What a cell is drawn as: its four corners, FROST_LIFT off the face, in world space, the face's
-// normal there, and the cell's reach along the face (u0, v0, u1, v1), for a crust that runs on
-// across its neighbours. A cell past the face's edge, or above a ramp's slope, is cut to it; one
-// the face hasn't (hasCell) is null. A cell of the floor lies on `ground`'s floor at its middle.
-export function frostQuad(
-  s: Structure | null,
-  piece: number,
-  face: Face,
-  i: number,
-  j: number,
-  ground: Ground,
-): { corners: Vec3[]; normal: Vec3; uv: [number, number, number, number] } | null {
+// A cell as it lies on its face: its reach along the face (u0, v0, u1, v1), cut to the face's edge,
+// and in world space the face's normal there and the crust over a spot (u, v) of it, FROST_LIFT off
+// the face. Null for one the face hasn't (hasCell). A cell of the floor lies on `ground`'s floor at
+// its middle.
+interface Laid {
+  uv: [number, number, number, number];
+  normal: Vec3;
+  crust(u: number, v: number): Vec3;
+}
+function lie(s: Structure | null, [piece, face, i, j]: FrostCell, ground: Ground): Laid | null {
   if (!hasCell(s, piece, face, i, j)) return null;
-  if (!s) {
-    const u0 = i * FROST_CELL;
-    const v0 = j * FROST_CELL;
-    const u1 = u0 + FROST_CELL;
-    const v1 = v0 + FROST_CELL;
-    const y = ground.height((u0 + u1) / 2, (v0 + v1) / 2) + FROST_LIFT;
-    return {
-      corners: [
-        { x: u0, y, z: v0 },
-        { x: u1, y, z: v0 },
-        { x: u1, y, z: v1 },
-        { x: u0, y, z: v1 },
-      ],
-      normal: { x: 0, y: 1, z: 0 },
-      uv: [u0, v0, u1, v1],
-    };
-  }
-  const { top, under } = surfaceOf(s);
-  const hw = s.w / 2;
-  const hd = s.d / 2;
-  const [along, up] = faceSize(s, face);
+  const [along, up] = s ? faceSize(s, face) : [Infinity, Infinity];
   const u0 = i * FROST_CELL;
   const v0 = j * FROST_CELL;
   const u1 = Math.min(along, u0 + FROST_CELL);
   const v1 = Math.min(up, v0 + FROST_CELL);
-  // The corner at face coordinates (u, v) in the piece's frame, and the face's normal there.
+  const uv: Laid['uv'] = [u0, v0, u1, v1];
+  if (!s) {
+    const y = ground.height((u0 + u1) / 2, (v0 + v1) / 2) + FROST_LIFT;
+    return { uv, normal: { x: 0, y: 1, z: 0 }, crust: (x, z) => ({ x, y, z }) };
+  }
+  const { top, under } = surfaceOf(s);
+  const hw = s.w / 2;
+  const hd = s.d / 2;
+  // The spot at face coordinates (u, v) in the piece's frame, and the face's normal there.
   let at: (u: number, v: number) => [number, number, number];
   let normal: [number, number, number];
   switch (face) {
@@ -201,7 +188,6 @@ export function frostQuad(
       break;
     }
   }
-  const local = [at(u0, v0), at(u1, v0), at(u1, v1), at(u0, v1)];
   const yaw = s.yaw ?? 0;
   const cos = Math.cos(yaw);
   const sin = Math.sin(yaw);
@@ -212,13 +198,39 @@ export function frostQuad(
     z: -lx * sin + lz * cos,
   });
   return {
-    corners: local.map(([lx, ly, lz]) => {
+    uv,
+    normal: turned(normal),
+    crust: (u, v) => {
+      const [lx, ly, lz] = at(u, v);
       const c = turned([lx + normal[0] * FROST_LIFT, ly + normal[1] * FROST_LIFT, lz + normal[2] * FROST_LIFT]);
       return { x: s.x + c.x, y: base + c.y, z: s.z + c.z };
-    }),
-    normal: turned(normal),
-    uv: [u0, v0, u1, v1],
+    },
   };
+}
+
+// What a cell is drawn as: its crust's four corners, the face's normal there, and the cell's reach
+// along the face, for a crust that runs on across its neighbours. One past the face's edge, or above
+// a ramp's slope, is cut to it.
+export function frostQuad(
+  s: Structure | null,
+  cell: FrostCell,
+  ground: Ground,
+): { corners: Vec3[]; normal: Vec3; uv: [number, number, number, number] } | null {
+  const laid = lie(s, cell, ground);
+  if (!laid) return null;
+  const { uv, normal, crust } = laid;
+  const [u0, v0, u1, v1] = uv;
+  return { corners: [crust(u0, v0), crust(u1, v0), crust(u1, v1), crust(u0, v1)], normal, uv };
+}
+
+// Whether a face has such a cell with no sheet lying on it there.
+function bare(structures: Structures, cell: FrostCell): boolean {
+  const [piece, face] = cell;
+  const laid = lie(piece === FLOOR ? null : structures.list[piece], cell, structures.ground);
+  if (!laid || face !== 0) return laid !== null;
+  const [u0, v0, u1, v1] = laid.uv;
+  const { x, y, z } = laid.crust((u0 + u1) / 2, (v0 + v1) / 2);
+  return structures.groundAt(x, z, y + SHEET) < y;
 }
 
 // Where a ray's touch lands on a face: the spot in the face's coordinates, and the ellipse it
@@ -234,30 +246,22 @@ export interface Blot {
   dirV: number;
 }
 
-// Turns every cell of a face under the blot `on` or off; `allowed` keeps a floor splat inside the
-// world. Returns the cells that changed.
-export function splat(
-  frost: Frost,
-  s: Structure | null,
-  piece: number,
-  face: Face,
-  blot: Blot,
-  on: boolean,
-  allowed: (cell: FrostCell) => boolean = () => true,
-): FrostCell[] {
+// Freezes (`on`) every bare cell of a face under the blot, the floor's only inside the world, or
+// melts every one there. Returns the cells that changed.
+function splat(structures: Structures, piece: number, face: Face, blot: Blot, on: boolean): FrostCell[] {
+  const { frost, ground } = structures;
   const changed: FrostCell[] = [];
   const { u, v, along, across, dirU, dirV } = blot;
   const [i0, j0] = cellOf(u - along, v - along);
   const [i1, j1] = cellOf(u + along, v + along);
   for (let i = i0; i <= i1; i++)
     for (let j = j0; j <= j1; j++) {
-      const du = (i + 0.5) * FROST_CELL - u;
-      const dv = (j + 0.5) * FROST_CELL - v;
-      const p = (du * dirU + dv * dirV) / along;
-      const q = (dv * dirU - du * dirV) / across;
-      if (p * p + q * q > 1) continue;
+      const [cu, cv] = [(i + 0.5) * FROST_CELL, (j + 0.5) * FROST_CELL];
+      const p = ((cu - u) * dirU + (cv - v) * dirV) / along;
+      const q = ((cv - v) * dirU - (cu - u) * dirV) / across;
+      if (p * p + q * q > 1 || frost.has(piece, face, i, j) === on) continue;
       const cell: FrostCell = [piece, face, i, j];
-      if (!hasCell(s, piece, face, i, j) || !allowed(cell)) continue;
+      if (on && ((piece === FLOOR && !ground.inside(cu, cv)) || !bare(structures, cell))) continue;
       if (frost.set(cell, on)) changed.push(cell);
     }
   return changed;
@@ -277,7 +281,7 @@ export function frostDisc(structures: Structures, x: number, z: number, radius: 
       const { piece } = structures.floor(cx, cz);
       const cell: FrostCell =
         piece === null ? [FLOOR, 0, i, j] : [piece, 0, ...topCell(structures.list[piece], cx, cz)];
-      if (structures.frost.set(cell, true)) changed.push(cell);
+      if (bare(structures, cell) && structures.frost.set(cell, true)) changed.push(cell);
     }
   return changed;
 }
@@ -329,9 +333,7 @@ export function sprayFrost(
     const hit = structures.touch(o, dir, range);
     if (!hit || hit.face === null) continue;
     if (hit.piece === FLOOR) {
-      const floor = ([, , i, j]: FrostCell) => structures.ground.inside((i + 0.5) * FROST_CELL, (j + 0.5) * FROST_CELL);
-      const b = blot(hit.point.x, hit.point.z, hit.t, dir.y, dir.x, dir.z);
-      changed.push(...splat(structures.frost, null, FLOOR, 0, b, on, floor));
+      changed.push(...splat(structures, FLOOR, 0, blot(hit.point.x, hit.point.z, hit.t, dir.y, dir.x, dir.z), on));
       continue;
     }
     const s = structures.list[hit.piece];
@@ -347,7 +349,7 @@ export function sprayFrost(
     const [ex, ey, ez] = [dir.x * cos - dir.z * sin, dir.y, dir.x * sin + dir.z * cos];
     const [u, v] = faceCoords(s, hit.face, lx, hit.point.y - (s.y ?? 0), lz);
     const [into, pu, pv] = hit.face <= 1 ? [ey, ex, ez] : hit.face <= 3 ? [ex, ez, ey] : [ez, ex, ey];
-    changed.push(...splat(structures.frost, s, hit.piece, hit.face, blot(u, v, hit.t, into, pu, pv), on));
+    changed.push(...splat(structures, hit.piece, hit.face, blot(u, v, hit.t, into, pu, pv), on));
   }
   return changed;
 }

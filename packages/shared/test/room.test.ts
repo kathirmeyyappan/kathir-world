@@ -135,8 +135,11 @@ function link() {
 const [ONE_HEADSHOT] = headshotRange(ITEMS.sniper);
 
 test('an ice spray frosts what it lands on, for everyone and whoever joins later, and a flame melts it', () => {
-  // Alice stands in the middle facing +z, a wall 5 m in front of her, its near side her way.
-  const room = new Room('frost', { seed: 1, structures: new Structures([wall({ x: -5, z: 5 }, { x: 5, z: 5 }, 4)]) });
+  // Alice stands in the middle facing +z, a wall 5 m in front of her, its near side her way, and a
+  // mat on the floor before the half of it to her right.
+  const mat: Structure = { kind: 'box', x: 1, z: 4, w: 2, d: 1, h: 0.05 };
+  const structures = new Structures([wall({ x: -5, z: 5 }, { x: 5, z: 5 }, 4), mat]);
+  const room = new Room('frost', { seed: 1, structures });
   const a = link();
   const ida = room.join('alice', a)!;
   const alice = room.players.find((p) => p.id === ida)!;
@@ -161,6 +164,14 @@ test('an ice spray frosts what it lands on, for everyone and whoever joins later
   assert.ok(floor, 'and on the floor under the spray');
   const [, , i, j] = floor;
   assert.equal(room.structures.footing((i + 0.5) * FROST_CELL, (j + 0.5) * FROST_CELL, 1).surface, 'ice');
+  assert.ok(
+    frosted.some(([piece, face]) => piece === 1 && face === 0),
+    'on the mat',
+  );
+  assert.ok(
+    !frosted.some(([piece, , i, j]) => piece === FLOOR && i >= 0 && i < 4 && j >= 7 && j < 9),
+    'and none on the floor under it',
+  );
   assert.equal(a.inbox.filter((m) => m.t === 'frost' && m.off.length).length, 0, 'nothing melted');
 
   const b = link();
