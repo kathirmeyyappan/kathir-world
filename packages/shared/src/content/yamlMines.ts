@@ -903,8 +903,8 @@ export const YAML_MINES: Structure[] = [
 
 // Where its name goes on a map: before the mouth.
 export const MINES_SIGN = atMines(MOUTH.u, -10);
-// Where a teleport here lands: the open end of the main hall's carpet.
-export const MINES_HALL: Region = { kind: 'disc', ...atMines(57.5, 29.5), r: 4, y: HALL.floor };
+// Where a teleport here lands: in the mouth, just in from under its name, on the side the throat goes down from.
+export const MINES_ENTRANCE: Region = { kind: 'disc', ...atMines(47, 8), r: 2.5, y: THROAT_TOP };
 
 // Metres from a point to the cave, 0 in it, for the music (the client's PLACE_THEMES): the mouth is
 // in it, and from anywhere else outside it's as far off as the nearest way in.

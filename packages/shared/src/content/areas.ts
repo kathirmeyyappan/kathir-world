@@ -25,7 +25,7 @@ import { KRUSTY_KRAB_FLOOR } from './krustyKrab';
 import { MIDDLE } from './regions';
 import { TERRACE_DECK, TERRACE_RING } from './terrace';
 import { TUNG_TUNG_TOWER_LEVELS } from './tower';
-import { MINES_HALL, MINES_SIGN } from './yamlMines';
+import { MINES_ENTRANCE, MINES_SIGN } from './yamlMines';
 
 const NEAR_TERRACE = 2; // metres under the eyes of someone stood on the terrace that still count as on it
 
@@ -60,7 +60,7 @@ const MIDDLE_PLACES: Area[] = [
 export const AREAS: Area[] = [
   ...MIDDLE_PLACES,
   { name: 'Main Area', grounds: MAIN_DISC, arrival: MIDDLE, covers: MIDDLE_PLACES },
-  { name: 'YAML Mines', grounds: NORTH_ISLAND, sign: MINES_SIGN, arrival: MINES_HALL },
+  { name: 'YAML Mines', grounds: NORTH_ISLAND, sign: MINES_SIGN, arrival: MINES_ENTRANCE },
   island('Island 2', EAST_ISLAND),
   island('Island 3', SOUTH_ISLAND),
   island('Island 4', WEST_ISLAND),
