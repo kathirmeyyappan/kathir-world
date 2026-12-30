@@ -80,8 +80,8 @@ interface Walker {
 export class Footsteps {
   private readonly walkers = new Map<string, Walker>();
 
-  // `lying` is what a step sounds like in whatever lies on the floor where feet come down (a day's
-  // cover, Environment.trodden), null where nothing does.
+  // `lying` is what a step sounds like in whatever is soft where feet come down (a day's cover,
+  // Environment.trodden), null where nothing is.
   constructor(
     private readonly sfx: Sfx,
     private readonly structures: Structures,

@@ -302,7 +302,7 @@ was settled. As they stand:
 | Distance | Unscoped | Scoped | What it decides |
 | --- | --- | --- | --- |
 | `NEAR` | 25 m | 25 m | an interior wanted whatever's in view, unless its building has a `near` of its own |
-| `SIGHT`, `SCOPED_SIGHT` | 125 m | 560 m | the fog nine tenths thick (`BASE_FOG_DENSITY` and `SCOPED_FOG_SCALE` are worked out from them); an interior wanted through an open opening in view (scoped, within the scope's circle and a little round it) |
+| `SIGHT`, `SCOPED_SIGHT` | 125 m | 560 m | the fog nine tenths thick (`BASE_FOG_DENSITY` and `SCOPED_FOG_SCALE` are worked out from them); an interior wanted through an open opening in view (scoped, within the scope's circle and a little round it); a footprint or a tire's track left (`Environment.marksSeen`), scoped as unscoped: a scope sees whoever is past 125 m leave none, where a track is a pixel or two wide |
 | `TOY_SHOWN` (`game/toys.ts`) | 20 m | 20 m | what a toy set off shows (the foghorn's bubbles) drawn; inside `NEAR`, so its room is always there |
 | `CRISP_RANGE` | 45 m | 45 m | a wall frame's picture drawn crisp rather than as a texture |
 | `LET_GO`, `FORGET` | 200 m, 30 s | same | an interior let go, neither seen nor wanted for `FORGET`; past every unscoped fetch, so no line flaps |
@@ -1232,7 +1232,9 @@ share is said once: a road's asphalt and the line along its sides (`scenery/asph
 every day's roads are, tundra's under patches of snow and the desert's under drifts of sand that
 are only drawn; and the shading of whatever lies on a day's ground in low banks
 (`scenery/banks.ts`, `banked`: lit up the slope that faces the light, in shade down the other,
-with a shadow past its foot), which tundra's snow and the desert's sand both are. The desert's
+with a shadow past its foot), which tundra's snow and the desert's sand both are, and where each
+has drifted over the roads (`Drifts` there, lattice noise that says it in GLSL and in code alike,
+since a mark is left in one). The desert's
 ground is sand rippled across its wind, pans of pale dry ground cracked into plates where the
 sand lies thin (`desertPlates`, the cells of a scatter of points, nine hashes a texel), and past
 the edge the same cracks dark and wide.
@@ -1275,9 +1277,9 @@ leaving the rest bare as pans). It's only drawn: the sim's floor runs on under i
 kept or sent, and whoever stands on a mound stands in it, their feet sunk. A cover is its
 `height`, `lies(x, z)` (how much of that at a spot, in lattice noise, which the day's ground
 paints its slopes from in GLSL, so the shading is on a real slope) and `covers(x, z)` (whether it
-lies there at all, heaped or flat), its `print`, the colour of a print left in it, and its
-`footfall`, what a step in it sounds like in the
-place of the floor's own (`Footsteps`' `lying`; snow's is `snow`, four steps cut from a recording
+lies there at all, heaped or flat), `drifted(x, z, across)` (whether it has blown over a road
+there), its `print`, the colour of a mark left in it, and its `footfall`, what a step in it sounds
+like in the place of the floor's own (`Footsteps`' `lying`; snow's is `snow`, four steps cut from a recording
 of a walk through deep snow, each as long as a step on the floor and level with them, `lazy` and
 sent for as the room's day is one with a cover, `Footsteps.expect`; the desert's is `crunch`,
 sand's own). `scenery/Cover.ts` draws it (`CoverField`, made the first
@@ -1291,15 +1293,27 @@ the edge, a road, anything built, a building's plot, `PLOTS`), and its vertex sh
 wherever the day's ice may come to lie (`ponds`, from `iceShift`) and never higher than 8 cm
 under the camera, so Plankton's eye sees over it and a camera on the floor is never inside it.
 `Environment.heaped(x, z)` is how high it's drawn at a spot, from the heights each chunk keeps:
-a body's shadow is laid that high (`placeShadow`), and so is a print. Prints
-(`render/Prints.ts`) are left in a cover at each footfall the footsteps report (`Footsteps`'
-`treads`, so never a ghost's nor a gait that's a loop; `Environment.tread`, wherever a foot
-comes down in the cover, `trodden`: on the bare floor where it lies, off the roads and off ice
-and frost, which is where a step sounds as its `footfall` too): a boot's print sized to the body,
-in the cover's `print`, fading out over its last 8 of 25 s, the newest 384 kept in one mesh, each client's own. Known
-and accepted: a mound's top hides the lower third of Plankton from others (he's 28 cm), and with
+a body's shadow is laid that high (`placeShadow`), and so is a mark left in it (below).
+Known and accepted: a mound's top hides the lower third of Plankton from others (he's 28 cm), and with
 no depth written a far slope can be drawn over a near crest, which at this height is under a
 pixel or two.
+
+**Marks.** What's soft underfoot takes the mark of what goes over it (`Environment.trodden`, the one
+rule, for a foot, a tire and what a step sounds like alike: a `Soft`, its `print`, the colour of a
+mark in it, and its `footfall`): a day's cover wherever it's drawn, on the bare floor, drifted over
+a road (a deck's too) or caked on the top of something built (Caps, below: the terrace, a keep's
+roof), and the sand of SpongeBob's dune on any day and by night. Nothing on ice, frost, a boost
+pad or grass, nor on what only a model draws (the Krusty Krab's roof), whose top the sim has only
+roughly. Prints (`render/Prints.ts`) are left at each footfall the footsteps report (`Footsteps`'
+`treads`, so never a ghost's nor a gait that's a loop; `Environment.tread`): a boot's print sized
+to the body, left out where it would hang off a step. Tracks (`render/TireTracks.ts`) are left by a
+kart's back tires where they're drawn, for as long as the kart is down on the ground
+(`KartEffects`), so a hop is a gap in them: strips of tread, each stretched along with its tire
+while it goes straight, and the next begun where it ends as the tire bends. Both are `Marks`
+(`render/Marks.ts`): one mesh, made as the first is left (0.3 MB for tracks), of the newest 384
+prints or 2,048 strips, each lit as its ground is, fading out over its last 8 of 25 s. They're each
+client's own, and none is worked out further than `SIGHT` from the camera; nearer, what's under a
+tire is looked up each 12 cm it rolls, about 4 µs a time.
 
 **Caps.** A day can cake whatever is open to the sky (its `caps`, `days.ts`, a colour: tundra's
 snow), for as much of the day's ground as shows (`Lighting.shown`). It's paint, on the materials
@@ -2307,7 +2321,8 @@ of both as each spark is reached, all kept in the kart's own frame so they stay 
 speed; and flames out of the mouths of its exhaust pipes through a boost, streaked the colour of
 the spark its drift was let go on (`turbo.spark`; a trick's are plain fire); and through a trick
 its twinkles, four-pointed stars that swell and are gone, a burst round it that turns with its
-twirl and a trail of them left along its flight. A knock that costs it
+twirl and a trail of them left along its flight; and its back tires' tracks in snow and sand (see
+Scenery, Marks). A knock that costs it
 wrenches flashes it grey and is heard (`Driving.onKnock`), and one blowing up (`boom`) is a blast
 (`render/Blast.ts`: a flash, fire, smoke and bits) and its sound (what's heard of a kart is said
 further down). `game/Driving.ts` is

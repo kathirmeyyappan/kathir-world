@@ -5,7 +5,7 @@
 // sim's (the shared package's sim/ice.ts), drawn over any icy day's ground by ice.ts.
 import { latticeNoise } from '@world/shared';
 import { ROAD } from './asphalt';
-import { SUNWARD } from './banks';
+import { SUNWARD, driftDepth, driftedOver, type Drifts } from './banks';
 import { TEXEL, css, glsl, glslOf } from './colours';
 import type { Day } from './days';
 
@@ -59,6 +59,9 @@ function snowy(x: number, z: number): boolean {
   const { apart, shift, bare, ragged } = HOLLOWS;
   return heaped(x, z) > 0 || latticeNoise(x / apart, z / apart, shift) < bare - ragged;
 }
+
+// The snow blown over the roads.
+const DRIFTS: Drifts = { apart: 9, shift: [37, 88], side: 0.2, power: 3 };
 
 const GROUND = `
 float tundraHeaped(vec2 q) {
@@ -114,14 +117,7 @@ vec3 tundraWild(vec2 p, float detail) {
   return mix(far, hash21(t + 57.0) < thin ? scree : drift, detail);
 }
 
-// How deep the snow lies on a road at q, from 0 where there's none to 1 on a drift's flat top:
-// blown in from its sides in drifts, with a few out in its middle.
-float tundraDrift(vec2 q, float across) {
-  float side = clamp(across / 10.0, 0.0, 1.0);
-  float lying = vnoise(q / 9.0 + 71.0) + 0.2 * side * side * side - 0.8;
-  return clamp(lying / 0.03, 0.0, 1.0);
-}
-
+${driftDepth('tundraDrift', DRIFTS)}
 // A road: asphalt with drifts of snow banked on it, and the lines along its sides the yellow of
 // its dashes, which shows against snow, kept clear.
 vec3 tundraRoad(Surface s) {
@@ -196,7 +192,14 @@ export const TUNDRA: Day = {
     cloudShade: [0.36, 0.36, 0.52],
   },
   ground: GROUND,
-  cover: { height: MOUNDS.height, lies: heaped, covers: snowy, footfall: 'snow', print: [0.85, 0.9, 1] },
+  cover: {
+    height: MOUNDS.height,
+    lies: heaped,
+    covers: snowy,
+    drifted: (x, z, across) => driftedOver(DRIFTS, x, z, across),
+    footfall: 'snow',
+    print: [0.85, 0.9, 1],
+  },
   caps: C.snowLight,
   air: {
     colour: [0.72, 0.8, 0.93],

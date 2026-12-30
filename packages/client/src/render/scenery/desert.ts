@@ -4,7 +4,7 @@
 // dunes have height, which is only drawn (Cover.ts): the floor under them is flat to the sim.
 import { latticeNoise } from '@world/shared';
 import { ROAD } from './asphalt';
-import { SUNWARD } from './banks';
+import { SUNWARD, driftDepth, driftedOver, type Drifts } from './banks';
 import { TEXEL, css, glsl, glslOf } from './colours';
 import type { Day } from './days';
 
@@ -65,6 +65,9 @@ function sandy(x: number, z: number): boolean {
   const { apart, shift, bare, ragged } = PANS;
   return heaped(x, z) > 0 || latticeNoise(x / apart, z / apart, shift) < bare - ragged;
 }
+
+// The sand blown over the roads.
+const DRIFTS: Drifts = { apart: 8, shift: [59, 14], side: 0.3, power: 2 };
 
 const GROUND = `
 // Dry ground cracked into plates, a plate to a unit of p: how near a crack p is (0 on one), and
@@ -161,14 +164,7 @@ vec3 desertWild(vec2 p, float detail) {
   return mix(far, col, detail);
 }
 
-// How deep the sand lies on a road at q, from 0 where there's none to 1 on a drift's flat top:
-// blown in from its sides in drifts, with a few out in its middle.
-float desertDrift(vec2 q, float across) {
-  float side = clamp(across / 10.0, 0.0, 1.0);
-  float lying = vnoise(q / 8.0 + 71.0) + 0.3 * side * side - 0.8;
-  return clamp(lying / 0.03, 0.0, 1.0);
-}
-
+${driftDepth('desertDrift', DRIFTS)}
 // A road: asphalt dusted with sand toward its sides, with drifts of it banked on top.
 vec3 desertRoad(Surface s) {
   vec3 col = asphalt(s);
@@ -245,7 +241,14 @@ export const DESERT: Day = {
     cloudShade: [0.46, 0.28, 0.4],
   },
   ground: GROUND,
-  cover: { height: DUNES.height, lies: heaped, covers: sandy, footfall: 'crunch', print: C.sandDeep },
+  cover: {
+    height: DUNES.height,
+    lies: heaped,
+    covers: sandy,
+    drifted: (x, z, across) => driftedOver(DRIFTS, x, z, across),
+    footfall: 'crunch',
+    print: C.sandDeep,
+  },
   air: {
     colour: [0.84, 0.66, 0.4],
     wind: WIND,

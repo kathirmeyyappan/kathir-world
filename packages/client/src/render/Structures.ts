@@ -179,6 +179,11 @@ function skyOver(world: Structures, s: Structure): Sky | null {
   return { top: clear >= OPEN, sides };
 }
 
+// Whether a day cakes the top of `s` (Caps.ts), as it's drawn.
+export function topCaked(world: Structures, s: Structure): boolean {
+  return !s.hidden && skyOver(world, s)?.top === true;
+}
+
 function material(scene: Scene, look: Look): StandardMaterial {
   if (look in MATERIALS) return paintedMaterial(scene, look, (ctx) => paintMaterial(ctx, look as StructureMaterial));
   const mat = unlit(scene, look);
