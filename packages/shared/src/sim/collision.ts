@@ -57,7 +57,8 @@ const OVER_TOP = 1.2;
 const RAY_STRETCH = 4 * CELL;
 
 // The part of a player that meets structures: a vertical cylinder from feet to head. Anything
-// whose top is at or below `reach` (the feet plus a step) is ground, not a wall.
+// whose top is at or below `reach` (the feet plus a step, which can be over a small body's head) is
+// ground, not a wall.
 export interface Body {
   head: number;
   reach: number;
@@ -499,12 +500,13 @@ export class Structures {
   move(pos: Vec3, dx: number, dz: number, body: Body): void {
     const r = body.radius;
     const slab = this.ground.edge(pos.x + dx / 2, pos.z + dz / 2, body.reach) < r + Math.hypot(dx, dz);
+    const g = girth(body);
     const near = this.near(
-      Math.min(pos.x, pos.x + dx) - r,
-      Math.min(pos.z, pos.z + dz) - r,
-      Math.max(pos.x, pos.x + dx) + r,
-      Math.max(pos.z, pos.z + dz) + r,
-      body.reach,
+      Math.min(pos.x, pos.x + dx) - g,
+      Math.min(pos.z, pos.z + dz) - g,
+      Math.max(pos.x, pos.x + dx) + g,
+      Math.max(pos.z, pos.z + dz) + g,
+      Math.min(body.reach, body.head),
       body.head,
     );
     if (near.length === 0 && !slab) {
@@ -531,11 +533,12 @@ export class Structures {
   // Whether any structure that is a wall to `body` comes within its radius of (x, z).
   touches(x: number, z: number, body: Body): boolean {
     const r = body.radius;
+    const g = girth(body);
     if (this.ground.edge(x, z, body.reach) < r - 1e-6) return true; // a slab's side
-    for (const p of this.near(x - r, z - r, x + r, z + r, body.reach, body.head)) {
+    for (const p of this.near(x - g, z - g, x + g, z + g, Math.min(body.reach, body.head), body.head)) {
       const [lx, lz] = local(p, x, z);
       if (p.rock) {
-        if (rockBeside(p, lx, lz, { ...body, radius: r * (1 - GRAZE) })) return true;
+        if (rockBeside(p, lx, lz, body, g * (1 - GRAZE))) return true;
         continue;
       }
       const qx = Math.max(-p.hw, Math.min(p.hw, lx));
@@ -821,7 +824,13 @@ function pushOut(p: Placed, pos: Vec3, body: Body): void {
   pos.z += wz;
 }
 
-const GRAZE = 0.05; // of a body's radius it can be into rock's slopes and still count as clear of them
+// How far round a body rock is a wall to it, metres. A slope is a wall by how much it rises across
+// that, so a body thinner than a player's is no better at climbing one.
+function girth(body: Body): number {
+  return Math.max(PLAYER_RADIUS, body.radius);
+}
+
+const GRAZE = 0.05; // of a body's girth it can be into rock's slopes and still count as clear of them
 const PASSES = 3; // times a body is pushed out of rock: one for each side of a corner, and one over
 
 // Pushes the body's circle out of terrain where it's a wall to it, which it is by how it slopes and
@@ -831,7 +840,7 @@ function pushOutOfRock(p: Placed, pos: Vec3, body: Body): void {
   if (p.base >= body.head || p.base + p.height <= body.reach) return;
   for (let pass = 0; pass < PASSES; pass++) {
     const [lx, lz] = local(p, pos.x, pos.z);
-    const beside = rockBeside(p, lx, lz, body);
+    const beside = rockBeside(p, lx, lz, body, girth(body));
     if (!beside) return;
     const [wx, wz] = world(p, beside.out[0] * beside.by, beside.out[1] * beside.by);
     pos.x += wx;
@@ -839,7 +848,7 @@ function pushOutOfRock(p: Placed, pos: Vec3, body: Body): void {
   }
 }
 
-// The nearest of terrain that's a wall to a body at a local point, within its radius: the way out
+// The nearest of terrain that's a wall to a body at a local point, within `r` of it: the way out
 // of it, level and square to its slope, and how many metres that way the body's side is clear of
 // it. Null with none.
 function rockBeside(
@@ -847,8 +856,8 @@ function rockBeside(
   lx: number,
   lz: number,
   body: Body,
+  r: number,
 ): { out: readonly [number, number]; by: number } | null {
-  const r = body.radius;
   const at = (dx: number, dz: number) =>
     Math.abs(lx + dx) <= p.hw && Math.abs(lz + dz) <= p.hd && blocks(p, lx + dx, lz + dz, body);
   if (at(0, 0)) {

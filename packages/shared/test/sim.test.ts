@@ -53,6 +53,9 @@ import {
   stepPickups,
   createItem,
   createPlayer,
+  WALKER,
+  buildOf,
+  type Structure,
   MAX_HEARTS,
   fallDamage,
   createRng,
@@ -566,6 +569,21 @@ test('a wall stops a player, who slides along it', () => {
   assert.ok(p.pos.x > 3 && p.pos.z < 4.5, 'walking into it at an angle slides along it');
 });
 
+test('a small look goes under what stops the standard body, up to its own width from a wall, and only grows where there is room', () => {
+  const board: Structure = { kind: 'box', x: 0, z: 5, y: 1.5, w: 20, d: 4, h: 0.4 };
+  const world = new Structures([board, { kind: 'box', x: 0, z: 12, w: 20, d: 0.4, h: 3 }]);
+  const [small, tall] = ['a', 'b'].map((id) => createPlayer(id, id, '#fff', { x: 0, y: EYE_HEIGHT, z: 0 }));
+  becomeAvatar(small, 'plankton');
+  walk(tall, 0, 60, world);
+  assert.ok(tall.pos.z < 3 - 0.3, `stopped at the board, at z ${tall.pos.z}`);
+  walk(small, 0, 45, world);
+  assert.ok(small.pos.z > 4 && small.pos.z < 6, `under it, at z ${small.pos.z}`);
+  assert.equal(WALKER.room(small, 'standard', world), null);
+  walk(small, 0, 120, world);
+  assert.ok(Math.abs(small.pos.z - (11.8 - buildOf('plankton').radius)) < 1e-3, `at the wall, z ${small.pos.z}`);
+  assert.ok(Math.abs(WALKER.room(small, 'standard', world)!.z - (11.8 - PLAYER_RADIUS)) < 1e-3);
+});
+
 test('a ramp carries a player up onto a platform, and they drop off its far edge', () => {
   const world = new Structures([
     ramp({ x: 0, z: 2 }, { x: 0, z: 10 }, 2, 3),
@@ -937,15 +955,15 @@ test('a dragon climbs straight out of the ground, flies forward where it looks i
   fly(q, 120, { my: 1, yaw: 0 }, door);
   const stop = 5 - LIGHT.headRadius; // the head's edge at the wall
   assert.ok(q.pos.z > stop - 0.5 && q.pos.z < stop + 0.01, `stopped at the door, z ${q.pos.z.toFixed(2)}`);
-  assert.ok(!DRAGON.fits('light-dragon', { x: 0, y: EYE_HEIGHT, z: 4 }, door), 'no room to rise beside a wall');
+  const r = createPlayer('f', 'f', '#fff', { x: 0, y: EYE_HEIGHT, z: 0 });
   assert.ok(
-    !DRAGON.fits(
-      'light-dragon',
-      { x: 0, y: EYE_HEIGHT, z: 0 },
-      new Structures(building({ x: 0, z: 0, w: 8, d: 8, h: 3, doorHeight: 2.2 })),
-    ),
+    !DRAGON.room(createPlayer('f', 'f', '#fff', { x: 0, y: EYE_HEIGHT, z: 4 }), 'light-dragon', door),
+    'no room to rise beside a wall',
   );
-  assert.ok(DRAGON.fits('light-dragon', { x: 0, y: EYE_HEIGHT, z: 0 }, door));
+  assert.ok(
+    !DRAGON.room(r, 'light-dragon', new Structures(building({ x: 0, z: 0, w: 8, d: 8, h: 3, doorHeight: 2.2 }))),
+  );
+  assert.ok(DRAGON.room(r, 'light-dragon', door));
 
   // Back on foot eye to eye, with the life kept up to a walker's full, and the fall from there is
   // the walker's.

@@ -750,7 +750,8 @@ export function crystalsOf({ u, y, v, size, out, many }: Cluster): Crystal[] {
 }
 
 // What of a spike or a crystal off a floor is bumped into: blocks one on another up the middle of it,
-// each as wide as it is there and too tall to be a stair up it.
+// each as wide as it is at the block's foot, so the smallest look's eyes stay out of it, and too tall
+// to be a stair up it.
 const BLOCK = 0.8; // metres
 const BLUNT = 0.9; // of the way up it that they go
 const SQUARED = 0.85; // of its radius that a block reaches to each side
@@ -761,7 +762,7 @@ function blocksUp(from: number, to: number, at: (y: number) => Omit<Ring, 'up'>)
   const h = (to - from) / many;
   return Array.from({ length: many }, (_, k) => {
     const y = from + k * h;
-    const { u, v, radius } = at(y + h / 3);
+    const { u, v, radius } = at(y);
     const w = 2 * SQUARED * radius;
     return { kind: 'box', ...atMines(u, v), y, w, d: w, h, yaw: MINES_YAW + u, hidden: true };
   });

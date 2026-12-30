@@ -459,7 +459,10 @@ wire: server and client both build the world from that file.
 - Size things to the player: eyes at 1.7 m, head at 2.0 m, radius 0.35 m, steps up to 0.5 m climb on
   their own, and a running jump at the standard jump power lands on tops up to about 1.9 m (make
   anything meant to stop a jump 2.1 m or taller; Sulley's 1.2 rises 1.92 m, and may get over it). Doorways at least 1.2 m wide and 2.2 m tall; ramps no steeper than about 30°;
-  walls at least 0.3 m thick.
+  walls at least 0.3 m thick. That body is every look's to the structures but the smaller ones' (`buildOf`,
+  `sim/avatars.ts`): Plankton, Gary and Mike are as tall and as wide as their hitbox (Plankton a little wider, for his view's sake), so they go under a
+  sign or a table and right up to a wall, and a change into a bigger look is refused where it has no
+  room (`ClassSpec.room`). A bigger look is no bigger to them than the standard body, so it fits wherever a player does.
 - A person first comes in in `SPAWN_AREAS` (`content/regions.ts`: the middle of the main disc and
   its side facing the tower), and back from the dead (see Death and respawn) in
   `RESPAWN_AREAS` (half the time the main disc, otherwise the ground floor inside a building), each

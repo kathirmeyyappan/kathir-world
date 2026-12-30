@@ -44,7 +44,17 @@ import {
   TICK_RATE,
 } from './sim/constants';
 import { TELEPORT_USAGE, YOSHI_PARTY_USAGE, parseCommand, type BotCallArgs, type Command } from './commands';
-import { AVATARS, colourCalled, colourOf, eyeOf, poundOf, poundPower, strikeOf, type AvatarId } from './sim/avatars';
+import {
+  AVATARS,
+  buildOf,
+  colourCalled,
+  colourOf,
+  eyeOf,
+  poundOf,
+  poundPower,
+  strikeOf,
+  type AvatarId,
+} from './sim/avatars';
 import { classOf, heartsOf } from './sim/classes';
 import { findStrikeHits, resolveFire, strikeCone } from './sim/combat';
 import { crowdOf, stepInCrowd, type Bystander } from './sim/crowd';
@@ -1069,7 +1079,7 @@ export class Room {
   private teleport(seat: Seat, to: Vec3 | string | null): void {
     const me = seat.state;
     if (to === null) return this.refuse(seat, TELEPORT_USAGE);
-    if (typeof to !== 'string') return placeWalker(me, this.clearSpot(to));
+    if (typeof to !== 'string') return placeWalker(me, this.clearSpot(to, me.avatar));
     const called = this.players.filter((p) => p !== me && p.name.toLowerCase() === to.toLowerCase());
     if (called.length > 0) return placeWalker(me, this.beside(called[Math.floor(this.rng() * called.length)]));
     const area = areaCalled(to);
@@ -1086,6 +1096,12 @@ export class Room {
       this.refuse(seat, why);
       return false;
     }
+    const at = this.roomAs(seat.state, avatar);
+    if (!at) {
+      this.refuse(seat, `no room for ${avatar} here`);
+      return false;
+    }
+    seat.state.pos = { ...at };
     becomeAvatar(seat.state, avatar, colour);
     this.storm(seat);
     return true;
@@ -1118,16 +1134,22 @@ export class Room {
     }
   }
 
-  // A bot's look can't be changed, the dead stay what they died as, and a new class needs room
-  // for its body.
+  // A bot's look can't be changed, and the dead stay in the class they died in.
   private cantBecome(me: PlayerState, avatar: AvatarId, color: string): string | null {
     if (me.avatarLocked) return `you're ${me.avatar} for good`;
     if (me.avatar === avatar && color === me.color) return `you're already ${avatar}`;
-    const to = classOf(avatar);
-    if (to === classOf(me.avatar)) return null;
-    if (me.dead) return "not while you're dead";
-    if (!to.fits(avatar, me.pos, this.structures)) return `no room for ${avatar} here`;
+    if (me.dead && classOf(avatar) !== classOf(me.avatar)) return "not while you're dead";
     return null;
+  }
+
+  // Where `me` goes as `avatar` (the eye point), null with no room: where they are, unless it's a
+  // new class or a bigger body, which has to fit there. A kart seats anyone.
+  private roomAs(me: PlayerState, avatar: AvatarId): Vec3 | null {
+    const [was, build] = [buildOf(me.avatar), buildOf(avatar)];
+    const bigger = build.height > was.height || build.radius > was.radius;
+    const to = classOf(avatar);
+    if (me.dead || me.riding || (to === classOf(me.avatar) && !bigger)) return me.pos;
+    return to.room(me, avatar, this.structures);
   }
 
   // "/circle-bot -t 60 -n bob" or "/sniper-bot -s tung --target kat": ask the host to start a bot
@@ -1303,11 +1325,11 @@ export class Room {
     return spot;
   }
 
-  // Where a walker sent to `feet` goes, clear of whatever is there (Structures.clearOf): the eye point.
-  private clearSpot(feet: Vec3): Vec3 {
-    const clear = this.structures.as('walker', () =>
-      this.structures.clearOf(feet, EYE_HEIGHT + CAPSULE_TOP, PLAYER_RADIUS),
-    );
+  // Where a walker in `avatar` sent to `feet` goes, clear of whatever is there (Structures.clearOf):
+  // the eye point.
+  private clearSpot(feet: Vec3, avatar: AvatarId): Vec3 {
+    const { height, radius } = buildOf(avatar);
+    const clear = this.structures.as('walker', () => this.structures.clearOf(feet, height, radius));
     return { ...clear, y: clear.y + EYE_HEIGHT };
   }
 
