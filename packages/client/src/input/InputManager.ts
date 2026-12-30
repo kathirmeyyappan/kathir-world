@@ -12,7 +12,7 @@ import {
   type InputFrame,
   type ItemAction,
 } from '@world/shared';
-import { useDevice } from './controls';
+import { device, useDevice } from './controls';
 import { Pad, type Stick } from './Pad';
 
 const LOOK_SENSITIVITY = 0.002;
@@ -25,7 +25,7 @@ const LOCK_SETTLE_MS = 150;
 const MAX_EVENT_MOTION = 400;
 const LEAN_PX = 45; // the mouse's travel from the middle to leaning all the way over
 const STICK_LEAN = 0.55; // of the right stick's travel, to lean all the way over
-const SPRING = 3.5; // leans a second one let go comes back to the middle at: slow enough that a flick and letting go of the wheel together still picks
+const SPRING = 3.5; // how fast the lean of a stick let go comes back to the middle, leans/s: slow enough that letting go of the wheel with it still picks
 const PAD_LOOK_SPEED = 3.2; // rad/s the view turns with the right stick full over, before its curve
 
 // How a frame's movement is read: a walker's one direction, no faster on a diagonal; a dragon's
@@ -221,15 +221,17 @@ export class InputManager {
     if (!on) this.stickSpent = true;
   }
 
-  // The lean goes with the mouse, or is where the stick is held, and springs back to the middle as
-  // soon as neither has it out.
+  // The lean goes with the mouse and stays where it's left, or is where the stick is held and
+  // springs back to the middle as it's let go.
   private moveLean(lean: Stick, dt: number): void {
+    if (device() !== 'pad') {
+      this.lean = leanOf(lean.x + this.lookDx / LEAN_PX, lean.y - this.lookDy / LEAN_PX);
+      return;
+    }
     const { x, y } = this.pad.right;
     const out = Math.hypot(lean.x, lean.y);
     const sprung = Math.max(0, out - SPRING * dt);
-    if (this.lookDx !== 0 || this.lookDy !== 0)
-      this.lean = leanOf(lean.x + this.lookDx / LEAN_PX, lean.y - this.lookDy / LEAN_PX);
-    else if (Math.hypot(x, y) / STICK_LEAN >= sprung) this.lean = leanOf(x / STICK_LEAN, y / STICK_LEAN);
+    if (Math.hypot(x, y) / STICK_LEAN >= sprung) this.lean = leanOf(x / STICK_LEAN, y / STICK_LEAN);
     else this.lean = { x: (lean.x * sprung) / out, y: (lean.y * sprung) / out };
   }
 
