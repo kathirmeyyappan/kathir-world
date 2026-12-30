@@ -154,7 +154,7 @@ export function splinters(engine: Engine, at: Vector3, length: number): void {
 }
 
 // A soft disc of white fading out to its edge, `pixels` across: a puff of mist or smoke, or a glow,
-// under a particle system's colours. The system's own, disposed with it.
+// in the colours of whatever it's made for, a particle system or a material. Its own, disposed with it.
 export function softDisc(engine: Engine, pixels = 32): DynamicTexture {
   const texture = new DynamicTexture('soft-disc', pixels, engine.scene, false, Texture.BILINEAR_SAMPLINGMODE);
   texture.hasAlpha = true;
