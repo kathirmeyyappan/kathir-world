@@ -1,4 +1,4 @@
-// How a sticky session finds its container, as a picture 640 across and 360 down
+// How a sticky session finds its container, as a picture
 // (https://modal.com/docs/guide/sticky-sessions): what's in it and the ways between them.
 import type { Point } from './pen';
 
@@ -10,6 +10,7 @@ interface Plan {
   wires: [Tint, ...Point[]][];
   words: [Tint, words: string, x: number, y: number][];
 }
+export const PICTURE = { w: 640, h: 360 } as const;
 export const SESSIONS: Plan = {
   planes: [
     ['Routing Plane', 128, 88, 240, 200],

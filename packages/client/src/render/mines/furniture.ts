@@ -20,12 +20,21 @@ import { TELEVISED, onAtlas } from './art';
 import { Facets, OF, type Spot, type Triple } from './facets';
 
 // A box of a piece, in its frame, which may be turned: `tilt` radians back over its back bottom edge,
-// or `lean` to its right over the middle of its foot.
+// or `lean` to its right over the middle of its foot. One that's `stuffed` has its edges rounded by that
+// many metres and its faces bulging, all but its `flat` ones, which are against something and not drawn.
 interface Part extends FrameBox {
   of: number;
   tilt?: number;
   lean?: number;
+  stuffed?: number;
+  flat?: readonly Face[];
 }
+type Face = 'back' | 'front' | 'left' | 'right' | 'bottom' | 'top';
+const FACES: readonly (readonly [Face, Face])[] = [
+  ['back', 'front'],
+  ['left', 'right'],
+  ['bottom', 'top'],
+];
 // What a piece shows on a flat face a hair proud of `out`: what each pixel of it goes by, at shares
 // of the way across it and down it as it's looked at. One on a part that's turned turns with it.
 interface Screen {
@@ -47,12 +56,9 @@ const ARM = 0.44;
 const CUSHIONS = 4;
 const cushion = (2 * half - 2 * ARM) / CUSHIONS;
 const seatOf = (k: number): FrameBox['right'] => [
-  -half + ARM + k * cushion + 0.02,
-  -half + ARM + (k + 1) * cushion - 0.02,
+  -half + ARM + k * cushion + 0.005,
+  -half + ARM + (k + 1) * cushion - 0.005,
 ];
-const pillow = (from: number, tilt: number): Part => ({
-  ...{ of: OF.pillow, out: [COUCH.back + 0.18, COUCH.back + 0.34], right: [from, from + 0.52], up: [0.54, 0.98], tilt },
-});
 const SLATS = 5;
 const LID: Part = { of: OF.grey, out: [-0.15, -0.135], right: [-0.24, 0.24], up: [0.435, 0.76], tilt: 0.22 };
 const PARTS: Record<Furnishing, Part[]> = {
@@ -60,18 +66,18 @@ const PARTS: Record<Furnishing, Part[]> = {
     { of: OF.cloth, out: [BACK + 0.06, FRONT - 0.08], right: [-half + 0.05, half - 0.05], up: [0.1, 0.3] },
     ...pair({ of: OF.wood, out: [FRONT - 0.24, FRONT - 0.12], right: [half - 0.24, half - 0.12], up: [0, 0.1] }),
     { of: OF.cloth, out: [BACK, BACK + 0.26], right: [-half + 0.05, half - 0.05], up: [0.1, 0.96] },
-    ...pair({ of: OF.cloth, out: [BACK, FRONT - 0.03], right: [half - ARM + 0.02, half], up: [0.1, 0.76] }),
+    ...pair({
+      ...{ of: OF.cloth, out: [BACK, FRONT - 0.03], right: [half - ARM + 0.02, half], up: [0.1, 0.74] },
+      ...{ stuffed: 0.1, flat: ['bottom'] },
+    }),
     ...row(CUSHIONS, (k) => ({
-      of: OF.cloth,
-      out: [BACK + 0.26, FRONT],
-      right: seatOf(k),
-      up: [0.3, COUCH.seat + 0.02],
+      ...{ of: OF.cloth, out: [BACK + 0.26, FRONT], right: seatOf(k), up: [0.3, COUCH.seat - 0.04] },
+      ...{ stuffed: 0.08, flat: ['bottom', 'back'] },
     })),
     ...row(CUSHIONS, (k) => ({
-      ...{ of: OF.cloth, out: [BACK + 0.32, COUCH.back + 0.22], right: seatOf(k), up: [0.54, 1.1], tilt: 0.16 },
+      ...{ of: OF.cloth, out: [BACK + 0.3, COUCH.back + 0.22], right: seatOf(k), up: [0.52, 1.1], tilt: 0.16 },
+      ...{ stuffed: 0.1, flat: ['bottom'] },
     })),
-    pillow(half - 1.12, 0.3),
-    pillow(-half + 0.56, 0.34),
   ],
   'lawn-chair': [
     // Its back a fan of slats, the middle one tallest.
@@ -160,6 +166,22 @@ function screensOf(what: Furnishing, seed: number): Screen[] {
   }
 }
 
+// A pillow leant on the couch's back: how far along it, and the radians it's turned, leant back and
+// tipped to a side.
+interface Pillow {
+  right: number;
+  turn: number;
+  tilt: number;
+  roll: number;
+}
+// Metres from its middle to its sides and to its front, and the share of the first its sides draw in
+// by between its corners.
+const PILLOW = { half: 0.34, plump: 0.25, pinch: 0.13 } as const;
+const PILLOWS: Pillow[] = [
+  { right: half - 0.8, turn: 0.32, tilt: 0.3, roll: 0.05 },
+  { right: -half + 0.79, turn: -0.26, tilt: 0.36, roll: -0.09 },
+];
+
 type Local = readonly [out: number, right: number, up: number];
 const turned = ({ out, right, up, tilt = 0, lean = 0 }: Part, [o, r, y]: Local): Local => {
   const [po, py] = [o - out[0], y - up[0]];
@@ -186,28 +208,132 @@ const SQUARE = [
 const SHADED = 0.6;
 const openAt = ([, y]: Spot): number => 0.55 + 0.45 * Math.min(1, (y - HALL.floor) / SHADED);
 
-function drawPart(facets: Facets, piece: Furniture, part: Part): void {
+// A corner of a piece of something round: the way it faces there, how much of all light gets to it
+// and where it is on what's drawn on it.
+interface Corner {
+  at: Spot;
+  faces: Spot;
+  open: number;
+  drawn?: readonly [number, number];
+}
+function addRound(facets: Facets, of: number, corners: readonly Corner[]): void {
+  const cornerOf = (at: Spot) => corners.find((corner) => corner.at === at) ?? corners[0];
+  facets.add({
+    ...{ corners: corners.map(({ at }) => at), out: corners[0].faces, of },
+    facing: (at) => cornerOf(at).faces,
+    open: (at) => cornerOf(at).open,
+    drawn: (at) => cornerOf(at).drawn ?? [0, 0],
+  });
+}
+
+const BULGE = 0.07; // of the shorter way across a stuffed face, how far its middle stands out
+const SPREAD = 0.45; // how far the way it faces at its corners leans out from the way it does there
+
+function drawStuffed(facets: Facets, piece: Furniture, part: Part, round: number): void {
   const [spot, way] = [spotOf(piece), wayOf(piece)];
   const spans = [part.out, part.right, part.up];
   const still = { ...part, out: [0, 0], right: [0, 0], up: [0, 0] } as const;
-  const [across, up] = [(part.right[0] + part.right[1]) / 2, (part.up[0] + part.up[1]) / 2];
+  const drawn = (axis: number, side: number) => !part.flat?.includes(FACES[axis][side]);
+  // The corner of its face on `axis` that's toward these sides, in from each edge that's rounded.
+  const cornerOf = (axis: number, sides: readonly number[]): Corner => {
+    const along = (k: number) =>
+      spans[k][sides[k]] - (k !== axis && drawn(k, sides[k]) ? round * (2 * sides[k] - 1) : 0);
+    const toward = (k: number) => ((2 * sides[k] - 1) * (k === axis ? 1 : SPREAD)) / Math.hypot(1, SPREAD, SPREAD);
+    const at = spot(turned(part, [along(0), along(1), along(2)]));
+    return { at, faces: way(turned(still, [toward(0), toward(1), toward(2)])), open: 0.72 * openAt(at) };
+  };
+  const toSides = (sides: Record<number, number>) => [sides[0], sides[1], sides[2]];
+  for (const axis of [0, 1, 2]) {
+    const [b, c] = [(axis + 1) % 3, (axis + 2) % 3];
+    for (const side of [0, 1]) {
+      if (!drawn(axis, side)) continue;
+      const rim = SQUARE.map(([p, q]) => cornerOf(axis, toSides({ [axis]: side, [b]: p, [c]: q })));
+      const middle = spans.map(([from, to]) => (from + to) / 2);
+      const across = Math.min(spans[b][1] - spans[b][0], spans[c][1] - spans[c][0]);
+      middle[axis] = spans[axis][side] + (2 * side - 1) * BULGE * across;
+      const out = [0, 1, 2].map((k) => (k === axis ? 2 * side - 1 : 0));
+      const at = spot(turned(part, [middle[0], middle[1], middle[2]]));
+      const top = { at, faces: way(turned(still, [out[0], out[1], out[2]])), open: openAt(at) };
+      rim.forEach((corner, k) => addRound(facets, part.of, [corner, rim[(k + 1) % 4], top]));
+    }
+    // The edges along this axis, each between the two faces that meet there.
+    for (const [p, q] of SQUARE) {
+      if (!drawn(b, p) || !drawn(c, q)) continue;
+      const [from, to] = [0, 1].map((end) => toSides({ [axis]: end, [b]: p, [c]: q }));
+      addRound(facets, part.of, [cornerOf(b, from), cornerOf(b, to), cornerOf(c, to), cornerOf(c, from)]);
+    }
+  }
+  for (const end of [0, 1])
+    for (const [p, q] of SQUARE)
+      if (drawn(0, end) && drawn(1, p) && drawn(2, q))
+        addRound(
+          ...([facets, part.of] as const),
+          [0, 1, 2].map((axis) => cornerOf(axis, [end, p, q])),
+        );
+}
+
+function drawPart(facets: Facets, piece: Furniture, part: Part): void {
+  if (part.stuffed) return drawStuffed(facets, piece, part, part.stuffed);
+  const [spot, way] = [spotOf(piece), wayOf(piece)];
+  const spans = [part.out, part.right, part.up];
+  const still = { ...part, out: [0, 0], right: [0, 0], up: [0, 0] } as const;
   for (const axis of [0, 1, 2] as const)
     for (const side of [0, 1] as const) {
       if (axis === 2 && side === 0 && part.up[0] === 0) continue;
       const [b, c] = [(axis + 1) % 3, (axis + 2) % 3];
-      const drawn = new Map<Spot, [number, number]>();
-      for (const [p, q] of SQUARE) {
+      const corners = SQUARE.map(([p, q]) => {
         const at: [number, number, number] = [0, 0, 0];
         [at[axis], at[b], at[c]] = [spans[axis][side], spans[b][p], spans[c][q]];
-        drawn.set(spot(turned(part, at)), [across - at[1], up - at[2]]);
-      }
+        return spot(turned(part, at));
+      });
       const out: [number, number, number] = [0, 0, 0];
       out[axis] = 2 * side - 1;
-      facets.add({
-        ...{ corners: [...drawn.keys()], out: way(turned(still, out)), of: part.of, open: openAt },
-        drawn: (at) => drawn.get(at) ?? [0, 0],
-      });
+      facets.add({ corners, out: way(turned(still, out)), of: part.of, open: openAt });
     }
+}
+
+const spun = (x: number, y: number, by: number): [number, number] => [
+  x * Math.cos(by) - y * Math.sin(by),
+  y * Math.cos(by) + x * Math.sin(by),
+];
+const ACROSS = 4; // cells across a pillow
+
+// Two plump faces, the front with the logo on it, meeting in a seam round the edge.
+function drawPillow(facets: Facets, piece: Furniture, { right, turn, tilt, roll }: Pillow): void {
+  const [spot, way] = [spotOf(piece), wayOf(piece)];
+  const leant = ([o, r, y]: Local): Local => {
+    const [r1, y1] = spun(r, y, -roll);
+    const [o2, y2] = spun(o, y1, tilt);
+    const [o3, r3] = spun(o2, r1, -turn);
+    return [o3, r3, y2];
+  };
+  const slope = PILLOW.plump / PILLOW.half;
+  for (const side of [1, -1]) {
+    // A corner of its cells, `a` and `b` a quarter turn either way from its middle to its seam.
+    const cornerAt = (a: number, b: number): Corner => {
+      const r = PILLOW.half * Math.sin(a) * (1 - PILLOW.pinch * Math.cos(b) ** 2);
+      const y = PILLOW.half * Math.sin(b) * (1 - PILLOW.pinch * Math.cos(a) ** 2);
+      const thick = Math.cos(a) * Math.cos(b);
+      const [o1, r1, y1] = leant([side * PILLOW.plump * thick, r, y]);
+      const at = spot([COUCH.back + 0.39 + o1, right + r1, COUCH.seat + 0.3 + y1]);
+      // Never quite edge on, so the seam is a crease.
+      const [p, q] = [0.85 * a, 0.85 * b];
+      const [fo, fr, fy] = [
+        side * Math.cos(p) * Math.cos(q),
+        slope * Math.sin(p) * Math.cos(q) ** 2,
+        slope * Math.sin(q) * Math.cos(p) ** 2,
+      ];
+      const long = Math.hypot(fo, fr, fy);
+      const faces = way(leant([fo / long, fr / long, fy / long]));
+      return { at, faces, open: openAt(at) * (0.45 + 0.55 * thick), drawn: [-r, -y] };
+    };
+    const turnAt = (n: number) => Math.PI * (n / ACROSS - 0.5);
+    for (let i = 0; i < ACROSS; i++)
+      for (let j = 0; j < ACROSS; j++) {
+        const cell = SQUARE.map(([p, q]) => cornerAt(turnAt(i + p), turnAt(j + q)));
+        addRound(facets, side > 0 ? OF.pillow : OF.shell, cell);
+      }
+  }
 }
 
 function drawScreen(facets: Facets, piece: Furniture, { of, on, out, right, up, shows }: Screen): void {
@@ -222,6 +348,7 @@ export function furnish(facets: Facets): void {
   facets.box(MINES_CARPET, OF.carpet, 0, (axis, way) => axis === 1 && way < 0);
   for (const [k, piece] of MINES_FURNITURE.entries()) {
     for (const part of PARTS[piece.what]) drawPart(facets, piece, part);
+    if (piece.what === 'couch') for (const pillow of PILLOWS) drawPillow(facets, piece, pillow);
     for (const screen of screensOf(piece.what, k)) drawScreen(facets, piece, screen);
   }
 }
