@@ -60,6 +60,10 @@ const over = (a: number, b: number) => (c: Corner) => c.heights[a] - c.heights[b
 // Where there's rock between the levels, and where there's none: the lower one opens into the upper.
 const parted = (c: Corner) => over(FLOOR, LOW_ROOF)(c) + 1e-3;
 const joined = (c: Corner) => -parted(c);
+// Where the rock over the upper level comes down through what's between the two, so the lower one's roof is
+// that, and where it doesn't.
+const dipped = (c: Corner) => over(LOW_ROOF, ROOF)(c) - 1e-3;
+const clear = (c: Corner) => -dipped(c);
 const indoors = (c: Corner) => insideHill(c.u, c.v);
 const outdoors = (c: Corner) => -indoors(c);
 const underHill = (c: Corner) => c.heights[HILL] + UNDER;
@@ -75,7 +79,8 @@ const FACES: Face[] = [
     part: null,
   },
   { height: FLOOR, across: ROOF, up: true, where: [parted, over(ROOF, FLOOR), underHill], upper: true, part: null },
-  { height: LOW_ROOF, across: LOW_FLOOR, up: false, where: [parted, over(LOW_ROOF, LOW_FLOOR)], ...low },
+  { height: LOW_ROOF, across: LOW_FLOOR, up: false, where: [parted, clear, over(LOW_ROOF, LOW_FLOOR)], ...low },
+  { height: ROOF, across: LOW_FLOOR, up: false, where: [parted, dipped, over(ROOF, LOW_FLOOR)], ...low },
   { height: LOW_FLOOR, across: LOW_ROOF, up: true, where: [parted, over(LOW_ROOF, LOW_FLOOR)], ...low },
   { height: ROOF, across: LOW_FLOOR, up: false, where: [joined, over(ROOF, LOW_FLOOR)], ...low },
   { height: LOW_FLOOR, across: ROOF, up: true, where: [joined, over(ROOF, LOW_FLOOR)], ...low },
@@ -228,12 +233,13 @@ function grow(facets: Facets, spike: Spike): void {
   const side = (corners: Spot[]): void => {
     const n = facing(corners, true);
     const outward = (corners[0][0] - u) * n[0] + (corners[0][2] - v) * n[2] >= 0 ? 1 : -1;
+    const out: Spot = [n[0] * outward, n[1] * outward, n[2] * outward];
     facets.add({
       corners,
-      out: [n[0] * outward, n[1] * outward, n[2] * outward],
+      out,
+      facing: (spot) => (spot[1] === y ? [0, Math.sign(long), 0] : out), // at its foot, as the rock it grows from
       of: OF.rock,
       sky: () => sky,
-      open: (spot) => 0.6 + 0.4 * Math.min(1, Math.abs(spot[1] - y) / 1.5),
     });
   };
   for (let k = 0; k < SIDES; k++) {
