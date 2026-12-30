@@ -53,8 +53,8 @@ import {
   stepPickups,
   createItem,
   createPlayer,
-  AVATARS,
   WALKER,
+  buildOf,
   type Structure,
   MAX_HEARTS,
   fallDamage,
@@ -580,7 +580,7 @@ test('a small look goes under what stops the standard body, up to its own width 
   assert.ok(small.pos.z > 4 && small.pos.z < 6, `under it, at z ${small.pos.z}`);
   assert.equal(WALKER.room(small, 'standard', world), null);
   walk(small, 0, 120, world);
-  assert.ok(Math.abs(small.pos.z - (11.8 - AVATARS.plankton.hitbox.radius)) < 1e-3, `at the wall, z ${small.pos.z}`);
+  assert.ok(Math.abs(small.pos.z - (11.8 - buildOf('plankton').radius)) < 1e-3, `at the wall, z ${small.pos.z}`);
   assert.ok(Math.abs(WALKER.room(small, 'standard', world)!.z - (11.8 - PLAYER_RADIUS)) < 1e-3);
 });
 

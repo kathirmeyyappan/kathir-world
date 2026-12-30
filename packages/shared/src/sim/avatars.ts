@@ -626,9 +626,16 @@ export interface Build {
   radius: number;
 }
 
+// Metres round the smallest look: any nearer a wall and the corners of its wearer's view, 101° tall
+// on Plankton, reach through it.
+const LEAST_RADIUS = 0.1;
+
 export function buildOf(avatar: AvatarId): Build {
   const { top, radius } = AVATARS[avatar].hitbox;
-  return { height: Math.min(EYE_HEIGHT + CAPSULE_TOP, top), radius: Math.min(PLAYER_RADIUS, radius) };
+  return {
+    height: Math.min(EYE_HEIGHT + CAPSULE_TOP, top),
+    radius: Math.min(PLAYER_RADIUS, Math.max(LEAST_RADIUS, radius)),
+  };
 }
 
 // How fast a look walks at full keys, m/s: its own on foot, the standard body's for any other class.
