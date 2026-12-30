@@ -119,12 +119,15 @@ export function* minesArt(scene: Scene): Generator<void, Texture> {
   // A picture laid on the atlas, some channels of it each into one of the atlas's.
   const lay = (ctx: CanvasRenderingContext2D, { x, y, w, h }: Region, channels: [from: number, to: number][]) => {
     const { data } = ctx.getImageData(0, 0, w, h);
-    for (let row = 0; row < h; row++)
-      for (let k = 0; k < w; k++)
-        for (const [from, to] of channels) atlas[4 * ((y + row) * SIZE + x + k) + to] = data[4 * (row * w + k) + from];
+    for (const [from, to] of channels)
+      for (let row = 0; row < h; row++) {
+        const [read, write] = [4 * row * w + from, 4 * ((y + row) * SIZE + x) + to];
+        for (let k = 0; k < w; k++) atlas[write + 4 * k] = data[read + 4 * k];
+      }
   };
   const screen = bareScreen('#10130f');
   televise(new Pen(screen, { wide: 1.1 }));
+  yield;
   lay(screen, TELEVISED, [
     [0, 0],
     [1, 1],
@@ -133,6 +136,7 @@ export function* minesArt(scene: Scene): Generator<void, Texture> {
   yield;
   const wires = bareScreen('#000');
   alongWires(wires);
+  yield;
   lay(wires, TELEVISED, [[0, 3]]);
   if (SCRIBBLES.length > 3 * CELLS.many) throw new Error('more scribbles than there are cells for');
   const cell = canvas(CELL.w, CELL.h);

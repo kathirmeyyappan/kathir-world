@@ -8,8 +8,8 @@
 // an interior through a door across the world is drawn, fogged as anything that far is; but for a
 // place dark inside, which shows nothing past its own `sight`.
 //
-// Wanted, which loads it: from inside its building or within NEAR of it, whatever's in view (so a
-// door swung open in front of you shows the rooms already there), and while it's seen through an
+// Wanted, which loads it: from inside its building or within NEAR of it (or its own `near`), whatever's
+// in view (so a door swung open in front of you shows the rooms already there), and while it's seen through an
 // opening within SIGHT, or through a scope within SCOPED_SIGHT with the opening in the scope's circle
 // (or within GRACE of it, so one at its edge comes a moment before it's in): as far as the fog lets
 // anything be seen either way, so no doorway shows clearly with nothing behind it.
@@ -23,7 +23,7 @@
 import { Axis, BoundingBox, Frustum, Vector3, type Camera, type Plane } from '@babylonjs/core';
 import { SCOPED_SIGHT, SIGHT, type InteriorBuilding, type Opening } from '@world/shared';
 
-const NEAR = 25; // metres from a building's round within which all its interiors are wanted
+const NEAR = 25; // metres from a building's round within which all its interiors are wanted, unless it says
 const GRACE = 0.05; // radians round the scope's circle an opening is wanted from
 const LET_GO = 200; // metres from its building past which an interior unseen for FORGET is unloaded
 const FORGET = 30; // seconds
@@ -145,7 +145,7 @@ export class Interiors {
     for (const b of this.buildings) {
       const off = this.everything ? 0 : this.fromBuilding(b, at);
       if (off === 0) for (const { id } of b.interiors) seen.add(id);
-      if (off <= NEAR) for (const { id } of b.interiors) wanted.add(id);
+      if (off <= (b.near ?? NEAR)) for (const { id } of b.interiors) wanted.add(id);
       if (off === 0 || !this.boxes.get(b)!.isInFrustum(planes)) continue;
       for (const { id, shows } of b.interiors)
         for (const w of this.openings.get(id)!) {

@@ -1,8 +1,8 @@
 // The YAML Mines drawn (the shared package's content/yamlMines.ts). From the rest of the world
-// they're a hill of about a thousand triangles, one draw; within NEAR they're the hill and the
+// they're a hill of about a thousand triangles, one draw; within `near` they're the hill and the
 // cave's mouth as they stand; and the cave past the planes across its ways in is an interior
-// (Interiors.ts), built as someone comes to one of them, drawn only from inside or through one, and
-// let go again. Where it isn't drawn each way in is a dark hole.
+// (Interiors.ts), built from as far off, drawn only from inside or through one, and let go again.
+// Where it isn't drawn each way in is a dark hole.
 import {
   Color3,
   Mesh,
@@ -26,9 +26,6 @@ import { lights } from './lights';
 import { farHill, lanterns, minesRock } from './rock';
 import { Facets, OF } from './facets';
 
-// Metres from the hill's middle, past its own reach, within which it's drawn whole: past FOGGED, so
-// it's fog where one gives way to the other.
-const NEAR = 160;
 const PLUG_BACK = 0.6; // metres in past a way in's plane that the dark across it stands
 const PLUG_SHADE = 0.4; // of the light on the rock round it, what's on it
 
@@ -52,7 +49,8 @@ export class Mines {
       engine.glow(mesh, colour);
       return mesh;
     };
-    const { x, z, r } = YAML_MINES_INTERIORS;
+    // `near` is past FOGGED from the hill's middle, so it's fog where it's first drawn whole.
+    const { x, z, r, near: reach } = YAML_MINES_INTERIORS;
 
     const far = function* (this: Mines) {
       this.far = this.made('mines-far', yield* farHill());
@@ -77,7 +75,7 @@ export class Mines {
       this.far?.setEnabled(false);
     };
     loader.add({
-      ...{ x, z, r, reach: NEAR },
+      ...{ x, z, r, reach },
       load: () => near.call(this),
       unload: () => {
         this.near = gone(this.near);
@@ -89,12 +87,18 @@ export class Mines {
     const cave = function* (this: Mines) {
       this.art = yield* minesArt(this.scene);
       this.material.setTexture('minesArt', this.art);
-      this.inside = [
-        this.made('mines-inside', yield* minesRock('inside')),
-        lit('mines-lanterns-inside', lanterns('inside'), LANTERN_GLOW),
-        lit('mines-crystals', crystals(), CRYSTAL_GLOW),
-      ];
-      engine.drawEarly(this.inside[0]); // from in there it hides the rest of the world
+      // Each hidden until all of them are here and it's shown.
+      const hold = (mesh: Mesh) => {
+        mesh.setEnabled(false);
+        this.inside.push(mesh);
+      };
+      const rock = this.made('mines-inside', yield* minesRock('inside'));
+      engine.drawEarly(rock); // from in there it hides the rest of the world
+      hold(rock);
+      yield;
+      hold(lit('mines-crystals', yield* crystals(), CRYSTAL_GLOW));
+      yield;
+      hold(lit('mines-lanterns-inside', lanterns('inside'), LANTERN_GLOW));
     };
     interiors.add(MINES_INSIDE, {
       load: () => loader.once({ x, z, r }, () => cave.call(this)),

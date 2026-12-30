@@ -207,7 +207,7 @@ export function* minesRock(part: MinesPart): Generator<void, VertexData> {
     if ((spike.upper && inDaylight(spike.u, spike.v)) === (part === 'outside')) grow(facets, spike);
   }
   signposts(facets, part === 'outside');
-  if (part === 'inside') furnish(facets);
+  if (part === 'inside') yield* furnish(facets);
   else for (const stone of MINES_STONE) facets.box(stone, OF.stone, 1);
   return facets.data();
 }

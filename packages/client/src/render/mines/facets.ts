@@ -13,6 +13,7 @@ import {
   atMines,
   type PlanBox,
 } from '@world/shared';
+import { filed } from './nearby';
 
 export type Spot = readonly [u: number, y: number, v: number]; // on the plan, y over the island's floor
 export type Axis = 0 | 1 | 2; // of a Spot
@@ -66,6 +67,9 @@ const CRYSTALS: Light[] = MINES_CRYSTALS.map(({ u, v, y, size, out }) => ({
   reach: 4.5 + 2.4 * size,
 }));
 
+const lampsNear = filed(LAMPS, (lamp) => lamp);
+const crystalsNear = filed(CRYSTALS, (crystal) => crystal);
+
 // How much of a light reaches a spot of a facet facing `out`.
 function reaching(light: Light, [u, y, v]: Spot, out: Spot): number {
   const [du, dy, dv] = [light.u - u, light.y - y, light.v - v];
@@ -79,7 +83,7 @@ function reaching(light: Light, [u, y, v]: Spot, out: Spot): number {
 // The light of the lamps at one: red, green, blue.
 function lampsAt(spot: Spot, out: Spot): Triple {
   const light: Triple = [0, 0, 0];
-  for (const lamp of LAMPS) {
+  for (const lamp of lampsNear(spot[0], spot[2])) {
     const lit = reaching(lamp, spot, out);
     for (const k of [0, 1, 2]) light[k] += lit * lamp.colour[k];
   }
@@ -87,7 +91,7 @@ function lampsAt(spot: Spot, out: Spot): Triple {
 }
 
 const crystalsAt = (spot: Spot, out: Spot): number =>
-  CRYSTALS.reduce((light, crystal) => light + reaching(crystal, spot, out), 0);
+  crystalsNear(spot[0], spot[2]).reduce((light, crystal) => light + reaching(crystal, spot, out), 0);
 
 export function along(axis: Axis, far: number): Spot {
   return [axis === 0 ? far : 0, axis === 1 ? far : 0, axis === 2 ? far : 0];

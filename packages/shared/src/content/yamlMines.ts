@@ -542,7 +542,7 @@ function openingOf({ corners, out: [du, , dv] }: (typeof MINES_WAYS_IN)[number])
 }
 
 // The inside as an interior (sim/interiors.ts): dark enough that nothing of it shows from more than
-// `sight` metres off.
+// `sight` metres off, and wanted from far enough that it's there before a kart is.
 export const MINES_INSIDE = 'yaml-mines';
 export const YAML_MINES_INTERIORS: InteriorBuilding = {
   ...centre,
@@ -551,6 +551,7 @@ export const YAML_MINES_INTERIORS: InteriorBuilding = {
   top: HILL_HEIGHT,
   holds: (at) => minesDepth(at) > 0,
   sight: 60,
+  near: 160,
   interiors: [{ id: MINES_INSIDE, openings: MINES_WAYS_IN.map(openingOf), shows: [] }],
 };
 
