@@ -344,9 +344,11 @@ function drawScreen(facets: Facets, piece: Furniture, { of, on, out, right, up, 
   facets.add({ corners: [...shown.keys()], out: wayOf(piece)([1, 0, 0]), of, lamps });
 }
 
-export function furnish(facets: Facets): void {
+// All of it, as part of a loader's job (Loader.ts) that yields between pieces.
+export function* furnish(facets: Facets): Generator<void, void> {
   facets.box(MINES_CARPET, OF.carpet, 0, (axis, way) => axis === 1 && way < 0);
   for (const [k, piece] of MINES_FURNITURE.entries()) {
+    yield;
     for (const part of PARTS[piece.what]) drawPart(facets, piece, part);
     if (piece.what === 'couch') for (const pillow of PILLOWS) drawPillow(facets, piece, pillow);
     for (const screen of screensOf(piece.what, k)) drawScreen(facets, piece, screen);
@@ -356,10 +358,12 @@ export function furnish(facets: Facets): void {
 const SIDES = 6;
 const SHOULDER = 0.76; // of the way along a crystal that it starts to its point
 
-export function crystals(): VertexData {
+export function* crystals(): Generator<void, VertexData> {
   const facets = new Facets();
-  for (const cluster of MINES_CRYSTALS)
+  for (const cluster of MINES_CRYSTALS) {
+    yield;
     for (const [k, crystal] of crystalsOf(cluster).entries()) grow(facets, crystal, k);
+  }
   return facets.data();
 }
 

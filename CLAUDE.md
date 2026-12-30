@@ -301,7 +301,7 @@ was settled. As they stand:
 
 | Distance | Unscoped | Scoped | What it decides |
 | --- | --- | --- | --- |
-| `NEAR` | 25 m | 25 m | an interior wanted whatever's in view |
+| `NEAR` | 25 m | 25 m | an interior wanted whatever's in view, unless its building has a `near` of its own |
 | `SIGHT`, `SCOPED_SIGHT` | 125 m | 560 m | the fog nine tenths thick (`BASE_FOG_DENSITY` and `SCOPED_FOG_SCALE` are worked out from them); an interior wanted through an open opening in view (scoped, within the scope's circle and a little round it) |
 | `TOY_SHOWN` (`game/toys.ts`) | 20 m | 20 m | what a toy set off shows (the foghorn's bubbles) drawn; inside `NEAR`, so its room is always there |
 | `CRISP_RANGE` | 45 m | 45 m | a wall frame's picture drawn crisp rather than as a texture |
@@ -309,7 +309,7 @@ was settled. As they stand:
 | `REACH`, `SLACK` (`Loader.ts`) | 600 m, 700 m | same | what stands somewhere (a slab chunk, a region, a model's parts) wanted, and let go; past where a scope sees, so nothing is seen go and no rooms inside a shell are seen |
 | `FOGGED` (`shaders.ts`) | about 195 m | as much further as a scope sees | the ground drawn as fog alone, its own look not worked out: half again past `SIGHT`, where a pixel of it is fog to within a shade, so nothing seen changes there |
 | `COVER_REACH` (`scenery/Cover.ts`) | 220 m | same | a day's cover (tundra's mounds) built, and let go `SLACK` further out: past `FOGGED`, so unscoped it comes and goes in fog; a scope sees the floor past it flat, painted as the mounds are, where 10 cm of height is a pixel or so |
-| `NEAR` (`mines/Mines.ts`) | 160 m past the hill's own reach | same | the YAML Mines' hill drawn whole, its mouth and lights with it, and as a coarse hill past it: past `FOGGED`, so unscoped one gives way to the other in fog; a scope sees the coarse one, its arches dark |
+| `near` (a building's own; the YAML Mines' is 160 m past their hill's reach) | 160 m | 160 m | an interior wanted whatever's in view, for one that's built rather than fetched and is driven straight into: short of `LET_GO`, so it never flaps, and far enough that a boosted kart, 8 s from the way in there, finds the cave built. The hill is drawn whole from the same line, its mouth and lights with it, and as a coarse hill past it: past `FOGGED`, so unscoped one gives way to the other in fog; a scope sees the coarse one, its arches dark |
 | `sight` (an interior's own; the YAML Mines' is 60 m) | 60 m | 60 m | how far into a place dark inside anything shows through its openings; past it each is rock in shade, the colour the inside has come down to by there |
 | `SKYLINE_REACH` (`Skyline.ts`) | 2,400 m | same | a tile of the skyline kept (let go `SLACK` further out): what's past `REACH` is still seen, as its outline in the fog's colour; `REACH` is twice past where the fog is whole, so the outline and the thing itself are one colour wherever one gives way to the other |
 
@@ -583,10 +583,12 @@ shines out of but the crystals, whose colour drifts across the cave and, slowly,
 of light that goes from end to end of it, and what they light with them (`minesShine`). In the dark everything
 fades to the cave's own air rather than the sky's (`Lighting.under`, by `minesDepth`, metres past
 the nearest way in). It comes in three: from afar one coarse hill (about 700 triangles, let go past
-`SKYLINE_REACH`), within `NEAR` the hill and its mouth as they are (9,600 triangles in 4 meshes),
+`SKYLINE_REACH`), within `near` (160 m) the hill and its mouth as they are (9,600 triangles in 4 meshes),
 and past a plane across each way in, the inside, an interior (19,000 triangles in 3 meshes, furniture and all, and the timber
-marked as its) built within 25 m of a way in and drawn only from inside or through one. The inside's rock is drawn before anything
-else (`Engine.drawEarly`), since it hides the rest of the world. Its bots' map is the solids alone:
+marked as its) built from as far off and drawn only from inside or through one. Building it is about half a
+second's work, a yield every few ms: 2 s of the loader's budget at 60 frames a second and 4 s at 30, so whatever
+asks what's near a spot of the plan as it's built goes through `filed` (`nearby.ts`) rather than everything there
+is. The inside's rock is drawn before anything else (`Engine.drawEarly`), since it hides the rest of the world. Its bots' map is the solids alone:
 the ground they walk by doesn't cover the island, so no bot finds its way in.
 
 ### Roads
@@ -933,7 +935,7 @@ while it's wanted, draws it only while it could be seen, and lets it go once it'
 out of mind. Seen: all of a building's from
 inside it, and from outside, one with an opening in view, the camera on its outer side and its door
 open or swinging, with what it shows; once loaded, seeing waits on no distance. Wanted:
-from inside its building or within `NEAR` (25 m) of its round (or, for one that `holds` only some
+from inside its building or within `NEAR` (25 m, or the building's own `near`) of its round (or, for one that `holds` only some
 spots of it, as a cave in a hill does, of its nearest opening) whatever's in view, so a door swung
 open in front of you shows rooms already there, and while it's seen through an opening within
 `SIGHT` (125 m, where a doorway is all but fog), `SCOPED_SIGHT` (560 m) through a scope. Let go:

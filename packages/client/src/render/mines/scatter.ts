@@ -11,6 +11,7 @@ import {
   type Rng,
 } from '@world/shared';
 import { OF, type Facet, type Spot } from './facets';
+import { filed } from './nearby';
 import { PIGMENTS, SCRIBBLES, type Scribble } from './scribbles';
 
 const MANY = 180;
@@ -72,13 +73,27 @@ function floorBy([u, y, v]: Spot): number {
   return upper.floor <= y ? upper.floor : lower.floor;
 }
 
+const spikesNear = filed(MINES_SPIKES, ({ u, v, radius }) => ({ u, v, reach: CLEAR + radius }));
+const crystalsNear = filed(MINES_CRYSTALS, ({ u, v, size }) => ({ u, v, reach: CLEAR + 0.5 * size }));
+
 // Whether a spike or a cluster of crystals is in the way of a scribble with its middle at a spot of a wall.
 function grownBy([u, y, v]: Spot): boolean {
-  const spiked = MINES_SPIKES.some((spike) => {
+  const spiked = spikesNear(u, v).some((spike) => {
     const [low, high] = [Math.min(spike.y, spike.y + spike.long), Math.max(spike.y, spike.y + spike.long)];
     return Math.hypot(spike.u - u, Math.max(low - y, 0, y - high), spike.v - v) < CLEAR + spike.radius;
   });
-  return spiked || MINES_CRYSTALS.some((c) => Math.hypot(c.u - u, c.y - y, c.v - v) < CLEAR + 0.5 * c.size);
+  return spiked || crystalsNear(u, v).some((c) => Math.hypot(c.u - u, c.y - y, c.v - v) < CLEAR + 0.5 * c.size);
+}
+
+// The first of some numbers, each no less than the last, that's as much as another.
+function firstUpTo(numbers: readonly number[], other: number): number {
+  let [low, high] = [0, numbers.length - 1];
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if (numbers[middle] >= other) high = middle;
+    else low = middle + 1;
+  }
+  return low;
 }
 
 // Somewhere on the rock, anywhere on it as likely as anywhere else.
@@ -94,7 +109,7 @@ function anywhere(facets: readonly Facet[], dice: Rng): () => [Facet, Spot] {
   });
   return () => {
     const at = dice() * all;
-    const facet = facets[upTo.findIndex((area) => area >= at)];
+    const facet = facets[firstUpTo(upTo, at)];
     const shares = facet.corners.map(() => -Math.log(1 - dice()));
     const sum = shares.reduce((a, b) => a + b);
     const mean = (axis: 0 | 1 | 2) => facet.corners.reduce((total, c, k) => total + (c[axis] * shares[k]) / sum, 0);
@@ -107,6 +122,7 @@ export function* scatter(rock: readonly Facet[]): Generator<void, void> {
   const dice = createRng(11);
   const walls = rock.filter(({ of, out }) => of === OF.rock && Math.abs(out[1]) < UPRIGHT);
   const next = anywhere(walls, dice);
+  const wallsNear = filed(walls, ({ corners: [[u, , v]] }) => ({ u, v, reach: NEAR }));
   let queue = shuffled([...SCRIBBLES.keys()], dice);
   const seen = SCRIBBLES.map((): Spot[] => []);
   for (let spot = 0, many = 0; spot < SPOTS && many < MANY; spot++) {
@@ -115,7 +131,9 @@ export function* scatter(rock: readonly Facet[]): Generator<void, void> {
     const over = middle[1] - floorBy(middle);
     if (over < LOW || dice() < (over - HIGH[0]) / (HIGH[1] - HIGH[0])) continue;
     if (grownBy(middle)) continue;
-    const near = walls.filter(({ corners, out }) => dot(out, wall.out) > 0.2 && long(less(corners[0], middle)) < NEAR);
+    const near = wallsNear(middle[0], middle[2]).filter(
+      ({ corners, out }) => dot(out, wall.out) > 0.2 && long(less(corners[0], middle)) < NEAR,
+    );
     for (const which of queue.slice(0, DEALT)) {
       const scribble = SCRIBBLES[which];
       if (seen[which].some((other) => long(less(other, middle)) < APART)) continue;
