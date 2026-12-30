@@ -19,6 +19,7 @@ import { hashSeed, createRng } from '../sim/rng';
 import {
   entersTerrain,
   stairs,
+  surfaceOf,
   type Box,
   type Structure,
   type StructureMaterial,
@@ -576,6 +577,22 @@ const OFF_WAY = 1.6; // metres clear of the sides of a way that one grows up at
 // The floor of the main hall that nothing grows up from: what's furnished (yamlMinesFurniture.ts).
 const FURNISHED = { u: [51.5, 84], v: [19.4, 37] } as const;
 
+const ROCKS = ROCK.map((rock) => surfaceOf(rock));
+// Whether a spot is in the rock rather than in the air of a room.
+function inRock(u: number, y: number, v: number): boolean {
+  const [across, up, back] = [u - MINES_GRID.u - ACROSS / 2, y - MINES_HOLLOW.floor, v - MINES_GRID.v - BACK / 2];
+  return ROCKS.some(({ top, under }) => up <= top(across, back) && up >= (under?.(across, back) ?? 0));
+}
+// The height a spike hung from a roof has its foot at, for the rock to be all round it: none where
+// that's more of it in the rock than out, or there's no rock there, one level being open to the other.
+function hungFrom(u: number, roof: number, v: number, long: number, radius: number): number | null {
+  const r = radius + 0.2; // the rock's drawn a little off where it is
+  const round = Array.from({ length: 8 }, (_, k) => (Math.PI * k) / 4);
+  for (let y = roof + FOOT; y <= roof + FOOT + long; y += 0.1)
+    if (round.every((a) => inRock(u + r * Math.cos(a), y, v + r * Math.sin(a)))) return y;
+  return null;
+}
+
 function spikes(rooms: Room[], ways: readonly { line: Way; half: number }[], upper: boolean): Spike[] {
   const grown: Spike[] = [];
   const dice = createRng(hashSeed(upper ? 'yaml-mines' : 'yaml-mines-deep'));
@@ -590,7 +607,9 @@ function spikes(rooms: Room[], ways: readonly { line: Way; half: number }[], upp
       const thick = 0.5 + 0.5 * lumps(u, v, 9, true); // they grow in clumps
       if (hangs < 0.25 + 0.6 * thick) {
         const long = Math.min(roof - floor - HEADROOM, (0.5 + 4.2 * length ** 2.2) * (0.6 + 0.7 * thick));
-        if (long > 0.4) grown.push({ u, v, y: roof + FOOT, long: -(long + FOOT), radius: 0.14 + 0.13 * long, upper });
+        const radius = 0.14 + 0.13 * long;
+        const y = long > 0.4 ? hungFrom(u, roof, v, long, radius) : null;
+        if (y !== null) grown.push({ u, v, y, long: roof - long - y, radius, upper });
       }
       const onWalk = v > WALK.from - 1.5 && u > 44 && u < 94;
       const furnished = upper && within(FURNISHED.u, u) && within(FURNISHED.v, v);

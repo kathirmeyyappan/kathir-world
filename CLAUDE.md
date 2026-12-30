@@ -540,7 +540,7 @@ there (`Room`). `rockAt` is all of that at a corner of the grid. The sim is give
 hidden terrains (the rock under both levels, between them, and over them), standing in the ground
 dug away under it (`MINES_HOLLOW`), and the client draws the same samples, so a room is moved,
 widened or added on the plan alone. Spikes grow from the roofs and by the walls (`MINES_SPIKES`,
-439, seeded, longer the deeper), clear of the ways and the lounge and none hanging within 4 m of a
+407, seeded, longer the deeper), clear of the ways and the lounge and none hanging within 4 m of a
 floor, and crystals of the minerals, all that glows in there but the lamps and screens, stand in
 clusters off its floors, its walls and its roofs (`MINES_CRYSTALS`, each on the rock that's one way from a spot in the room);
 a spike or a crystal off a floor is to the sim blocks one on another up the middle of it, as wide as it's drawn there (`blocksUp`). What's built in it (the timber frames, the walk, the
