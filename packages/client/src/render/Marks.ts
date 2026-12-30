@@ -2,17 +2,10 @@
 // TireTracks.ts): flat strips a hair over it in its own colour, each fading out as it ages, the newest
 // of them kept, all one mesh.
 // They're only drawn, each client's own: nothing of them is kept by the Room or sent.
-import {
-  DynamicTexture,
-  Mesh,
-  StandardMaterial,
-  Texture,
-  VertexBuffer,
-  VertexData,
-  type Color3,
-} from '@babylonjs/core';
+import { DynamicTexture, StandardMaterial, Texture, type Color3, type Mesh } from '@babylonjs/core';
 import type { Vec3 } from '@world/shared';
 import type { Engine } from './Engine';
+import { PER_QUAD, quadMesh, send } from './liveQuads';
 import type { Soft } from './scenery/days';
 
 const SECONDS = 25; // a mark lasts
@@ -45,9 +38,7 @@ export function endAt({ at, slope }: Bed, way: { x: number; z: number }, width: 
 
 export class Marks {
   private readonly mesh: Mesh;
-  private readonly positions: Float32Array;
-  private readonly uvs: Float32Array;
-  private readonly colors: Float32Array;
+  private readonly buffers: { positions: Float32Array; uvs: Float32Array; colors: Float32Array };
   private readonly softs: (Soft | null)[]; // what each was left in
   private readonly born: Float64Array;
   private left = 0; // how many have been left in all
@@ -92,19 +83,15 @@ export class Marks {
     material.zOffset = -2;
     material.zOffsetUnits = -2;
 
-    this.positions = new Float32Array(most * 12);
-    this.uvs = new Float32Array(most * 8);
-    this.colors = new Float32Array(most * 16);
+    this.buffers = {
+      positions: new Float32Array(most * PER_QUAD.positions),
+      uvs: new Float32Array(most * PER_QUAD.uvs),
+      colors: new Float32Array(most * PER_QUAD.colors),
+    };
     this.softs = new Array<Soft | null>(most).fill(null);
     this.born = new Float64Array(most);
-    const indices: number[] = [];
-    for (let k = 0; k < most; k++) indices.push(k * 4, k * 4 + 1, k * 4 + 2, k * 4, k * 4 + 2, k * 4 + 3);
-    this.mesh = new Mesh(name, scene);
-    const data = Object.assign(new VertexData(), { positions: this.positions, indices, uvs: this.uvs });
-    data.applyToMesh(this.mesh, true);
-    this.mesh.setVerticesData(VertexBuffer.ColorKind, this.colors, true, 4);
+    this.mesh = quadMesh(name, this.buffers, scene);
     this.mesh.hasVertexAlpha = true;
-    this.mesh.isPickable = false;
     this.mesh.alwaysSelectAsActiveMesh = true;
     this.mesh.material = material;
     this.mesh.setEnabled(false);
@@ -115,11 +102,11 @@ export class Marks {
   leave(soft: Soft, near: End, far: End, from = 0, to = 1): number {
     const k = this.left % this.most;
     [near[0], near[1], far[1], far[0]].forEach((corner, c) => this.place(k * 4 + c, corner));
-    this.uvs.set([0, from, 1, from, 1, to, 0, to], k * 8);
+    this.buffers.uvs.set([0, from, 1, from, 1, to, 0, to], k * 8);
     this.softs[k] = soft;
     this.born[k] = this.last = this.clock;
     this.tint(k);
-    this.send(VertexBuffer.ColorKind, this.colors, k * 16, 16);
+    send(this.mesh, this.buffers, 'colors', k);
     this.lay(k);
     return this.left++;
   }
@@ -130,7 +117,7 @@ export class Marks {
     const k = mark % this.most;
     this.place(k * 4 + 2, far[1]);
     this.place(k * 4 + 3, far[0]);
-    this.uvs[k * 8 + 5] = this.uvs[k * 8 + 7] = to;
+    this.buffers.uvs[k * 8 + 5] = this.buffers.uvs[k * 8 + 7] = to;
     this.lay(k);
     return true;
   }
@@ -144,35 +131,32 @@ export class Marks {
     this.aged = this.clock;
     const kept = Math.min(this.left, this.most);
     for (let k = 0; k < kept; k++) this.tint(k);
-    this.send(VertexBuffer.ColorKind, this.colors, 0, kept * 16);
+    send(this.mesh, this.buffers, 'colors', 0, kept);
   }
 
   // A mark's colour as its ground is lit now, and how much of it is left.
   private tint(k: number): void {
+    const { colors } = this.buffers;
     const soft = this.softs[k];
     const light = soft && this.lit(soft);
     const alpha = light ? Math.min(1, Math.max(0, (SECONDS - (this.clock - this.born[k])) / FADE)) : 0;
     for (let c = k * 16; c < (k + 1) * 16; c += 4) {
       if (soft && light) {
-        this.colors[c] = soft.print[0] * light.r;
-        this.colors[c + 1] = soft.print[1] * light.g;
-        this.colors[c + 2] = soft.print[2] * light.b;
+        colors[c] = soft.print[0] * light.r;
+        colors[c + 1] = soft.print[1] * light.g;
+        colors[c + 2] = soft.print[2] * light.b;
       }
-      this.colors[c + 3] = alpha;
+      colors[c + 3] = alpha;
     }
   }
 
   private place(vertex: number, { x, y, z }: Vec3): void {
-    this.positions.set([x, y + LIFT, z], vertex * 3);
+    this.buffers.positions.set([x, y + LIFT, z], vertex * 3);
   }
 
   // Hands the GPU where mark `k` lies.
   private lay(k: number): void {
-    this.send(VertexBuffer.PositionKind, this.positions, k * 12, 12);
-    this.send(VertexBuffer.UVKind, this.uvs, k * 8, 8);
-  }
-
-  private send(kind: string, data: Float32Array, from: number, count: number): void {
-    this.mesh.getVertexBuffer(kind)?.updateDirectly(data.subarray(from, from + count), from);
+    send(this.mesh, this.buffers, 'positions', k);
+    send(this.mesh, this.buffers, 'uvs', k);
   }
 }
