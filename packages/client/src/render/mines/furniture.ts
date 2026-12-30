@@ -28,6 +28,7 @@ interface Part extends FrameBox {
   lean?: number;
   stuffed?: number;
   flat?: readonly Face[];
+  screen?: Screen;
 }
 type Face = 'back' | 'front' | 'left' | 'right' | 'bottom' | 'top';
 const FACES: readonly (readonly [Face, Face])[] = [
@@ -35,15 +36,13 @@ const FACES: readonly (readonly [Face, Face])[] = [
   ['left', 'right'],
   ['bottom', 'top'],
 ];
-// What a piece shows on a flat face a hair proud of `out`: what each pixel of it goes by, at shares
-// of the way across it and down it as it's looked at. One on a part that's turned turns with it.
+// What a part shows, let into its front: what each pixel of it goes by, at shares of the way across it
+// and down it as it's looked at, `seed` telling one of its kind of piece from another.
 interface Screen {
   of: number;
-  on?: Part;
-  out: number;
   right: FrameBox['right'];
   up: FrameBox['up'];
-  shows: (across: number, down: number) => Triple;
+  shows: (across: number, down: number, seed: number) => Triple;
 }
 
 // The same to the right and the left.
@@ -60,7 +59,13 @@ const seatOf = (k: number): FrameBox['right'] => [
   -half + ARM + (k + 1) * cushion - 0.005,
 ];
 const SLATS = 5;
-const LID: Part = { of: OF.grey, out: [-0.15, -0.135], right: [-0.24, 0.24], up: [0.435, 0.76], tilt: 0.22 };
+const TV_RIM = 0.13;
+const televised: Screen = {
+  of: OF.picture,
+  right: [-TELEVISION.across / 2 + TV_RIM, TELEVISION.across / 2 - TV_RIM],
+  up: [TELEVISION.from + TV_RIM, TELEVISION.to - TV_RIM],
+  shows: (across, down) => [...onAtlas(TELEVISED, across, down), 0],
+};
 const PARTS: Record<Furnishing, Part[]> = {
   couch: [
     { of: OF.cloth, out: [BACK + 0.06, FRONT - 0.08], right: [-half + 0.05, half - 0.05], up: [0.1, 0.3] },
@@ -100,7 +105,7 @@ const PARTS: Record<Furnishing, Part[]> = {
     ...pair({ of: OF.metal, out: [-0.25, 0.25], right: [1.9, 2.05], up: [0, 0.08] }),
     { of: OF.metal, out: [-0.1, 0.1], right: [-0.5, 0.5], up: [0.6, TELEVISION.from] },
     {
-      ...{ of: OF.wood, out: [-0.22, 0.12], up: [TELEVISION.from, TELEVISION.to] },
+      ...{ of: OF.wood, out: [-0.22, 0.12], up: [TELEVISION.from, TELEVISION.to], screen: televised },
       right: [-TELEVISION.across / 2, TELEVISION.across / 2],
     },
     { of: OF.metal, out: [-0.35, -0.22], right: [-1.7, 1.7], up: [1.5, 3.6] },
@@ -117,7 +122,10 @@ const PARTS: Record<Furnishing, Part[]> = {
     // A laptop, its screen to the couch, and a mug.
     { of: OF.grey, out: [-0.14, 0.2], right: [-0.24, 0.24], up: [0.42, 0.44] },
     { of: OF.metal, out: [-0.1, 0.06], right: [-0.21, 0.21], up: [0.44, 0.444] },
-    LID,
+    {
+      ...{ of: OF.grey, out: [-0.15, -0.135], right: [-0.24, 0.24], up: [0.435, 0.76], tilt: 0.22 },
+      screen: { of: OF.code, right: [-0.22, 0.22], up: [0.46, 0.74], shows: (across, down) => [across, down, 0.5] },
+    },
     { of: OF.shell, out: [-0.05, 0.03], right: [0.46, 0.54], up: [0.42, 0.52] },
   ],
   lamp: [
@@ -129,42 +137,30 @@ const PARTS: Record<Furnishing, Part[]> = {
     { of: OF.wood, out: [-0.45, 0.4], right: [-1.1, 1.1], up: [0.72, 0.78] },
     ...pair({ of: OF.metal, out: [-0.4, 0.34], right: [1, 1.06], up: [0, 0.72] }),
     // A wide screen on its stand, an old deep one beside it, and what they're of.
-    { of: OF.metal, out: [-0.2, -0.14], right: [-0.32, 0.74], up: [0.94, 1.54] },
+    {
+      ...{ of: OF.metal, out: [-0.2, -0.14], right: [-0.32, 0.74], up: [0.94, 1.54] },
+      screen: { of: OF.code, right: [-0.29, 0.71], up: [0.97, 1.51], shows: (...at) => at },
+    },
     { of: OF.metal, out: [-0.26, -0.02], right: [0.09, 0.33], up: [0.78, 0.8] },
     { of: OF.metal, out: [-0.24, -0.2], right: [0.17, 0.25], up: [0.8, 1.2] },
-    { of: OF.shell, out: [-0.36, 0.02], right: [-0.96, -0.46], up: [0.84, 1.28] },
+    {
+      ...{ of: OF.shell, out: [-0.36, 0.02], right: [-0.96, -0.46], up: [0.84, 1.28] },
+      screen: {
+        ...{ of: OF.code, right: [-0.91, -0.51], up: [0.91, 1.23] },
+        shows: (across, down, seed) => [across, down, seed + 40],
+      },
+    },
     { of: OF.shell, out: [-0.28, -0.04], right: [-0.86, -0.56], up: [0.78, 0.84] },
     { of: OF.keys, out: [0.1, 0.28], right: [-0.02, 0.5], up: [0.78, 0.805] },
     { of: OF.shell, out: [-0.3, 0.2], right: [0.68, 0.92], up: [0, 0.55] },
   ],
-  rack: [{ of: OF.metal, out: [-0.45, 0.45], right: [-0.4, 0.4], up: [0, 2.2] }],
+  rack: [
+    {
+      ...{ of: OF.metal, out: [-0.45, 0.45], right: [-0.4, 0.4], up: [0, 2.2] },
+      screen: { of: OF.leds, right: [-0.35, 0.35], up: [0.12, 2.08], shows: (...at) => at },
+    },
+  ],
 };
-
-// Those of a piece, `seed` telling one of its kind from another.
-function screensOf(what: Furnishing, seed: number): Screen[] {
-  const with_ = (other: number) => (across: number, down: number) => [across, down, other] as Triple;
-  switch (what) {
-    case 'television': {
-      const { across, from, to } = TELEVISION;
-      const right = [-across / 2 + 0.13, across / 2 - 0.13] as const;
-      const shows = (s: number, t: number) => [...onAtlas(TELEVISED, s, t), 0] as Triple;
-      return [{ of: OF.picture, out: 0.125, right, up: [from + 0.13, to - 0.13], shows }];
-    }
-    case 'table':
-      return [
-        { of: OF.code, on: LID, out: LID.out[1] + 0.003, right: [-0.22, 0.22], up: [0.46, 0.74], shows: with_(0.5) },
-      ];
-    case 'desk':
-      return [
-        { of: OF.code, out: -0.135, right: [-0.29, 0.71], up: [0.97, 1.51], shows: with_(seed) },
-        { of: OF.code, out: 0.025, right: [-0.91, -0.51], up: [0.91, 1.23], shows: with_(seed + 40) },
-      ];
-    case 'rack':
-      return [{ of: OF.leds, out: 0.455, right: [-0.35, 0.35], up: [0.12, 2.08], shows: with_(seed) }];
-    default:
-      return [];
-  }
-}
 
 // A pillow leant on the couch's back: how far along it, and the radians it's turned, leant back and
 // tipped to a side.
@@ -272,7 +268,7 @@ function drawStuffed(facets: Facets, piece: Furniture, part: Part, round: number
         );
 }
 
-function drawPart(facets: Facets, piece: Furniture, part: Part): void {
+function drawPart(facets: Facets, piece: Furniture, part: Part, seed: number): void {
   if (part.stuffed) return drawStuffed(facets, piece, part, part.stuffed);
   const [spot, way] = [spotOf(piece), wayOf(piece)];
   const spans = [part.out, part.right, part.up];
@@ -280,6 +276,10 @@ function drawPart(facets: Facets, piece: Furniture, part: Part): void {
   for (const axis of [0, 1, 2] as const)
     for (const side of [0, 1] as const) {
       if (axis === 2 && side === 0 && part.up[0] === 0) continue;
+      if (axis === 0 && side === 1 && part.screen) {
+        drawFront(facets, piece, part, part.screen, seed);
+        continue;
+      }
       const [b, c] = [(axis + 1) % 3, (axis + 2) % 3];
       const corners = SQUARE.map(([p, q]) => {
         const at: [number, number, number] = [0, 0, 0];
@@ -290,6 +290,22 @@ function drawPart(facets: Facets, piece: Furniture, part: Part): void {
       out[axis] = 2 * side - 1;
       facets.add({ corners, out: way(turned(still, out)), of: part.of, open: openAt });
     }
+}
+
+// The front of a part with a screen in it: the screen, and the part's own face round it alone, since
+// one behind it, however little, would come through it from afar.
+function drawFront(facets: Facets, piece: Furniture, part: Part, screen: Screen, seed: number): void {
+  const spot = spotOf(piece);
+  const cornersOf = ({ right, up }: Pick<FrameBox, 'right' | 'up'>) =>
+    SQUARE.map(([p, q]) => spot(turned(part, [part.out[1], right[p], up[q]])));
+  const out = wayOf(piece)(turned({ ...part, out: [0, 0], right: [0, 0], up: [0, 0] }, [1, 0, 0]));
+  const [rim, inner] = [cornersOf(part), cornersOf(screen)];
+  rim.forEach((corner, k) => {
+    const next = (k + 1) % rim.length;
+    facets.add({ corners: [corner, rim[next], inner[next], inner[k]], out, of: part.of, open: openAt });
+  });
+  const shown = new Map(SQUARE.map(([p, q], k) => [inner[k], screen.shows(1 - p, 1 - q, seed)] as const));
+  facets.add({ corners: inner, out, of: screen.of, lamps: (at) => shown.get(at) ?? [0, 0, 0] });
 }
 
 const spun = (x: number, y: number, by: number): [number, number] => [
@@ -336,22 +352,13 @@ function drawPillow(facets: Facets, piece: Furniture, { right, turn, tilt, roll 
   }
 }
 
-function drawScreen(facets: Facets, piece: Furniture, { of, on, out, right, up, shows }: Screen): void {
-  const spot = spotOf(piece);
-  const there = (at: Local) => spot(on ? turned(on, at) : at);
-  const shown = new Map(SQUARE.map(([p, q]) => [there([out, right[p], up[q]]), shows(1 - p, 1 - q)] as const));
-  const lamps = (at: Spot): Triple => shown.get(at) ?? [0, 0, 0];
-  facets.add({ corners: [...shown.keys()], out: wayOf(piece)([1, 0, 0]), of, lamps });
-}
-
 // All of it, as part of a loader's job (Loader.ts) that yields between pieces.
 export function* furnish(facets: Facets): Generator<void, void> {
   facets.box(MINES_CARPET, OF.carpet, 0, (axis, way) => axis === 1 && way < 0);
   for (const [k, piece] of MINES_FURNITURE.entries()) {
     yield;
-    for (const part of PARTS[piece.what]) drawPart(facets, piece, part);
+    for (const part of PARTS[piece.what]) drawPart(facets, piece, part, k);
     if (piece.what === 'couch') for (const pillow of PILLOWS) drawPillow(facets, piece, pillow);
-    for (const screen of screensOf(piece.what, k)) drawScreen(facets, piece, screen);
   }
 }
 

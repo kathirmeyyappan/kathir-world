@@ -16,6 +16,7 @@ import {
   inDaylight,
   insideHill,
   minesPlane,
+  ringsOf,
   type Spike,
 } from '@world/shared';
 import { Facets, OF, type Axis, type Facet, type Spot } from './facets';
@@ -212,26 +213,15 @@ export function* minesRock(part: MinesPart): Generator<void, VertexData> {
   return facets.data();
 }
 
-// A spike's shape: how wide it is at shares of the way to its tip, and the sides to it.
-const RINGS = [
-  [0, 1],
-  [0.34, 0.5],
-  [1, 0],
-] as const;
-const SIDES = 5;
+const SIDES = 5; // to a spike of the rock
 
-// A spike of the rock, each ring of it a little askew of the last.
-function grow(facets: Facets, { u, v, y, long, radius, upper }: Spike): void {
-  const askew = (k: number) => 0.3 * radius * Math.sin(9.1 * u + 5.3 * v + 2.4 * k);
+function grow(facets: Facets, spike: Spike): void {
+  const { u, v, y, long, upper } = spike;
+  const rings = ringsOf(spike);
   const at = (ring: number, k: number): Spot => {
-    const [up, wide] = RINGS[ring];
+    const { up, radius, ...middle } = rings[ring];
     const a = u + (2 * Math.PI * (k + 0.5 * ring)) / SIDES;
-    const lean = Math.min(1, 3 * up);
-    return [
-      u + radius * wide * Math.cos(a) + lean * askew(ring),
-      y + long * up,
-      v + radius * wide * Math.sin(a) + lean * askew(ring + 7),
-    ];
+    return [middle.u + radius * Math.cos(a), y + long * up, middle.v + radius * Math.sin(a)];
   };
   const sky = upper ? daylightIn(u, v) : 0;
   // Out from its middle, whichever way round its corners go.
