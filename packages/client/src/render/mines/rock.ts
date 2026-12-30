@@ -263,9 +263,8 @@ export function lanterns(part: MinesPart): VertexData {
   return facets.data();
 }
 
-// The hill from afar: its outside alone, at a few cells to each of its own, its arches dark.
-export function* farHill(): Generator<void, VertexData> {
-  const facets = new Facets();
+// The hill's outside alone, at a few cells to each of its own, a row at a time.
+export function* hillFacets(): Generator<Facet[]> {
   const [hill] = FACES;
   const at = (i: number, j: number): Corner => ({
     u: MINES_GRID.u + Math.min(cols, i) * MINES_CELL,
@@ -273,6 +272,7 @@ export function* farHill(): Generator<void, VertexData> {
     heights: heightsAt(i, j),
   });
   for (let j = 0; j < rows; j += FAR_STEP) {
+    const laid: Facet[] = [];
     for (let i = 0; i < cols; i += FAR_STEP) {
       const [a, b, c, d] = [at(i, j), at(i + FAR_STEP, j), at(i + FAR_STEP, j + FAR_STEP), at(i, j + FAR_STEP)];
       for (const triangle of [
@@ -280,9 +280,18 @@ export function* farHill(): Generator<void, VertexData> {
         [c, d, b],
       ]) {
         const piece = cut(triangle, underHill);
-        if (piece.length > 0) facets.add(flat(piece, hill, true));
+        if (piece.length > 0) laid.push(flat(piece, hill, true));
       }
     }
+    yield laid;
+  }
+}
+
+// The hill from afar, its arches dark.
+export function* farHill(): Generator<void, VertexData> {
+  const facets = new Facets();
+  for (const laid of hillFacets()) {
+    for (const facet of laid) facets.add(facet);
     yield;
   }
   for (const { from, to, high } of ARCHES)

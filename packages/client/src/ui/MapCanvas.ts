@@ -7,8 +7,9 @@
 // Everything is drawn each frame as shapes in world metres through the view's transform, at the
 // screen's own pixel density (RES canvas pixels to the CSS pixel), so edges stay smooth at any zoom
 // and as the near view turns: the outline's parts (discs, bridges, bends and slices), landmarks grey
-// on the floor (SpongeBob's house, the Krusty Krab and the YAML Mines as themselves, a road's climbs as arrowheads
-// pointing up them and its boost pads as rainbows), and up past HIGH_UP the walkways up there too.
+// on the floor (SpongeBob's house, the Krusty Krab and the YAML Mines as themselves, the mines' rooms
+// only from near, a road's climbs as arrowheads pointing up them and its boost pads as rainbows), and
+// up past HIGH_UP the walkways up there too.
 // Over them go the places' names (content/areas.ts), tiny, each only while its grounds are drawn wide
 // enough for it, so they go as the map zooms out (the middle's places giving way to one name for them
 // all), and none while a track is in play. `placeAt` is the place whose name is at a spot.
@@ -19,6 +20,8 @@ import {
   AREAS,
   type Area,
   EYE_HEIGHT,
+  MINES_YAW,
+  atMines,
   ROADS,
   ROAD_WIDTH,
   roadEnds,
@@ -46,6 +49,7 @@ import {
   type WorldPart,
 } from '@world/shared';
 import { BOOST_RAINBOW } from '../render/BoostPads';
+import { hillFacets } from '../render/mines/rock';
 import { mapLook, type MapLook } from '../render/scenery/days';
 import type { Sighted } from './sight';
 import type { Elevation } from './Elevation';
@@ -103,10 +107,24 @@ const PLINTH = 'rgb(104, 78, 54)';
 const ARCH = 'rgb(150, 114, 78)';
 const ROOF = 'rgb(84, 62, 44)';
 const SEAM = 'rgba(36, 24, 14, 0.9)';
-// The YAML Mines: the rooms in their hill, those on its lower level under the rest, and their walls.
-const ROOM = 'rgb(58, 38, 84)';
-const DEEP_ROOM = 'rgb(128, 58, 122)';
-const ROOM_WALL = 'rgb(206, 104, 62)';
+// The YAML Mines: their hill's rock from in shade to full in the light, how it's dulled where the
+// rooms in it show, each level's rooms and walls, how many metres thick a wall is drawn, and how near
+// they show: metres to a CSS pixel at which they start to, zooming in, and are all there.
+const ROCK = [
+  'rgb(58, 56, 62)',
+  'rgb(80, 77, 82)',
+  'rgb(103, 99, 102)',
+  'rgb(127, 122, 123)',
+  'rgb(151, 146, 144)',
+  'rgb(176, 171, 166)',
+];
+const ROCK_DULLED = 'rgba(14, 18, 24, 0.62)';
+const LEVELS = {
+  deep: { room: 'rgba(158, 102, 236, 0.5)', wall: 'rgb(196, 158, 255)' },
+  upper: { room: 'rgba(98, 222, 142, 0.42)', wall: 'rgb(160, 255, 190)' },
+};
+const WALL = 0.45;
+const INDOORS = { from: 0.85, whole: 0.7 };
 // Every road's own floor: what a look that paints its roads paints.
 const ROAD_PARTS = new Set<WorldPart>(ROADS.flatMap((road) => road.floor));
 // A track's finish line: metres along the road it's drawn, and CSS pixels at the least.
@@ -860,27 +878,72 @@ function drawKrustyKrab(c: CanvasRenderingContext2D, m: KrustyKrabMark, px: (n: 
   c.restore();
 }
 
-// The YAML Mines from above: their hill, and through it the rooms inside, the lower ones under the
-// upper, with a line round each level's.
-function drawMines(c: CanvasRenderingContext2D, m: MinesMark, px: (n: number) => number): void {
-  const hill = new Path2D();
-  m.foot.forEach(([x, z], k) => (k === 0 ? hill.moveTo(x, z) : hill.lineTo(x, z)));
-  hill.closePath();
-  c.save();
-  c.clip(hill);
-  c.fillStyle = LANDMARK;
-  c.fill(hill);
-  c.lineCap = c.lineJoin = 'round';
-  for (const deep of [true, false])
-    for (const wall of [true, false]) {
-      c.strokeStyle = wall ? ROOM_WALL : deep ? DEEP_ROOM : ROOM;
-      for (const { line, half } of m.rooms.filter((r) => r.deep === deep)) {
-        c.lineWidth = 2 * half + (wall ? px(1.6) : 0);
-        c.beginPath();
-        line.forEach(([x, z], k) => (k === 0 ? c.moveTo(x, z) : c.lineTo(x, z)));
-        c.stroke();
-      }
+// The YAML Mines from above, as pictures of the square round them painted once each.
+function minesPicture(m: MinesMark, scale: number): CanvasRenderingContext2D {
+  const c = layer();
+  c.canvas.width = c.canvas.height = 2 * m.r * scale;
+  c.setTransform(scale, 0, 0, scale, (m.r - m.x) * scale, (m.r - m.z) * scale);
+  return c;
+}
+const overMines = (m: MinesMark) => [m.x - m.r, m.z - m.r, 2 * m.r, 2 * m.r] as const;
+
+// The rock of their hill, lit from the map's top left with north up.
+function paintRock(m: MinesMark, scale: number): CanvasRenderingContext2D {
+  const c = minesPicture(m, scale);
+  c.lineJoin = 'round';
+  c.lineWidth = 0.3;
+  const [cos, sin] = [Math.cos(MINES_YAW), Math.sin(MINES_YAW)];
+  for (const { corners, out } of [...hillFacets()].flat()) {
+    const lit = 0.55 * out[1] + 0.6 * (out[2] * cos - out[0] * sin) - 0.6 * (out[0] * cos + out[2] * sin);
+    c.fillStyle = c.strokeStyle = ROCK[Math.max(0, Math.min(ROCK.length - 1, Math.floor(lit * ROCK.length)))];
+    c.beginPath();
+    for (const [u, , v] of corners) {
+      const { x, z } = atMines(u, v);
+      c.lineTo(x, z);
     }
+    c.closePath();
+    c.fill();
+    c.stroke(); // or what's under shows between them
+  }
+  return c;
+}
+
+// The levels inside it, the lower under the upper, seen through one another and the rock.
+function paintInside(m: MinesMark, scale: number): CanvasRenderingContext2D {
+  const c = paintRock(m, scale);
+  c.globalCompositeOperation = 'source-atop'; // on the rock alone
+  c.fillStyle = ROCK_DULLED;
+  c.fillRect(...overMines(m));
+  for (const [rooms, look] of [
+    [m.deep, LEVELS.deep],
+    [m.upper, LEVELS.upper],
+  ] as const) {
+    // On a picture of its own, so its rooms run into one.
+    const level = minesPicture(m, scale);
+    const floor = new Path2D();
+    for (const room of rooms) floor.addPath(partPath(room));
+    level.strokeStyle = look.wall;
+    level.lineWidth = 2 * WALL;
+    level.stroke(floor);
+    level.globalCompositeOperation = 'destination-out';
+    level.fill(floor);
+    level.globalCompositeOperation = 'source-over';
+    level.fillStyle = look.room;
+    level.fill(floor);
+    c.drawImage(level.canvas, ...overMines(m));
+  }
+  return c;
+}
+
+let rock: HTMLCanvasElement | null = null;
+let inside: HTMLCanvasElement | null = null;
+function drawMines(c: CanvasRenderingContext2D, m: MinesMark, px: (n: number) => number): void {
+  const near = Math.max(0, Math.min(1, (INDOORS.from - px(1)) / (INDOORS.from - INDOORS.whole)));
+  c.save();
+  c.imageSmoothingQuality = 'medium';
+  if (near < 1) c.drawImage((rock ??= paintRock(m, 3).canvas), ...overMines(m));
+  c.globalAlpha = near;
+  if (near > 0) c.drawImage((inside ??= paintInside(m, 6).canvas), ...overMines(m));
   c.restore();
 }
 
