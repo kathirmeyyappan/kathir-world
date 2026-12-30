@@ -66,6 +66,9 @@ const OPEN = 3; // of the five spots tried on it
 // it, with the sky clear beside it all the way down the drift.
 const WALL = 2;
 const BESIDE = 0.3; // metres off the side the sky is looked for
+// Metres a caked top is drawn low, so a bare one overlapping it in the same plane covers it and the
+// two can't flicker.
+const SUNK = 0.01;
 // What of a piece the sky is open over: its top, and each of its sides (SIDES).
 interface Sky {
   top: boolean;
@@ -179,7 +182,7 @@ function skyOver(world: Structures, s: Structure): Sky | null {
   return { top: clear >= OPEN, sides };
 }
 
-// Whether a day cakes the top of `s` (Caps.ts), as it's drawn.
+// Whether a day cakes the top of `s` (Caps.ts), as it's drawn wherever no bare top lies over it.
 export function topCaked(world: Structures, s: Structure): boolean {
   return !s.hidden && skyOver(world, s)?.top === true;
 }
@@ -300,8 +303,9 @@ function prism(s: Box | Ramp, mapping: Mapping, sky: Sky | null): Built {
   const { top, height } = surfaceOf(s);
   const data = CreateBoxVertexData({ width: s.w, height, depth: s.d });
   const positions = data.positions!;
+  const sunk = sky?.top ? SUNK : 0;
   for (let i = 0; i < positions.length; i += 3) {
-    if (positions[i + 1] > 0) positions[i + 1] = top(positions[i], positions[i + 2]) - height / 2;
+    if (positions[i + 1] > 0) positions[i + 1] = top(positions[i], positions[i + 2]) - sunk - height / 2;
   }
   const normals: number[] = [];
   VertexData.ComputeNormals(positions, data.indices, normals);

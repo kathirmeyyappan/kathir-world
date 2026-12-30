@@ -349,12 +349,19 @@ export class Environment {
     if (surface === 'sand') return bed(SAND);
     if (!cover || surface !== 'hard') return null;
     const on = piece === null ? null : structures.list[piece];
-    if (on && !on.floor) return day?.caps && this.cakes(piece!) ? bed(cover) : null;
+    if (on && !on.floor) return day?.caps && this.cakedAt(x, y, z) ? bed(cover) : null;
     const floor = !on || isUnevenFloor(on);
     if (floor && Math.abs(y - structures.floor(x, z).y) > BARE_FLOOR) return null;
     const across = offRoad(x, y, z);
     if (floor && across === Infinity) return cover.covers(x, z) ? bed(cover, this.heaped(x, z)) : null;
     return cover.drifted(x, z, Math.min(across, ROAD_WIDTH / 2)) ? bed(cover) : null;
+  }
+
+  // Whether what's drawn of the tops at a spot is caked: a bare one covers any caked one it overlaps.
+  private cakedAt(x: number, y: number, z: number): boolean {
+    const { structures } = this;
+    const drawn = structures.topsAt(x, z, y).filter(({ piece }) => !structures.list[piece].hidden);
+    return drawn.length > 0 && drawn.every(({ piece }) => this.cakes(piece));
   }
 
   private cakes(piece: number): boolean {
