@@ -41,15 +41,21 @@ export interface MapLook {
   lit: string; // and what the track's own floor is lit with
 }
 
+// Something soft enough underfoot for a foot or a tire to leave a mark in it (Marks.ts).
+export interface Soft {
+  footfall: Footfall; // what a step in it sounds like
+  print: Rgb; // the colour of a mark left in it
+}
+
 // What a day lays over the grounds (tundra's snow, the desert's sand), heaped here and there with height of its own,
 // which is only drawn (Cover.ts): the floor under it is flat to the sim, and whoever stands there
-// stands in it, and leaves prints in it (Prints.ts).
-export interface Cover {
+// stands in it.
+export interface Cover extends Soft {
   height: number; // metres at its deepest
   lies: (x: number, z: number) => number; // how much of that there is at a spot, 0 to 1
   covers: (x: number, z: number) => boolean; // whether it lies at a spot at all, heaped or flat
-  footfall: Footfall; // what a step in it sounds like
-  print: Rgb; // the colour of a print left in it
+  // Whether it has blown over a road at a spot, `across` metres from its middle.
+  drifted: (x: number, z: number, across: number) => boolean;
 }
 
 // What a day's wind carries (Air.ts: tundra's snow, the desert's sand), which is only drawn, each

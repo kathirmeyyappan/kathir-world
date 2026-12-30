@@ -3,15 +3,18 @@
 // the drift holds a spark (kart.ts `sparkOf`), in that spark's colour, electricity crackling at the
 // base of each back tire (jagged bolts that flicker where they stand, over a glow) and sparks flying
 // out from under it, with a burst of both as each spark is reached; flames from its exhaust pipes through a boost,
-// tinged the colour of the spark its drift was let go on; and a trick's twinkles, a burst of stars
-// round it that turns with its twirl and a trail of them left along its flight.
+// tinged the colour of the spark its drift was let go on; a trick's twinkles, a burst of stars
+// round it that turns with its twirl and a trail of them left along its flight; and the tracks its
+// back tires leave in snow and sand (TireTracks.ts), while it's near enough for them to be seen.
 // Drawn only: the sim decides the drift, the spark and the boost. Each is made the first time its
 // kart needs it, so a kart that never drifts or boosts carries none of them.
 import { Color3, Color4, DynamicTexture, Mesh, ParticleSystem, Texture, TransformNode, Vector3 } from '@babylonjs/core';
 import { KARTS, SPARKS, pivotOf, sparkOf, type KartState, type Spark } from '@world/shared';
 import type { Engine } from '../Engine';
+import { environmentOf } from '../Environment';
 import { FlameJet } from '../FlameJet';
 import { plusSprites, softDisc } from '../Poof';
+import type { TireTrack } from '../TireTracks';
 import type { Began } from './KartMesh';
 import type { KartModel } from './kartModel';
 
@@ -258,6 +261,7 @@ export class KartEffects {
   private sparks: Sparking[] | null = null; // each back tire's crackle, glow and flying sparks
   private flames: FlameJet[] | null = null; // a jet an exhaust pipe
   private twinkles: { burst: ParticleSystem; trail: ParticleSystem } | null = null; // a trick's
+  private tracks: TireTrack[] | null = null; // each back tire's
 
   // `ground` is the kart's node on the ground under its middle, tipped and sized with it, the frame
   // its smoke and sparks come out in; `body` what its body hangs from, which its flames go with.
@@ -298,6 +302,21 @@ export class KartEffects {
       this.twinkles.burst.manualEmitCount = began.trick ? TWINKLES.burst : -1;
       this.twinkles.trail.emitRate = kart.trick && kart.trick.t < TWINKLES.seconds ? TWINKLES.trail : 0;
     }
+    this.rollTracks(kart);
+  }
+
+  // Rolls its back tires' tracks on to where they're drawn this frame.
+  private rollTracks(kart: KartState): void {
+    const environment = environmentOf(this.engine.scene);
+    if (!environment || !kart.grounded || kart.rescue || !environment.marksSeen(kart.pos)) {
+      for (const track of this.tracks ?? []) track.lift();
+      return;
+    }
+    const tracks = (this.tracks ??= this.backTires().map(() => environment.tireTrack()));
+    this.backTires().forEach((spot, i) => {
+      spot.computeWorldMatrix(true);
+      tracks[i].roll(spot.absolutePosition, this.model.tire.width * kart.size);
+    });
   }
 
   dispose(): void {

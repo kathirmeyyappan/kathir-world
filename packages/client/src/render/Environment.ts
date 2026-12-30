@@ -25,7 +25,10 @@ import {
   retroLightsAt,
   ICE,
   OUTSIDE_HEIGHT,
+  ROAD_WIDTH,
+  SIGHT,
   STEP_UP,
+  isUnevenFloor,
   offRoad,
   type DayId,
   type Ground,
@@ -44,7 +47,10 @@ import { floorChunk } from './Floor';
 import { around, type Loader } from './Loader';
 import { Quads } from './Quads';
 import { RISEN_SIDE, over, raisedGround } from './RaisedGround';
+import type { Bed } from './Marks';
 import { Prints } from './Prints';
+import { topCaked } from './Structures';
+import { TireTrack, TireTracks } from './TireTracks';
 import { dugOut, type Flat } from './hollows';
 import { HILL_SIDE } from './mines/look';
 import { nudge, roadPaint } from './RoadPaint';
@@ -52,11 +58,14 @@ import { roadsMask, trackMask, type RoadMask } from './RoadMasks';
 import { AirField, STILL, fallingAt } from './scenery/Air';
 import { cake } from './scenery/Caps';
 import { CoverField } from './scenery/Cover';
-import { DAYS, Lighting, type Cover } from './scenery/days';
+import { DAYS, Lighting, type Cover, type Day, type Soft } from './scenery/days';
 
 // The ground shader's `side` for the slab's meshes, which carry each vertex's own (Floor.ts).
 const SIDE_PER_VERTEX = -1;
 const BARE_FLOOR = 0.001; // metres from the floor's own height a footing is the floor within
+// The sand of the world's own dune, by day and by night, which nothing lights (Structures.ts).
+const SAND: Soft = { footfall: 'crunch', print: [0.79, 0.68, 0.44] };
+const UNLIT = Color3.White();
 const OUTSIDE_TILES = 16; // across the ground past the edge
 const FOG_HALF_LIFE = 0.12; // seconds, for the scope's fog change
 
@@ -85,7 +94,11 @@ export class Environment {
   private readonly airs = new Map<DayId, AirField>();
   private falling = STILL; // how the day's air is falling
   private readonly capsColour = new Color3();
-  private prints: Prints | null = null; // what's been trodden in the cover, from the first footfall in one
+  // What feet and tires have left in what's soft, each from the first of them.
+  private prints: Prints | null = null;
+  private tireTracks: TireTracks | null = null;
+  private readonly caked = new Map<number, boolean>(); // whether a day cakes a piece's top, by the piece, for each asked about
+  private readonly eye = new Vector3(); // where the camera is
   // The track in play as the ground's shader reads it (RoadMasks.ts), and where its corner is; with
   // no track, a picture of nowhere, for the shader to have one bound.
   private track: { picture: RawTexture; corner: Vector2 } | null = null;
@@ -314,30 +327,65 @@ export class Environment {
     this.falling = air ? fallingAt(air, scenery, tick) : STILL;
   }
 
-  // The cover of the day the world reads as, if it has one.
-  private get cover(): Cover | undefined {
-    return isNightScenery(this.lighting.kind) ? undefined : DAYS[this.lighting.kind].cover;
+  // The day the world reads as: none by night.
+  private get day(): Day | undefined {
+    return isNightScenery(this.lighting.kind) ? undefined : DAYS[this.lighting.kind];
   }
 
-  // The cover a foot at `feet` comes down in: the day's, wherever it lies on the bare floor, off
-  // the roads and the ice.
-  trodden(feet: Vec3): Cover | null {
-    const { x, z } = feet;
-    const cover = this.cover;
-    const floor = this.structures.floor(x, z);
-    if (!cover?.covers(x, z) || offRoad(x, floor.y, z) < Infinity) return null;
-    const footing = this.structures.footing(x, z, feet.y + STEP_UP);
-    const bare = footing.piece === floor.piece && Math.abs(footing.y - floor.y) < BARE_FLOOR;
-    return bare && footing.surface === 'hard' ? cover : null;
+  // Its cover, if it has one.
+  private get cover(): Cover | undefined {
+    return this.day?.cover;
   }
+
+  // What's soft under feet or a tire at `at`: sand, or the day's cover wherever it's drawn, on the
+  // floor, drifted over a road or caked on the top of something built (but not a model's roof).
+  // Nothing on ice.
+  trodden(at: Vec3): Bed | null {
+    const { x, z } = at;
+    const { structures, day, cover } = this;
+    const { y, piece, surface, slope } = structures.footing(x, z, at.y + STEP_UP);
+    if (y < at.y - STEP_UP) return null;
+    const bed = (soft: Soft, over = 0): Bed => ({ soft, at: { x, y: y + over, z }, slope });
+    if (surface === 'sand') return bed(SAND);
+    if (!cover || surface !== 'hard') return null;
+    const on = piece === null ? null : structures.list[piece];
+    if (on && !on.floor) return day?.caps && this.cakes(piece!) ? bed(cover) : null;
+    const floor = !on || isUnevenFloor(on);
+    if (floor && Math.abs(y - structures.floor(x, z).y) > BARE_FLOOR) return null;
+    const across = offRoad(x, y, z);
+    if (floor && across === Infinity) return cover.covers(x, z) ? bed(cover, this.heaped(x, z)) : null;
+    return cover.drifted(x, z, Math.min(across, ROAD_WIDTH / 2)) ? bed(cover) : null;
+  }
+
+  private cakes(piece: number): boolean {
+    let caked = this.caked.get(piece);
+    if (caked === undefined) this.caked.set(piece, (caked = topCaked(this.structures, this.structures.list[piece])));
+    return caked;
+  }
+
+  // Whether a mark left at a spot could be seen from where the camera is: none is left further off.
+  marksSeen({ x, y, z }: Vec3): boolean {
+    return Math.hypot(x - this.eye.x, y - this.eye.y, z - this.eye.z) < SIGHT;
+  }
+
+  // What a mark in `soft` is lit by, or null while that isn't there.
+  private readonly markLit = (soft: Soft): Color3 | null =>
+    soft === SAND ? UNLIT : soft === this.cover ? this.lighting.ground : null;
 
   // A footfall, `feet` where the foot comes down and `heading` the way its body is going: leaves a
-  // print `length` long in whatever cover it comes down in.
+  // print `length` long in whatever is soft there.
   tread(feet: Vec3, heading: number, length: number): void {
-    if (!this.trodden(feet)) return;
-    this.prints ??= new Prints(this.engine);
-    const top = this.structures.floor(feet.x, feet.z).y + this.heaped(feet.x, feet.z);
-    this.prints.stamp(feet.x, top, feet.z, heading, length);
+    if (!this.marksSeen(feet) || !this.trodden(feet)) return;
+    this.prints ??= new Prints(this.engine, this.markLit);
+    this.prints.stamp(feet, heading, length, (at) => this.trodden(at));
+  }
+
+  // The track of one tire, for whatever it's on to roll.
+  tireTrack(): TireTrack {
+    return new TireTrack(
+      () => (this.tireTracks ??= new TireTracks(this.engine, this.markLit)),
+      (at) => this.trodden(at),
+    );
   }
 
   // Metres the day's cover is drawn over the floor at (x, z): what stands on the floor there (a
@@ -549,7 +597,9 @@ export class Environment {
   update(dt: number, cameraPos: Vector3): void {
     this.time += dt;
     this.layOutside(cameraPos.x, cameraPos.z);
-    this.prints?.update(dt, this.cover?.print, this.lighting.ground);
+    this.eye.copyFrom(cameraPos);
+    this.prints?.marks.update(dt);
+    this.tireTracks?.marks.update(dt);
     this.blow(dt);
     if (this.fogScale !== this.fogTarget) {
       const k = 1 - Math.pow(0.5, dt / FOG_HALF_LIFE);
