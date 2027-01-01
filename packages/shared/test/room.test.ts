@@ -1612,6 +1612,11 @@ test('looks: /elizabeth is for good, and /red recolours', () => {
   assert.equal(ann.avatar, 'elizabeth');
   assert.equal(bob.avatar, 'standard');
 
+  room.receive(idb, { t: 'chat', text: '/siwon' });
+  assert.equal(bob.avatar, 'siwon');
+  assert.ok(AVATARS.siwon.hidden);
+  assert.ok(!BOT_LOOKS.some(({ look }) => look.avatar === 'siwon') && !CIRCLE_LOOKS.includes('siwon'));
+
   room.receive(idb, { t: 'chat', text: '/elizabeth' });
   assert.equal(bob.avatar, 'elizabeth');
   assert.ok(a.inbox.some((m) => m.t === 'system' && m.text === 'bob is now elizabeth'));

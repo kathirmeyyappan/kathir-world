@@ -10,6 +10,7 @@ import {
   Texture,
   TransformNode,
   Vector3,
+  type Vector4,
 } from '@babylonjs/core';
 import { WORLD_STRUCTURES, type AvatarId, type ItemAction } from '@world/shared';
 import type { RemotePlayer } from '../../net/Interpolation';
@@ -166,8 +167,9 @@ export function box(
   d: number,
   mat: StandardMaterial,
   parent: TransformNode,
+  faceUV?: Vector4[],
 ): Mesh {
-  const m = MeshBuilder.CreateBox(name, { width: w, height: h, depth: d }, scene);
+  const m = MeshBuilder.CreateBox(name, { width: w, height: h, depth: d, faceUV, wrap: !!faceUV }, scene);
   m.material = mat;
   m.parent = parent;
   m.isPickable = false;

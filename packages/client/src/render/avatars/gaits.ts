@@ -3,7 +3,7 @@
 // swing), so what you hear lands with what you see; what a footfall sounds like; and how the
 // sound is pitched, a heavy body lower and slower. Every avatar has a row, null for one that never
 // walks, so a new one has to choose each of these.
-import type { AvatarId } from '@world/shared';
+import { standardMods, type AvatarId } from '@world/shared';
 import type { SoundId } from '../../audio/Sfx';
 
 export interface GaitSpec {
@@ -18,8 +18,11 @@ export interface GaitSpec {
   crawl?: number; // metres between its hands coming down at a crawl (sim/avatars.ts `Crouch`), for a look with one
 }
 
+const STANDARD: GaitSpec = { stride: 2.6, steps: 'thuds', pitch: 1 };
+
 export const GAITS: Record<AvatarId, GaitSpec | null> = {
-  standard: { stride: 2.6, steps: 'thuds', pitch: 1 },
+  standard: STANDARD,
+  ...standardMods(() => STANDARD),
   // As Super Mario 64 paces his run: the stride the same at any speed, the legs only quicker.
   mario: { stride: 1.8, steps: 'thuds', pitch: 1.05, crawl: 0.75 },
   luigi: { stride: 2, steps: 'thuds', pitch: 1, crawl: 0.8 },

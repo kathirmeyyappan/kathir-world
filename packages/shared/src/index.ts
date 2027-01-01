@@ -38,6 +38,7 @@ export * from './sim/pickups';
 export * from './sim/wallFrames';
 export * from './sim/interiors';
 export * from './sim/avatars';
+export * from './sim/standardMods';
 export * from './sim/bots';
 export * from './sim/yoshiParty';
 export * from './sim/defaultBots';

@@ -10,6 +10,7 @@ import {
   MAIN_DISC,
   NORTH_ISLAND,
   controlName,
+  standardMods,
   type AvatarId,
   type BotFlag,
   type BotId,
@@ -136,6 +137,7 @@ export const ABILITIES: Record<AbilityId, string> = {
 
 export const CHARACTERS: Record<AvatarId, Entry> = {
   standard: plain('Standard', 'The default skin.'),
+  ...standardMods((id, { blurb }) => plain(id, blurb)),
   mario: plain('Mario', 'Italian plumber.'),
   luigi: plain('Luigi', 'The green goat.'),
   wario: plain('Wario', 'Evil Mario.'),

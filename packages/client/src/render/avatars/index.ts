@@ -3,7 +3,7 @@
 // however many looks there are. The Game makes a player's body with `createAvatar` whenever their
 // look or colour changes.
 import type { Vector3 } from '@babylonjs/core';
-import { AVATARS, type Appearance, type AvatarId, type ItemAction } from '@world/shared';
+import { AVATARS, standardMods, type Appearance, type AvatarId, type ItemAction } from '@world/shared';
 import type { RemotePlayer } from '../../net/Interpolation';
 import type { Engine } from '../Engine';
 import type { Seat } from '../vehicles/Seat';
@@ -76,6 +76,10 @@ const ofDragon = (kind: DragonAvatarId): Look => {
 
 const LOOKS: Record<AvatarId, Look> = {
   standard: inChunk(walker(buildStandard)),
+  ...standardMods((id, { outfit }) => ({
+    load: () => import('./standardMods').then((m) => walker(m.repaint(id, outfit))),
+    atlases: () => [id, `standard-${outfit}` as const],
+  })),
   mario: ofJointed(() => import('./Mario').then((m) => m.MARIO)),
   luigi: ofJointed(() => import('./Luigi').then((m) => m.LUIGI)),
   wario: ofJointed(() => import('./Wario').then((m) => m.WARIO)),

@@ -19,10 +19,12 @@ import {
 import type { DragonShape } from './dragon';
 import { CAPSULE_TOP } from './health';
 import type { ItemId } from './items';
+import { standardMods, type StandardMod } from './standardMods';
 import type { Vec3 } from './types';
 
 export type AvatarId =
   | 'standard'
+  | StandardMod
   | 'mario'
   | 'luigi'
   | 'wario'
@@ -225,20 +227,23 @@ const YOSHI_COLOURS = {
 // Wario's and Waluigi's pound: heavier than the brothers', it lands harder and wider.
 const HEAVY_POUND: Pound = { ...SM64_MOVES.pound, damage: 2.5, reach: 4 };
 
+const STANDARD = {
+  id: 'standard',
+  family: 'standard',
+  class: 'walker',
+  item: null,
+  regen: false,
+  blurb: 'back to your normal self.',
+  command: 'standard',
+  eye: EYE_HEIGHT,
+  hitbox: { top: 2.0, radius: 0.55, head: 0.5 },
+  walk: 8,
+  jump: 1,
+} satisfies AvatarSpec;
+
 const LOOKS = {
-  standard: {
-    id: 'standard',
-    family: 'standard',
-    class: 'walker',
-    item: null,
-    regen: false,
-    blurb: 'back to your normal self.',
-    command: 'standard',
-    eye: EYE_HEIGHT,
-    hitbox: { top: 2.0, radius: 0.55, head: 0.5 },
-    walk: 8,
-    jump: 1,
-  },
+  standard: STANDARD,
+  ...standardMods((id, { hidden, blurb }) => ({ ...STANDARD, id, command: id, hidden, blurb })),
   mario: {
     id: 'mario',
     family: 'mario',
