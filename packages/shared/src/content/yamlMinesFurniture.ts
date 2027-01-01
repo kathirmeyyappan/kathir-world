@@ -1,6 +1,6 @@
 // What stands on the floor of the YAML Mines' main hall (content/yamlMines.ts): a lounge in the middle
-// of a carpet, a couch across from two lawn chairs with a television at the end between them, and
-// computers along the walls. This is where each is and its bulk, which is all the sim knows of it;
+// of a carpet, an L of a couch across from two lawn chairs with a television at the end between them,
+// and computers along the walls. This is where each is and its bulk, which is all the sim knows of it;
 // the client draws it (client render/mines/furniture.ts).
 import { FROST_CELL } from '../sim/frost';
 import type { Structure } from '../sim/structures';
@@ -22,13 +22,22 @@ export interface FrameBox {
   up: Span;
 }
 // Its back to its front, and where its back meets its seat.
-export const COUCH = { long: 6.6, out: [-0.75, 0.75], back: -0.3, seat: 0.53 } as const;
+export const COUCH = { long: 6.6, out: [-0.75, 0.75], back: -0.3, seat: 0.53, arm: 0.44 } as const;
+// The cushions of its seat from its left: where along it each is, and how far out its front comes, the
+// first its chaise.
+export const CUSHIONS = [2.2, COUCH.out[1], COUCH.out[1], COUCH.out[1]].map((front, k, { length }) => {
+  const wide = (COUCH.long - 2 * COUCH.arm) / length;
+  const from = -COUCH.long / 2 + COUCH.arm + k * wide;
+  return { front, right: [from, from + wide] as const };
+});
+const [CHAISE] = CUSHIONS;
 export const TELEVISION = { across: 5.8, from: 0.95, to: 4.2 } as const;
 export const LAMP = { from: 1.6, to: 2 } as const; // its shade
 const BULK: Record<Furnishing, FrameBox[]> = {
   couch: [
     { out: [COUCH.back, COUCH.out[1]], right: [-COUCH.long / 2, COUCH.long / 2], up: [0, COUCH.seat] },
     { out: [COUCH.out[0], COUCH.back], right: [-COUCH.long / 2, COUCH.long / 2], up: [0, 1.08] },
+    { out: [COUCH.out[1] - 0.02, CHAISE.front], right: CHAISE.right, up: [0, COUCH.seat] },
   ],
   'lawn-chair': [
     { out: [-0.3, 0.42], right: [-0.44, 0.44], up: [0, 0.38] },
@@ -66,9 +75,9 @@ const TELEVISION_THERE = lounge('television', 5.4, 0, [-1, 0]);
 export const MINES_FURNITURE: Furniture[] = [
   TELEVISION_THERE,
   lounge('couch', -1, -3, [0, 1]),
-  lounge('table', -1, -0.5, [0, -1]),
-  lounge('lawn-chair', -2.4, 3, [0, -1], 1.7),
-  lounge('lawn-chair', 0.4, 3, [0, -1], 1.7),
+  lounge('table', -0.4, -0.7, [0, -1]),
+  lounge('lawn-chair', -1.8, 3, [0, -1], 1.7),
+  lounge('lawn-chair', 1, 3, [0, -1], 1.7),
   lounge('lamp', -4.8, -3.2, [1, 0]),
   lounge('lamp', 2, 3.4, [1, 0]),
   lounge('lamp', -7.8, 3.5, [1, 0]),
@@ -89,6 +98,9 @@ export function standing({ u, v, faces: [du, dv], size }: Furniture, { out, righ
   return { u: span(u, du, dv), v: span(v, dv, -du), y: [HALL.floor + size * up[0], HALL.floor + size * up[1]] };
 }
 
+// All of a piece that there is to bump into.
+export const bulkOf = (piece: Furniture): PlanBox[] => BULK[piece.what].map((box) => standing(piece, box));
+
 // The television's front, a sliver ahead of its bulk for a look to land on, and the line typed out
 // over it while one does.
 const { across, from, to } = TELEVISION;
@@ -97,7 +109,6 @@ export const MINES_TELEVISION = {
   line: "This is the high level diagram for Sticky Sessions. This is what Kathir World's infra runs on.",
 } as const;
 
-export const YAML_MINES_FURNITURE: Structure[] = [
-  MINES_CARPET,
-  ...MINES_FURNITURE.flatMap((piece) => BULK[piece.what].map((box) => standing(piece, box))),
-].map((box) => ({ ...planBlock(box), hidden: true, interior: MINES_INSIDE }));
+export const YAML_MINES_FURNITURE: Structure[] = [MINES_CARPET, ...MINES_FURNITURE.flatMap(bulkOf)].map((box) => {
+  return { ...planBlock(box), hidden: true, interior: MINES_INSIDE };
+});

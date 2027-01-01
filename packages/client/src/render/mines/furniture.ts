@@ -4,6 +4,7 @@
 import type { VertexData } from '@babylonjs/core';
 import {
   COUCH,
+  CUSHIONS,
   HALL,
   LAMP,
   MINES_CARPET,
@@ -51,13 +52,8 @@ const row = (many: number, at: (k: number) => Part): Part[] => Array.from({ leng
 
 const half = COUCH.long / 2;
 const [BACK, FRONT] = COUCH.out;
-const ARM = 0.44;
-const CUSHIONS = 4;
-const cushion = (2 * half - 2 * ARM) / CUSHIONS;
-const seatOf = (k: number): FrameBox['right'] => [
-  -half + ARM + k * cushion + 0.005,
-  -half + ARM + (k + 1) * cushion - 0.005,
-];
+const [CHAISE] = CUSHIONS;
+const inside = ([from, to]: FrameBox['right'], by: number) => [from + by, to - by] as const;
 const SLATS = 5;
 const TV_RIM = 0.13;
 const televised: Screen = {
@@ -69,20 +65,30 @@ const televised: Screen = {
 const PARTS: Record<Furnishing, Part[]> = {
   couch: [
     { of: OF.cloth, out: [BACK + 0.06, FRONT - 0.08], right: [-half + 0.05, half - 0.05], up: [0.1, 0.3] },
+    { of: OF.cloth, out: [FRONT - 0.08, CHAISE.front - 0.08], right: inside(CHAISE.right, 0.05), up: [0.1, 0.3] },
     ...pair({ of: OF.wood, out: [FRONT - 0.24, FRONT - 0.12], right: [half - 0.24, half - 0.12], up: [0, 0.1] }),
+    ...inside(CHAISE.right, 0.18).map((at): Part => {
+      const out = [CHAISE.front - 0.24, CHAISE.front - 0.12] as const;
+      return { of: OF.wood, out, right: [at - 0.06, at + 0.06], up: [0, 0.1] };
+    }),
     { of: OF.cloth, out: [BACK, BACK + 0.26], right: [-half + 0.05, half - 0.05], up: [0.1, 0.96] },
     ...pair({
-      ...{ of: OF.cloth, out: [BACK, FRONT - 0.03], right: [half - ARM + 0.02, half], up: [0.1, 0.74] },
+      ...{ of: OF.cloth, out: [BACK, FRONT - 0.03], right: [half - COUCH.arm + 0.02, half], up: [0.1, 0.74] },
       ...{ stuffed: 0.1, flat: ['bottom'] },
     }),
-    ...row(CUSHIONS, (k) => ({
-      ...{ of: OF.cloth, out: [BACK + 0.26, FRONT], right: seatOf(k), up: [0.3, COUCH.seat - 0.04] },
-      ...{ stuffed: 0.08, flat: ['bottom', 'back'] },
-    })),
-    ...row(CUSHIONS, (k) => ({
-      ...{ of: OF.cloth, out: [BACK + 0.3, COUCH.back + 0.22], right: seatOf(k), up: [0.52, 1.1], tilt: 0.16 },
-      ...{ stuffed: 0.1, flat: ['bottom'] },
-    })),
+    ...CUSHIONS.flatMap((cushion): Part[] => {
+      const right = inside(cushion.right, 0.005);
+      return [
+        {
+          ...{ of: OF.cloth, out: [BACK + 0.26, cushion.front], right, up: [0.3, COUCH.seat - 0.04] },
+          ...{ stuffed: 0.08, flat: ['bottom', 'back'] },
+        },
+        {
+          ...{ of: OF.cloth, out: [BACK + 0.3, COUCH.back + 0.22], right, up: [0.52, 1.1], tilt: 0.16 },
+          ...{ stuffed: 0.1, flat: ['bottom'] },
+        },
+      ];
+    }),
   ],
   'lawn-chair': [
     // Its back a fan of slats, the middle one tallest.
