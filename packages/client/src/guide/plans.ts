@@ -14,6 +14,7 @@ import {
   MINES_ROOMS,
   MINES_WALK,
   PINEAPPLE_PROFILE,
+  bulkOf,
   type MinesRoom,
 } from '@world/shared';
 import { Diagram, fmt, type Floor, type Pt } from './diagram';
@@ -50,11 +51,7 @@ function minesUpper(d: Diagram): void {
   d.stairs(through(MINES_WALK.line.map(above)), 2 * MINES_WALK.half * ABOVE);
   const { u, v } = MINES_CARPET;
   d.thing(box(above([u[0], v[0]]), above([u[1], v[1]])), { soft: true });
-  for (const { what, u, v, faces, size } of MINES_FURNITURE) {
-    const [wide, thick] = what === 'couch' || what === 'television' ? [2, 0.4] : [0.6, 0.4];
-    const [du, dv] = faces[0] ? [thick * size, wide * size] : [wide * size, thick * size];
-    d.thing(box(above([u - du, v - dv]), above([u + du, v + dv])));
-  }
+  for (const { u, v } of MINES_FURNITURE.flatMap(bulkOf)) d.thing(box(above([u[0], v[0]]), above([u[1], v[1]])));
   d.path(through(throat.line.slice(2, -4).map(above)), 'move', { arrow: true });
   d.path(through(down.line.slice(4, -9).map(above)), 'look', { arrow: true });
   d.line(above([55, -7.5]), above([55, 1]), 'move', { arrow: true });

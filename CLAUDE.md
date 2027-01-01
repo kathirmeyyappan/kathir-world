@@ -556,8 +556,8 @@ guide's floor plans to draw.
 After changing the plan, walk every way through it with `stepPlayer` in a scratch script and look
 for spots of the hollow with nothing under them.
 
-The main hall is furnished (`content/yamlMinesFurniture.ts`): a lounge in the middle of a carpet (a
-couch across from two lawn chairs, a table between them and a television at the end, all of it
+The main hall is furnished (`content/yamlMinesFurniture.ts`): a lounge in the middle of a carpet (an
+L of a couch across from two lawn chairs, a table between them and a television at the end, all of it
 `LOUNGE.size` times life size and the chairs a little more), computers along one wall and racks along the other. `MINES_FURNITURE` is where each
 piece is, the way it faces and its size, and `BULK` the boxes each kind is to the sim, hidden; what it's
 drawn as is the client's (`render/mines/furniture.ts`, a kind's boxes and what its screens show, each let into its box's front with none of the box behind it, which would come through it from afar). None
