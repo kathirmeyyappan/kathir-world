@@ -1341,7 +1341,10 @@ is well over its roof, on what faces up alone (an upright face inside it would b
 outside is). Which way a face points is read off the side of it that's seen, since a model's
 normals may point in. A lit material's colour is taken as the eye sees it and the ground's own
 as light, so the cap's colour is handed over turned to match (`toGammaSpace`). Nothing inside a
-building is caked, nor the floor, a road or the top of anything under 2.5 m.
+building is caked but what's under a hole in its roof (a round of the tower's top floor, the last
+steps up to a keep's), nor the floor, a road or the top of anything under 2.5 m. A caked top is
+drawn 1 cm low (`SUNK`), so where it overlaps a bare one in the same plane the bare one covers it,
+and a mark is left only where what's drawn is caked.
 
 **Air.** A day can have something in its air (its `air`, `days.ts`: tundra's snow, the
 desert's sand), each client's own, never kept, sent or the same on two screens, and nothing to the sim

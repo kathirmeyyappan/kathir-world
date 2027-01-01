@@ -254,18 +254,25 @@ export class Structures {
   }
 
   // Whether the ground at (x, z), whose height is `y`, is frosted there: the floor's cell, or that
-  // of any piece whose top is at that height at the spot. Tops meet in one plane wherever pieces
-  // overlap (the helpers' joints, a model's hidden floor over the dune's sand), and a spray lands
-  // on whichever of them a ray meets first, so ice on any of them is underfoot.
+  // of any piece whose top is at that height at the spot, since a spray lands on whichever of them a
+  // ray meets first, so ice on any of them is underfoot.
   private frostedAt(x: number, z: number, y: number): boolean {
+    if (this.frost.size === 0) return false;
     if (this.frost.has(FLOOR, 0, ...cellOf(x, z)) && Math.abs(y - this.ground.height(x, z)) < 1e-3) return true;
-    for (const i of this.nearIndices(x, z, x, z, y, y)) {
-      const p = this.placed[i];
+    return this.topsAt(x, z, y).some(({ piece, lx, lz }) =>
+      this.frost.has(piece, 0, ...cellOf(...faceCoords(this.list[piece], 0, lx, 0, lz))),
+    );
+  }
+
+  // Every piece whose top is at height `y` at (x, z), and where on it that is. Tops meet in one plane
+  // wherever pieces overlap (the helpers' joints, a model's hidden floor over the dune's sand).
+  topsAt(x: number, z: number, y: number): { piece: number; lx: number; lz: number }[] {
+    return this.nearIndices(x, z, x, z, y, y).flatMap((piece) => {
+      const p = this.placed[piece];
       const [lx, lz] = local(p, x, z);
-      if (Math.abs(lx) > p.hw || Math.abs(lz) > p.hd || Math.abs(p.base + p.top(lx, lz) - y) > 1e-3) continue;
-      if (this.frost.has(i, 0, ...cellOf(...faceCoords(this.list[i], 0, lx, 0, lz)))) return true;
-    }
-    return false;
+      if (Math.abs(lx) > p.hw || Math.abs(lz) > p.hd || Math.abs(p.base + p.top(lx, lz) - y) > 1e-3) return [];
+      return [{ piece, lx, lz }];
+    });
   }
 
   // The highest top under (x, z) that is no higher than `reach`, which piece it is (null for the
