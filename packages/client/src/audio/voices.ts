@@ -2,7 +2,16 @@
 // expected to have (none, until its recording is added); the rest only some have: a jump, a long
 // jump, a hit, a kill, a kart's boost, dying, and a theme of its own. Each line but the jump is a
 // list of takes, one picked each time. Anything a row leaves out is the sound every body makes there.
-import { poundOf, saddleOf, strikeOf, tongueOf, type AvatarId, type MusicId, type PropKind } from '@world/shared';
+import {
+  standardMods,
+  poundOf,
+  saddleOf,
+  strikeOf,
+  tongueOf,
+  type AvatarId,
+  type MusicId,
+  type PropKind,
+} from '@world/shared';
 import { THEME, type Playing } from './music';
 import type { SoundId } from './Sfx';
 
@@ -56,6 +65,7 @@ const BIKINI_BOTTOM = { death: ['spongebob-death'] } satisfies Partial<Voice>;
 
 export const VOICES: Record<AvatarId, Voice> = {
   standard: { enter: [] },
+  ...standardMods(() => ({ enter: [] })),
   mario: {
     enter: ['mario-enter', 'mario-enter-2'],
     jump: ['mario-jump-1', 'mario-jump-2', 'mario-jump-3'],

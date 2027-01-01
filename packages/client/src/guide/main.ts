@@ -238,7 +238,7 @@ function thing(t: Thing): View {
 // Every look `takes` (whoever can drop a kart, or leave a big heart), the standard body last in each
 // of its colours.
 function everyLook(takes: (avatar: AvatarId) => boolean): Look[] {
-  const looks = AVATAR_IDS.filter((id) => id !== 'standard' && takes(id));
+  const looks = AVATAR_IDS.filter((id) => id !== 'standard' && !AVATARS[id].hidden && takes(id));
   return [
     ...looks.map((avatar) => ({ label: CHARACTERS[avatar].title, who: { avatar, color: ownColour(avatar) ?? COLOR } })),
     ...standardColours((name) => `${CHARACTERS.standard.title} (${name})`),
