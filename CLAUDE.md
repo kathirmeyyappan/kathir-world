@@ -2225,8 +2225,8 @@ to tighter than any turn without one (held into it, `DRIFT_TURN`), and it bites 
 then settles into that turn (`DRIFT_BITE`: come round to within 0.2 s of landing, so a hop's slight
 turn doesn't snap into the drift's, about a third harder than it settles at with the wheel let be
 and no harder with it held full in, all of that gone by 1.5 s). The brake held in one sharpens it (`BRAKE_DRIFT`, the tightest turn there is,
-about 9 m round to a settled drift's own 14), the kart driving on at 0.85 of its top speed
-for as long as it's held, its sparks building, with the gas held or let go. A drift comes to a spark blue, yellow and
+about 9 m round to a settled drift's own 14), the kart slowing gently to half its speed
+(2.5 s from flat out) and drifting on at that, its sparks building, with the gas held or let go. A drift comes to a spark blue, yellow and
 purple at 1, 2.25 and 3.5 `miniTurboTime`s of it on the ground (`SPARKS`); let go on a spark, it's a
 mini-turbo, its top speed raised by half over `TURBO.rise`, held as long as the spark gives
 and let down over `TURBO.fall`, the kart slowing with it, so a boost is over when it says. Out of a drift, the brake held

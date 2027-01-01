@@ -110,7 +110,7 @@ test('a drift goes the way the wheel was held as the kart hopped, whatever way i
   assert.deepEqual([k.grounded, k.drift?.way], [true, 1], 'a right drift, the wheel held left');
 });
 
-test('the brake sharpens a drift and carries it on for as long as it is held, and held with the gas or the drift key it slides a kart round in a U-turn, down to a crawl forward that it spins at', () => {
+test('the brake sharpens a drift and slows it without ever losing it, and held with the gas or the drift key it slides a kart round in a U-turn, down to a crawl forward that it spins at', () => {
   const structures = world();
   const spec = KARTS.standard;
   const drifting = () => {
@@ -131,7 +131,7 @@ test('the brake sharpens a drift and carries it on for as long as it is held, an
     assert.ok(turned(k, { gas, brake: true, steer: 1, drift: true }) > 1.15 * tight, `sharper, the gas at ${gas}`);
     drive(k, { gas, brake: true, steer: 1, drift: true }, 10, structures);
     assert.ok(k.drift && k.drift.t > 11, 'still the same drift');
-    assert.ok(speed(k) > 0.8 * spec.speed, `and still at speed, the gas at ${gas}: ${speed(k)}`);
+    assert.ok(speed(k) < 0.6 * spec.speed, `slowed, the gas at ${gas}: ${speed(k)}`);
   }
   for (const keys of [
     { gas: 1, drift: false },
