@@ -43,5 +43,5 @@ date,type,content,prs,issues
 2026-12-23,tweak,improved kart physics,927 933,
 2026-12-24,bugfix,fire and ice effects can't pass through walls,939,
 2026-12-28,feature,weapon wheel for fast item access,944,
-2026-12-28,bugfix,brake mechanics improvement,948,
+2026-12-28,bugfix,brake mechanics improvement,948 977,
 2026-12-29,tweak,gave terrain variable height,952,

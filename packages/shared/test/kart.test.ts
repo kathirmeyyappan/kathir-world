@@ -110,7 +110,7 @@ test('a drift goes the way the wheel was held as the kart hopped, whatever way i
   assert.deepEqual([k.grounded, k.drift?.way], [true, 1], 'a right drift, the wheel held left');
 });
 
-test('the brake sharpens a drift past any other turn and lets it carry on, and held with the gas or the drift key it stops a kart, sliding round ever harder as it slows, and turns it on the spot, creeping forward', () => {
+test('the brake sharpens a drift and slows it without ever losing it, and held with the gas or the drift key it slides a kart round in a U-turn, down to a crawl forward that it spins at', () => {
   const structures = world();
   const spec = KARTS.standard;
   const drifting = () => {
@@ -129,30 +129,32 @@ test('the brake sharpens a drift past any other turn and lets it carry on, and h
   for (const gas of [1, 0]) {
     const k = drifting();
     assert.ok(turned(k, { gas, brake: true, steer: 1, drift: true }) > 1.15 * tight, `sharper, the gas at ${gas}`);
-    assert.ok(k.drift && k.drift.t > 1.5, 'still the same drift');
+    drive(k, { gas, brake: true, steer: 1, drift: true }, 10, structures);
+    assert.ok(k.drift && k.drift.t > 11, 'still the same drift');
+    assert.ok(speed(k) < 0.6 * spec.speed, `slowed, the gas at ${gas}: ${speed(k)}`);
   }
   for (const keys of [
     { gas: 1, drift: false },
     { gas: 0, drift: true },
   ]) {
     const k = createKart('standard', 1, { x: 0, y: 0, z: 0 }, 0);
-    assert.ok(turned(k, { ...keys, brake: true, steer: 1 }) > 1, 'round on the spot');
-    assert.ok(forwardSpeed(k) > 0 && speed(k) < 1, `creeping forward: ${forwardSpeed(k)}`);
-    const straight = { ...keys, brake: true, steer: 0 };
-    drive(k, straight, 1, structures);
-    assert.ok(speed(k) < 0.01, 'stood still with the wheel straight');
+    for (const steer of [1, 0]) {
+      const turn = turned(k, { ...keys, brake: true, steer });
+      assert.ok(steer ? turn > 1 : turn < 0.01, `spinning by the wheel: ${turn}`);
+      assert.ok(forwardSpeed(k) > 1 && speed(k) < 4, `crawling forward: ${forwardSpeed(k)}`);
+    }
   }
   const k = createKart('standard', 1, { x: 0, y: 0, z: 0 }, 0);
   drive(k, { gas: 1, brake: false, steer: 0, drift: false }, spec.acceleration, structures);
   let [turn, slide] = [0, 0];
-  while (speed(k) > 2) {
-    const [from, last] = [k.yaw, turn];
-    drive(k, { gas: 1, brake: true, steer: 1, drift: false }, 0.2, structures);
-    turn = Math.atan2(Math.sin(k.yaw - from), Math.cos(k.yaw - from));
-    assert.ok(turn > last, `harder the slower it goes: ${turn} after ${last}, at ${speed(k)} m/s`);
-    slide = Math.max(slide, Math.acos(forwardSpeed(k) / speed(k)));
+  while (turn < Math.PI) {
+    const from = k.yaw;
+    drive(k, { gas: 1, brake: true, steer: 1, drift: false }, TICK_DT, structures);
+    turn += Math.atan2(Math.sin(k.yaw - from), Math.cos(k.yaw - from));
+    slide = Math.max(slide, Math.acos(Math.min(1, forwardSpeed(k) / speed(k))));
+    assert.ok(speed(k) > 0.3 * spec.speed, `still moving ${turn} round: ${speed(k)}`);
   }
-  assert.ok(slide > 0.3, `its nose round ahead of the way it slides: ${slide}`);
+  assert.ok(slide > 0.5, `its nose round ahead of the way it slides: ${slide}`);
 });
 
 test('a press in the air tricks a kart the way its wheel is held, or neither way with it straight, edging it across that way, again once that trick is through, and boosts it once as it lands, a moment early or late too, but not in its own hop', () => {

@@ -12,12 +12,12 @@
 // brings it to a spark, blue, then yellow, then purple (SPARKS), and letting go of the key on one is
 // a mini-turbo: its top speed raised by half over TURBO.rise, held as long as the spark gives, and
 // let down over TURBO.fall.
-// The brake held in a drift sharpens it (BRAKE_DRIFT), the tightest turn there is, for a little of
-// its speed.
+// The brake held in a drift sharpens it (BRAKE_DRIFT) and slows it gently, down to a speed it still
+// drifts at, so it's never lost to the brake, the gas held or let go.
 //
-// A pivot: the brake held with the gas or the drift key stops the kart, its nose coming round by
-// the wheel ever harder as it slows and its tires sliding (PIVOT), until it's turning on the spot,
-// creeping forward.
+// A pivot: the brake held with the gas or the drift key swings the kart round by the wheel, its
+// tires sliding (PIVOT), a U-turn at speed, as it slows to a crawl forward, where it spins in a
+// circle about its own width.
 //
 // A trick: a press of the drift key in a flight (off a ramp, a crest or a ledge; a hop alone is none) tricks
 // it left or right, the way the wheel is held, or with it held neither way, neither: a trick
@@ -175,13 +175,15 @@ export const DRIFT_TURN = { wide: 0.2, neutral: 0.55, tight: 1.08 };
 // further the wheel is held into it the less it bites, and held full over, the sharpest, not at all.
 export const DRIFT_BITE = { rise: 0.2, more: 0.4, settle: 1.5 };
 // The brake held in a drift: how many times the drift's settled turn it turns at, in the place of
-// its bite, how much of that comes on or goes a second, and the share of its top speed it's slowed
-// to, still drifting.
-export const BRAKE_DRIFT = { turn: 1.6, rate: 4, speed: 0.85 };
+// its bite, how much of that comes on or goes a second, the m/s² it slows at, and the share of its
+// speed it slows to, over DRIFT_FROM so the drift carries on.
+export const BRAKE_DRIFT = { turn: 1.6, rate: 4, slowing: 4, speed: 0.5 };
 // A pivot, the wheel full over: the radians a second it turns at stopped, over what the wheel turns
-// it rolling, a share of that e times less for each `ease` m/s it's still going; the m/s² its tires
-// hold across it, little enough that it slides through the turn; and the m/s it creeps forward at.
-export const PIVOT = { turn: 2.6, ease: 12, grip: 15, creep: 0.6 };
+// it rolling, a share of that e times less for each `ease` m/s it's still going, so the two come to
+// much the same turn at any speed; the m/s² its tires turn its way toward its nose by, little
+// enough that it slides through the turn; the m/s² it slows at; and the share of its speed it slows
+// to, crawling forward.
+export const PIVOT = { turn: 2.6, ease: 16, grip: 18, slowing: 6, crawl: 0.12 };
 export const AIR_STEER = 0.3; // of its turn, in the air
 // Run into at `from` m/s or more, square to what it hit, a kart reels for `seconds`: its tires do
 // nothing, neither driving it nor slowing it, so it rolls back off the wall as it bounced and the
@@ -389,14 +391,14 @@ export function forwardSpeed(k: KartState): number {
   return k.vel.x * f.x + k.vel.z * f.z;
 }
 
-// The brake held with the gas or the drift key, out of a drift: it stops, and pivots.
-function halted({ drift, keys }: KartState): boolean {
+// The brake held with the gas or the drift key, out of a drift: it pivots.
+function pivoting({ drift, keys }: KartState): boolean {
   return !drift && keys.brake && (keys.gas > 0 || keys.drift);
 }
 
 // How hard it's pivoting (PIVOT), -1 full left to 1 full right: 0 out of a pivot.
 export function pivotOf(k: KartState): number {
-  if (!halted(k) || !k.grounded || k.reel > 0) return 0;
+  if (!pivoting(k) || !k.grounded || k.reel > 0) return 0;
   return k.wheel * Math.exp(-Math.hypot(k.vel.x, k.vel.z) / PIVOT.ease);
 }
 
@@ -458,24 +460,42 @@ function drive(k: KartState, spec: KartSpec, dt: number, structures: Structures)
   const push = k.turbo ? Math.max(accel, boosted / TURBO.rise) : accel;
   // Its speed along it changes by its tires on the ground, so no faster than the footing grips
   // them: on ice the gas, the brake, a boost and its roll to a stop all come on as slowly.
+  const held = (rate: number) => Math.min(rate, surface.grip) * dt;
   const toward = (target: number, rate: number) => {
-    const most = Math.min(rate, surface.grip) * dt;
-    along += Math.max(-most, Math.min(most, target - along));
+    along = eased(along, target, held(rate));
+    across = eased(across, 0, held(TRACTION));
   };
-  const slowed = BRAKE_DRIFT.speed * top;
-  if (brake && k.drift) {
-    // Without the gas it only holds what speed it has.
-    if (along > slowed) toward(slowed, COAST * accel);
-    else if (gas > 0) toward(slowed, push * gas);
-  } else if (brake && halted(k)) toward(PIVOT.creep * Math.abs(k.wheel), BRAKING * accel);
+  const swing = (target: number, rate: number, grip: number) => {
+    ({ along, across } = swung(along, across, target, held(rate), held(grip)));
+  };
+  const letDown = boosted / TURBO.fall;
+  const slowed = BRAKE_DRIFT.speed * spec.speed;
+  if (brake && pivoting(k)) swing(PIVOT.crawl * spec.speed, PIVOT.slowing, PIVOT.grip);
+  else if (brake && k.drift)
+    swing(slowed, along < slowed ? push : along > top ? letDown : BRAKE_DRIFT.slowing, TRACTION);
   else if (brake && along > 0) toward(0, BRAKING * accel);
   else if (brake) toward(-REVERSE * spec.speed, accel);
-  else if (gas > 0) toward(top, along < top ? push * gas : boosted / TURBO.fall);
+  else if (gas > 0) toward(top, along < top ? push * gas : letDown);
   else toward(0, COAST * accel);
-  const grip = Math.min(brake && halted(k) ? PIVOT.grip : TRACTION, surface.grip);
-  across -= Math.sign(across) * Math.min(Math.abs(across), grip * dt);
   k.vel.x = f.x * along + r.x * across;
   k.vel.z = f.z * along + r.z * across;
   // Along the slope underfoot, so it carries on up off a ramp's end.
   k.vel.y = footing.slope.x * k.vel.x + footing.slope.z * k.vel.z;
+}
+
+// The speed along and across it of a kart braked through a turn, a tick on: brought toward `target`
+// by `change`, its tires turning the way it's going toward its nose by `grip` (both m/s this tick),
+// so its slide carries its speed round with it.
+function swung(along: number, across: number, target: number, change: number, grip: number) {
+  // Going backward, it's stopped first rather than swept round sideways.
+  if (along < 0) return { along: eased(along, target, change), across: eased(across, 0, grip) };
+  const speed = Math.hypot(along, across);
+  const slip = eased(Math.atan2(across, along), 0, grip / Math.max(speed, grip));
+  const left = eased(speed, target, change);
+  return { along: left * Math.cos(slip), across: left * Math.sin(slip) };
+}
+
+// `from` brought toward `to` by no more than `most`.
+function eased(from: number, to: number, most: number): number {
+  return from + Math.max(-most, Math.min(most, to - from));
 }

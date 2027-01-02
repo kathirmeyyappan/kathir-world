@@ -2225,16 +2225,16 @@ to tighter than any turn without one (held into it, `DRIFT_TURN`), and it bites 
 then settles into that turn (`DRIFT_BITE`: come round to within 0.2 s of landing, so a hop's slight
 turn doesn't snap into the drift's, about a third harder than it settles at with the wheel let be
 and no harder with it held full in, all of that gone by 1.5 s). The brake held in one sharpens it (`BRAKE_DRIFT`, the tightest turn there is,
-about 9 m round to a settled drift's own 14), the kart slowed to 0.85 of its top speed and drifting on, its
-sparks building, with the gas held or let go. A drift comes to a spark blue, yellow and
+about 9 m round to a settled drift's own 14), the kart slowing gently to half its speed
+(2.5 s from flat out) and drifting on at that, its sparks building, with the gas held or let go. A drift comes to a spark blue, yellow and
 purple at 1, 2.25 and 3.5 `miniTurboTime`s of it on the ground (`SPARKS`); let go on a spark, it's a
 mini-turbo, its top speed raised by half over `TURBO.rise`, held as long as the spark gives
 and let down over `TURBO.fall`, the kart slowing with it, so a boost is over when it says. Out of a drift, the brake held
-with the gas or the drift key stops the kart and pivots it by the wheel (`PIVOT`, `pivotOf`): its
-nose comes round harder the slower it's going, eased in from the first touch of the brake, its
-tires sliding (about 80° round by the time it has stopped from flat out), until it's turning on
-the spot, creeping forward, a turn round in about 2.6 s, smoking and skidding harder as the pivot
-comes on; the brake alone backs it up. A press
+with the gas or the drift key pivots the kart by the wheel (`PIVOT`, `pivotOf`), Mario Kart 8
+Deluxe's U-turn and its spin turn in one: at speed its nose swings round ahead of the way it's going,
+its tires sliding and carrying its speed round after it (half a turn in about 1.8 s from flat out, still at
+about 9 m/s), down to a crawl forward (`PIVOT.crawl`, 2.4 m/s, straight ahead with the wheel let be) at which it
+spins in a circle 2 m across, a turn in about 2.6 s, smoking and skidding harder as it slows; the brake alone backs it up. A press
 in the air, off a ramp or a ledge but not in a hop on the road (or every hop would be a boost), is a
 trick
 (`KartState.trick`), left or right the way the wheel is
