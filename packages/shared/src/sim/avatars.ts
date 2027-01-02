@@ -243,7 +243,18 @@ const STANDARD = {
 
 const LOOKS = {
   standard: STANDARD,
-  ...standardMods((id, { hidden, blurb }) => ({ ...STANDARD, id, command: id, hidden, blurb })),
+  ...standardMods((id, { hidden, blurb, scale }) => {
+    const { top, radius, head } = STANDARD.hitbox;
+    return {
+      ...STANDARD,
+      id,
+      command: id,
+      hidden,
+      blurb,
+      eye: STANDARD.eye * scale,
+      hitbox: { top: top * scale, radius: radius * scale, head: head * scale },
+    };
+  }),
   mario: {
     id: 'mario',
     family: 'mario',

@@ -28,6 +28,7 @@ export function buildStandard(engine: Engine, id: string, base: TransformNode, c
 interface Paint {
   suit: StandardMaterial;
   skin: StandardMaterial;
+  scale?: number;
   color?: string;
   visorMat?: StandardMaterial;
   portrait?: {
@@ -43,9 +44,10 @@ export function standardFigure(
   engine: Engine,
   id: string,
   base: TransformNode,
-  { suit, skin, color, visorMat, portrait }: Paint,
+  { suit, skin, color, visorMat, portrait, scale = 1 }: Paint,
 ): Figure {
   const scene = engine.scene;
+  if (scale !== 1) base.scaling.setAll(scale);
   const legL = box(scene, `avatar-legL-${id}`, 0.22, 0.7, 0.24, suit, base, portrait?.leg);
   const legR = box(scene, `avatar-legR-${id}`, 0.22, 0.7, 0.24, suit, base, portrait?.leg);
   legL.position.set(-0.14, 0.35, 0);
@@ -100,11 +102,11 @@ export function standardFigure(
     armR: { node: armR, grip, reach: Vector3.Down() },
     back: { node: base, at: new Vector3(0, 1.12, -0.28) },
     materials: [suit, skin],
-    shadow: 1.1,
+    shadow: 1.1 * scale,
     legSwing: 0.7,
     airLegs: 0.35,
     armSwing: 0.56,
-    bob: 0.04,
-    lie: { onto: 'left', height: 0.3, shift: 0.3 }, // tipped onto its side, limbs as they are
+    bob: 0.04 * scale,
+    lie: { onto: 'left', height: 0.3 * scale, shift: 0.3 * scale }, // tipped onto its side, limbs as they are
   };
 }
